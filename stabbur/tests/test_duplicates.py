@@ -453,3 +453,24 @@ def test_groups_ignore_an_empty_key(client):
     _create(client, text="!!!", inflections={"sg_def": "huset"})
     _create(client, text="huset")
     assert client.get("/api/notes/duplicates", headers=AUTH).get_json()["group_count"] == 0
+
+
+# ------------------------------------------------------- fix round 2 --
+
+def test_authoring_list_filters_by_source_lang(client):
+    """The refill picker's search: same type, draft, AND the ready note's
+    language — a German draft is never offered for a Norwegian note."""
+    no = _create(client, text="å vaske")
+    _create(client, text="das Auto", source_lang="de")
+    resp = client.get("/api/notes/authoring?status=draft&type=word&source_lang=no&limit=200", headers=AUTH)
+    assert resp.status_code == 200
+    assert [n["id"] for n in resp.get_json()["notes"]] == [no["id"]]
+    every = client.get("/api/notes/authoring?status=draft&type=word&limit=200", headers=AUTH).get_json()
+    assert every["total"] == 2  # unfiltered is unchanged
+
+
+def test_similar_match_carries_source_lang(client):
+    a = _create(client, text="å oppleve")
+    b = _create(client, text="en opplevelse")
+    match = next(m for m in client.get(f"/api/notes/{a['id']}/similar", headers=AUTH).get_json() if m["id"] == b["id"])
+    assert match["source_lang"] == "no"

@@ -1476,7 +1476,7 @@
   // Status AND type are the stored ones: the server checks the refill
   // draft against the stored type, so the picker must list that type even
   // when the form's type picker has been changed without saving.
-  const openInfo = () => ({ id: E.id, text: E.f.text, status: E.stored ? E.stored.status : 'draft', type: E.stored ? E.stored.type : E.f.type, pos: E.f.pos });
+  const openInfo = () => ({ id: E.id, text: E.f.text, status: E.stored ? E.stored.status : 'draft', type: E.stored ? E.stored.type : E.f.type, source_lang: E.stored ? E.stored.source_lang : E.f.source_lang, pos: E.f.pos });
   function mergeModel(sh) {
     if (!sh) return null;
     let keepId; let awayId; let other = null;
@@ -1509,16 +1509,19 @@
     if (!sh || sh.busy) return;
     const md = mergeModel(sh);
     if (!md || !md.awayReady) return;
-    if (sh.rf && sh.rf.awayId === md.awayId && sh.rf.type === md.away.type) return;
-    sh.rf = { awayId: md.awayId, type: md.away.type, q: '', rows: null, baseRows: [], sameTotal: 0, other: 0, draft: null, seq: 0 };
+    const lang = md.away.source_lang || 'no';
+    if (sh.rf && sh.rf.awayId === md.awayId && sh.rf.type === md.away.type && sh.rf.lang === lang) return;
+    // Same type AND same language: the server refuses a refill draft that
+    // differs in either, so the picker never offers one.
+    sh.rf = { awayId: md.awayId, type: md.away.type, lang, q: '', rows: null, baseRows: [], sameTotal: 0, other: 0, draft: null, seq: 0 };
     fetchRefill(sh.rf, true);
   }
   let rfTimer;
   async function fetchRefill(rf, first) {
     const seq = ++rf.seq;
     const [r, all] = await Promise.all([
-      api(`/api/notes/authoring${qs({ status: 'draft', type: rf.type, q: rf.q.trim(), sort: 'updated_desc', limit: 200 })}`),
-      first ? api(`/api/notes/authoring${qs({ status: 'draft', limit: 1 })}`) : null,
+      api(`/api/notes/authoring${qs({ status: 'draft', type: rf.type, source_lang: rf.lang, q: rf.q.trim(), sort: 'updated_desc', limit: 200 })}`),
+      first ? api(`/api/notes/authoring${qs({ status: 'draft', source_lang: rf.lang, limit: 1 })}`) : null,
     ]);
     if (seq !== rf.seq) return;
     rf.rows = r.status === 200 ? r.body.notes || [] : [];

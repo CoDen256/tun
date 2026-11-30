@@ -471,6 +471,9 @@ def _serialize_similar_match(note: Note, signals: dict) -> dict:
         "audio_blob": note.audio_blob,
         "pos": note.pos,
         "lemma": note.lemma,
+        # stabbur-duplicates: the refill picker filters by the merged-away
+        # note's language, which may be this match.
+        "source_lang": note.source_lang,
     }
 
 
@@ -766,6 +769,11 @@ def register_notes_routes(app):
         grammar_rule_id = request.args.get("grammar_rule_id")
         if grammar_rule_id:
             stmt = stmt.where(Note.grammar_rule_id == grammar_rule_id)
+        # stabbur-duplicates: the refill picker lists only drafts in the
+        # ready note's language (the merge refuses any other).
+        source_lang = request.args.get("source_lang")
+        if source_lang:
+            stmt = stmt.where(Note.source_lang == source_lang)
         q = request.args.get("q")
         if q:
             needle = f"%{q}%"
