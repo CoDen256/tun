@@ -115,3 +115,51 @@ docker compose logs shadow-backend | grep -i -E "owner|import|AmbiguousOwner" | 
 - Library's resume line still shows "Chapter N" without the chapter title.
 - In Study, M on a chapter's last sentence says "Nothing after this one in this chapter to merge". Prepare says "merge the chapters first".
 - The phonexa nav still links to `/shadow/settings.html`. It works, via the forwarder.
+
+---
+
+## stabbur ui — `stabbur-duplicates` (stabbur)
+
+What's new:
+- a large "Already exists" banner when a note duplicates another;
+- a **Duplicates** page;
+- a merge of two ready notes, done by refilling the merged-away note from a draft;
+- the phone Grammar tab, shown only when relevant.
+
+Agent-verified against `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates/acceptance.md`. All 30 criteria were observed passing in headless Chromium against the dev stack. That is **not** your acceptance (D161).
+
+### Deploy
+
+There is **no schema migration and no config change**. Do the standard pull, then rebuild and restart:
+
+```bash
+docker compose up -d --build stabbur-backend
+```
+
+The seed script `stabbur/scripts/seed_duplicates_acceptance.py` is dev-only: it refuses any URL that isn't loopback. Do not run it against production.
+
+### Test live
+
+1. **Banner.** Open a draft whose text duplicates an existing note of the same type, such as "et hus" vs "hus", or "huset" when hus's inflections contain "huset".
+   - A large banner names only the matching texts.
+   - Click it: you get a popover on the laptop and a bottom sheet on the phone, with Open and Merge….
+   - Save and Mark ready still work while the banner shows.
+   - A different type with the same text shows no banner.
+2. **Banner on a new note.** On New note, type the text of a note that already exists. The banner appears before you save.
+3. **Duplicates page.** Open it from the nav.
+   - Groups with 2+ ready notes come first, under "Ready duplicates".
+   - The header counts look right.
+   - There is no dismiss control, by design.
+4. **Ready + ready merge.** This rewrites a real ready note. Pick a pair you actually want collapsed.
+   - In a ready group, keep one note, merge away the other, and pick the fields to take.
+   - Step 3 lists only same-type, same-language drafts, and commit stays disabled until you pick one.
+   - Confirm. The kept note has the taken fields. The merged-away note keeps its URL/id and now holds the draft's content, still ready. The draft is gone.
+5. **Phone check.** After the next builder publish, the refilled note's card on the phone shows the new content and keeps its learning progress. That is the accepted trade-off.
+6. **Phone Grammar tab.**
+   - A plain word note shows Word / Sound / Meaning, and Meaning ends with "+ Link a rule".
+   - A grammar note, or a word with a rule linked, also shows Grammar.
+   - Desktop is unchanged.
+
+Known and accepted:
+- If the merged-away ready note was itself promoted from a capture, the refill hands it the draft's capture. The old capture then shows as unattached again, just as an ordinary draft merge does.
+- The banner looks up duplicates against all notes of that type in Python. That is fine at today's size, and the lookup grows linearly.
