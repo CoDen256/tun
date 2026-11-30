@@ -50,19 +50,22 @@ part of speech and, when similar notes exist, a "N similar" control.
 - **THEN** the transcription appears only in the Sound section's IPA field, not under the headword
 
 ### Requirement: On a phone the editor is four tabs with done-markers
-At phone width the editor SHALL present four segmented tabs, sticky under
-the headword:
+At phone width the editor SHALL present segmented tabs, sticky under the
+headword:
 - **Word:** part of speech, lemma, inflections.
 - **Sound:** audio, IPA.
 - **Meaning:** translations, examples.
-- **Grammar:** grammar rule. Visually de-emphasised unless the note's type is
-  grammar, and marked optional.
+- **Grammar:** grammar rule — present **only** when the note's type is
+  grammar or a grammar rule is linked to the note.
+
+When the Grammar tab is absent, the Meaning tab SHALL end with a quiet
+"No grammar rule · + Link a rule" row; linking a rule from it makes the
+Grammar tab appear. On a non-grammar note with a linked rule, the Grammar
+tab SHALL offer to unlink it, after which the tab disappears.
 
 Each tab SHALL carry a marker:
 - a filled dot when every applicable field in it is filled
 - otherwise `filled/applicable` (e.g. `1/2`)
-- Grammar, on a non-grammar note, shows a dashed ring (optional), or a filled
-  dot when a rule is linked
 
 Inflections count as applicable only when the part of speech has a
 paradigm.
@@ -74,7 +77,15 @@ paradigm.
 
 #### Scenario: Grammar is optional on a word
 - **WHEN** a note of type word without a rule is shown on a phone
-- **THEN** the Grammar tab is greyed and carries a dashed-ring marker
+- **THEN** only the Word, Sound and Meaning tabs are shown, and Meaning ends with "+ Link a rule"
+
+#### Scenario: Grammar note
+- **WHEN** a note of type grammar is shown on a phone
+- **THEN** the Grammar tab is shown
+
+#### Scenario: Word with a linked rule
+- **WHEN** a word note with a linked grammar rule is shown on a phone
+- **THEN** the Grammar tab is shown
 
 ### Requirement: On desktop the editor shows everything at once, without tabs
 At desktop width the editor SHALL NOT use tabs. It SHALL show:
@@ -232,6 +243,7 @@ The editor SHALL follow the visual language in the reference mockup:
 - **GIVEN** the value colour is set to teal
 - **WHEN** any editor page is shown
 - **THEN** the lemma, IPA, inflection, translation and example values and the chosen part of speech are teal, while labels stay grey
+
 ### Requirement: An audio file can be dropped onto the editor
 The editor SHALL accept an audio file dragged onto it, in all three
 contexts, and attach it to the note exactly as the Upload file control does.

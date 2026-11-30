@@ -32,4 +32,4 @@
 
 ## 7. Acceptance
 
-- [ ] 7.1 Every criterion in acceptance.md observed in dev compose with claude-in-chrome by a tester that did not write the code
+- [x] 7.1 Every criterion in acceptance.md observed in dev compose with claude-in-chrome by a tester that did not write the code
