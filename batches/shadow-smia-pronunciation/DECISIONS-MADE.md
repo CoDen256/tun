@@ -43,3 +43,5 @@
 - [stabbur ui] chose headless Playwright Chromium against :5056 with an injected `X-Tun-Operator` header over claude-in-chrome — because no Chrome extension is connected on this host (same route as the shadow package)
 - [stabbur ui] chose counting only same-language drafts in the refill picker's "N drafts of other types hidden" hint (drafts in other languages are neither listed nor counted) over counting every draft — because the hint explains the type filter, and a draft in another language could never be picked whatever its type.
 - [CALST clone] operator added mid-build: Øre is an installable phone web app like shadow/stabbur — spec requirement, acceptance 38–39 and task 4.9 added to ore-calst-clone
+- [CALST clone] crawler: full run does LAS then LAC; `--intonation-only` writes only calst_intonation.json — over a separate script, because the cache/retry machinery is shared
+- [CALST clone] CALST serves "Anne drar om et kvarter." as 3 trials differing only in CAnswer; folded by question (first-served kept, CAnswer = "Ivar så henne."), recorded as `folded_trial_numbers` — over keeping 30, because the design keys trials by question
