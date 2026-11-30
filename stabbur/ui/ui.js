@@ -1473,7 +1473,10 @@
   // (`src: 'editor'`) or a Duplicates group (`src: 'group'`), both keyed by
   // keep/away ids. The open note is read from the form, every other note
   // from the row the server sent.
-  const openInfo = () => ({ id: E.id, text: E.f.text, status: E.stored ? E.stored.status : 'draft', type: E.f.type, pos: E.f.pos });
+  // Status AND type are the stored ones: the server checks the refill
+  // draft against the stored type, so the picker must list that type even
+  // when the form's type picker has been changed without saving.
+  const openInfo = () => ({ id: E.id, text: E.f.text, status: E.stored ? E.stored.status : 'draft', type: E.stored ? E.stored.type : E.f.type, pos: E.f.pos });
   function mergeModel(sh) {
     if (!sh) return null;
     let keepId; let awayId; let other = null;
@@ -1608,7 +1611,7 @@
           ${takesHtml(sh, md, `take:${o.id}`)}
           ${md.awayReady ? refillStep(sh, md) : ''}
           ${ci.why && !blocked ? `<div class="mwhy">${ci.why}</div>` : ''}
-          <button class="pri mergebtn" data-act="merge" data-v="${esc(o.id)}" ${blocked || ci.disabled || sh.busy ? 'disabled' : ''}>${sh.busy ? 'Merging…' : ci.label}</button></div>`;
+          <button class="pri mergebtn" data-act="merge" data-v="${esc(o.id)}" ${blocked || ci.disabled || sh.busy ? 'disabled' : ''}>${sh.busy ? 'Merging…' : ci.label}</button>`;
         extra = confirmHtml(sh, md);
       }
       return `${html}</div>`;

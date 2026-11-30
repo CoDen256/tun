@@ -232,13 +232,15 @@ def identical_reason(a_text, a_inflections, b_text, b_inflections) -> dict | Non
     return None
 
 
-def _identity_candidates(db, type_: str, source_lang: str) -> list[Note]:
-    stmt = select(Note).where(
+def _identity_candidates(db, type_: str, source_lang: str):
+    """(id, text, inflections) of every live note of that type/language —
+    only the columns the match needs; full rows are loaded for matches only."""
+    stmt = select(Note.id, Note.text, Note.inflections).where(
         Note.type == type_,
         Note.source_lang == source_lang,
         Note.deleted_at.is_(None),
     )
-    return list(db.scalars(stmt).all())
+    return db.execute(stmt).all()
 
 
 def find_identical(db, *, text: str, type_: str, source_lang: str, inflections=None, exclude_id=None) -> list[dict]:
@@ -248,14 +250,17 @@ def find_identical(db, *, text: str, type_: str, source_lang: str, inflections=N
     the given values' side."""
     if not identity_key(text):
         return []
-    out = []
-    for other in _identity_candidates(db, type_, source_lang):
-        if exclude_id is not None and other.id == exclude_id:
+    reasons = {}
+    for other_id, other_text, other_inflections in _identity_candidates(db, type_, source_lang):
+        if exclude_id is not None and other_id == exclude_id:
             continue
-        reason = identical_reason(text, inflections, other.text, other.inflections)
+        reason = identical_reason(text, inflections, other_text, other_inflections)
         if reason:
-            out.append({"note": other, "reason": reason})
-    return out
+            reasons[other_id] = reason
+    if not reasons:
+        return []
+    rows = db.scalars(select(Note).where(Note.id.in_(reasons.keys()))).all()
+    return [{"note": n, "reason": reasons[n.id]} for n in rows]
 
 
 def identical_groups(db) -> list[dict]:
@@ -291,6 +296,8 @@ def identical_groups(db) -> list[dict]:
             for other in ids[1:]:
                 union(ids[0], other)
         for n in bucket:
+            if not keys[n.id]:
+                continue  # as identical_reason: an empty key matches nothing
             for form in identity_forms(n.inflections):
                 for other in by_key.get(form, ()):
                     if other != n.id:

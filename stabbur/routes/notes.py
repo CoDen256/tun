@@ -1170,7 +1170,10 @@ def register_notes_routes(app):
 
             absorbed_notes = []
             for absorbed_id in absorbed_ids:
-                absorbed = db.get(Note, absorbed_id)
+                # Row-locked for the rest of the transaction: a concurrent
+                # save or merge must not change a row this merge deletes or
+                # refills between the checks below and the writes.
+                absorbed = db.get(Note, absorbed_id, with_for_update=True)
                 if absorbed is None:
                     return jsonify({"error": f"absorbed note {absorbed_id} not found"}), 404
                 submitted_status = absorbed_values.get(absorbed_id, {}).get("status", absorbed.status)
@@ -1190,7 +1193,11 @@ def register_notes_routes(app):
                     absorbed_notes.append(absorbed)
                     continue
                 if absorbed_id in refill:
-                    return jsonify({"error": f"absorbed note {absorbed_id} is a draft; only a ready note is refilled"}), 400
+                    state = "deleted (a tombstone)" if absorbed.deleted_at is not None else f"status={absorbed.status!r}"
+                    return (
+                        jsonify({"error": f"absorbed note {absorbed_id} is {state}; only a live ready note is refilled"}),
+                        400,
+                    )
                 if absorbed.status != "draft" or submitted_status != "draft":
                     status = absorbed.status if absorbed.status != "draft" else submitted_status
                     return (
@@ -1207,17 +1214,28 @@ def register_notes_routes(app):
 
             refill_drafts = {}
             for ready_id, draft_id in refill.items():
-                draft = db.get(Note, draft_id)
+                draft = db.get(Note, draft_id, with_for_update=True)
                 if draft is None:
                     return jsonify({"error": f"refill draft {draft_id} not found"}), 404
                 if draft.status != "draft" or draft.deleted_at is not None:
-                    return jsonify({"error": f"refill note {draft_id} has status={draft.status!r}; only a draft can refill"}), 400
+                    state = "deleted (a tombstone)" if draft.deleted_at is not None else f"status={draft.status!r}"
+                    return jsonify({"error": f"refill note {draft_id} is {state}; only a draft can refill"}), 400
                 if draft.type != absorbed_by_id[ready_id].type:
                     return (
                         jsonify(
                             {
                                 "error": f"refill draft {draft_id} is a {draft.type!r} note but "
                                 f"{ready_id} is a {absorbed_by_id[ready_id].type!r} note; a refill must be the same type"
+                            }
+                        ),
+                        400,
+                    )
+                if draft.source_lang != absorbed_by_id[ready_id].source_lang:
+                    return (
+                        jsonify(
+                            {
+                                "error": f"refill draft {draft_id} has source_lang={draft.source_lang!r} but "
+                                f"{ready_id} has {absorbed_by_id[ready_id].source_lang!r}; a refill must be the same language"
                             }
                         ),
                         400,

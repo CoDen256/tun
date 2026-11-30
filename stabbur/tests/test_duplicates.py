@@ -415,3 +415,41 @@ def test_draft_into_ready_merge_unchanged(client):
     assert body["deleted_ids"] == [huset["id"]]
     assert body["refilled"] == {}
     assert _get(client, huset["id"]).status_code == 404
+
+
+# ------------------------------------------------------- fix round 1 --
+
+def test_refill_of_another_language_rejected(client):
+    hus, huset = _ready_pair(client)
+    sv = _create(client, text="ett hus", source_lang="sv")
+    before = _snapshot(client, hus["id"], huset["id"], sv["id"])
+    resp = client.post(
+        "/api/notes/merge",
+        json={"survivor_id": hus["id"], "absorbed_ids": [huset["id"]], "take": {}, "refill": {huset["id"]: sv["id"]}},
+        headers=AUTH,
+    )
+    assert resp.status_code == 400
+    assert "same language" in resp.get_json()["error"]
+    assert _snapshot(client, hus["id"], huset["id"], sv["id"]) == before
+
+
+def test_refill_naming_a_tombstoned_note_says_so(client):
+    hus = _create(client, text="hus", status="ready")
+    gone = _create(client, text="huset", status="ready")
+    assert client.delete(f"/api/notes/{gone['id']}", headers=AUTH).status_code == 200  # tombstone
+    c = _create(client, text="en stol")
+    resp = client.post(
+        "/api/notes/merge",
+        json={"survivor_id": hus["id"], "absorbed_ids": [gone["id"]], "take": {}, "refill": {gone["id"]: c["id"]}},
+        headers=AUTH,
+    )
+    assert resp.status_code == 400
+    assert "tombstone" in resp.get_json()["error"]
+    assert _get(client, c["id"]).status_code == 200
+
+
+def test_groups_ignore_an_empty_key(client):
+    # "!!!" normalises to "" — it must not join a group through its forms.
+    _create(client, text="!!!", inflections={"sg_def": "huset"})
+    _create(client, text="huset")
+    assert client.get("/api/notes/duplicates", headers=AUTH).get_json()["group_count"] == 0
