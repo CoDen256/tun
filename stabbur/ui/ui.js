@@ -1569,7 +1569,7 @@
     const fields = `${cnt} field${cnt === 1 ? '' : 's'}`;
     const C = md.awayReady && sh.rf ? sh.rf.draft : null;
     const label = md.awayReady
-      ? `Merge ${fields} into “${esc(md.keep.text)}” · refill “${esc(md.away.text)}”${C ? ` from “${esc(C.text)}”` : ''}`
+      ? `Merge “${esc(md.away.text)}” into “${esc(md.keep.text)}”`
       : `Merge ${fields} · keep “${esc(md.keep.text)}”`;
     const disabled = md.awayReady && !C;
     let why = '';
