@@ -14,6 +14,7 @@ Batch opened 2026-11-24 from three triaged packages.
 | smia provider data, PoS ownership & responses | pending |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur ui  | pending |
+| CALST copy  | pending |
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 
 ## Packages
@@ -25,7 +26,7 @@ Batch opened 2026-11-24 from three triaged packages.
 ### stabbur ui
 [ux] stabbur gets additional page for grouping multiple notes as similar, so that i can remove duplicates
 [ux] stabbur ideally i would get a large warning sign, if there is already a note with the same text (ignoring articles/å/particles)
-
+[ux] multiple en/de from same provider feks. å rense
 
 
 ### smia provider data, PoS ownership & responses
