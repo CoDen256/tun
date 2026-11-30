@@ -763,6 +763,30 @@
 		}
 	}
 
+	# ---- /ore : Øre, the CALST listening trainer, operator-gated here -----
+	# ore-calst-clone. The same shape as /shadow above, for the same reasons,
+	# and nothing new: handle_path strips /ore and ore-backend serves its own
+	# routes unprefixed; X-Forwarded-Prefix tells it where the browser sees it
+	# (only the PWA manifest's start_url/scope need that — every URL in the
+	# page is relative, which is also why the /ore → /ore/ redirect is
+	# load-bearing, and why it sits behind the gate inside a `route`, P56).
+	# One credential: the (operator_gate) snippet. ore-backend's own check is
+	# the shared libs/pyservice/auth.py (gateway marker or INTERNAL_TOKEN).
+	# Takes are served by ore-backend off its read-only corpus mount; nothing
+	# here touches the device plane.
+	handle /ore {
+		route {
+			import operator_gate
+			redir * /ore/ 308
+		}
+	}
+	handle_path /ore/* {
+		import operator_gate
+		reverse_proxy ore-backend:5058 {
+			header_up X-Forwarded-Prefix /ore
+		}
+	}
+
 	# ---- /backup : the backup console (backup-console) -------------------
 	# An ORDINARY OPERATOR ZONE, and that is the whole of its auth design: one
 	# `handle_path` importing the same (operator_gate) snippet the other seven

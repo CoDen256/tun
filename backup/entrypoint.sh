@@ -321,7 +321,9 @@ run_backup() {
   # nothing here produces a new one. If smia's volume is lost, the recovery
   # is a re-import, not a restore - and that means the provider archives are
   # the thing to keep safe, NOT this backup set. See DEPLOY.md.
-  DATABASES="mjolnir stabbur phonexa shadow"
+  # `ore` joined with ore-calst-clone (2026-11-30): its answers and settings
+  # are the operator's results, not a cache, so they are dumped like shadow's.
+  DATABASES="mjolnir stabbur phonexa shadow ore"
 
   # Per-database table exclusions. mjolnir's job_logs/build_jobs are
   # regenerable machine output. smia's lookup_cache and tts_audio are a cache

@@ -51,6 +51,8 @@ services:
   # it holds is a cache or a re-importable corpus — see the long note in
   # entrypoint.sh. The line above is left standing because it is quoted in
   # the archived changes that wrote it.
+  # CORRECTED again (ore-calst-clone, 2026-11-30): FIVE — `ore` joined the
+  # set (the CALST trainer's answers and settings; DATABASES in entrypoint.sh).
   backup:
     build: .
     restart: unless-stopped

@@ -1,0 +1,9 @@
+{
+  "_comment": "Image name → stressed word, for the intonation answer takes whose image does not start with the word they stress (ore-calst-clone design §5). CALST's focusWord is always 0, so the take's image is the only record of which word it stresses. Names that already match a word of their sentence (katt_hode → katten, trapp → trappa) need no entry. Matching is case-insensitive; the sentence's own spelling is shown.",
+  "12.00": "tolv",
+  "gaa": "går",
+  "gaa_tog": "går",
+  "jente": "jenta",
+  "naboer_mf": "naboen",
+  "dra_menneske": "drar"
+}

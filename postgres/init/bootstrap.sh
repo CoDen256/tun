@@ -1,5 +1,6 @@
 #!/bin/sh
-# Creates the five databases and five roles, idempotently, ON EVERY BOOT.
+# Creates the six databases and six roles, idempotently, ON EVERY BOOT.
+# (Five until ore-calst-clone added `ore`, 2026-11-30.)
 #
 # WHY NOT /docker-entrypoint-initdb.d: Postgres runs that directory ONLY when
 # it initialises a fresh data directory. If a first attempt half-fails and the
@@ -27,7 +28,7 @@ set -eu
 export PGUSER=tunadmin
 export PGPASSWORD="$POSTGRES_PASSWORD"
 
-DATABASES="mjolnir stabbur smia phonexa shadow"
+DATABASES="mjolnir stabbur smia phonexa shadow ore"
 CONN_LIMIT="${PG_ROLE_CONNECTION_LIMIT:-20}"
 
 log() { echo "[bootstrap] $*"; }

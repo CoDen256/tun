@@ -326,6 +326,9 @@ export const ZONES = [
   { href: "/smia/", label: "smia" },
   { href: "/phonexa/", label: "phonexa" },
   { href: "/shadow/", label: "shadow" },
+  // `/ore/` joined with ore-calst-clone (the CALST listening trainer), in
+  // the same change as its line in grind/caddy/status/index.html.
+  { href: "/ore/", label: "ore" },
   // `/backup/` joined the list with `backup-console`: the backup service was
   // the only thing in the stack with no page at all, and the only way to
   // answer "did last night's backup work?" was `docker compose logs backup`

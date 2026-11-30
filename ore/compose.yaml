@@ -1,0 +1,61 @@
+# Øre — the CALST listening and pronunciation trainer (ore-calst-clone).
+#
+# The shared cluster (D155). Øre runs no Postgres of its own: `include:`
+# pulls in the one cluster, where postgres/init/bootstrap.sh creates the
+# `ore` database and role on every boot (D156). The same fragment included
+# by several projects deduplicates.
+include:
+  - ../postgres/compose.yaml
+
+# Øre's own stack — usable standalone and as one of the files the root
+# compose.yaml `include:`s. Standalone, Compose reads the .env of the
+# directory it runs in, so pass the root one:
+#
+#   cd ore && docker compose --env-file ../.env up -d --build
+#
+# Service name `ore-backend`: <project>-<role>, so the compose key and the
+# network hostname are the same string (D152). Host port publishing lives in
+# compose.override.yaml, loaded only when you run from inside this directory.
+services:
+  ore-backend:
+    build:
+      # Repository root, so the Dockerfile can COPY from shared libraries;
+      # every COPY in it is therefore ore/-prefixed.
+      context: ..
+      dockerfile: ore/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      # Waits for the BOOTSTRAP, not merely a healthy server: without it the
+      # `ore` database and role may not exist yet.
+      postgres-init:
+        condition: service_completed_successfully
+    environment:
+      # Derived, never typed: the role password is "<POSTGRES_PASSWORD>_ore",
+      # created by postgres/init/bootstrap.sh from the same one value.
+      DATABASE_URL: postgresql+psycopg2://ore:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the root .env}_ore@postgres:5432/ore
+      # Øre calls no other service, but libs/pyservice/auth.py refuses to
+      # start without the one service-to-service token (P55), and it is the
+      # second way in besides the gateway's operator marker.
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      PYTHONPATH: /libs
+      # Where the read-only corpus mounts below land inside the container.
+      ORE_PROVIDERS_DIR: /providers
+    volumes:
+      - ../libs:/libs:ro
+      # THE CORPUS, READ-ONLY (design §2). smia owns the crawl and these
+      # files; Øre derives its catalogue from them at boot and serves the
+      # takes off them, never writing, copying or importing a byte. The
+      # same precedent as smia's own read-only `providers` mount. Øre has no
+      # runtime dependency on smia-backend: with smia stopped, every page,
+      # drill and take still works (spec "smia is stopped").
+      - ../smia/providers/calst:/providers/calst:ro
+      - ../smia/providers/pygmalion/audio:/providers/pygmalion/audio:ro
+    healthcheck:
+      # /_health: 200 when the catalogue is built and the schema is ready,
+      # 503 (degraded) otherwise — scripts/bootstrap.py. Exempt from the auth
+      # gate in libs/pyservice/auth.py; python:3.12-slim has no curl.
+      test: ["CMD", "python", "/libs/pyservice/healthcheck.py", "http://localhost:5058/_health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

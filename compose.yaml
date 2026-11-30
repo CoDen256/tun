@@ -43,6 +43,7 @@ include:
   # only — `include:` order decides nothing but which definition of a
   # colliding name wins, and `shadow-backend` collides with nothing.
   - ./shadow/compose.yaml
+  - ./ore/compose.yaml
   # backup owns its own compose file since `backup-console` — it was the
   # one project declared inline here, and so the one project that could
   # not be brought up standalone. The `backup-repo-clone` volume moved

@@ -1,0 +1,18 @@
+# Dev-only host port publishing for Øre — the same file, for the same
+# reasons, as shadow/compose.override.yaml (D152's correction): Compose has
+# no per-port profile, and it auto-loads compose.override.yaml ONLY for the
+# primary compose file of the directory it runs in, so
+#
+#   cd ore && docker compose --env-file ../.env up -d   → 127.0.0.1:5058
+#   docker compose up -d   (repository root)            → no port; /ore/ via the gateway
+#
+# On this port there is no gateway, so no operator basic_auth and no
+# X-Forwarded-Prefix: the service sees neither the gateway marker nor a
+# credential and answers 401 — send `Authorization: Bearer $INTERNAL_TOKEN`
+# (a browser extension or curl), or use the gateway.
+#
+# Loopback only, always: never a public interface.
+services:
+  ore-backend:
+    ports:
+      - "127.0.0.1:5058:5058"

@@ -1,0 +1,8 @@
+{
+  "_comment": "Hand-kept minimal-pair overrides; this file has the final say over the heuristic in catalogue.py (ore-calst-clone design §4.4). Keyed by Øre exercise id (e<CALST exercise_id>, or c<wrid>-<vwrid> for clusters); `title` is for the reader only. `unpair` removes a pair; `pair` forces one, and any pair either word was in is broken (its other word becomes unpaired). Words must be in the exercise's pool, or the entry is ignored with a log line. Edit, then restart ore-backend.",
+  "e126": {
+    "title": "h - j initial",
+    "unpair": [["her", "jeg"]],
+    "pair": [["her", "gjær"], ["hei", "jeg"]]
+  }
+}

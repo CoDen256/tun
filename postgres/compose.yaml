@@ -44,7 +44,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # One-shot. Creates the five databases and roles on EVERY boot, idempotently
+  # One-shot. Creates the six databases and roles (`ore` since ore-calst-clone) on EVERY boot, idempotently
   # — see init/bootstrap.sh for why this cannot be
   # /docker-entrypoint-initdb.d. Services wait on
   # `service_completed_successfully`, so a failure here stops them starting
