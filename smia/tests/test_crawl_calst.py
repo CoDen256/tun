@@ -389,7 +389,10 @@ def test_empty_todo_or_dialects_exits_non_zero_without_writing(tmp_path):
 
 
 @pytest.fixture
-def offline_main(monkeypatch):
+def offline_main(monkeypatch, tmp_path):
+    # no intonation exercise in this tree: the LAC phase has nothing to do
+    monkeypatch.setattr(cc, "INTONATION_EXERCISES", frozenset())
+    monkeypatch.setattr(cc, "INTONATION_FILE", tmp_path / "intonation-default.json")
     monkeypatch.setattr(cc, "Client", lambda *a, **k: FakeClient([["a"]]))
     monkeypatch.setattr(cc, "discover_dialects", lambda c: [
         {"dialect_id": 1, "name": "Oslo"}, {"dialect_id": 2, "name": "Trondheim"}])
@@ -519,3 +522,179 @@ def test_default_max_samples_is_not_partial(offline_main, monkeypatch, tmp_path)
     monkeypatch.setattr(cc, "OUT_FILE", tmp_path / "default.json")
     assert cc.main(["--max-samples", str(cc.MAX_SAMPLES)]) == 0
     assert (tmp_path / "default.json").exists()
+
+
+# ─────────────────────────── intonation trials (LAC) ───────────────────────────
+# lac_intonation_oslo.html is a real cached LAC response body (exercise 948,
+# wrid 123, Oslo), taken from providers/calst/.cache/ (calst-intonation-trials).
+
+LAC_BODY = FIX / "lac_intonation_oslo.html"
+EX948 = {"exercise_id": 948, "wrid": 123, "vwrid": 0, "language": "no",
+         "href": "/Exercise/no/948?wrid=123", "appearances": [{"title": "Intonation - Focus"}]}
+
+
+class LacClient:
+    """Serves one body (or `bodies[dialect]`) for every Details request."""
+
+    def __init__(self, body, status=200):
+        self.body, self.status = body, status
+        self.calls, self.network_calls = [], 0
+
+    def request(self, method, path, data=None, *, dialect=cc.OSLO, sample=None, accept=None):
+        self.calls.append((method, path, dict(data or {}), dialect, sample))
+        body = self.body(dialect) if callable(self.body) else self.body
+        return {"status": self.status, "location": None, "body": body}
+
+
+def _no_sounds(body: str) -> str:
+    """The same trials as a non-Oslo dialect serves them: `sounds: []`."""
+    trials, _ = cc.parse_trials(body)
+    for t in trials:
+        for w in t["wordList"]:
+            w["sounds"] = []
+    return "Calst.IntonationExerciseData = shuffle(" + json.dumps(trials) + ");"
+
+
+def _by_question(trials):
+    return {cc.trial_question(t)["text"]: t for t in trials}
+
+
+def test_lac_fixture_parses_into_well_formed_trials():
+    trials, err = cc.parse_trials(LAC_BODY.read_text())
+    # CALST serves 30 trials, but 25/26/27 share one question (wordID 11346),
+    # each with a different CAnswer: keyed by question that is 28 trials
+    assert err is None and len(trials) == 30
+    assert len({cc._trial_key(t) for t in trials}) == 28
+    for t in trials:
+        wl = t["wordList"]
+        assert [w["stressPattern"] for w in wl] == ["Questions", "Answers", "Answers", "Answers"]
+        assert sum(w["soundPosition"] == "CAnswer" for w in wl) == 1
+    q = _by_question(trials)
+    correct = lambda text: next(w["image"] for w in q[text]["wordList"]  # noqa: E731
+                                if w["soundPosition"] == "CAnswer")
+    assert correct("Løper jenta i skogen?") == "/sfiles/pictures/gaa_stort.gif"
+    assert correct("Sitter hunden på trappa?").endswith("katt_hode_stort.gif")
+    assert "Anne drar om et kvarter." in q  # verbatim, no clean-up
+
+
+def test_lac_sampling_saturates_by_question_and_asks_for_lac():
+    c = LacClient(LAC_BODY.read_text())
+    r = cc.sample_intonation(c, EX948, cc.OSLO)
+    assert r["status"] == "saturated" and r["trial_count"] == 28
+    assert r["folded_trial_numbers"] == [26, 27]  # same question as trial 25, kept
+    assert r["samples"] == 1 + cc.k_needed(28, 28)  # 28 >= RESPONSE_CAP: confirm it
+    assert {call[2]["Type"] for call in c.calls} == {"LAC"}
+    assert [t["trialNumber"] for t in r["trials"]] == sorted(t["trialNumber"] for t in r["trials"])
+    assert cc.trial_question(r["trials"][0])["text"] == "Sitter hunden på trappa?"
+
+
+def test_lac_without_intonation_data_is_a_failure_and_not_cached(tmp_path):
+    body = "\n".join(l for l in LAC_BODY.read_text().splitlines()
+                     if "IntonationExerciseData" not in l)
+    assert not cc.is_good_lac_sample({"status": 200, "body": body})
+    out = io.StringIO()
+    code = cc.run_intonation(LacClient(body), [EX948], DIALECTS, tmp_path / "i.json",
+                             report_out=out, audio_dir=tmp_path)
+    assert code == 1
+    assert "LAC failures: 1" in out.getvalue()
+    assert "no Calst.IntonationExerciseData" in out.getvalue()
+    assert json.loads((tmp_path / "i.json").read_text())["failures"][0]["exercise_id"] == 948
+
+
+def test_intonation_run_writes_every_dialect_and_counts_missing_takes(tmp_path):
+    body = LAC_BODY.read_text()
+    dialects = DIALECTS + [{"dialect_id": 2, "name": "Trondheim"}]
+    c = LacClient(lambda d: body if d == cc.OSLO else _no_sounds(body))
+    audio = tmp_path / "audio"
+    urls = cc.take_urls(cc.parse_trials(body)[0])
+    assert len(urls) == 58  # questions + answer takes, shared ones once
+    for u in urls[1:]:  # every take but one is local
+        p = cc.local_take(u, audio)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"x")
+    assert cc.local_take(urls[0], audio).parent.name == "Oslo"
+    out, f = io.StringIO(), tmp_path / "i.json"
+    assert cc.run_intonation(c, [EX948], dialects, f, report_out=out, audio_dir=audio) == 0
+    report = out.getvalue()
+    assert "LAC ex   948 wrid  123 vwrid   0 Oslo" in report and "Trondheim" in report
+    assert "1 missing locally" in report and f"missing take {urls[0]}" in report
+    doc = json.loads(f.read_text())
+    per = doc["exercises"][0]["dialects"]
+    assert [d["dialect"] for d in per] == ["Oslo", "Trondheim"]
+    assert all(d["trial_count"] == 28 and d["status"] == "saturated" for d in per)
+    assert all(w["sounds"] == [] for t in per[1]["trials"] for w in t["wordList"])
+    assert doc["meta"]["type_requested"] == "LAC" and doc["failures"] == []
+    first = f.read_bytes()
+    cc.run_intonation(c, [EX948], dialects, f, report_out=io.StringIO(), audio_dir=audio)
+    assert f.read_bytes() == first  # deterministic
+    # the kept trials are what CALST sent, verbatim
+    assert per[0]["trials"] == [t for t in cc.parse_trials(body)[0]
+                                if t["trialNumber"] not in (26, 27)]
+    assert "folded trial(s) [26, 27]" in report
+
+
+def test_lac_replays_from_cache_without_network(tmp_path, monkeypatch):
+    c, seen = _client(tmp_path, monkeypatch, [_Resp(200, LAC_BODY.read_text())] * 10)
+    monkeypatch.setattr(cc, "LAC_PACE", (0, 0))
+    cc.run_intonation(c, [EX948], DIALECTS, tmp_path / "a.json", report_out=io.StringIO(),
+                      audio_dir=tmp_path)
+    n = len(seen)
+    assert n == 1 + cc.k_needed(28, 28)
+    out = io.StringIO()
+    c2, seen2 = _client(tmp_path, monkeypatch, [])
+    assert cc.run_intonation(c2, [EX948], DIALECTS, tmp_path / "b.json", report_out=out,
+                             audio_dir=tmp_path) == 0
+    assert seen2 == [] and "network calls: 0" in out.getvalue()
+    assert (tmp_path / "a.json").read_bytes() == (tmp_path / "b.json").read_bytes()
+
+
+@pytest.fixture
+def offline_lac(monkeypatch, tmp_path):
+    body = LAC_BODY.read_text()
+
+    class Both(FakeClient):
+        def request(self, method, path, data=None, **kw):
+            if (data or {}).get("Type") == "LAC":
+                return {"status": 200, "location": None, "body": body}
+            return super().request(method, path, data, **kw)
+
+    monkeypatch.setattr(cc, "Client", lambda *a, **k: Both([["a"]]))
+    monkeypatch.setattr(cc, "discover_dialects", lambda c: DIALECTS)
+    monkeypatch.setattr(cc, "discover", lambda c: (
+        [{"lesson_id": 1}], {(947, 121, 0): EX, (948, 123, 0): EX948}))
+    monkeypatch.setattr(cc, "OUT_FILE", tmp_path / "manifest.json")
+    monkeypatch.setattr(cc, "INTONATION_FILE", tmp_path / "intonation.json")
+    monkeypatch.setattr(cc, "AUDIO_DIR", tmp_path / "audio")
+    return tmp_path
+
+
+def test_full_run_writes_both_files(offline_lac):
+    assert cc.main([]) == 0
+    assert (offline_lac / "manifest.json").exists()
+    assert json.loads((offline_lac / "intonation.json").read_text())["exercises"][0]["exercise_id"] == 948
+
+
+def test_intonation_only_leaves_the_las_manifest_alone(offline_lac):
+    assert cc.main(["--intonation-only"]) == 0
+    assert (offline_lac / "intonation.json").exists()
+    assert not (offline_lac / "manifest.json").exists()
+
+
+def test_exercise_948_alone_is_whole_for_the_intonation_file(offline_lac):
+    out = offline_lac / "x.json"
+    assert cc.main(["--exercises", "948", "--out", str(out)]) == 0
+    assert out.exists() and (offline_lac / "intonation.json").exists()
+
+
+def test_dialect_restricted_run_never_writes_the_default_intonation_file(offline_lac):
+    with pytest.raises(SystemExit):
+        cc.main(["--intonation-only", "--dialects", "1"])
+    out = offline_lac / "x.json"
+    assert cc.main(["--dialects", "1", "--out", str(out)]) == 0
+    assert not (offline_lac / "intonation.json").exists()
+    assert (offline_lac / "x.intonation.json").exists()
+
+
+def test_undiscovered_intonation_exercise_fails_a_full_run(offline_lac, monkeypatch):
+    monkeypatch.setattr(cc, "discover", lambda c: ([{"lesson_id": 1}], {(947, 121, 0): EX}))
+    assert cc.main([]) == 1

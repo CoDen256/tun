@@ -8,9 +8,15 @@ manifest this writes).
     python -m scripts.crawl_calst --exercises 947 937 \\
         --dialects 1 --out /tmp/x.json                     # smoke test
     python -m scripts.crawl_calst --limit 5 --out /tmp/y.json   # first 5 exercises
+    python -m scripts.crawl_calst --intonation-only        # LAC only -> calst_intonation.json
 
 A partial run (--exercises / --limit / --dialects) must name an --out other
-than the default manifest, so it can never overwrite the full one.
+than the default manifest, so it can never overwrite the full one. The same
+rule guards providers/calst/calst_intonation.json (`--intonation-out`), but
+there "partial" means partial for the INTONATION data: --dialects or a
+non-default --max-samples. `--exercises 948` (or `--intonation-only`, which
+skips LAS and leaves calst_manifest.json alone) still crawls every intonation
+trial in every dialect, so it may write the default intonation file.
 
 Walk:  /account/settings (the dialect list)
        /Home/Lessons -> /Home/Lesson/N -> (/Exercise/no/ID?wrid=N
@@ -45,6 +51,19 @@ calst-full-coverage (2026-11-23):
   manifest not written, non-zero exit). The run ends with a coverage report and exits non-zero
   if any (exercise, dialect) is unsaturated or failed.
 
+calst-intonation-trials (2026-11-30):
+
+* The intonation exercise (948, "Intonation - Focus") keeps its STRUCTURE
+  only in type `LAC`: `Calst.IntonationExerciseData = shuffle([...])`, a list
+  of trials, each `wordList` = [question, answer x3] with exactly one answer
+  `soundPosition: "CAnswer"`. So for every exercise in INTONATION_EXERCISES
+  the crawler also requests `LAC` per dialect, sampled to saturation keyed by
+  question (wordID, or text when 0), with the same cache / retry / failure
+  isolation, and writes the trials VERBATIM to calst_intonation.json. A 200
+  without parseable trials is a failure. LAC adds no audio: every take is
+  already in the LAS pool; the report counts takes with no local file under
+  providers/pygmalion/audio/.
+
 Every HTTP response is cached gzipped under providers/calst/.cache/. A Details
 sample is keyed by (request, dialect, sample index), so a re-run replays every
 finished sample with zero network calls and never replays one sample as
@@ -75,6 +94,8 @@ UA = "smia-research-crawler/0.2 (private research)"
 OUT_DIR = Path(__file__).resolve().parent.parent / "providers" / "calst"
 CACHE_DIR = OUT_DIR / ".cache"
 OUT_FILE = OUT_DIR / "calst_manifest.json"
+INTONATION_FILE = OUT_DIR / "calst_intonation.json"
+AUDIO_DIR = OUT_DIR.parent / "pygmalion" / "audio"  # where fetch_pygmalion_audio puts takes
 
 TYPE = "LAS"
 OSLO = 1
@@ -85,6 +106,9 @@ MAX_SAMPLES = 500
 TIMEOUT = 30
 RETRY_TIMEOUT = 90
 PACE = (0.5, 1.0)  # seconds between network requests (start to start, at least)
+LAC_TYPE = "LAC"
+INTONATION_EXERCISES = frozenset({948})  # exercises whose structure lives in LAC
+LAC_PACE = (1.0, 2.0)  # the LAC phase is a handful of new requests: be gentler
 BACKOFF_429 = (5, 4, 300)  # first wait (s), attempts, max wait (s) — doubled each time
 ABORT_AFTER = 50  # consecutive failed requests that abort the whole run
 
@@ -128,11 +152,12 @@ class Client:
         self.s = requests.Session()
         self.s.headers.update({"User-Agent": UA})
         self.last = 0.0
+        self.pace = PACE
         self.network_calls = 0
         self.consecutive_failures = 0
 
     def _sleep(self) -> None:
-        wait = random.uniform(*PACE) - (time.monotonic() - self.last)
+        wait = random.uniform(*self.pace) - (time.monotonic() - self.last)
         if wait > 0:
             time.sleep(wait)
 
@@ -497,6 +522,245 @@ def sample_exercise(c, ex: dict, dialect: int, max_samples: int = MAX_SAMPLES) -
     return out
 
 
+# ------------------------------------------------------- intonation (LAC)
+# `Calst.IntonationExerciseData = shuffle([` — the shuffle is client-side.
+_INTONATION_ASSIGN = re.compile(r"Calst\.IntonationExerciseData\s*=\s*(?:shuffle\s*\(\s*)?\[")
+_TAKE_BASENAME = re.compile(r"^([A-Za-z]+)_(?:Normal|Slow)_[^./]+\.mp3$", re.I)
+
+
+def parse_trials(body: str) -> tuple[list[dict], str | None]:
+    """(trials, error) from a LAC Details body. A trial is CALST's object,
+    untouched; it must carry a `wordList` list. No assignment, an unparseable
+    literal, or zero trials is an error — never an empty success."""
+    m = _INTONATION_ASSIGN.search(body or "")
+    if not m:
+        return [], "no Calst.IntonationExerciseData"
+    lit = _array_at(body, m.end() - 1)
+    if lit is None:
+        return [], "IntonationExerciseData: unterminated array"
+    try:
+        value = json.loads(_quote_keys(lit))
+    except json.JSONDecodeError as e:
+        return [], f"IntonationExerciseData: {e} :: {lit[:120]}"
+    trials = [t for t in value if isinstance(t, dict) and isinstance(t.get("wordList"), list)
+              and t["wordList"]]
+    if not trials:
+        return [], "IntonationExerciseData holds no trial"
+    if len(trials) != len(value):
+        return [], f"IntonationExerciseData: {len(value) - len(trials)} element(s) without a wordList"
+    return trials, None
+
+
+def is_good_lac_sample(rec: dict) -> bool:
+    """A LAC response worth caching: HTTP 200 with parseable trials."""
+    return rec["status"] == 200 and parse_trials(rec["body"] or "")[1] is None
+
+
+def trial_question(trial: dict) -> dict:
+    """The trial's question entry (stressPattern "Questions"), else its first."""
+    wl = trial["wordList"]
+    return next((w for w in wl if isinstance(w, dict) and w.get("stressPattern") == "Questions"), wl[0])
+
+
+def _trial_key(trial: dict) -> str:
+    q = trial_question(trial)
+    return f"id:{q['wordID']}" if q.get("wordID") else f"text:{q.get('text', '')}"
+
+
+def sample_intonation(c, ex: dict, dialect: int, max_samples: int = MAX_SAMPLES) -> dict:
+    """Sample one (intonation exercise, dialect) with type LAC to saturation,
+    keyed by question — the rule of `sample_exercise`. Never raises for a
+    request failure. A trial seen again is kept as first seen (verbatim)."""
+    data = {"ExerciseId": ex["exercise_id"], "wrid": ex["wrid"], "vwrid": ex["vwrid"],
+            "Type": LAC_TYPE}
+    pool: dict[str, dict] = {}
+    folded: set = set()  # trialNumbers whose question another trial already holds
+    samples = zero_run = draw = 0
+    status, error = "unsaturated", None
+    for i in range(max_samples):
+        try:
+            rec = c.request("POST", "/Exercises/Details", data, dialect=dialect, sample=i,
+                            accept=is_good_lac_sample)
+        except Exception as e:  # noqa: BLE001 — isolate to this (exercise, dialect)
+            status, error = "failed", f"sample {i}: {e}"
+            break
+        samples += 1
+        if rec["status"] != 200:
+            status = "failed"
+            error = f"sample {i}: HTTP {rec['status']} type {LAC_TYPE} location {rec.get('location')}"
+            break
+        trials, err = parse_trials(rec["body"])
+        if err:
+            status = "failed"
+            head = " ".join((rec["body"] or "")[:300].split())
+            error = f"sample {i}: HTTP 200 but {err}, type {LAC_TYPE}; body: {head}"
+            break
+        draw = max(draw, len({_trial_key(t) for t in trials}))
+        gain = 0
+        for t in trials:
+            k = _trial_key(t)
+            if k not in pool:
+                pool[k] = t
+                gain += 1
+            elif pool[k].get("trialNumber") != t.get("trialNumber"):
+                folded.add(t.get("trialNumber"))
+        if i == 0 and len(trials) < RESPONSE_CAP:
+            status = "saturated"
+            break
+        zero_run = 0 if gain else zero_run + 1
+        if i > 0 and zero_run >= k_needed(len(pool), draw):
+            status = "saturated"
+            break
+    trials = [pool[k] for k in sorted(
+        pool, key=lambda k: (pool[k].get("trialNumber") if isinstance(pool[k].get("trialNumber"), int)
+                             else 1 << 30, k))]
+    out = {
+        "dialect_id": dialect,
+        "status": status,
+        "trial_count": len(trials),
+        "samples": samples,
+        "max_draw": draw,
+        "folded_trial_numbers": sorted(folded, key=str),
+        "trials": trials,
+    }
+    if error:
+        out["error"] = error
+    return out
+
+
+def take_urls(trials: list[dict]) -> list[str]:
+    """Every sound URL in the trials (questions and answers), in order, once."""
+    seen: dict[str, None] = {}
+    for wl in iter_wordlists(trials):
+        for w in wl:
+            for snd in (w.get("sounds") or []) if isinstance(w, dict) else []:
+                if snd.get("url"):
+                    seen.setdefault(snd["url"], None)
+    return list(seen)
+
+
+def local_take(url: str, audio_dir: Path = AUDIO_DIR) -> Path | None:
+    """Where fetch_pygmalion_audio stores a CALST take: <audio>/<prefix>/<basename>
+    (the filename's dialect prefix is the directory). None if unrecognised."""
+    base = url.rsplit("/", 1)[-1]
+    m = _TAKE_BASENAME.match(base)
+    return audio_dir / m[1] / base if m else None
+
+
+def intonation_report(rows: list[tuple[dict, dict, dict]], network_calls: int, out=sys.stdout,
+                      audio_dir: Path = AUDIO_DIR, missing_expected: list[int] = ()) -> list[dict]:
+    """The LAC lines, the failures and the takes with no local file. Returns
+    the failures (a take missing locally is listed, not a failure)."""
+    p = lambda s="": print(s, file=out)  # noqa: E731
+    p()
+    p("== CALST intonation (LAC) report ==")
+    for ex, d, r in rows:
+        p(f"LAC ex {ex['exercise_id']:>5} wrid {ex['wrid']:>4} vwrid {ex['vwrid']:>3} "
+          f"{d['name']:<14} trials {r['trial_count']:>3} samples {r['samples']:>3} "
+          f"{r['status']:<11} {title_of(ex)}")
+        if r.get("folded_trial_numbers"):
+            p(f"  ~ folded trial(s) {r['folded_trial_numbers']}: same question as a kept trial")
+    failures = [
+        {"exercise_id": ex["exercise_id"], "wrid": ex["wrid"], "vwrid": ex["vwrid"],
+         "title": title_of(ex), "dialect_id": d["dialect_id"], "dialect": d["name"],
+         "type": LAC_TYPE, "status": r["status"], "trial_count": r["trial_count"],
+         "samples": r["samples"], "error": r.get("error")}
+        for ex, d, r in rows if r["status"] != "saturated"
+    ]
+    failures += [{"exercise_id": e, "type": LAC_TYPE, "status": "not discovered",
+                  "error": f"intonation exercise {e} not found in the lesson tree"}
+                 for e in missing_expected]
+    urls = sorted({u for *_, r in rows for u in take_urls(r["trials"])})
+    missing = [u for u in urls if not ((lp := local_take(u, audio_dir)) and lp.is_file())]
+    p(f"LAC totals: {len(rows)} (exercise, dialect), "
+      f"{sum(1 for *_, r in rows if r['status'] == 'saturated')} saturated")
+    p(f"LAC takes: {len(urls)} URLs, {len(missing)} missing locally under {audio_dir}")
+    for u in missing:
+        p(f"  ? missing take {u}")
+    p(f"LAC failures: {len(failures)}")
+    for f in failures:
+        p(f"  ! LAC ex {f['exercise_id']} {f.get('dialect', '')} [{f['status']}]"
+          + (f": {f['error']}" if f["error"] else ""))
+    p(f"network calls: {network_calls}")
+    return failures
+
+
+def build_intonation(todo, dialects, results, failures, offered=None) -> dict:
+    names = {d["dialect_id"]: d["name"] for d in dialects}
+    exercises = []
+    for ex in todo:
+        per = [{"dialect": names[d["dialect_id"]], **r} for d in dialects
+               if (r := results.get((ex["exercise_id"], ex["wrid"], ex["vwrid"], d["dialect_id"])))
+               is not None]
+        exercises.append({k: ex[k] for k in ("exercise_id", "wrid", "vwrid", "language", "href")}
+                         | {"title": title_of(ex), "dialects": per})
+    return {
+        "meta": {
+            "source": BASE,
+            "cookie": cookie_for("<dialect_id>"),
+            "type_requested": LAC_TYPE,
+            "variable": "Calst.IntonationExerciseData",
+            "dialects_offered": offered if offered is not None else dialects,
+            "dialects_crawled": dialects,
+            "sampling": {"key": "question wordID, or text when 0",
+                         "response_cap": RESPONSE_CAP, "miss_epsilon": MISS_EPSILON,
+                         "k_min": K_MIN, "max_samples": MAX_SAMPLES},
+            "note": "private research; metadata only; trials verbatim as CALST serves them "
+                    "(wordList = [question, answer x3], one answer soundPosition CAnswer); "
+                    "crawl date = this file's git history",
+        },
+        "exercises": exercises,
+        "failures": failures,
+    }
+
+
+def run_intonation(c, todo, dialects, out_file: Path, max_samples: int = MAX_SAMPLES,
+                   report_out=sys.stdout, offered: list[dict] | None = None,
+                   audio_dir: Path = AUDIO_DIR, missing_expected: list[int] = ()) -> int:
+    """LAC-sample every (intonation exercise, dialect), write the intonation
+    file, print its report. Returns the exit code (0 clean, 1 failures,
+    2 nothing crawled, 3 aborted — the file is not written for 2 and 3)."""
+    if not todo or not dialects:
+        if missing_expected:
+            intonation_report([], c.network_calls, report_out, audio_dir, missing_expected)
+            return 1
+        return 0  # no intonation exercise selected: nothing to do, nothing to write
+    results, rows, aborted = {}, [], None
+    if hasattr(c, "pace"):
+        c.pace = LAC_PACE
+    total, n = len(todo) * len(dialects), 0
+    try:
+        for d in dialects:
+            for ex in todo:
+                n += 1
+                r = sample_intonation(c, ex, d["dialect_id"], max_samples)
+                results[(ex["exercise_id"], ex["wrid"], ex["vwrid"], d["dialect_id"])] = r
+                print(f"[LAC {n}/{total}] ex={ex['exercise_id']} wrid={ex['wrid']} {d['name']}: "
+                      f"trials {r['trial_count']} samples {r['samples']} {r['status']} "
+                      f"(net {c.network_calls})", file=sys.stderr)
+                if getattr(c, "consecutive_failures", 0) >= ABORT_AFTER:
+                    raise CrawlAborted(f"{c.consecutive_failures} consecutive failed requests")
+    except CrawlAborted as e:
+        aborted = str(e)
+    for ex in todo:
+        for d in dialects:
+            r = results.get((ex["exercise_id"], ex["wrid"], ex["vwrid"], d["dialect_id"]))
+            if r is not None:
+                rows.append((ex, d, r))
+    failures = intonation_report(rows, c.network_calls, report_out, audio_dir, missing_expected)
+    if aborted:
+        print(f"ABORTED: {aborted}; intonation file not written", file=report_out)
+        return 3
+    doc = build_intonation(todo, dialects, results, failures, offered)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_file.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
+                   encoding="utf-8")
+    tmp.replace(out_file)
+    print(f"wrote {out_file} ({out_file.stat().st_size / 1e3:.0f} kB)", file=report_out)
+    return 1 if failures else 0
+
+
 # ------------------------------------------------------------------- crawl
 def discover(c: Client) -> tuple[list[dict], dict]:
     """Returns (lessons, exercise_index). exercise_index is keyed by
@@ -696,13 +960,30 @@ def main(argv: list[str] | None = None) -> int:
                     help="re-ask CALST for samples cached as an empty word list")
     ap.add_argument("--out", type=Path, help=f"manifest path (default {OUT_FILE}; "
                     "required, and different, for a partial run)")
+    ap.add_argument("--intonation-only", action="store_true",
+                    help="request only LAC for the intonation exercise(s); write only the "
+                    "intonation file (the LAS manifest is not touched)")
+    ap.add_argument("--intonation-out", type=Path,
+                    help=f"intonation trials path (default {INTONATION_FILE}; required, and "
+                    "different, when --dialects or --max-samples restricts the crawl)")
     args = ap.parse_args(argv)
     partial = bool(args.exercises or args.limit or args.dialects
                    or args.max_samples != MAX_SAMPLES)
     out = args.out or OUT_FILE
-    if partial and out.resolve() == OUT_FILE.resolve():
+    if partial and out.resolve() == OUT_FILE.resolve() and not args.intonation_only:
         ap.error("a partial run (--exercises/--limit/--dialects/--max-samples) needs an --out "
                  "other than the default manifest")
+    if args.intonation_only and args.out:
+        ap.error("--intonation-only writes no LAS manifest; use --intonation-out")
+    # The intonation file is partial only if it lacks a dialect or a sample;
+    # --exercises/--limit either keep an intonation exercise whole or drop it.
+    intonation_partial = bool(args.dialects or args.max_samples != MAX_SAMPLES)
+    intonation_out = args.intonation_out or INTONATION_FILE
+    if intonation_partial and intonation_out.resolve() == INTONATION_FILE.resolve():
+        if args.intonation_only or args.intonation_out:
+            ap.error("--dialects/--max-samples restrict the intonation crawl: it needs an "
+                     "--intonation-out other than the default")
+        intonation_out = out.with_name(out.stem + ".intonation.json")
 
     c = Client(retry_empty=args.retry_empty)
     offered = discover_dialects(c)
@@ -728,8 +1009,18 @@ def main(argv: list[str] | None = None) -> int:
         todo = [e for e in todo if e["exercise_id"] in args.exercises]
     if args.limit:
         todo = todo[: args.limit]
-    print(f"crawling {len(todo)} exercises x {len(dialects)} dialects")
-    return run(c, lessons, todo, dialects, out, args.max_samples, offered=offered)
+    intonation = [e for e in todo if e["exercise_id"] in INTONATION_EXERCISES]
+    # a run that was not narrowed to some exercises must find every intonation exercise
+    missing = ([] if args.exercises or args.limit else
+               sorted(INTONATION_EXERCISES - {e["exercise_id"] for e in todo}))
+    code = 0
+    if not args.intonation_only:
+        print(f"crawling {len(todo)} exercises x {len(dialects)} dialects")
+        code = run(c, lessons, todo, dialects, out, args.max_samples, offered=offered)
+    print(f"crawling LAC for {len(intonation)} intonation exercise(s) x {len(dialects)} dialects")
+    lac = run_intonation(c, intonation, dialects, intonation_out, args.max_samples,
+                         offered=offered, missing_expected=missing)
+    return max(code, lac)
 
 
 if __name__ == "__main__":
