@@ -15,8 +15,8 @@
 //   N — the Notes list: filters, sort, page, rows
 //   G — the grammar pages
 //
-// Hash routes: #/triage, #/notes, #/notes/:id, #/new-note, #/grammar,
-// #/grammar/:id, #/grammar/new, #/settings.
+// Hash routes: #/triage, #/notes, #/notes/:id, #/new-note, #/dups,
+// #/grammar, #/grammar/:id, #/grammar/new, #/settings.
 
 'use strict';
 
@@ -53,6 +53,9 @@
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     pen: '<path d="M15 5l4 4L8.5 19.5H4.5v-4z"/>',
     sort: '<path d="M8 5v14M4.5 15.5L8 19l3.5-3.5M16 19V5M12.5 8.5L16 5l3.5 3.5"/>',
+    warn: '<path d="M12 4.2L3.2 19.3h17.6z"/><path d="M12 10v4.3M12 16.8v.2"/>',
+    info: '<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.2"/>',
+    phone: '<rect x="7" y="3.5" width="10" height="17" rx="2"/><path d="M11 17.5h2"/>',
   };
   const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -108,7 +111,8 @@
   // Which Settings provider list a sheet follows (the endpoint is API_KIND).
   const PREF_KIND = { pos: 'pos', inflections: 'inflections', ipa: 'ipa', translations: 'translations', examples: 'examples', audio: 'tts', stt: 'stt' };
   const LANG_FALLBACK = ['en', 'de', 'fr', 'sv', 'es'];
-  const NAV = [['triage', 'Triage'], ['notes', 'Notes'], ['grammar', 'Grammar'], ['settings', 'Settings']];
+  // stabbur-duplicates: Duplicates sits between Notes and Grammar.
+  const NAV = [['triage', 'Triage'], ['notes', 'Notes'], ['dups', 'Duplicates'], ['grammar', 'Grammar'], ['settings', 'Settings']];
 
   // design D9, the one slash rule, shared by the candidate normaliser here
   // and by the migration that split the stored rows: a translation value is
@@ -248,6 +252,7 @@
     settings: null, catalog: null, rules: null,
     tab: 'word', sheet: null, menu: null, confirm: null, pick: null,
     playKey: null, clipBusy: false,
+    dpop: false, // the identical-notes popover (desktop) / sheet (phone) is open
     copyOf: {}, // note id -> the text of the note it was duplicated from (this session)
   };
   let E = null;
@@ -260,6 +265,8 @@
     rows: [], total: 0, all: null, loading: false, seq: 0, error: null,
   };
   const G = { list: null, rule: null, used: [], edit: false, title: '', html: '', isNew: false, loading: false };
+  // stabbur-duplicates: the Duplicates page.
+  const D = { groups: null, groupCount: 0, readyCount: 0, error: null, seq: 0 };
 
   function blankFilters() { return { status: 'any', type: [], pos: [], origin: [], audio: 'any', missing: [], within: 'any' }; }
 
@@ -547,7 +554,7 @@
   function newEditor(ctx, note) {
     E = {
       ctx, id: note && note.id ? note.id : null, stored: note && note.id ? note : null,
-      f: formFrom(note || {}), base: '', sim: [], simLoaded: false,
+      f: formFrom(note || {}), base: '', sim: [], simLoaded: false, dup: [], dupSig: null, dupSeq: 0,
       cands: {}, prov: {}, audioFrom: note && note.audio_blob ? 'stored' : '',
       lemmaDirty: false, customPos: false, prefilling: false, seq: (E ? E.seq : 0) + 1,
     };
@@ -559,7 +566,8 @@
     // reach the database (design D2).
     deriveLemmaOnOpen();
     if (E.f.audio_blob) loadWave(E.f.audio_blob);
-    S.tab = 'word';
+    S.tab = 'word'; S.dpop = false;
+    checkIdentical(true);
     return E;
   }
   // The lemma leads every lemma-queried lookup (inflections, part of
@@ -583,9 +591,41 @@
     E.customPos = !!(E.f.pos && !POS.includes(E.f.pos));
     E.shapeSeen = E.f.pos;
     E.base = snapshot(E.f, E.ctx);
+    E.dupSig = null; // re-ask: a save or merge can change who is identical
     if (E.f.audio_blob) loadWave(E.f.audio_blob);
   }
   const isDirty = () => !!E && snapshot(E.f, E.ctx) !== E.base;
+
+  // stabbur-duplicates D1/D4: the identical set behind the editor banner.
+  // Asked by VALUE (text, type, inflections as the form holds them right
+  // now, the note's own id excluded), so the banner follows every edit —
+  // and a New note gets it before it is saved. Debounced; a stale answer
+  // (the form moved on, or another note opened) is dropped.
+  const identSig = () => {
+    const p = payload(E.f, false);
+    return JSON.stringify([E.id, p.text, p.type, p.source_lang, p.inflections]);
+  };
+  let identTimer;
+  function checkIdentical(now) {
+    if (!E) return;
+    const sig = identSig();
+    if (sig === E.dupSig) return;
+    E.dupSig = sig;
+    clearTimeout(identTimer);
+    if (now) loadIdentical(); else identTimer = setTimeout(loadIdentical, 300);
+  }
+  async function loadIdentical() {
+    if (!E) return;
+    const e0 = E; const seq = ++E.dupSeq;
+    const p = payload(E.f, false);
+    if (!p.text) { if (E.dup.length) { E.dup = []; S.dpop = false; if (S.sheet && S.sheet.kind === 'dups') S.sheet = null; scheduleRender(); } return; }
+    const r = await api('/api/notes/identical', jsonReq('POST', { id: E.id, text: p.text, type: p.type, source_lang: p.source_lang, inflections: p.inflections }));
+    if (E !== e0 || seq !== E.dupSeq || r.status !== 200) return;
+    const before = JSON.stringify(E.dup.map((m) => [m.id, m.text, m.status, m.reason]));
+    E.dup = r.body;
+    if (!E.dup.length) { S.dpop = false; if (S.sheet && S.sheet.kind === 'dups') S.sheet = null; }
+    if (before !== JSON.stringify(E.dup.map((m) => [m.id, m.text, m.status, m.reason]))) scheduleRender();
+  }
 
   async function loadSimilar() {
     if (!E || !E.id) return;
@@ -625,7 +665,7 @@
     b.classList.toggle('clean', !d);
     b.innerHTML = d ? '<span class="dirty"></span>Save' : 'Saved';
   }
-  function afterEdit() { refreshMarkers(); refreshSave(); }
+  function afterEdit() { refreshMarkers(); refreshSave(); checkIdentical(); }
 
   /* ------------------------------------------------------ suggestions -- */
   // The operator's target languages, with the same fallback the lookups and
@@ -954,7 +994,10 @@
     </div>
     <div class="f">${lab('Pronunciation · IPA', 'ipa', 'f_ipa')}<input class="in ipa" id="f_ipa" data-f="ipa" value="${esc(f.transcription)}" placeholder="/ … /" spellcheck="false"></div>`;
   }
-  function secMeaning() {
+  // stabbur-duplicates D5: the phone's Grammar tab exists only for a grammar
+  // note or a note with a rule linked — so a linked rule is never hidden.
+  const showGrammarTab = () => E.f.type === 'grammar' || E.f.grammar_rule_id != null;
+  function secMeaning(phoneNoGrammar) {
     const f = E.f;
     return `
     <div class="f">${lab('Translations', 'translations')}
@@ -962,7 +1005,8 @@
       <button class="add" data-act="tradd">+ Add translation</button></div>
     <div class="f ex">${lab('Examples', 'examples')}
       <div class="rows">${f.examples.map((e, i) => `<div class="row"><textarea class="in" rows="1" data-f="ex" data-i="${i}" aria-label="Example ${i + 1}">${esc(e)}</textarea><button class="x" data-act="exdel" data-i="${i}" aria-label="Remove example">${ic('x')}</button></div>`).join('') || '<div class="empty">No examples</div>'}</div>
-      <button class="add" data-act="exadd">+ Add example</button></div>`;
+      <button class="add" data-act="exadd">+ Add example</button></div>
+    ${phoneNoGrammar ? `<div class="rulelink">No grammar rule <span class="grow" style="flex:1"></span>${pickBtn('rule', '+ Link a rule', 'add')}</div>` : ''}`;
   }
   function ruleBtn() {
     const r = ruleById(E.f.grammar_rule_id);
@@ -970,7 +1014,8 @@
   }
   function secGrammar() {
     const r = ruleById(E.f.grammar_rule_id);
-    return `<div class="f"><div class="fl"><label>Grammar rule</label>${E.f.type === 'grammar' ? '' : '<span class="opt-tag">optional</span>'}</div>${ruleBtn()}
+    const unlink = E.f.type !== 'grammar' && E.f.grammar_rule_id != null;
+    return `<div class="f"><div class="fl"><label>Grammar rule</label>${E.f.type === 'grammar' ? '' : '<span class="opt-tag">optional</span>'}${unlink ? '<span class="grow"></span><button class="lnk" data-act="unlinkrule" style="font-size:12.5px">Unlink</button>' : ''}</div>${ruleBtn()}
       ${r ? `<div class="rule rhtml-inline">${sanitizeHtml(r.html)}</div><a class="add" href="#/grammar/${r.id}">Open rule</a>` : ''}</div>`;
   }
 
@@ -1003,6 +1048,43 @@
     if (E.id && S.copyOf[E.id]) bits.push(`copy of ${esc(S.copyOf[E.id])}`);
     return bits.join('<span class="dot"></span>');
   }
+  /* ------------------------------------------- identical-note banner -- */
+  // stabbur-duplicates D4: deliberately thin — texts only, first two then a
+  // "+N" count. Everything else is behind it, in a popover (desktop) or a
+  // bottom sheet (phone). A warning only: nothing here blocks Save/Ready.
+  const qt = (s) => `“${esc(s)}”`;
+  function dupReason(m) {
+    const r = m.reason || {};
+    if (r.kind === 'form_of') return `<q>${esc(r.form)}</q> is a form of <q>${esc(r.of)}</q> — ${esc(shapeLabel(r.slot || ''))} in its inflections`;
+    return `Same text once case, <i>å</i>, articles (en/et/ei/den/det), <i>seg</i> and punctuation are ignored — both read <q>${esc(r.key || '')}</q>`;
+  }
+  function dupRows() {
+    return E.dup.map((o) => {
+      const tr = o.translations && o.translations[0] ? o.translations[0].text : '';
+      // An unsaved New note has nothing to merge yet: Open only.
+      const merge = E.id ? `<button class="lnk" data-act="dupmerge" data-v="${esc(o.id)}">${ic('merge')} Merge…</button>` : '';
+      return `<div class="dm"><div class="dmt"><b>${esc(o.text)}</b><small><span class="st ${o.status}">${o.status}</span> · ${esc(o.type)}${o.pos ? ` · ${esc(o.pos)}` : ''}${tr ? ` · ${esc(tr)}` : ''}</small></div>
+        <div class="dmr">${ic('info')}<span>${dupReason(o)}</span></div>
+        <div class="dma"><a class="lnk" href="#/notes/${esc(o.id)}" target="_blank" rel="noopener">${ic('ext')} Open</a>${merge}</div></div>`;
+    }).join('');
+  }
+  const DUP_FOOT = 'A warning only — Save and Mark ready are never blocked.';
+  function dupBanner() {
+    if (!E || !E.dup.length) return '';
+    const names = E.dup.map((m) => m.text);
+    const shown = names.slice(0, 2).map(esc).join(', ');
+    const rest = names.length - 2;
+    const open = S.dpop;
+    const popHtml = open && S.vp === 'desktop' ? `<div class="duppop" role="dialog" aria-label="Identical notes">${dupRows()}<div class="dmf">${DUP_FOOT}</div></div>` : '';
+    return `<div class="dupwrap"><button class="dupban" data-act="dpop" aria-expanded="${open}" aria-haspopup="dialog">
+      <span class="ico">${ic('warn')}</span>
+      <span class="t"><span class="lbl">Already exists:</span><span class="nm">${shown}</span>${rest > 0 ? `<span class="plus">+${rest}</span>` : ''}</span>
+      <span class="cta"><span>${open ? 'Hide' : 'Details'}</span>${ic('caret')}</span></button>${popHtml}</div>`;
+  }
+  function dupsSheet() {
+    return sheetShell('Already exists', 'Already exists', `<div class="shb">${dupRows()}<div class="shf">${DUP_FOOT}</div></div>`);
+  }
+
   function editor() {
     const desk = S.vp === 'desktop';
     const sim = E.sim;
@@ -1012,20 +1094,24 @@
       // design D6: a filled accent badge, not a quiet outline chip — the
       // operator was missing these. Rendered only when there is a match.
       const chip = sim.length ? `<button class="chip simbadge" data-act="similar">${ic('merge', 's')} ${sim.length} similar</button>` : '';
-      const tabs = [['word', 'Word'], ['sound', 'Sound'], ['meaning', 'Meaning'], ['grammar', 'Grammar']];
-      const body = { word: secWord, sound: secSound, meaning: secMeaning, grammar: secGrammar }[S.tab]();
-      return `<div class="wrap">${belt}
-        <div class="eh"><div class="meta">${typePill()}${metaBits()}${chip}</div>
+      const showG = showGrammarTab();
+      const tabs = [['word', 'Word'], ['sound', 'Sound'], ['meaning', 'Meaning'], ...(showG ? [['grammar', 'Grammar']] : [])];
+      if (!tabs.some(([k]) => k === S.tab)) S.tab = 'word';
+      const body = { word: secWord, sound: secSound, meaning: () => secMeaning(!showG), grammar: secGrammar }[S.tab]();
+      const ban = dupBanner();
+      return `<div class="wrap">${belt}${ban}
+        <div class="eh" style="${ban ? 'padding-top:12px' : ''}"><div class="meta">${typePill()}${metaBits()}${chip}</div>
         <div class="hwrow">${hwIn}</div></div></div>
-        <div class="tabs wrap" role="tablist">${tabs.map(([k, l]) => `<button role="tab" class="${k === 'grammar' && E.f.type !== 'grammar' ? 'opt' : ''}" aria-selected="${S.tab === k}" data-act="tab" data-v="${k}">${l}<span data-mk="${k}">${mkr(k, E.f)}</span></button>`).join('')}</div>
+        <div class="tabs wrap" role="tablist" style="grid-template-columns:repeat(${tabs.length},1fr)">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${S.tab === k}" data-act="tab" data-v="${k}">${l}<span data-mk="${k}">${mkr(k, E.f)}</span></button>`).join('')}</div>
         <div class="wrap"><div class="pane" role="tabpanel">${body}</div></div>`;
     }
     const r = ruleById(E.f.grammar_rule_id);
     const simline = sim.length
       ? `<button class="simbadge" data-act="similar">${ic('merge', 's')} ${sim.length} similar</button> ${sim.map((s) => `<button class="nm" data-act="similar" data-v="${esc(s.id)}">${esc(s.text)}</button>`).join('<span class="dotsep"></span>')} <button class="lnk" data-act="similar" style="margin-left:6px">${ic('merge')} Review &amp; merge</button>`
       : '<span style="color:var(--faint)">No similar notes</span>';
-    return `<div class="wrap">${belt}
-      <div class="dmeta"><div class="meta">${metaBits()}</div><div class="simline">${simline}</div></div>
+    const ban = dupBanner();
+    return `<div class="wrap">${belt}${ban}
+      <div class="dmeta" style="${ban ? 'padding-top:18px' : ''}"><div class="meta">${metaBits()}</div><div class="simline">${simline}</div></div>
       <div class="hwrow">${hwIn}${typePill()}</div>
       <div class="zones">
         <section class="zone"><div class="zh">Word <span data-mk="word">${mkr('word', E.f)}</span></div>${secWord()}</section>
@@ -1117,7 +1203,7 @@
       const i = +k.slice(4);
       return { h: 'Language', o: langOptions(E.f.translations[i] && E.f.translations[i].lang), get: () => E.f.translations[i].lang, set: (v) => { E.f.translations[i].lang = v; } };
     }
-    if (k === 'rule') return { h: 'Grammar rule', o: [['', 'No rule linked'], ...(S.rules || []).map((r) => [String(r.id), r.title])], get: () => (E.f.grammar_rule_id == null ? '' : String(E.f.grammar_rule_id)), set: (v) => { E.f.grammar_rule_id = v ? Number(v) : null; } };
+    if (k === 'rule') return { h: 'Grammar rule', o: [['', 'No rule linked'], ...(S.rules || []).map((r) => [String(r.id), r.title])], get: () => (E.f.grammar_rule_id == null ? '' : String(E.f.grammar_rule_id)), set: (v) => { E.f.grammar_rule_id = v ? Number(v) : null; if (v && S.vp === 'phone' && S.tab === 'meaning') S.tab = 'grammar'; } };
     if (k === 'queue') {
       const o = T.queues.map((q) => [q.id, `${queueLabel(q)}${T.counts[q.id] !== undefined ? ` · ${T.counts[q.id]}` : ''}`]);
       if (T.adhoc) o.push(['__adhoc', `${queueLabel(T.adhoc)} · unsaved`]);
@@ -1161,18 +1247,21 @@
   }
 
   /* ------------------------------------------------------------ sheets -- */
-  function sheetShell(label, title, inner, foot = '') {
+  function sheetShell(label, title, inner, foot = '', extra = '') {
     const a = S.sheet.anim ? 'anim' : '';
     return `<div class="sheetwrap ${a}"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-label="${esc(label)}">
-      <div class="grab"></div><div class="sh"><h3>${title}</h3><span class="sp"></span><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>${inner}${foot}</div></div>`;
+      <div class="grab"></div><div class="sh"><h3>${title}</h3><span class="sp"></span><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>${inner}${foot}${extra}</div></div>`;
   }
   function sheet() {
     if (!S.sheet) return '';
     const k = S.sheet.kind;
     if (k === 'filters') return filterSheet();
     if (k === 'queue') return queueSheet();
+    if (k === 'merge' && S.sheet.src === 'group') return mergeSheet();
     if (!E) return '';
     if (k === 'similar') return simSheet();
+    if (k === 'merge') return mergeSheet();
+    if (k === 'dups') return E.dup.length ? dupsSheet() : '';
     return suggestSheet(k);
   }
   function used(k, c) {
@@ -1351,54 +1440,213 @@
     if (k === 'ipa') return o.ipa ? `/${o.ipa}/` : '';
     return o[k] || '';
   }
-  function mergeSides(m) {
-    const into = S.sheet.dir !== 'out';
-    const from = into ? valsOfMatch(m) : valsOfForm();
-    const keep = into ? valsOfForm() : valsOfMatch(m);
-    return { into, from, keep };
-  }
   const openIsReady = () => (E.stored && E.stored.status === 'ready') || (E.ctx === 'note' && E.f.status === 'ready');
-  function preTake(m) {
-    const { from, keep } = mergeSides(m);
+  // The take toggles' starting state: a field is pre-taken when the other
+  // note has it and the survivor does not (lists: whenever they differ).
+  function takeDefaults(keep, from) {
     const t = {};
     TAKES.forEach(([k]) => {
       const mine = tval(keep, k); const theirs = tval(from, k);
       t[k] = !!theirs && (!mine || k === 'tr' || k === 'ex') && mine !== theirs;
     });
-    S.sheet.take = t;
+    return t;
   }
+  function retake(sh) {
+    const md = mergeModel(sh);
+    sh.take = md ? takeDefaults(md.keepVals, md.fromVals) : {};
+    sh.confirm = false;
+  }
+  function preTake() { retake(S.sheet); }
   function defaultDir(m) {
     if (m.status !== 'draft' && !openIsReady()) return 'out';
     return 'in';
   }
+  // A stored draft whose form says Ready (unsaved) cannot be merged away —
+  // the server refuses a draft submitted as ready — and is not a ready note
+  // to refill either. The one direction that stays blocked.
+  const mergeOutBlocked = () => !!E && E.ctx === 'note' && !!E.stored && E.stored.status === 'draft' && E.f.status === 'ready';
+
+  /* ------------------------------------------- merge model + refill -- */
+  // stabbur-duplicates: ONE view of a pending merge, whichever sheet holds
+  // it — the similar sheet's accordion (`kind: 'similar'`: the open match +
+  // a direction) or the merge sheet opened from the identical-note banner
+  // (`src: 'editor'`) or a Duplicates group (`src: 'group'`), both keyed by
+  // keep/away ids. The open note is read from the form, every other note
+  // from the row the server sent.
+  const openInfo = () => ({ id: E.id, text: E.f.text, status: E.stored ? E.stored.status : 'draft', type: E.f.type, pos: E.f.pos });
+  function mergeModel(sh) {
+    if (!sh) return null;
+    let keepId; let awayId; let other = null;
+    if (sh.kind === 'similar') {
+      if (!E) return null;
+      other = E.sim.find((x) => x.id === sh.open);
+      if (!other) return null;
+      const into = sh.dir !== 'out';
+      keepId = into ? E.id : other.id; awayId = into ? other.id : E.id;
+    } else if (sh.kind === 'merge') {
+      keepId = sh.keep; awayId = sh.away;
+    } else return null;
+    const isOpen = (id) => sh.src !== 'group' && !!E && id === E.id;
+    const info = (id) => (isOpen(id) ? openInfo() : (other && other.id === id ? other : sh.notes[id]));
+    const vals = (id) => (isOpen(id) ? valsOfForm() : valsOfMatch(info(id)));
+    const keep = info(keepId); const away = info(awayId);
+    if (!keep || !away) return null;
+    return {
+      keepId, awayId, keep, away, keepVals: vals(keepId), fromVals: vals(awayId),
+      // Stored status decides: a ready note is never deleted, only refilled
+      // (design D2) — whatever an unsaved toggle on the form says.
+      awayReady: away.status === 'ready',
+      participants: sh.kind === 'similar' ? [E.id, other.id] : sh.ids,
+    };
+  }
+  // The refill picker's data: same-type drafts (server-searched), and how
+  // many drafts of other types the hint says are hidden.
+  function ensureRefill() {
+    const sh = S.sheet;
+    if (!sh || sh.busy) return;
+    const md = mergeModel(sh);
+    if (!md || !md.awayReady) return;
+    if (sh.rf && sh.rf.awayId === md.awayId && sh.rf.type === md.away.type) return;
+    sh.rf = { awayId: md.awayId, type: md.away.type, q: '', rows: null, baseRows: [], sameTotal: 0, other: 0, draft: null, seq: 0 };
+    fetchRefill(sh.rf, true);
+  }
+  let rfTimer;
+  async function fetchRefill(rf, first) {
+    const seq = ++rf.seq;
+    const [r, all] = await Promise.all([
+      api(`/api/notes/authoring${qs({ status: 'draft', type: rf.type, q: rf.q.trim(), sort: 'updated_desc', limit: 200 })}`),
+      first ? api(`/api/notes/authoring${qs({ status: 'draft', limit: 1 })}`) : null,
+    ]);
+    if (seq !== rf.seq) return;
+    rf.rows = r.status === 200 ? r.body.notes || [] : [];
+    if (first) {
+      rf.baseRows = rf.rows;
+      rf.sameTotal = r.status === 200 ? r.body.total || 0 : 0;
+      rf.other = all && all.status === 200 ? Math.max(0, (all.body.total || 0) - rf.sameTotal) : 0;
+    }
+    scheduleRender();
+  }
+  function refillAny(sh, md) {
+    const rf = sh.rf;
+    if (!rf || rf.rows === null) return true; // still loading: not "none"
+    return rf.baseRows.some((o) => !md.participants.includes(o.id)) || rf.sameTotal > rf.baseRows.length;
+  }
+  function refillStep(sh, md) {
+    const rf = sh.rf; const away = md.away;
+    let rows;
+    if (!rf || rf.rows === null) rows = '<div class="rfhint">Loading drafts…</div>';
+    else if (!refillAny(sh, md)) {
+      rows = `<div class="rfempty"><b>No ${esc(away.type)} drafts to refill with.</b><small>${qt(away.text)} is ready, so it can only leave by being refilled — and there is no ${esc(away.type)} draft to refill it from. Capture or create one first, or keep both notes as they are.</small></div>`;
+    } else {
+      const list = rf.rows.filter((o) => !md.participants.includes(o.id));
+      rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-f="rq" placeholder="Search ${esc(away.type)} drafts" aria-label="Search ${esc(away.type)} drafts" value="${esc(rf.q)}"></label></div>
+        <div class="rfhint">Only ${esc(away.type)} drafts are shown — ${qt(away.text)} is a ${esc(away.type)}.${rf.other ? ` ${rf.other} draft${rf.other === 1 ? '' : 's'} of other types hidden.` : ''}</div>
+        <div class="rfl">${list.map((o) => {
+    const on = !!rf.draft && rf.draft.id === o.id;
+    const tr = o.translations && o.translations[0] ? o.translations[0].text : 'no translation';
+    return `<div class="cd rf ${on ? 'sel' : ''}" data-act="pickdraft" data-v="${esc(o.id)}"><div class="v"><b>${esc(o.text)}</b><small>${esc([o.pos || '—', tr].join(' · '))}</small></div><span class="ad ${o.audio_blob ? '' : 'off'}" title="${o.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}" data-act="pickdraft" data-v="${esc(o.id)}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`;
+  }).join('') || `<div class="none">No ${esc(away.type)} draft matches “${esc(rf.q)}”</div>`}</div>`;
+    }
+    const C = rf && rf.draft;
+    return `<div class="mstep warn"><span class="n">3</span>Refill ${qt(away.text)}</div>
+      <div class="rfwhy"><b>${qt(away.text)}</b> can't be deleted — it may already be a card on your phone. Refill it with a draft instead:</div>
+      ${rows}
+      ${C ? `<div class="rfsum">
+        <div>${ic('rerun')}<span><b>${qt(away.text)}</b> (ready) will be rewritten with everything from draft <b>${qt(C.text)}</b></span></div>
+        <div>${ic('trash')}<span>draft <b>${qt(C.text)}</b> is deleted</span></div>
+        <div>${ic('phone')}<span>card progress on the phone is kept but shows the new content</span></div></div>` : ''}`;
+  }
+  function commitInfo(sh, md) {
+    const tk = sh.take || {};
+    const chosen = TAKES.filter(([k]) => tk[k] && tval(md.fromVals, k));
+    const cnt = chosen.length;
+    const fields = `${cnt} field${cnt === 1 ? '' : 's'}`;
+    const C = md.awayReady && sh.rf ? sh.rf.draft : null;
+    const label = md.awayReady
+      ? `Merge ${fields} into “${esc(md.keep.text)}” · refill “${esc(md.away.text)}”${C ? ` from “${esc(C.text)}”` : ''}`
+      : `Merge ${fields} · keep “${esc(md.keep.text)}”`;
+    const disabled = md.awayReady && !C;
+    let why = '';
+    if (disabled) why = refillAny(sh, md) ? `Pick a draft to refill ${qt(md.away.text)} first.` : `Nothing to refill ${qt(md.away.text)} with — the merge can't run.`;
+    return { cnt, chosen, label, disabled, why, C };
+  }
+  function confirmHtml(sh, md) {
+    const ci = commitInfo(sh, md);
+    if (!sh.confirm || !ci.C) return '';
+    return `<div class="cfw"><div class="cf" role="alertdialog" aria-label="Merge and refill?"><h4>Merge and refill?</h4><ol>
+      <li><b>${qt(md.keep.text)}</b> takes ${ci.cnt} field${ci.cnt === 1 ? '' : 's'} from ${qt(md.away.text)} — ${esc(ci.chosen.map(([, l]) => l.toLowerCase()).join(', ') || 'nothing')}.</li>
+      <li><b>${qt(md.away.text)}</b> (ready) is rewritten with everything from draft <b>${qt(ci.C.text)}</b>. It keeps its id, so card progress on the phone is kept but shows the new content.</li>
+      <li>Draft <b>${qt(ci.C.text)}</b> is deleted. This cannot be undone.</li></ol>
+      <div class="two"><button data-act="cfno">Cancel</button><button class="go" data-act="cfyes">Merge &amp; refill</button></div></div></div>`;
+  }
+  function takesHtml(sh, md, key) {
+    const tk = sh.take || {}; const from = md.fromVals;
+    return `<div class="takes">${TAKES.map(([k, l]) => {
+      const v = tval(from, k); const on = !!tk[k] && !!v;
+      return `<div class="take ${v ? '' : 'dis'}"><span class="k">${l}</span>${k === 'audio' && v ? `<button class="pl" data-act="cplay" data-key="${key}" data-url="${esc(blobUrl(from.audio))}" aria-label="Play ${esc(from.text)} audio">${ic(S.playKey === key ? 'pause' : 'play')}</button>` : ''}<span class="v ${k === 'ipa' ? 'ipa' : ''}" ${v ? `data-act="take" data-v="${k}"` : ''}>${v ? esc(v) : '<span style="color:var(--faint)">empty</span>'}</span><button class="tg" ${v ? `data-act="take" data-v="${k}"` : 'disabled'} aria-pressed="${on}" aria-label="Take ${l}"></button></div>`;
+    }).join('')}</div>`;
+  }
+
   function simSheet() {
     const sh = S.sheet;
+    let extra = '';
     const body = E.sim.map((o) => {
-      const open = sh.open === o.id; const tk = sh.take || {};
+      const open = sh.open === o.id;
       let html = `<div class="sim"><div class="simt"><b>${esc(o.text)}</b><small><span class="st ${o.status}">${o.status}</span> · ${esc(o.type)}${o.pos ? ` · ${esc(o.pos)}` : ''}</small></div>
         <div class="sima">${E.ctx === 'triage' ? `<a class="lnk" href="#/notes/${esc(o.id)}" target="_blank" rel="noopener">${ic('ext')} Open</a>` : `<button class="lnk" data-act="simopen" data-v="${esc(o.id)}">${ic('ext')} Open</button>`}<button class="lnk" data-act="mergeopen" data-v="${esc(o.id)}" aria-expanded="${open}">${ic('merge')} ${open ? 'Hide merge' : 'Merge…'}</button></div>`;
       if (open) {
-        const inBlocked = o.status !== 'draft';
-        const outBlocked = openIsReady();
-        const { into, from, keep } = mergeSides(o);
-        const blocked = into ? inBlocked : outBlocked;
-        const cnt = TAKES.filter(([k]) => tk[k] && tval(from, k)).length;
-        const fromAudio = from.audio;
-        html += `<div class="dir" role="group" aria-label="Merge direction"><button data-act="mdir" data-v="in" aria-pressed="${into}" ${inBlocked ? `disabled title="Only a draft can be merged away — “${esc(o.text)}” is ready"` : ''}>Into this note</button><button data-act="mdir" data-v="out" aria-pressed="${!into}" ${outBlocked ? 'disabled title="Only a draft can be merged away — this note is ready"' : ''}>This note into “${esc(o.text)}”</button></div>
+        const md = mergeModel(sh);
+        const into = sh.dir !== 'out';
+        // stabbur-duplicates: a ready note is no longer a dead end in either
+        // direction — merged away, it is refilled (step 3), never deleted.
+        const outBlocked = mergeOutBlocked();
+        const blocked = !into && outBlocked;
+        const ci = commitInfo(sh, md);
+        html += `<div class="dir" role="group" aria-label="Merge direction"><button data-act="mdir" data-v="in" aria-pressed="${into}">Into this note</button><button data-act="mdir" data-v="out" aria-pressed="${!into}" ${outBlocked ? 'disabled title="Only a draft can be merged away — this note is ready"' : ''}>This note into “${esc(o.text)}”</button></div>
           ${outBlocked ? '<div class="dirwhy">Only a draft can be merged away — this note is ready, so it can only absorb.</div>' : ''}
-          ${inBlocked ? `<div class="dirwhy">Only a draft can be merged away — “${esc(o.text)}” is ready, so it can only absorb this note.</div>` : ''}
-          <div class="dirnote">${into ? `<b>${esc(keep.text)}</b> survives. Take from <b>${esc(o.text)}</b>, which is then deleted.` : `<b>${esc(o.text)}</b> survives. Take from <b>${esc(from.text)}</b> (this note), which is then deleted.`}</div>
-          <div class="takes">${TAKES.map(([k, l]) => {
-    const v = tval(from, k); const on = !!tk[k] && !!v;
-    const key = `take:${o.id}`;
-    return `<div class="take ${v ? '' : 'dis'}"><span class="k">${l}</span>${k === 'audio' && v ? `<button class="pl" data-act="cplay" data-key="${key}" data-url="${esc(blobUrl(fromAudio))}" aria-label="Play ${esc(from.text)} audio">${ic(S.playKey === key ? 'pause' : 'play')}</button>` : ''}<span class="v ${k === 'ipa' ? 'ipa' : ''}" ${v ? `data-act="take" data-v="${k}"` : ''}>${v ? esc(v) : '<span style="color:var(--faint)">empty</span>'}</span><button class="tg" ${v ? `data-act="take" data-v="${k}"` : 'disabled'} aria-pressed="${on}" aria-label="Take ${l}"></button></div>`;
-  }).join('')}
-          <button class="pri mergebtn" data-act="merge" data-v="${esc(o.id)}" ${blocked || sh.busy ? 'disabled' : ''}>${sh.busy ? 'Merging…' : `Merge ${cnt} field${cnt === 1 ? '' : 's'} · keep “${esc(keep.text)}”`}</button></div>`;
+          <div class="dirnote"><b>${esc(md.keep.text)}</b> survives. Take from <b>${esc(md.away.text)}</b>${into ? '' : ' (this note)'}, which is then ${md.awayReady ? 'refilled' : 'deleted'}.</div>
+          ${takesHtml(sh, md, `take:${o.id}`)}
+          ${md.awayReady ? refillStep(sh, md) : ''}
+          ${ci.why && !blocked ? `<div class="mwhy">${ci.why}</div>` : ''}
+          <button class="pri mergebtn" data-act="merge" data-v="${esc(o.id)}" ${blocked || ci.disabled || sh.busy ? 'disabled' : ''}>${sh.busy ? 'Merging…' : ci.label}</button></div>`;
+        extra = confirmHtml(sh, md);
       }
       return `${html}</div>`;
     }).join('');
-    return sheetShell('Similar notes', 'Similar notes', `<div class="shb">${body || '<div class="none">No similar notes</div>'}<div class="shf">Taking IPA replaces the survivor's transcription. Translations and examples are added.</div></div>`);
+    return sheetShell('Similar notes', 'Similar notes', `<div class="shb">${body || '<div class="none">No similar notes</div>'}<div class="shf">Taking IPA replaces the survivor's transcription. Translations and examples are added.</div></div>`, '', extra);
   }
+
+  // The merge sheet the identical-note banner (src 'editor') and a
+  // Duplicates group (src 'group', design D3: pick a survivor, then merge
+  // the others in one at a time) open — mockups/stabbur-duplicates.html.
+  function mergeSheet() {
+    const sh = S.sheet; const md = mergeModel(sh);
+    if (!md) return '';
+    const editorSrc = sh.src === 'editor';
+    const lbl = (id) => { const n = editorSrc && id === E.id ? openInfo() : sh.notes[id]; return `${esc(n.text)}<small>${n.status}</small>`; };
+    let dir; let head;
+    if (editorSrc) {
+      const other = sh.notes[sh.other];
+      const outBlocked = mergeOutBlocked();
+      dir = `<div class="dir" role="group" aria-label="Merge direction"><button data-act="mkeep" data-v="${esc(E.id)}" aria-pressed="${sh.keep === E.id}">Into this note</button><button data-act="mkeep" data-v="${esc(other.id)}" aria-pressed="${sh.keep === other.id}" ${outBlocked ? 'disabled title="Only a draft can be merged away — this note is ready"' : ''}>This note into “${esc(other.text)}”</button></div>
+        ${outBlocked ? '<div class="dirwhy">Only a draft can be merged away — this note is ready, so it can only absorb.</div>' : ''}`;
+      head = `<div class="sim" style="border:0;padding-bottom:0"><div class="simt"><b>${esc(other.text)}</b><small><span class="st ${other.status}">${other.status}</span> · ${esc(other.type)}${other.pos ? ` · ${esc(other.pos)}` : ''}</small></div></div>`;
+    } else {
+      dir = `<div class="dir" role="group" aria-label="Keep">${sh.ids.map((id) => `<button data-act="mkeep" data-v="${esc(id)}" aria-pressed="${sh.keep === id}">${lbl(id)}</button>`).join('')}</div>`;
+      if (sh.ids.length > 2) dir += `<div class="dirnote" style="padding-top:12px">Merge away — one at a time, the group shrinks with each merge</div><div class="dir" role="group" aria-label="Merge away" style="margin-top:4px">${sh.ids.filter((id) => id !== sh.keep).map((id) => `<button data-act="maway" data-v="${esc(id)}" aria-pressed="${sh.away === id}">${lbl(id)}</button>`).join('')}</div>`;
+      head = `<div class="sim" style="border:0;padding-bottom:0"><div class="simt"><b>${esc(sh.key)}</b><small>${esc(sh.type)} · ${sh.ids.length} identical notes</small></div></div>`;
+    }
+    const ci = commitInfo(sh, md);
+    const inner = `<div class="shb">${head}
+      <div class="mstep"><span class="n">1</span>${editorSrc ? 'Direction' : 'Keep — the survivor'}</div>${dir}
+      <div class="dirnote"><b>${esc(md.keep.text)}</b> survives. Take from <b>${esc(md.away.text)}</b>, which is then ${md.awayReady ? 'refilled' : 'deleted'}.</div>
+      <div class="mstep"><span class="n">2</span>Take from ${qt(md.away.text)}</div>${takesHtml(sh, md, `take:${md.awayId}`)}
+      <div class="shf" style="padding-top:8px">Text, lemma, part of speech, inflections, audio and IPA replace the survivor's value. Translations and examples are added.</div>
+      ${md.awayReady ? refillStep(sh, md) : ''}</div>`;
+    const foot = `<div class="shfoot col">${ci.why ? `<div class="why">${ci.why}</div>` : ''}<button class="pri" data-act="mcommit" ${ci.disabled || sh.busy ? 'disabled' : ''}>${sh.busy ? 'Merging…' : ci.label}</button></div>`;
+    return sheetShell('Merge', editorSrc ? 'Similar notes · merge' : 'Merge duplicates', inner, foot, confirmHtml(sh, md));
+  }
+  const pickAway = (sh, keep) => sh.ids.find((id) => id !== keep && sh.notes[id] && sh.notes[id].status === 'draft') || sh.ids.find((id) => id !== keep);
 
   /* ----------------------------------------------- notes list + filters -- */
   function fToggle(f, v) {
@@ -1622,9 +1870,9 @@
     const shb = app.querySelector('.shb'); const shst = shb ? shb.scrollTop : 0;
     const fc = opts.top ? null : captureFocus();
     const ctx = editorCtx();
-    const navAt = { triage: 'triage', note: 'notes', new: 'notes', notes: 'notes', settings: 'settings', grammar: 'grammar' }[S.page];
+    const navAt = { triage: 'triage', note: 'notes', new: 'notes', notes: 'notes', dups: 'dups', settings: 'settings', grammar: 'grammar' }[S.page];
     const top = `<div class="wrap"><div class="top"><a class="wm" href="#/notes">stabbur<i>.</i></a><nav class="nav">${NAV.map(([k, l]) => `<a href="#/${k}" ${navAt === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav></div></div>`;
-    const main = ctx ? editorPage(ctx) : S.page === 'notes' ? notesPage() : S.page === 'settings' ? settingsPage() : grammarPage();
+    const main = ctx ? editorPage(ctx) : S.page === 'notes' ? notesPage() : S.page === 'dups' ? dupPage() : S.page === 'settings' ? settingsPage() : grammarPage();
     app.innerHTML = `<div class="scroll" id="scroll">${top}${main}</div>${ctx && E ? bar(ctx) : ''}${pop()}${sheet()}${menuHtml()}`;
     app.appendChild(toastEl);
     app.querySelector('.scroll').scrollTop = st;
@@ -1632,7 +1880,9 @@
     if (nb && S.sheet && !S.sheet.anim) nb.scrollTop = shst;
     if (S.sheet) S.sheet.anim = false; // the open animation runs once, on the first render only
     autosize(); bindDrag(); bindWave(); restoreFocus(fc);
-    document.title = ctx && E ? `${E.f.text || 'New note'} — stabbur` : `${({ notes: 'Notes', settings: 'Settings', grammar: 'Grammar', triage: 'Triage', note: 'Note', new: 'New note' })[S.page] || 'stabbur'} — stabbur`;
+    if (ctx && E) checkIdentical();
+    ensureRefill();
+    document.title = ctx && E ? `${E.f.text || 'New note'} — stabbur` : `${({ notes: 'Notes', dups: 'Duplicates', settings: 'Settings', grammar: 'Grammar', triage: 'Triage', note: 'Note', new: 'New note' })[S.page] || 'stabbur'} — stabbur`;
   }
   function autosize() {
     app.querySelectorAll('textarea.in,textarea.ttl').forEach((t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; });
@@ -2172,48 +2422,124 @@
     S.pendingToast = status === 'ready' ? 'Saved as ready' : 'Saved as draft';
     location.hash = `#/notes/${r.body.id}`;
   }
-  async function doMerge(otherId) {
-    const o = E.sim.find((m) => m.id === otherId);
-    if (!o || S.sheet.busy) return;
-    const into = S.sheet.dir !== 'out';
-    const tk = S.sheet.take || {};
-    const sourceId = into ? o.id : E.id;
-    const fromVals = into ? valsOfMatch(o) : valsOfForm();
+  // One request shape for every merge sheet (see routes/notes.py's block
+  // comment): the survivor absorbs the merged-away note; a READY merged-away
+  // note is refilled from the picked draft instead of deleted (design D2).
+  async function runMerge() {
+    const sh = S.sheet;
+    if (!sh || sh.busy) return;
+    const md = mergeModel(sh);
+    if (!md) return;
+    const ci = commitInfo(sh, md);
+    if (ci.disabled) return;
     const take = {};
-    TAKES.forEach(([k]) => { if (tk[k] && tval(fromVals, k)) TAKE_FIELDS[k].forEach((field) => { take[field] = sourceId; }); });
-    const n = TAKES.filter(([k]) => tk[k] && tval(fromVals, k)).length;
-    const body = into
-      ? { survivor_id: E.id, absorbed_ids: [o.id], take, survivor_values: payload(E.f, E.ctx === 'note') }
-      : { survivor_id: o.id, absorbed_ids: [E.id], take, absorbed_values: { [E.id]: payload(E.f, E.ctx === 'note') } };
-    S.sheet.busy = true; render();
+    ci.chosen.forEach(([k]) => TAKE_FIELDS[k].forEach((field) => { take[field] = md.awayId; }));
+    const body = { survivor_id: md.keepId, absorbed_ids: [md.awayId], take };
+    const editorSide = sh.src !== 'group' && !!E;
+    if (editorSide && md.keepId === E.id) body.survivor_values = payload(E.f, E.ctx === 'note');
+    if (editorSide && md.awayId === E.id) body.absorbed_values = { [E.id]: payload(E.f, E.ctx === 'note') };
+    if (md.awayReady) body.refill = { [md.awayId]: ci.C.id };
+    sh.busy = true; sh.confirm = false; render();
     const r = await api('/api/notes/merge', jsonReq('POST', body));
-    if (!S.sheet) return;
-    S.sheet.busy = false;
+    if (S.sheet !== sh) return;
+    sh.busy = false;
     if (r.status !== 200) { render(); toast(errMsg(r, 'Merge failed')); return; }
-    const absorbed = r.body.absorbed_ids || body.absorbed_ids;
+    const deleted = r.body.deleted_ids || body.absorbed_ids;
+    const n = ci.cnt;
+    const refillMsg = md.awayReady ? `Merged into “${md.keep.text}” · “${md.away.text}” refilled from “${ci.C.text}”` : '';
+    if (sh.src === 'group') {
+      afterGroupMerge(sh, md, r.body, refillMsg || `Merged — “${md.keep.text}” kept, “${md.away.text}” deleted`);
+      return;
+    }
     S.sheet = null;
-    if (into) {
-      if (E.ctx === 'triage') { T.queue[T.index] = r.body; dropFromQueue(absorbed); }
+    if (md.keepId === E.id) {
+      if (E.ctx === 'triage') { T.queue[T.index] = r.body; dropFromQueue(deleted); }
       rebase(r.body);
-      E.sim = E.sim.filter((m) => !absorbed.includes(m.id));
+      E.sim = E.sim.filter((m) => m.id !== md.awayId);
       render();
       loadSimilar();
-      toast(`Merged ${n} field${n === 1 ? '' : 's'} · “${o.text}” removed`);
+      toast(refillMsg || `Merged ${n} field${n === 1 ? '' : 's'} · “${md.away.text}” removed`);
+      return;
+    }
+    if (md.awayReady) {
+      // The open note was REFILLED: it stays (same id), holding the draft's
+      // content now — so it is re-read and shown, not navigated away from.
+      const fresh = await api(`/api/notes/${E.id}`);
+      if (E.ctx === 'triage') {
+        const si = T.queue.findIndex((x) => x.id === r.body.id);
+        if (si !== -1) T.queue[si] = r.body;
+        if (fresh.status === 200) T.queue[T.index] = fresh.body;
+        dropFromQueue(deleted);
+      }
+      if (fresh.status === 200) rebase(fresh.body);
+      E.sim = [];
+      render();
+      loadSimilar();
+      toast(refillMsg);
       return;
     }
     if (E.ctx === 'triage') {
       // The survivor may be further along the belt: its queue entry must be
       // the merged row, or reaching it would show (and a verdict would save
       // back) the pre-merge copy, silently undoing the merge.
-      const si = T.queue.findIndex((n) => n.id === r.body.id);
+      const si = T.queue.findIndex((x) => x.id === r.body.id);
       if (si !== -1) T.queue[si] = r.body;
-      dropFromQueue(absorbed);
+      dropFromQueue(deleted);
       await showTriageNote();
-      toast(`Merged into “${o.text}” · this note removed`);
+      toast(`Merged into “${md.keep.text}” · this note removed`);
       return;
     }
-    S.pendingToast = `Merged into “${o.text}” · opened it`;
-    location.hash = `#/notes/${o.id}`;
+    S.pendingToast = `Merged into “${md.keep.text}” · opened it`;
+    location.hash = `#/notes/${md.keepId}`;
+  }
+  // Design D3: a group shrinks one pairwise merge at a time. The merged-away
+  // member leaves the sheet (deleted, or refilled with other content); the
+  // sheet stays open on the next one until a single note is left.
+  function afterGroupMerge(sh, md, survivor, msg) {
+    sh.notes[md.keepId] = survivor;
+    sh.ids = sh.ids.filter((id) => id !== md.awayId);
+    sh.rf = null;
+    if (sh.ids.length >= 2) { sh.away = pickAway(sh, sh.keep); retake(sh); } else S.sheet = null;
+    render();
+    toast(msg);
+    fetchDups();
+  }
+
+  /* ---------------------------------------------------- duplicates page -- */
+  async function fetchDups() {
+    const seq = ++D.seq;
+    const r = await api('/api/notes/duplicates');
+    if (seq !== D.seq) return;
+    if (r.status === 200) {
+      D.groups = r.body.groups || []; D.groupCount = r.body.group_count || 0; D.readyCount = r.body.ready_group_count || 0; D.error = null;
+    } else { D.groups = D.groups || []; D.error = errMsg(r, 'Could not load duplicates'); }
+    scheduleRender();
+  }
+  const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
+  function dupPage() {
+    const d = S.vp === 'desktop';
+    const gc = D.groupCount; const rc = D.readyCount;
+    const head = `<div class="ph"><h1>Duplicates</h1><span class="n">${D.groups === null ? '' : `${gc} group${gc === 1 ? '' : 's'}${gc ? ` · ${rc} with 2+ ready` : ''}`}</span></div>
+      <p class="dhint">Notes of the same type whose text is the same once case, <i>å</i>, articles and <i>seg</i> are ignored — or where one is a form in the other's inflections.</p>`;
+    if (D.groups === null) return `<div class="wrap">${head}<div class="loading">Loading…</div></div>`;
+    if (D.error && !D.groups.length) return `<div class="wrap">${head}<div class="nores">${esc(D.error)}</div></div>`;
+    if (!D.groups.length) return `<div class="wrap">${head}<div class="done-state"><h2>No duplicates found.</h2><p>Every note's text is unique within its type.</p><a class="btn-s" href="#/notes">Back to notes</a></div></div>`;
+    const ready = D.groups.filter((g) => g.ready_count >= 2); const drafts = D.groups.filter((g) => g.ready_count < 2);
+    const dash = '<span style="color:var(--faint)">—</span>';
+    const card = (g) => {
+      const gi = D.groups.indexOf(g);
+      const notes = g.notes;
+      const trs = (o) => (o.translations || []).map((t) => t.text).join(', ');
+      const rows = d
+        ? `<div class="tblw"><table class="tbl"><thead><tr><th>Text</th><th>Status</th><th>Part of speech</th><th>Translations</th><th>Audio</th><th>IPA</th><th>Updated</th><th></th></tr></thead><tbody>${notes.map((o) => `<tr><td>${esc(o.text)}</td><td><span class="st ${o.status}">${o.status}</span></td><td>${o.pos ? esc(o.pos) : dash}</td><td class="tr">${esc(trs(o))}</td><td style="color:var(--faint)">${o.audio_blob ? `<span title="has audio" style="color:var(--ink-2)">${ic('snd', 's')}</span>` : '—'}</td><td class="ipa">${o.transcription ? `/${esc(o.transcription)}/` : '<span style="color:var(--faint);font-family:var(--f-ui);font-size:14px">—</span>'}</td><td class="num">${esc(shortDate(o.updated_at))}</td><td class="op"><a class="lnk" href="#/notes/${esc(o.id)}" target="_blank" rel="noopener">${ic('ext')} Open</a></td></tr>`).join('')}</tbody></table></div>`
+        : notes.map((o) => `<div class="drow"><div class="v"><div class="l1"><b>${esc(o.text)}</b><span class="st ${o.status}">${o.status}</span><span class="ngl"><span class="${o.audio_blob ? '' : 'off'}" title="${o.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span></span></div>
+          <div class="l2">${[o.pos ? esc(o.pos.slice(0, 5)) : '', esc(trs(o)), o.transcription ? `<span class="ipa">/${esc(o.transcription)}/</span>` : '', esc(shortDate(o.updated_at))].filter(Boolean).join(' · ')}</div></div>
+          <a class="ob" href="#/notes/${esc(o.id)}" target="_blank" rel="noopener" aria-label="Open ${esc(o.text)}">${ic('ext')}</a></div>`).join('');
+      return `<div class="dg"><div class="dgh"><span class="key">${esc(g.key)}</span><span class="ty">${esc(g.type)}</span><span class="cnt">${g.note_count} notes · ${g.ready_count} ready</span><span class="sp"></span><button class="btn-s" data-act="gmerge" data-v="${gi}">${ic('merge')} Merge…</button></div>${rows}</div>`;
+    };
+    return `<div class="wrap">${head}
+      <div class="dsec">Ready duplicates <span class="c">${ready.length}</span></div>${ready.map(card).join('')}
+      <div class="dsec">With drafts <span class="c">${drafts.length}</span></div>${drafts.map(card).join('')}<div style="height:40px"></div></div>`;
   }
 
   /* ------------------------------------------------------ page entries -- */
@@ -2248,6 +2574,11 @@
     fetchNotes();
     const r = await api('/api/notes/authoring?limit=1');
     if (r.status === 200) { N.all = r.body.total; scheduleRender(); }
+  }
+  async function enterDups() {
+    D.groups = null;
+    render();
+    await fetchDups();
   }
   async function enterSettings() {
     SAVE.st = {};
@@ -2309,14 +2640,14 @@
     if (parts[0] === 'new-note') return { page: 'new' };
     if (parts[0] === 'new-grammar') return { page: 'grammar', id: 'new' };
     if (parts[0] === 'grammar') return { page: 'grammar', id: parts[1] || null };
-    if (['triage', 'notes', 'settings'].includes(parts[0])) return { page: parts[0] };
+    if (['triage', 'notes', 'dups', 'settings'].includes(parts[0])) return { page: parts[0] };
     return { page: 'notes' };
   }
   async function router() {
     const r = parseHash();
     stopAudio();
     S.page = r.page; S.id = r.id || null;
-    S.sheet = null; S.menu = null; S.confirm = null; S.pick = null; S.tab = 'word';
+    S.sheet = null; S.menu = null; S.confirm = null; S.pick = null; S.tab = 'word'; S.dpop = false;
     if (!editorCtx()) E = null;
     if (S.pendingToast) { toast(S.pendingToast); S.pendingToast = null; }
     render({ top: true });
@@ -2326,6 +2657,7 @@
       else if (r.page === 'new') await enterNew();
       else if (r.page === 'notes') await enterNotes();
       else if (r.page === 'settings') await enterSettings();
+      else if (r.page === 'dups') await enterDups();
       else await enterGrammar(r.id);
     } catch (err) {
       console.error(err);
@@ -2602,6 +2934,10 @@
   document.addEventListener('click', (e) => {
     if (!app.contains(e.target)) return;
     const b = e.target.closest('[data-act]');
+    if (!b && S.dpop && S.vp === 'desktop' && !e.target.closest('.dupwrap')) {
+      S.dpop = false;
+      if (!e.target.closest('a[href]')) { S.menu = S.confirm = S.pick = null; render(); return; }
+    }
     if (!b) {
       if (e.target.closest('a[href]')) { S.menu = S.confirm = S.pick = null; return; }
       if (S.menu || S.confirm || S.pick) { S.menu = S.confirm = S.pick = null; render(); }
@@ -2609,6 +2945,8 @@
     }
     if (b.disabled) return;
     const a = b.dataset.act; const v = b.dataset.v;
+    // The desktop identical-notes popover closes on any click outside it.
+    if (S.dpop && S.vp === 'desktop' && !b.closest('.dupwrap')) S.dpop = false;
     if ((S.menu || S.confirm) && !b.closest('.pop') && !['menu', 't-del', 'n-del', 'grdel'].includes(a)) { S.menu = S.confirm = null; }
     if (S.pick && a !== 'pickv' && a !== 'pick') S.pick = null;
     const st = E && S.sheet && E.cands[S.sheet.kind];
@@ -2625,7 +2963,7 @@
         break;
       }
       case 'sheet': openSuggest(b.dataset.kind); break;
-      case 'close': S.sheet = null; render(); break;
+      case 'close': if (S.sheet && S.sheet.kind === 'dups') S.dpop = false; S.sheet = null; render(); break;
       case 'rerun': if (st) { S.sheet.spin = true; st.edited = st.q !== defaultQuery(S.sheet.kind); fetchKind(S.sheet.kind, { force: true }).then(() => { if (S.sheet) { S.sheet.spin = false; const ov = Object.keys(st.pq).filter((p) => st.pq[p] && st.pq[p].trim() && st.pq[p].trim() !== st.q).length; toast(`Ran ${enabledFor(S.sheet.kind).length} providers${ov ? ` · ${ov} with its own query` : ''}`); } }); render(); } break;
       case 'pqedit': {
         if (!st) break;
@@ -2674,19 +3012,78 @@
       case 'similar': {
         S.sheet = { kind: 'similar', anim: true, open: v || null, take: {}, dir: 'in' };
         const m = v && E.sim.find((x) => x.id === v);
-        if (m) { S.sheet.dir = defaultDir(m); preTake(m); }
+        if (m) { S.sheet.dir = defaultDir(m); preTake(); }
         render();
         break;
       }
       case 'mergeopen': {
         if (S.sheet.open === v) S.sheet.open = null;
-        else { S.sheet.open = v; const m = E.sim.find((x) => x.id === v); S.sheet.dir = defaultDir(m); preTake(m); }
+        else { S.sheet.open = v; const m = E.sim.find((x) => x.id === v); S.sheet.dir = defaultDir(m); preTake(); }
         render();
         break;
       }
-      case 'mdir': S.sheet.dir = v; preTake(E.sim.find((x) => x.id === S.sheet.open)); render(); break;
+      case 'mdir': S.sheet.dir = v; preTake(); render(); break;
       case 'take': S.sheet.take[v] = !S.sheet.take[v]; render(); break;
-      case 'merge': doMerge(v); break;
+      // A refill asks first (design D2's confirmation); a plain merge runs.
+      case 'merge': case 'mcommit': {
+        const md = mergeModel(S.sheet);
+        if (md && md.awayReady) { S.sheet.confirm = true; render(); } else runMerge();
+        break;
+      }
+      case 'cfno': S.sheet.confirm = false; render(); break;
+      case 'cfyes': runMerge(); break;
+      case 'pickdraft': {
+        const rf = S.sheet && S.sheet.rf;
+        if (!rf) break;
+        const o = (rf.rows || []).find((x) => x.id === v);
+        rf.draft = rf.draft && rf.draft.id === v ? null : (o || null);
+        render();
+        break;
+      }
+      case 'dpop':
+        S.dpop = !S.dpop;
+        if (S.vp === 'phone') S.sheet = S.dpop ? { kind: 'dups', anim: true } : null;
+        render();
+        break;
+      case 'dupmerge': {
+        const m = E && E.dup.find((x) => x.id === v);
+        if (!m || !E.id) break;
+        S.dpop = false;
+        // The mockup's default: the other note survives and this one goes —
+        // unless this one is ready and the other a draft (keep the ready one).
+        const openStatus = E.stored ? E.stored.status : 'draft';
+        let keep = m.id; let away = E.id;
+        if ((openStatus === 'ready' && m.status === 'draft') || mergeOutBlocked()) { keep = E.id; away = m.id; }
+        S.sheet = { kind: 'merge', src: 'editor', anim: true, notes: { [m.id]: m }, other: m.id, ids: [E.id, m.id], keep, away, take: {}, rf: null, confirm: false, busy: false };
+        retake(S.sheet);
+        render();
+        break;
+      }
+      case 'gmerge': {
+        const g = D.groups && D.groups[+v];
+        if (!g) break;
+        const notes = {};
+        g.notes.forEach((x) => { notes[x.id] = x; });
+        const sh = { kind: 'merge', src: 'group', anim: true, key: g.key, type: g.type, notes, ids: g.notes.map((x) => x.id), keep: null, away: null, take: {}, rf: null, confirm: false, busy: false };
+        sh.keep = sh.ids[0]; // ready first (the server orders them so)
+        sh.away = pickAway(sh, sh.keep);
+        S.sheet = sh;
+        retake(sh);
+        render();
+        break;
+      }
+      case 'mkeep': {
+        const sh = S.sheet;
+        if (sh.src === 'editor') { sh.keep = v; sh.away = sh.ids.find((id) => id !== v); } else {
+          sh.keep = v;
+          if (!sh.away || sh.away === v) sh.away = pickAway(sh, v);
+        }
+        retake(sh);
+        render();
+        break;
+      }
+      case 'maway': S.sheet.away = v; retake(S.sheet); render(); break;
+      case 'unlinkrule': E.f.grammar_rule_id = null; S.tab = 'meaning'; render(); afterEdit(); break;
       case 'simopen': go(`notes/${v}`); break;
       case 'menu': S.menu = S.menu ? null : (S.page === 'triage' ? 'triage' : 'note'); S.confirm = null; render(); break;
       case 't-del': case 'n-del': S.menu = null; S.confirm = 'delete'; render(); break;
@@ -2776,6 +3173,11 @@
     const el = e.target; const f = el.dataset && el.dataset.f;
     if (!f) return;
     if (f === 'search') { N.q = el.value; N.offset = 0; fetchNotesSoon(); return; }
+    if (f === 'rq') {
+      const rf = S.sheet && S.sheet.rf;
+      if (rf) { rf.q = el.value; clearTimeout(rfTimer); rfTimer = setTimeout(() => fetchRefill(rf, false), 250); }
+      return;
+    }
     if (f === 'q') { const st = E && S.sheet && E.cands[S.sheet.kind]; if (st) { st.q = el.value; st.edited = true; } return; }
     if (f === 'pq') { const st = E && S.sheet && E.cands[S.sheet.kind]; if (st) st.pq[el.dataset.p] = el.value; return; }
     if (f === 'reuseq') { if (S.sheet) (S.sheet.reuse || (S.sheet.reuse = {})).q = el.value; return; }
@@ -2844,7 +3246,8 @@
       if (t.dataset.f === 'reuseq') { e.preventDefault(); runReuse(); return; }
     }
     if (e.key === 'Enter' && t.tagName === 'TR' && t.dataset.act === 'open') { go(`notes/${t.dataset.v}`); return; }
-    if (e.key === 'Escape' && (S.sheet || S.menu || S.confirm || S.pick)) { S.sheet = S.menu = S.confirm = S.pick = null; render(); return; }
+    if (e.key === 'Escape' && S.sheet && S.sheet.confirm) { S.sheet.confirm = false; render(); return; }
+    if (e.key === 'Escape' && (S.sheet || S.menu || S.confirm || S.pick || S.dpop)) { S.sheet = S.menu = S.confirm = S.pick = null; S.dpop = false; render(); return; }
     // Triage keys (desktop hints, but they work wherever a keyboard is):
     // never while typing, never under a sheet or a confirmation.
     if (S.page !== 'triage' || !E || S.sheet || S.confirm || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -2893,7 +3296,11 @@
     S.pick = null;
     app.querySelector('.menu')?.remove();
   }, true);
-  mq.addEventListener('change', () => { S.vp = mq.matches ? 'desktop' : 'phone'; S.pick = null; render(); });
+  mq.addEventListener('change', () => {
+    S.vp = mq.matches ? 'desktop' : 'phone'; S.pick = null;
+    if (S.dpop) { S.dpop = false; if (S.sheet && S.sheet.kind === 'dups') S.sheet = null; }
+    render();
+  });
   window.addEventListener('hashchange', router);
   window.addEventListener('beforeunload', (e) => { if (E && E.ctx !== 'triage' && isDirty()) { e.preventDefault(); e.returnValue = ''; } });
 

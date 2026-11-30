@@ -474,6 +474,48 @@ def _serialize_similar_match(note: Note, signals: dict) -> dict:
     }
 
 
+# stabbur-duplicates design D2: what a refill copies from the draft onto the
+# ready note it replaces — the WHOLE content, provenance included (origin,
+# capture_id, import_ref move with the content, the one sanctioned exception
+# to "origin is immutable once set"). Not copied: id, seq, type, status
+# (kept), source_lang (kept), created_at.
+REFILL_FIELDS = (
+    "text",
+    "lemma",
+    "pos",
+    "inflections",
+    "transcription",
+    "audio_blob",
+    "audio_sel_ms",
+    "translations",
+    "examples",
+    "grammar_rule_id",
+    "origin",
+    "capture_id",
+    "import_ref",
+)
+
+
+def _serialize_identical_match(note: Note, reason: dict) -> dict:
+    """stabbur-duplicates tasks 1.2: an identical note with the one reason it
+    matched, plus every value the merge sheet's take rows preview (the same
+    shape as a similar match, so the UI reads both the same way)."""
+    data = _serialize_similar_match(note, {})
+    data.pop("reasons", None)
+    data["reason"] = reason
+    data["source_lang"] = note.source_lang
+    data["seq"] = note.seq
+    data["audio_sel_ms"] = note.audio_sel_ms
+    data["grammar_rule_id"] = note.grammar_rule_id
+    data["updated_at"] = _iso(note.updated_at)
+    return data
+
+
+def _identical_sort_key(match: dict):
+    # Ready notes first (the one the operator most likely meant), then text.
+    return (match["note"].status != "ready", match["note"].text.lower())
+
+
 def _multi_arg(name: str) -> list[str]:
     """A multi-value query parameter: comma-separated and/or repeated.
     Empty items are dropped; order is kept, duplicates removed."""
@@ -952,6 +994,85 @@ def register_notes_routes(app):
             matches.sort(key=lambda m: m["note"].text.lower())
             return jsonify([_serialize_similar_match(m["note"], m["signals"]) for m in matches]), 200
 
+    # --------------------------------------------------------- identical --
+    # stabbur-duplicates design D1/D4. The editor banner asks for one note's
+    # identical set: by id (GET) or — for an unsaved form, and on every edit
+    # of text/type/inflections — by the typed values (POST, optionally with
+    # `id` to exclude the note itself). The Duplicates page asks for every
+    # group at once. All three run the one normalisation in similarity.py.
+    @app.route("/api/notes/<note_id>/identical", methods=["GET"])
+    def identical_notes(note_id):
+        with session_scope() as db:
+            note = db.get(Note, note_id)
+            if note is None:
+                return jsonify({"error": "not found"}), 404
+            matches = similarity.find_identical(
+                db,
+                text=note.text,
+                type_=note.type,
+                source_lang=note.source_lang,
+                inflections=note.inflections,
+                exclude_id=note.id,
+            )
+            matches.sort(key=_identical_sort_key)
+            return jsonify([_serialize_identical_match(m["note"], m["reason"]) for m in matches]), 200
+
+    @app.route("/api/notes/identical", methods=["POST"])
+    def identical_notes_for_values():
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            return jsonify({"error": "JSON body required"}), 400
+        text = body.get("text") or ""
+        type_ = body.get("type") or "word"
+        source_lang = body.get("source_lang") or "no"
+        inflections = body.get("inflections") or {}
+        if not isinstance(text, str) or type_ not in NOTE_TYPES or not isinstance(inflections, dict):
+            return jsonify({"error": "text must be a string, type one of the note types, inflections an object"}), 400
+        with session_scope() as db:
+            matches = similarity.find_identical(
+                db,
+                text=text,
+                type_=type_,
+                source_lang=source_lang,
+                inflections=inflections,
+                exclude_id=body.get("id"),
+            )
+            matches.sort(key=_identical_sort_key)
+            return jsonify([_serialize_identical_match(m["note"], m["reason"]) for m in matches]), 200
+
+    @app.route("/api/notes/duplicates", methods=["GET"])
+    def duplicate_groups():
+        """stabbur-duplicates tasks 1.3: every group of identical notes,
+        groups holding 2+ ready notes first (then by key). No dismissal
+        exists — a group leaves this list only when its identity does."""
+        with session_scope() as db:
+            groups = similarity.identical_groups(db)
+            out = []
+            for g in groups:
+                notes = sorted(g["notes"], key=lambda n: (n.status != "ready", n.text.lower()))
+                ready = sum(1 for n in notes if n.status == "ready")
+                out.append(
+                    {
+                        "key": g["key"],
+                        "type": g["type"],
+                        "source_lang": g["source_lang"],
+                        "note_count": len(notes),
+                        "ready_count": ready,
+                        "notes": [_serialize_identical_match(n, None) for n in notes],
+                    }
+                )
+            out.sort(key=lambda g: (g["ready_count"] < 2, g["key"], g["type"]))
+            return (
+                jsonify(
+                    {
+                        "groups": out,
+                        "group_count": len(out),
+                        "ready_group_count": sum(1 for g in out if g["ready_count"] >= 2),
+                    }
+                ),
+                200,
+            )
+
     # ------------------------------------------------------------- merge --
     # HOW THE EDITOR CALLS THIS (stabbur-editor-redesign D10). The merge is
     # two-way in the UI but ONE shape here: a survivor absorbs drafts.
@@ -976,7 +1097,16 @@ def register_notes_routes(app):
     # `take` keys: text, lemma, pos, inflections, audio_blob, audio_sel_ms,
     # transcription (all REPLACE), translations, examples (both ADD with
     # de-duplication). Taking `inflections` also brings the source's pos.
-    # The response is the survivor (authoring shape) plus `absorbed_ids`.
+    #
+    # stabbur-duplicates D2 — a READY note may be merged away only by
+    # REFILLING it: `refill: {<ready absorbed id>: <draft id>}`. The takes
+    # read the ready note's values first; then the ready note gets the whole
+    # content of the draft (REFILL_FIELDS) and keeps its id, seq, type and
+    # `ready`; the draft is hard-deleted. No ready note is ever deleted.
+    #
+    # The response is the survivor (authoring shape) plus `absorbed_ids`
+    # (as requested), `deleted_ids` (rows actually deleted: absorbed drafts
+    # and refill drafts) and `refilled` ({ready id: draft id}).
     @app.route("/api/notes/merge", methods=["POST"])
     def merge_notes():
         """similar-notes-merge tasks.md 4.2-4.7: one survivor absorbs one or
@@ -1009,10 +1139,23 @@ def register_notes_routes(app):
         if not isinstance(absorbed_values, dict) or not all(isinstance(v, dict) for v in absorbed_values.values()):
             return jsonify({"error": "absorbed_values must be an object of objects keyed by absorbed id"}), 400
 
+        refill = body.get("refill") or {}
+        if not isinstance(refill, dict) or not all(isinstance(v, str) and v for v in refill.values()):
+            return jsonify({"error": "refill must be an object mapping a ready absorbed id to a draft id"}), 400
+
         if not survivor_id or not absorbed_ids:
             return jsonify({"error": "survivor_id and absorbed_ids are required"}), 400
         if survivor_id in absorbed_ids:
             return jsonify({"error": "a note cannot absorb itself"}), 400
+        stray_refill = [i for i in refill if i not in absorbed_ids]
+        if stray_refill:
+            return jsonify({"error": f"refill given for {stray_refill[0]}, which is not absorbed"}), 400
+        refill_ids = list(refill.values())
+        if len(set(refill_ids)) != len(refill_ids):
+            return jsonify({"error": "one draft cannot refill two notes"}), 400
+        clash = [d for d in refill_ids if d == survivor_id or d in absorbed_ids]
+        if clash:
+            return jsonify({"error": f"refill draft {clash[0]} is already part of this merge"}), 400
         stray = [i for i in absorbed_values if i not in absorbed_ids]
         if stray:
             return jsonify({"error": f"absorbed_values given for {stray[0]}, which is not absorbed"}), 400
@@ -1031,6 +1174,23 @@ def register_notes_routes(app):
                 if absorbed is None:
                     return jsonify({"error": f"absorbed note {absorbed_id} not found"}), 404
                 submitted_status = absorbed_values.get(absorbed_id, {}).get("status", absorbed.status)
+                if absorbed.status == "ready" and absorbed.deleted_at is None:
+                    # stabbur-duplicates D2: never deleted — merged away only
+                    # by refilling it from a same-type draft.
+                    if absorbed_id not in refill:
+                        return (
+                            jsonify(
+                                {
+                                    "error": f"absorbed note {absorbed_id} is ready; only draft notes can be deleted "
+                                    "by a merge — name a draft of the same type in `refill` to refill it instead"
+                                }
+                            ),
+                            400,
+                        )
+                    absorbed_notes.append(absorbed)
+                    continue
+                if absorbed_id in refill:
+                    return jsonify({"error": f"absorbed note {absorbed_id} is a draft; only a ready note is refilled"}), 400
                 if absorbed.status != "draft" or submitted_status != "draft":
                     status = absorbed.status if absorbed.status != "draft" else submitted_status
                     return (
@@ -1044,6 +1204,28 @@ def register_notes_routes(app):
                     )
                 absorbed_notes.append(absorbed)
             absorbed_by_id = {n.id: n for n in absorbed_notes}
+
+            refill_drafts = {}
+            for ready_id, draft_id in refill.items():
+                draft = db.get(Note, draft_id)
+                if draft is None:
+                    return jsonify({"error": f"refill draft {draft_id} not found"}), 404
+                if draft.status != "draft" or draft.deleted_at is not None:
+                    return jsonify({"error": f"refill note {draft_id} has status={draft.status!r}; only a draft can refill"}), 400
+                if draft.type != absorbed_by_id[ready_id].type:
+                    return (
+                        jsonify(
+                            {
+                                "error": f"refill draft {draft_id} is a {draft.type!r} note but "
+                                f"{ready_id} is a {absorbed_by_id[ready_id].type!r} note; a refill must be the same type"
+                            }
+                        ),
+                        400,
+                    )
+                refill_drafts[ready_id] = draft
+            # The stored type/source_lang, read before any submitted form
+            # values touch the row: the refilled note keeps them.
+            kept_identity = {i: (absorbed_by_id[i].type, absorbed_by_id[i].source_lang) for i in refill_drafts}
 
             # Every take's source is resolved before a single value is
             # written: an unknown source has to be refused without having
@@ -1112,19 +1294,40 @@ def register_notes_routes(app):
                     # part of speech and never touches inflections.)
                     survivor.pos = source.pos
 
-            # Hard-deleted, never tombstoned — every absorbed note was just
-            # asserted to be a draft above, and a draft has never been
-            # eligible for the read API to have pulled it (design D3).
-            # Values applied to it above are discarded with it; they existed
-            # only so its takes read the operator's unsaved edits.
+            # Hard-deleted, never tombstoned — every absorbed note not being
+            # refilled was just asserted to be a draft above, and a draft has
+            # never been eligible for the read API to have pulled it (design
+            # D3). Values applied to it above are discarded with it; they
+            # existed only so its takes read the operator's unsaved edits.
+            now = datetime.datetime.now(datetime.timezone.utc)
+            deleted_ids = []
             for absorbed in absorbed_notes:
+                if absorbed.id in refill_drafts:
+                    continue
                 db.delete(absorbed)
+                deleted_ids.append(absorbed.id)
+
+            # stabbur-duplicates D2: AFTER the takes, which therefore read the
+            # ready note's own (pre-refill) values. The ready note keeps id,
+            # seq, type, source_lang and is ready whatever the form said; the
+            # draft's whole content — provenance included — replaces the rest,
+            # and the draft is hard-deleted (a draft is never pulled, D44).
+            for ready_id, draft in refill_drafts.items():
+                ready = absorbed_by_id[ready_id]
+                values = {field: copy_value(getattr(draft, field)) for field in REFILL_FIELDS}
+                db.delete(draft)
+                deleted_ids.append(draft.id)
+                for field, value in values.items():
+                    setattr(ready, field, value)
+                ready.type, ready.source_lang = kept_identity[ready_id]
+                ready.status = "ready"
+                ready.updated_at = now
 
             # D82: bumped explicitly so a merge that takes zero fields (pure
             # duplicate absorption) still counts as a change the builder's
             # `since` pull sees — onupdate=func.now() only fires when a
             # column is actually assigned.
-            survivor.updated_at = datetime.datetime.now(datetime.timezone.utc)
+            survivor.updated_at = now
 
             try:
                 db.flush()
@@ -1134,6 +1337,8 @@ def register_notes_routes(app):
 
             result = _serialize_authoring(survivor)
             result["absorbed_ids"] = list(absorbed_ids)
+            result["deleted_ids"] = deleted_ids
+            result["refilled"] = {ready_id: draft.id for ready_id, draft in refill_drafts.items()}
             return jsonify(result), 200
 
     # --------------------------------------------------------- duplicate --

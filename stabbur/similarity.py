@@ -12,6 +12,7 @@ reason it matched for (tasks.md 3.5).
 from __future__ import annotations
 
 import os
+import re
 
 from sqlalchemy import func, select, text
 
@@ -155,3 +156,161 @@ def find_similar(db, note: Note) -> list[dict]:
         for note_id, signals in signals_by_id.items()
         if note_id in by_id
     ]
+
+
+# ------------------------------------------------------------ identical --
+# stabbur-duplicates design D1: "identical" is a fourth, strict signal —
+# not a threshold on the spelling score. Two notes are identical when they
+# share type and source_lang, are not deleted, and either their normalised
+# texts are equal ("same text") or one's normalised text equals a non-article
+# inflection value of the other ("form of").
+#
+# The normalisation lives in Python ONLY, and both paths — one note's
+# identical set (the editor banner) and every group at once (the Duplicates
+# page) — call it, so the two can never disagree. The notes table is in the
+# low thousands; loading (id, text, inflections) for one type is cheap, so no
+# expression index and no stored key (design D1: on demand, like D2 of
+# similar-notes-merge).
+
+_IDENTITY_INFINITIVE = re.compile(r"^å\s+")
+_IDENTITY_ARTICLE = re.compile(r"^(en|et|ei|den|det)\s+")
+_IDENTITY_REFLEXIVE = re.compile(r"\s+seg$")
+# Punctuation = anything that is neither a word character nor whitespace
+# (Unicode-aware, so æ/ø/å survive); the underscore counts as punctuation.
+_IDENTITY_PUNCT = re.compile(r"[^\w\s]|_")
+_WS = re.compile(r"\s+")
+
+
+def identity_key(value) -> str:
+    """lowercase -> strip punctuation -> collapse whitespace -> strip a
+    leading `å` -> strip a leading article -> strip a trailing `seg`.
+    Punctuation goes first so "Det går bra!" and "vaske seg." reach the
+    prefix/suffix rules in their bare form. Returns "" for nothing usable."""
+    if not isinstance(value, str):
+        return ""
+    s = value.lower()
+    s = _IDENTITY_PUNCT.sub("", s)
+    s = _WS.sub(" ", s).strip()
+    s = _IDENTITY_INFINITIVE.sub("", s)
+    s = _IDENTITY_ARTICLE.sub("", s)
+    s = _IDENTITY_REFLEXIVE.sub("", s)
+    return s.strip()
+
+
+def identity_forms(inflections) -> dict[str, str]:
+    """normalised surface form -> the first inflection key holding it,
+    excluding the `article` entry (as the morphology signal does). Values
+    are normalised with `identity_key` too, so a stored `å vaske` / `har`
+    prefix never hides a match."""
+    forms: dict[str, str] = {}
+    for key, value in (inflections or {}).items():
+        if key == _MORPHOLOGY_EXCLUDED_KEY:
+            continue
+        form = identity_key(value)
+        if form and form not in forms:
+            forms[form] = key
+    return forms
+
+
+def identical_reason(a_text, a_inflections, b_text, b_inflections) -> dict | None:
+    """Why note A and note B are identical, from A's point of view, or None.
+    Type/source_lang equality is the caller's job.
+      {"kind": "same_text", "key": k}
+      {"kind": "form_of", "form": <text of the inflected note>,
+       "of": <text of the note whose table holds it>, "slot": <inflection key>}"""
+    ka, kb = identity_key(a_text), identity_key(b_text)
+    if not ka or not kb:
+        return None
+    if ka == kb:
+        return {"kind": "same_text", "key": ka}
+    slot = identity_forms(b_inflections).get(ka)
+    if slot:
+        return {"kind": "form_of", "form": a_text, "of": b_text, "slot": slot}
+    slot = identity_forms(a_inflections).get(kb)
+    if slot:
+        return {"kind": "form_of", "form": b_text, "of": a_text, "slot": slot}
+    return None
+
+
+def _identity_candidates(db, type_: str, source_lang: str) -> list[Note]:
+    stmt = select(Note).where(
+        Note.type == type_,
+        Note.source_lang == source_lang,
+        Note.deleted_at.is_(None),
+    )
+    return list(db.scalars(stmt).all())
+
+
+def find_identical(db, *, text: str, type_: str, source_lang: str, inflections=None, exclude_id=None) -> list[dict]:
+    """Every note identical to the given values — a stored note's, or an
+    unsaved form's (design D1: a new note sends its typed values). Each
+    match is {"note": Note, "reason": {...}} with the reason worded from
+    the given values' side."""
+    if not identity_key(text):
+        return []
+    out = []
+    for other in _identity_candidates(db, type_, source_lang):
+        if exclude_id is not None and other.id == exclude_id:
+            continue
+        reason = identical_reason(text, inflections, other.text, other.inflections)
+        if reason:
+            out.append({"note": other, "reason": reason})
+    return out
+
+
+def identical_groups(db) -> list[dict]:
+    """Every group of mutually identical notes: connected components of the
+    identical relation (design D1), computed in one pass per
+    (type, source_lang). Each group is {"key", "type", "source_lang",
+    "notes": [Note, ...]} with at least two notes."""
+    notes = list(db.scalars(select(Note).where(Note.deleted_at.is_(None))).all())
+    parent = {n.id: n.id for n in notes}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    by_bucket: dict[tuple, list[Note]] = {}
+    for n in notes:
+        by_bucket.setdefault((n.type, n.source_lang), []).append(n)
+
+    keys = {n.id: identity_key(n.text) for n in notes}
+    for bucket in by_bucket.values():
+        by_key: dict[str, list[str]] = {}
+        for n in bucket:
+            if keys[n.id]:
+                by_key.setdefault(keys[n.id], []).append(n.id)
+        for ids in by_key.values():
+            for other in ids[1:]:
+                union(ids[0], other)
+        for n in bucket:
+            for form in identity_forms(n.inflections):
+                for other in by_key.get(form, ()):
+                    if other != n.id:
+                        union(n.id, other)
+
+    members: dict[str, list[Note]] = {}
+    for n in notes:
+        members.setdefault(find(n.id), []).append(n)
+
+    groups = []
+    for group in members.values():
+        if len(group) < 2:
+            continue
+        # The group's key: the most common normalised text among its
+        # members, ties broken by the shortest (the base form, "hus" over
+        # "huset"), then alphabetically — stable across reloads.
+        counts: dict[str, int] = {}
+        for n in group:
+            if keys[n.id]:
+                counts[keys[n.id]] = counts.get(keys[n.id], 0) + 1
+        key = sorted(counts, key=lambda k: (-counts[k], len(k), k))[0]
+        groups.append({"key": key, "type": group[0].type, "source_lang": group[0].source_lang, "notes": group})
+    return groups
