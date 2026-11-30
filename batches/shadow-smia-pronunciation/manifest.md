@@ -5,6 +5,7 @@ Batch opened 2026-11-24 from three triaged packages.
 ## Dependencies
 
 - `smia provider data, PoS ownership & responses` before `Pronunciation, tonelag & minimal-pair exercise notes` — both change stabbur's note/import path (`stabbur/scripts/import/merge.py`, `stabbur/ui/ui.js`, `stabbur/db/models.py`), so the smia package's provider/PoS contract lands first.
+- `stabbur ui` before `smia provider data, PoS ownership & responses` and before `Pronunciation, tonelag & minimal-pair exercise notes` (operator decision, 2026-11-30 design) — all three edit `stabbur/ui/ui.js`; the UI package lands first and the other two rebase on it.
 - `Shadow playback, splitting & chapter reading` — no dependency; shadow-only, parallel-safe with both.
 
 ## Status
@@ -13,7 +14,7 @@ Batch opened 2026-11-24 from three triaged packages.
 |---|---|
 | smia provider data, PoS ownership & responses | pending |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
-| stabbur ui  | pending |
+| stabbur ui | designed — `stabbur/openspec/changes/stabbur-duplicates` |
 | CALST clone  | pending |
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 
@@ -105,6 +106,12 @@ this will:automatically read sentence by sentence of the whole chapter, just as 
 - *Shadow playback…* — re-trimming sentences merged/split before the 2026-11-17 fix: **dropped**. Those rows are disposable; the operator re-analyses a book when it matters. Only parity for new edits is built.
 
 ## Builder's judgment (tier-2, from design sessions)
+
+- *stabbur ui*:
+  - whether the identical-note key is computed in SQL (expression index) or Python — same normalisation in both the editor and the Duplicates page;
+  - how the merge request carries the refill draft id.
+
+  Everything visible is fixed by `mockups/stabbur-duplicates.html`, to be implemented **1-1** (its floating switcher/phone frame are mockup chrome only).
 
 - *Shadow playback…*:
   - how the old `settings.html` redirects to the in-app Settings screen;
