@@ -24,9 +24,9 @@ Batch opened 2026-11-24 from three triaged packages.
 [idea] copy calst exercises, just better ui, navigation, every manifest is there. A new completly project
 
 ### stabbur ui
-[ux] stabbur gets additional page for grouping multiple notes as similar, so that i can remove duplicates
+[ux] stabbur gets additional page for grouping multiple notes as similar, so that i can remove duplicates, at least for the multiple "ready" types, merging of two ready should merge selected fields in the selected note, and the one that got ovewritten, should get the data of another draft note that i can select. 
 [ux] stabbur ideally i would get a large warning sign, if there is already a note with the same text (ignoring articles/å/particles)
-[ux] multiple en/de from same provider feks. å rense
+[ux] stabbur grammar tab should not be visible in the phone ui, if that is not a grammar type of note.
 
 
 ### smia provider data, PoS ownership & responses
@@ -49,6 +49,8 @@ TTS
 [bug] smia/stabbur dict_cc when asked "rett" it has the same audio for both adv and adj, however in the stabbur it presented as only as adverb, even if the original PoS was adjective, it will not pick it, since its adverb
 TRANSLATION/AUDIO
 [bug] maybe we should move the PoS picking logic to smia, since each providers know how to pick their PoS, at least order them in the result .
+[ux] multiple en/de from same provider feks. å rense
+
 
 ### Pronunciation, tonelag & minimal-pair exercise notes
 projects: stabbur, mjolnir
@@ -67,6 +69,7 @@ so a type of tricky phonetic words, minimal pair which are hard to distinguish (
 -> For example ultimate disambiguation tuple(toneme(1/2),vowel(i/y),length(v,v:)): sinet/sine/sinnet/sinne/synet/syne/syndet/sydne
 [idea] use caslt/pygmalion data and create our own platform of sound training, or at least make an easy to navigate index to the calst excercises
 [content] y/i listening pairs, use calst for generating pronounciation/listening exercises notes, using existing pygmalion/calst data
+[idea] prepositions and other types of PoS should be done in expressions/sentences, expressions as well, everything except adj/noun/verbs, maybe redone in adifferent fasion
 
 ### Shadow playback, splitting & chapter reading
 projects: shadow
