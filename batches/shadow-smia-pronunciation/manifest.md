@@ -14,14 +14,17 @@ Batch opened 2026-11-24 from three triaged packages.
 | smia provider data, PoS ownership & responses | pending |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur ui  | pending |
-| CALST copy  | pending |
+| CALST clone  | pending |
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 
 ## Packages
 
 
-### CALST copy
-[idea] copy calst exercises, just better ui, navigation, every manifest is there. A new completly project
+### CALST clone
+[idea] copy calst exercises, just better ui, navigation, every manifest is there. A new completly project, a clone of existing pygmalion/calst, using their data but with our ui for us.
+[idea] use caslt/pygmalion data and create our own platform of sound training, or at least make an easy to navigate index to the calst excercises
+
+_(the item above moved here verbatim from *Pronunciation…* during design, 2026-11-30: Øre delivers it)_
 
 ### stabbur ui
 [ux] stabbur gets additional page for grouping multiple notes as similar, so that i can remove duplicates, at least for the multiple "ready" types
@@ -68,7 +71,6 @@ b) sound traning notes: i put two contrasting sounds/words, that are easy to mix
 so a type of tricky phonetic words, minimal pair which are hard to distinguish (either by toneme, or vowel/consonant), create cards for pronounciation of those and create cards for identifying those,
 -> actually ignore the pair, let's do any tuple of hard to distinguish sounds, so listening cards are created for each distinct sound x for each audio, pronounciation cards are created for each distinct sound.
 -> For example ultimate disambiguation tuple(toneme(1/2),vowel(i/y),length(v,v:)): sinet/sine/sinnet/sinne/synet/syne/syndet/sydne
-[idea] use caslt/pygmalion data and create our own platform of sound training, or at least make an easy to navigate index to the calst excercises
 [content] y/i listening pairs, use calst for generating pronounciation/listening exercises notes, using existing pygmalion/calst data
 [idea] prepositions and other types of PoS should be done in expressions/sentences, expressions as well, everything except adj/noun/verbs, maybe redone in adifferent fasion
 
