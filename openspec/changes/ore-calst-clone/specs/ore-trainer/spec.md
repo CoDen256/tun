@@ -170,3 +170,20 @@ If a take cannot be played, the drill SHALL show an inline error card with Retry
 #### Scenario: Missing file
 - **WHEN** a take's file is missing on disk and its item is played
 - **THEN** the error card appears, and Skip moves to the next item without recording a result
+
+### Requirement: Øre is installable on the phone as a web app
+
+Øre SHALL be installable from the phone's browser as a standalone web app, in the same way as shadow and stabbur:
+- a web app manifest scoped to `/ore/`, with name "Øre", the ear icon in the sizes the platform needs, `display: standalone`, and theme colours matching the UI;
+- a service worker registered at the `/ore/` scope;
+- apple-touch-icon and the iOS meta tags.
+
+Added by the operator during build (2026-11-30). The installed app opens on the home page with no browser chrome. Audio and results go to the server as usual; no offline mode beyond what the platform requires for installability.
+
+#### Scenario: Install prompt
+- **WHEN** `/ore/` is opened in Chrome on Android (or in Chrome devtools' Application panel)
+- **THEN** the manifest is valid and installable, its name is "Øre", its start URL and scope are `/ore/`, and its icon is the ear disc
+
+#### Scenario: Launch
+- **WHEN** the installed app is launched
+- **THEN** it opens the Øre home page in standalone mode

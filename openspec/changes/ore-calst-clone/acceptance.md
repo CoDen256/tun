@@ -55,3 +55,8 @@ Observed in **dev compose** with claude-in-chrome (desktop window, then resized 
 35. A sound with answers loses its unpractised outline on home, and a sound without answers keeps it.
 36. Set round length 5 in Settings, then reload in a fresh browser profile with the same credential: rounds have 5 items (settings are server-side).
 37. Every screen named in the mockup's Jump menu has a real counterpart that matches it at desktop and phone width, in light and dark themes, with no console errors.
+
+## Installable app (added by the operator during build)
+
+38. Chrome devtools → Application → Manifest on `/ore/` shows a valid, installable manifest: name "Øre", `start_url` and `scope` under `/ore/`, `display: standalone`, and the ear icon at 192 and 512 px with no errors. A service worker is registered and active for the `/ore/` scope.
+39. The page head carries an apple-touch-icon and the iOS standalone meta tags, the same set shadow uses. A pytest checks the manifest the same way `shadow/tests/test_pwa_manifest.py` does.

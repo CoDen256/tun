@@ -39,6 +39,7 @@ Prerequisite: `smia/openspec/changes/calst-intonation-trials` is applied, and `s
 - [ ] 4.5 Drills: Identify (pair or set), Match (A, B, then X; word labels), Write it (diff, æøå, partner detection), Tone sketch, Record & compare (contour with the reference; three self-grades), Focus, Which question?
 - [ ] 4.6 Contour sketches after every answer in word-accent and stress drills (spec "Contour sketches…").
 - [ ] 4.7 Round summary, including "misses again"; Progress page; Settings page.
+- [ ] 4.9 Installable web app (PWA): a manifest scoped to `/ore/`, a service worker, the ear icon in 192/512 + apple-touch-icon, and iOS meta tags, mirroring shadow's implementation and its `test_pwa_manifest.py` (operator addition during build).
 - [ ] 4.8 Audio: the WebAudio path with an HTMLAudio fallback, the error card (Retry/Skip), and the "tap to play" prompt.
 
 ## 5. Docs
