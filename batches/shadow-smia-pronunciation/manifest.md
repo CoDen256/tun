@@ -14,7 +14,7 @@ Batch opened 2026-11-24 from three triaged packages.
 |---|---|
 | smia provider data, PoS ownership & responses | pending |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
-| stabbur ui | designed — `stabbur/openspec/changes/stabbur-duplicates` |
+| stabbur ui | building — `stabbur/openspec/changes/stabbur-duplicates` |
 | CALST clone  | pending |
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 
