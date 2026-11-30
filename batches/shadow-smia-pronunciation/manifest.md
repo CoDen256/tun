@@ -24,8 +24,9 @@ Batch opened 2026-11-24 from three triaged packages.
 [idea] copy calst exercises, just better ui, navigation, every manifest is there. A new completly project
 
 ### stabbur ui
-[ux] stabbur gets additional page for grouping multiple notes as similar, so that i can remove duplicates, at least for the multiple "ready" types, merging of two ready should merge selected fields in the selected note, and the one that got ovewritten, should get the data of another draft note that i can select. 
-[ux] stabbur ideally i would get a large warning sign, if there is already a note with the same text (ignoring articles/å/particles)
+[ux] stabbur gets additional page for grouping multiple notes as similar, so that i can remove duplicates, at least for the multiple "ready" types
+[ux] merging of two ready should merge selected fields in the selected note, and the one that got ovewritten, should get the data of another draft note that i can select. 
+[ux] stabbur ideally i would get a large warning sign, if there is already a note with the same text (ignoring articles/å/particles maybe even the same lemma, just different inflection should also be detected and seen as identical)
 [ux] stabbur grammar tab should not be visible in the phone ui, if that is not a grammar type of note.
 
 
