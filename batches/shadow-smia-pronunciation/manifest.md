@@ -4,6 +4,7 @@ Batch opened 2026-11-24 from three triaged packages.
 
 ## Dependencies
 
+- *CALST clone*, internally: `smia/…/calst-intonation-trials` before `ore-calst-clone`'s intonation UI (Øre reads the `calst_intonation.json` the smia change commits). It touches only `smia/scripts/crawl_calst.py` and `providers/calst/`, so it is disjoint from the *smia provider data…* package's files. The package has no dependency on any other package.
 - `smia provider data, PoS ownership & responses` before `Pronunciation, tonelag & minimal-pair exercise notes` — both change stabbur's note/import path (`stabbur/scripts/import/merge.py`, `stabbur/ui/ui.js`, `stabbur/db/models.py`), so the smia package's provider/PoS contract lands first.
 - `stabbur ui` before `smia provider data, PoS ownership & responses` and before `Pronunciation, tonelag & minimal-pair exercise notes` (operator decision, 2026-11-30 design) — all three edit `stabbur/ui/ui.js`; the UI package lands first and the other two rebase on it.
 - `Shadow playback, splitting & chapter reading` — no dependency; shadow-only, parallel-safe with both.
@@ -15,7 +16,7 @@ Batch opened 2026-11-24 from three triaged packages.
 | smia provider data, PoS ownership & responses | pending |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur ui | archived — `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
-| CALST clone  | pending |
+| CALST clone  | designed — `openspec/changes/ore-calst-clone` (root: the new Øre project) + `smia/openspec/changes/calst-intonation-trials` (apply the smia change first) |
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 
 ## Packages
@@ -120,3 +121,12 @@ this will:automatically read sentence by sentence of the whole chapter, just as 
   - the boundary-crossing detection for continuous audiobook playback (within acceptance A10.4's 300 ms).
 
   Everything visible is fixed by `mockups/`, to be implemented **1-1**.
+- *CALST clone* (Øre):
+  - the backend framework, and how the in-memory catalogue is shaped (or whether to keep a derived, never-committed cache);
+  - the pair heuristic's thresholds and the override file format;
+  - the image-name → stressed-word mapping entries beyond those listed in design.md;
+  - the audio URL scheme and cache headers;
+  - how the mockup's static data is replaced by API calls;
+  - the LAC literal parser.
+
+  Everything visible is fixed by `openspec/changes/ore-calst-clone/mockups/ore-mockup.html`, to be implemented **1-1** (operator: "should be exactly like this and not any different").

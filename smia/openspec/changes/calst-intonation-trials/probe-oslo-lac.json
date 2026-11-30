@@ -1,0 +1,2441 @@
+{
+ "source": "design-session probe 2026-11-30, POST /Exercises/Details ExerciseId=948 wrid=123 Type=LAC, L2_Dialect=1 (Oslo), 5 samples, saturated",
+ "trials": [
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11258,
+     "text": "Sitter hunden på trappa?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_Y41FU5ZRI6MAUC5I.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/katt_hode_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, katten sitter på trappa.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_K6FOHAG33KTC6IXY.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/sitte_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, katten sitter på trappa.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_6J61CRHI1R0J1KX2.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/trapp_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, katten sitter på trappa.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_RVXE88HXYX6PWMW7.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 1,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11259,
+     "text": "Ligger katten på trappa?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_ZRRJIC989AOIG2QP.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/katt_hode_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, katten sitter på trappa.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_K6FOHAG33KTC6IXY.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/sitte_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, katten sitter på trappa.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_6J61CRHI1R0J1KX2.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/trapp_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, katten sitter på trappa.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_RVXE88HXYX6PWMW7.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 2,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11260,
+     "text": "Sitter katten på stolen?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_3CGMYHDDWYXW2YJE.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/katt_hode_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, katten sitter på trappa.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_K6FOHAG33KTC6IXY.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/sitte_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, katten sitter på trappa.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_6J61CRHI1R0J1KX2.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/trapp_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, katten sitter på trappa.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_RVXE88HXYX6PWMW7.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 3,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11270,
+     "text": "Kjøper du ei bok til Anne?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_IRG1FEF2MPNLI7IX.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/ivar_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, Ivar kjøper ei bok til Anne.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_SIRIZ3M8ZVPVBM74.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/bok_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, Ivar kjøper ei bok til Anne.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_YNCW2MP8QEIQH53L.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/anne_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, Ivar kjøper ei bok til Anne.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_7BWUP4JMOOXFCWVQ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 4,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11271,
+     "text": "Kjøper Ivar sjokolade til Anne?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_9NYPNKE79G4I5S3M.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/ivar_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, Ivar kjøper ei bok til Anne.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_SIRIZ3M8ZVPVBM74.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/bok_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, Ivar kjøper ei bok til Anne.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_YNCW2MP8QEIQH53L.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/anne_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, Ivar kjøper ei bok til Anne.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_7BWUP4JMOOXFCWVQ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 5,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11272,
+     "text": "Kjøper Ivar ei bok til deg?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_X1ISBSKXPGZL25SP.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/ivar_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, Ivar kjøper ei bok til Anne.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_SIRIZ3M8ZVPVBM74.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/bok_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, Ivar kjøper ei bok til Anne.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_YNCW2MP8QEIQH53L.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/anne_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, Ivar kjøper ei bok til Anne.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_7BWUP4JMOOXFCWVQ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 6,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11282,
+     "text": "Hvem skal spise ute?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_5A34XDEA5V7IAL6T.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/vi_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Vi.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_GKAW3HJANXU9MMYR.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/spise_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Spise.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_FM8O7XPRK0TXH05W.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/ute_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Vi skal spise ute.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_QBLCN6QG03WJF1NY.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 7,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11283,
+     "text": "Hva skal vi gjøre ute?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_GYHSDME0MZB47MOV.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/vi_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Vi.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_GKAW3HJANXU9MMYR.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/spise_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Spise.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_FM8O7XPRK0TXH05W.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/ute_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Vi skal spise ute.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_QBLCN6QG03WJF1NY.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 8,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11284,
+     "text": "Hva skal vi gjøre?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_0RBTKPGLFBXTJ2K8.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/vi_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Vi.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_GKAW3HJANXU9MMYR.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/spise_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Spise.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_FM8O7XPRK0TXH05W.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/ute_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Vi skal spise ute.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_QBLCN6QG03WJF1NY.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 9,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11292,
+     "text": "Går flyet klokka tolv?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_A3GDU8S1UFI8QIJB.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/tog_detalj_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, toget går klokka tolv.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_8MQ8X5E8XOOW5J88.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/gaa_tog_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, toget går klokka tolv.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_UZHLTMFOUVV30L8D.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/12.00_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, toget går klokka tolv.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_88KCO0JJYM72KJJ4.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 10,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11293,
+     "text": "Er toget framme klokka tolv?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_1ZZ12EQ6H7Z4C250.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/tog_detalj_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, toget går klokka tolv.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_8MQ8X5E8XOOW5J88.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/gaa_tog_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, toget går klokka tolv.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_UZHLTMFOUVV30L8D.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/12.00_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, toget går klokka tolv.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_88KCO0JJYM72KJJ4.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 11,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11294,
+     "text": "Går toget klokka ti?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_SVIOAKOA4YG0ZNQQ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/tog_detalj_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, toget går klokka tolv.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_8MQ8X5E8XOOW5J88.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/gaa_tog_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, toget går klokka tolv.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_UZHLTMFOUVV30L8D.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/12.00_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, toget går klokka tolv.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_88KCO0JJYM72KJJ4.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 12,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11303,
+     "text": "Går mannen i skogen?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_CT9E45OPKAGG6FBU.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/jente_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, jenta går i skogen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_DF3IV0TZL8ZLLFMQ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/gaa_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, jenta går i skogen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_6VIHQLPYDU0ZSMA8.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/skog_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, jenta går i skogen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_ZCXHL5MX4G1DYTZP.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 13,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11304,
+     "text": "Løper jenta i skogen?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_06TISDUF0ACJ4S0W.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/jente_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, jenta går i skogen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_DF3IV0TZL8ZLLFMQ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/gaa_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, jenta går i skogen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_6VIHQLPYDU0ZSMA8.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/skog_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, jenta går i skogen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_ZCXHL5MX4G1DYTZP.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 14,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11305,
+     "text": "Går jenta i parken?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_BV767MU5HDF41TIY.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/jente_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, jenta går i skogen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_DF3IV0TZL8ZLLFMQ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/gaa_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, jenta går i skogen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_6VIHQLPYDU0ZSMA8.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/skog_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, jenta går i skogen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_ZCXHL5MX4G1DYTZP.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 15,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11315,
+     "text": "Hvem maler gjerdet?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_VTYX17UJXPGJ9L32.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/naboer_mf_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Naboen maler gjerdet.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_HQSVSCNHGXHBLZH1.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/male_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Naboen maler gjerdet.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_A67UNWKG7KIOS66J.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/gjerde_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Naboen maler gjerdet.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_KCFPBXY3ZOPD39GV.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 16,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11316,
+     "text": "Hva gjør naboen med gjerdet?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_6HBLHFU9DSJ56ML4.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/naboer_mf_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Naboen maler gjerdet.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_HQSVSCNHGXHBLZH1.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/male_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Naboen maler gjerdet.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_A67UNWKG7KIOS66J.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/gjerde_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Naboen maler gjerdet.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_KCFPBXY3ZOPD39GV.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 17,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11317,
+     "text": "Hvorfor lukter det maling?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_H6PAXOUYUVMQ4N37.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/naboer_mf_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Naboen maler gjerdet.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_HQSVSCNHGXHBLZH1.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/male_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Naboen maler gjerdet.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_A67UNWKG7KIOS66J.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/gjerde_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Naboen maler gjerdet.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_KCFPBXY3ZOPD39GV.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 18,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11325,
+     "text": "Hva ligger på plenen?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_YJRYB4Q7NJERPIVL.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/sykkel_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Sykkelen ligger på plenen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_KICEXGVWMO33ZL5M.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/ligge_inanimat_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Sykkelen ligger på plenen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_M28QKUURQJNLJ78E.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/plen_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Sykkelen ligger på plenen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_8FZ3GBU6NQURE98J.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 19,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11326,
+     "text": "Hva gjør sykkelen på plenen?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_PFALIAOBBBVOC3GB.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/sykkel_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Sykkelen ligger på plenen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_KICEXGVWMO33ZL5M.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/ligge_inanimat_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Sykkelen ligger på plenen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_M28QKUURQJNLJ78E.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/plen_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Sykkelen ligger på plenen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_8FZ3GBU6NQURE98J.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 20,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11327,
+     "text": "Hvor ligger sykkelen?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_984MQCQW4NHDNKDN.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/sykkel_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Sykkelen ligger på plenen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_KICEXGVWMO33ZL5M.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/ligge_inanimat_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Sykkelen ligger på plenen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_M28QKUURQJNLJ78E.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/plen_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Sykkelen ligger på plenen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_8FZ3GBU6NQURE98J.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 21,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11337,
+     "text": "Hvem drar om et kvarter?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_MMBCFIM9BLI61IM9.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/dra_menneske_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Hun drar om et kvarter.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_C6LVHZW5WDHWXHPZ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/kvarter_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Anne drar om et kvarter.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_GRAXX40AJ1QAJEIO.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/anne_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Anne drar om et kvarter.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_8QL9GUM5YJZYD0VZ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 22,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11338,
+     "text": "Hva gjør Anne om et kvarter?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_6E5DNLOU5X5VCYJL.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/dra_menneske_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Hun drar om et kvarter.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_C6LVHZW5WDHWXHPZ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/kvarter_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Anne drar om et kvarter.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_GRAXX40AJ1QAJEIO.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/anne_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Anne drar om et kvarter.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_8QL9GUM5YJZYD0VZ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 23,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11339,
+     "text": "Hva skjer da?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_3W7T3NXGX5K1NQMY.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/dra_menneske_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Hun drar om et kvarter.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_C6LVHZW5WDHWXHPZ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/kvarter_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Anne drar om et kvarter.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_GRAXX40AJ1QAJEIO.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/anne_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Anne drar om et kvarter.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_8QL9GUM5YJZYD0VZ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 24,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11346,
+     "text": "Anne drar om et kvarter.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_7NTK5AYF6T766Y3E.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/ivar_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Ivar så henne.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_RZR781TJL6OGYQEL.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/naboer_mf_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Han så naboen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_JX0DCE4FOUTXI0VD.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/buss_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Han så henne på bussen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_SLKBZWYTM47LDQOI.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 27,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11358,
+     "text": "Ivar så naboen på bussen.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_JH3Y71WY9WOIZBA8.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/anne_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, Anne kan det.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_S7EEQQ34N2QRSQYE.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/snakke_1_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, hun kan snakke fransk.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_1VYCD8YILD4GNHRJ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/fransk_spraak_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, hun kan snakke fransk.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_70KRGS0ICVYBTZN1.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 28,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11359,
+     "text": "Kan Ivar snakke fransk?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_N2S0N704WKXWM82X.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/anne_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, Anne kan det.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_S7EEQQ34N2QRSQYE.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/snakke_1_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, hun kan snakke fransk.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_1VYCD8YILD4GNHRJ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/fransk_spraak_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, hun kan snakke fransk.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_70KRGS0ICVYBTZN1.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 29,
+   "focusWord": 0
+  },
+  {
+   "wordList": [
+    {
+     "stressPattern": "Questions",
+     "soundPosition": "",
+     "image": "",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 11360,
+     "text": "Kan Anne skrive fransk?",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_EYBOUDZ9JBES8SON.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/anne_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, Anne kan det.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_S7EEQQ34N2QRSQYE.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "",
+     "image": "/sfiles/pictures/snakke_1_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, hun kan snakke fransk.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_1VYCD8YILD4GNHRJ.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    },
+    {
+     "stressPattern": "Answers",
+     "soundPosition": "CAnswer",
+     "image": "/sfiles/pictures/fransk_spraak_stort.gif",
+     "tonePattern": "",
+     "upsidSounds": [],
+     "wordID": 0,
+     "text": "Nei, hun kan snakke fransk.",
+     "translation": "",
+     "sounds": [
+      {
+       "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_70KRGS0ICVYBTZN1.mp3",
+       "sex": "Male",
+       "speed": "Normal",
+       "asrPhoneme": "",
+       "asrFeature": null
+      }
+     ],
+     "soundGroup": 0
+    }
+   ],
+   "extra": null,
+   "trialNumber": 30,
+   "focusWord": 0
+  }
+ ]
+}
