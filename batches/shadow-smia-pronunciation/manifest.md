@@ -15,6 +15,7 @@ Batch opened 2026-11-24 from three triaged packages.
 |---|---|
 | smia provider data, PoS ownership & responses | pending |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
+| stabbur small fixes | designed — `stabbur/openspec/changes/stabbur-small-fixes` (no mockup, by operator choice) |
 | stabbur ui | archived — `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | CALST clone  | building — `openspec/changes/ore-calst-clone` (root: the new Øre project) + `smia/openspec/changes/calst-intonation-trials` (apply the smia change first) |
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
@@ -33,6 +34,8 @@ _(the item above moved here verbatim from *Pronunciation…* during design, 2026
 [ux] merging of two ready should merge selected fields in the selected note, and the one that got ovewritten, should get the data of another draft note that i can select. 
 [ux] stabbur ideally i would get a large warning sign, if there is already a note with the same text (ignoring articles/å/particles maybe even the same lemma, just different inflection should also be detected and seen as identical)
 [ux] stabbur grammar tab should not be visible in the phone ui, if that is not a grammar type of note.
+
+### stabbur small fixes
 [ux] stabbur should show the context of voices from pygmalion
 [ux] merging text and inflections should place it via "/"
 
@@ -108,6 +111,8 @@ this will:automatically read sentence by sentence of the whole chapter, just as 
 - *Shadow playback…* — re-trimming sentences merged/split before the 2026-11-17 fix: **dropped**. Those rows are disposable; the operator re-analyses a book when it matters. Only parity for new edits is built.
 
 ## Builder's judgment (tier-2, from design sessions)
+
+- *stabbur small fixes*: which Pygmalion word to use for the B1 check (any word with ≥2 dialect recordings in the dev smia data).
 
 - *stabbur ui*:
   - whether the identical-note key is computed in SQL (expression index) or Python — same normalisation in both the editor and the Duplicates page;
