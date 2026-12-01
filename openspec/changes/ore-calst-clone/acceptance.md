@@ -29,7 +29,7 @@ Observed in **dev compose** with claude-in-chrome (desktop window, then resized 
 15. Tonelag 1C lists `bindene`/`bindende` as a pair, each with a play button and a contour sketch: `bindene` tone 1, `bindende` tone 2, drawn as curves.
 16. "seil or speil" and "dunst or dust" open different pages with different word pools. An exercise listed in two lessons (an ø: contrast, e.g. "ø: - ʏ") appears once in search.
 17. The intonation page shows trial groups as 3×3 grids as in the mockup. In the katten/trappa group, clicking the header of the take stressing "katten" plays it, and the correct marks fall on (Sitter hunden… / katten), (Ligger katten… / sitter) and (Sitter katten på stolen? / trappa). Clicking a cell plays the question, then the take.
-18. The intonation page also shows CALST's oddities as they are: the "Vi." / "Spise." / "Vi skal spise ute." group, and the single trial whose question is "Anne drar om et kvarter.".
+18. The intonation page also shows CALST's oddities as they are: the "Vi." / "Spise." / "Vi skal spise ute." group, and the group whose three rows all have the question "Anne drar om et kvarter.", each with its ✓ under a different take *(corrected during build, 2026-12-01: this read "the single trial"; CALST serves three such trials and the data is kept as-is)*.
 
 ## Drills
 

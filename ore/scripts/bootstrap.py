@@ -41,6 +41,14 @@ def main() -> None:
 
     @app.route("/_health")
     def _health():
+        # Ask the database NOW rather than report the last poll: the
+        # bootstrap's own re-check runs every 15 s, so a lost cluster used to
+        # read "ready" here for up to that long while the guarded APIs were
+        # already answering 503. One `SELECT 1` (connect timeout 3 s).
+        if boot.db_ready():
+            err = boot.probe()
+            if err is not None:
+                boot.mark_degraded(err)
         body = health_payload(boot)
         body["catalogue"] = LOADER.ready()
         if LOADER.ready():

@@ -32,10 +32,36 @@ def test_settings_default_and_persist(client):
 
 
 def test_answer_validation(client):
+    assert post(client, pair=["a"]).status_code == 400
+    assert post(client, pair=["a", 3]).status_code == 400
+    assert post(client, pair=None).status_code == 201
+    assert post(client, played={"word": "ski", "sex": "X"}).status_code == 400
+    assert post(client, played={"word": ["x"]}).status_code == 400
+    assert post(client, played=None).status_code == 201
+    assert post(client, label="x" * 201).status_code == 400
+    assert post(client, choice={"a": 1}).status_code == 400
+    assert post(client, setting=5).status_code == 400
+    assert post(client, item=True).status_code == 400
+    assert post(client, len=False).status_code == 400
+    assert post(client, ok="yes").status_code == 400
+    assert post(client, ok=None).status_code == 400
+    assert post(client, mode="record", grade=True, ok=None).status_code == 400
     assert post(client, mode="dance").status_code == 400
     assert post(client, ex="nope").status_code == 400
     assert post(client, mode="record", grade=None).status_code == 400
     assert post(client, mode="record", grade=2, ok=False).status_code == 201
+
+
+def test_a_malformed_stored_row_never_fails_progress(client, cat):
+    from db.models import Answer
+    from db.session import get_sessionmaker
+    with get_sessionmaker()() as s:
+        s.add(Answer(round_id="bad", round_len=1, item=0, exercise_id="e184", mode="identify",
+                     target="ski", pair=["ski", 3, "x"], choice=None, correct=False))
+        s.add(Answer(round_id="bad", round_len=1, item=1, exercise_id="e184", mode="identify",
+                     target="ski", pair={"a": 1}, choice=None, correct=False))
+        s.commit()
+    assert client.get("/api/v1/progress", headers=AUTH).status_code == 200
 
 
 def test_one_row_per_answer_and_accuracy(client, cat):
@@ -72,7 +98,7 @@ def test_pronunciation_line_counts_self_grades(client, cat):
     ex = next(e for e in cat.exercises if e["t"] == "pʰ - ʋ final")["id"]
     for k, g in enumerate([2] * 6 + [1] * 3 + [0]):
         assert post(client, ex=ex, item=k, len=10, mode="record", grade=g, target="av",
-                     choice=None, ok=None).status_code == 201
+                     choice=None, ok=None, pair=None).status_code == 201
     pron = client.get("/api/v1/progress", headers=AUTH).get_json()["bytype"]["pron"]
     assert (pron["g2"], pron["g1"], pron["g0"], pron["n"]) == (6, 3, 1, 10)
 
@@ -81,6 +107,7 @@ def test_catalogue_and_takes_endpoints(client, cat):
     r = client.get("/api/v1/catalogue", headers=AUTH)
     body = r.get_json()
     assert len(body["exercises"]) == 299 and len(body["lac"]) == 10
+    assert sum(len(g["q"]) for g in body["lac"]) == 30
     ex = next(e for e in cat.exercises if e["t"] == "y: - i:")["id"]
     takes = client.get(f"/api/v1/exercises/{ex}/takes", headers=AUTH).get_json()
     t = takes["ski"][0]

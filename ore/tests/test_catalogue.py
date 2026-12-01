@@ -95,6 +95,13 @@ def test_override_ignores_words_outside_the_pool():
     assert pairs == [["a", "b"]] and rest == []
 
 
+def test_override_logs_an_unpair_that_matches_nothing():
+    logged = []
+    pairs, rest = C.apply_override([["a", "b"]], [], {"a", "b"}, {"unpair": [["a", "c"]]}, logged.append)
+    assert pairs == [["a", "b"]] and rest == []
+    assert logged and "matches no pair" in logged[0]
+
+
 def test_tone_classes():
     for p in ("L l r", "L r", "m L r"):
         assert C.tone_class(p) == 1
@@ -121,15 +128,18 @@ def test_classification_sets_have_no_pairs(cat):
 
 def test_intonation_groups(cat):
     sizes = sorted(len(g["q"]) for g in cat.lac)
-    assert sizes == [1] + [3] * 9
-    assert sum(sizes) == 28
+    assert sizes == [3] * 10
+    assert sum(sizes) == 30
     katten = next(g for g in cat.lac if g["q"][0]["t"] == "Sitter hunden på trappa?")
     assert [a["w"] for a in katten["a"]] == ["katten", "sitter", "trappa"]
     assert [(q["t"], q["c"]) for q in katten["q"]] == [
         ("Sitter hunden på trappa?", 0), ("Ligger katten på trappa?", 1), ("Sitter katten på stolen?", 2)]
-    single = next(g for g in cat.lac if len(g["q"]) == 1)
-    assert single["q"][0]["t"] == "Anne drar om et kvarter."
-    assert [a["t"] for a in single["a"]] == ["Ivar så henne.", "Han så naboen.", "Han så henne på bussen."]
+    # CALST's oddity kept as-is: three trials share the "question" (a
+    # statement), each with a different correct take
+    stray = next(g for g in cat.lac if g["q"][0]["t"] == "Anne drar om et kvarter.")
+    assert [q["t"] for q in stray["q"]] == ["Anne drar om et kvarter."] * 3
+    assert sorted(q["c"] for q in stray["q"]) == [0, 1, 2]
+    assert [a["t"] for a in stray["a"]] == ["Ivar så henne.", "Han så naboen.", "Han så henne på bussen."]
     tolv = next(g for g in cat.lac if g["a"][2]["img"] == "12.00")
     assert tolv["a"][2]["w"] == "tolv"
     assert all(a["take"] and q["take"] for g in cat.lac for a in g["a"] for q in g["q"])

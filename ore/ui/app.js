@@ -366,8 +366,8 @@ function openCmdk(prefill = '') {
   const q = $('#cq'); q.value = prefill; runSearch(prefill);
   q.oninput = () => runSearch(q.value);
   q.onkeydown = ev => {
-    const rows = $$('#cbody .cmdk-row');
-    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); kbIdx = (kbIdx + (ev.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length; rows.forEach((r, i) => r.classList.toggle('kb', i === kbIdx)); rows[kbIdx] && rows[kbIdx].scrollIntoView({ block: 'nearest' }); }
+    const rows = navRows();
+    if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && rows.length) { ev.preventDefault(); kbIdx = (kbIdx + (ev.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length; markKb(rows); rows[kbIdx] && rows[kbIdx].scrollIntoView({ block: 'nearest' }); }
     else if (ev.key === 'Enter') { ev.preventDefault(); rows[kbIdx] && rows[kbIdx].click(); }
     else if (ev.key === 'Escape') { ev.preventDefault(); closeCmdk(); }
   };
@@ -412,7 +412,12 @@ function runSearch(q) {
 function row(e, meta, title, icon) {
   return `<button class="cmdk-row" data-ex="${e.i}"><span class="ic">${icon ? esc(icon) : isSeg(e) ? esc(e.g || e.a) : e.k === 'cl' ? 'sp' : e.k === 'wa' ? '∿' : e.k === 'st' ? 'ˈ' : '↗'}</span><span class="t">${title || exName(e)}</span><span class="m">${meta}</span>${acc(e.acc)}<span class="ret">↵</span></button>`;
 }
-function wireRows() { const rows = $$('#cbody .cmdk-row'); rows.forEach((r, i) => { r.classList.toggle('kb', i === 0); r.onmouseenter = () => { kbIdx = i; rows.forEach((x, j) => x.classList.toggle('kb', j === i)); }; r.onclick = () => go('detail', { ex: +r.dataset.ex }); }); }
+/* Keyboard order is the visual order: the Sounds chips first, then the rows.
+   A matched sound is therefore the active item, and Enter opens its drawer.
+   An active chip wears its selected ring (.sel), a row its highlight (.kb). */
+const navRows = () => $$('#cbody .cmdk-snd [data-snd], #cbody .cmdk-row');
+function markKb(rows) { rows.forEach((x, j) => x.classList.toggle(x.classList.contains('cmdk-row') ? 'kb' : 'sel', j === kbIdx)); }
+function wireRows() { $$('#cbody .cmdk-row').forEach(r => { r.onclick = () => go('detail', { ex: +r.dataset.ex }); }); const rows = navRows(); markKb(rows); rows.forEach((r, i) => { r.onmouseenter = () => { kbIdx = i; markKb(rows); }; }); }
 
 /* =======================================================================
    HOME A — the sound map
@@ -669,7 +674,12 @@ function renderItem() {
   } else if (m === 'tone') {
     const st = D.poolEx.k === 'st';
     stage = listen();
-    dock = `<div class="opts">${it.pair.map((w, k) => { const [tp, sp] = TP[w] || ['', '']; return `<button class="opt tone" data-ans="${esc(w)}" title="${st ? stressLabel(sp) : toneLabel(tp)}"><span class="kbd">${k + 1}</span>${contour(st ? '' : tp, sp, { w:240, h:104, mode: st ? 'stress' : null, color: k ? 'var(--weak)' : 'var(--accent)', labels: true, word: D.answered ? w : '' })}<span class="lab">${st ? stressLabel(sp).replace('Stress on ', 'ˈ ').replace(' syllable', '') : isT1(tp) ? 'Tone 1' : 'Tone 2'}</span></button>`; }).join('')}</div>`;
+    /* Word accent: tone 1 on the left in the accent colour, tone 2 on the right
+       in orange — by the word's TONE, never by the pair's order (the mockup's
+       bindene / bindende screen; the same colours as every sketch in the app). */
+    const tc = w => isT1((TP[w] || [''])[0]) ? 1 : 2;
+    const opts = st ? it.pair : [...it.pair].sort((a, b) => tc(a) - tc(b));
+    dock = `<div class="opts">${opts.map((w, k) => { const [tp, sp] = TP[w] || ['', '']; return `<button class="opt tone" data-ans="${esc(w)}" title="${st ? stressLabel(sp) : toneLabel(tp)}"><span class="kbd">${k + 1}</span>${contour(st ? '' : tp, sp, { w:240, h:104, mode: st ? 'stress' : null, color: (st ? k : tc(w) === 2) ? 'var(--weak)' : 'var(--accent)', labels: true, word: D.answered ? w : '' })}<span class="lab">${st ? stressLabel(sp).replace('Stress on ', 'ˈ ').replace(' syllable', '') : isT1(tp) ? 'Tone 1' : 'Tone 2'}</span></button>`; }).join('')}</div>`;
   } else if (m === 'focusq') {
     stage = `<div class="listen"><button class="bigplay" id="bp" title="space">${I.big}</button><canvas class="viz" id="viz"></canvas></div>
       <div class="asent w">${D.answered ? emphA(it.a) : esc(it.a.t)}</div><div class="aerr" id="aerr"></div>`;
@@ -944,7 +954,7 @@ function progress() {
     <div class="act"><button class="iconbtn" data-play="${esc(w.a)}" title="${esc(w.a)}"><span class="pb" style="width:auto;height:auto;background:none;color:inherit">${I.play}</span></button><button class="iconbtn" data-weak="${w.k}" title="Drill">${I.chev}</button></div></div>`).join('');
   /* played ↓ · chosen →, from api/v1/progress (vowel contrasts whose words the spelling orients) */
   const CF = (PROG && PROG.confusion) || { sounds: [], cells: {} };
-  const mxS = CF.sounds.length ? CF.sounds : ['iː','ɪ','yː','ʏ','ʉː','ʉ','øː','œ'];
+  const mxS = ['iː','ɪ','yː','ʏ','ʉː','ʉ','øː','œ'];   /* the mockup's fixed grid; unanswered cells stay empty */
   const cell = (r, c) => { if (r === c) return `<span class="c diag"></span>`; const v = CF.cells[`${r}|${c}`] || 0;
     return `<span class="c" style="background:color-mix(in oklab, var(--weak) ${Math.min(90, v * 1.7)}%, var(--surface-2));color:${v > 30 ? '#fff' : 'var(--muted)'}" title="${r} → ${c}: ${v}%">${v >= 10 ? v : ''}</span>`; };
   const mx = `<div class="mx" style="grid-template-columns:26px repeat(${mxS.length}, 1fr)"><span class="h" title="played ↓ · chosen →">↘</span>${mxS.map(s => `<span class="h">${s}</span>`).join('')}${mxS.map(r => `<span class="h" style="text-align:left">${r}</span>` + mxS.map(c => cell(r, c)).join('')).join('')}</div>`;
@@ -997,12 +1007,20 @@ function applyTheme() { if (S.theme === 'system') document.documentElement.remov
 /* Settings live server-side (one row, every device). The ✓ flashes once the
    server has stored the value. With the database down the choice still
    applies to this page, and the drill banner says nothing is being saved. */
+/* "Results are not being saved" means the DATABASE is gone: a network
+   failure, or a 503 in the db guard's "degraded" shape. A catalogue-loading
+   503 or a 4xx says nothing about the database and must not raise it. */
+async function isDbDown(res) {
+  if (res.status !== 503) return false;
+  try { const b = await res.clone().json(); return !!b && b.status === 'degraded'; } catch (e) { return false; }
+}
 async function saveSetting(body, flashKey) {
-  try {
-    const r = await fetch('api/v1/settings', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    setDbDown(false); flashSaved(flashKey);
-  } catch (e) { console.warn('Øre: setting not saved', e); setDbDown(true); }
+  let r;
+  try { r = await fetch('api/v1/settings', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+  catch (e) { console.warn('Øre: setting not saved', e); setDbDown(true); return; }
+  if (r.ok) { setDbDown(false); flashSaved(flashKey); return; }
+  console.warn('Øre: setting not saved', r.status);
+  if (await isDbDown(r)) setDbDown(true);
 }
 
 /* =======================================================================
@@ -1072,20 +1090,20 @@ function saveAnswer(k) {
   const it = D.items[k], r = D.res[k], m = D.mode, ex = it.ex || D.ex;
   const pt = m === 'axb' ? it.X : m === 'focus' ? it.tq : it.take;
   const body = { round: D.round, label: D.label || null, len: D.items.length, item: k, ex: ex.id, mode: m,
-    target: m === 'focus' ? it.q : it.target, pair: it.pair,
+    target: m === 'focus' ? it.q : it.target, pair: it.pair && it.pair.length === 2 ? it.pair : null,
     played: pt ? { word: m === 'focus' ? it.q : m === 'focusq' ? aKey(it.a) : it.target, d: pt.d, sex: pt.sex, f: pt.f } : null,
     choice: m === 'record' ? null : (r.chosen === undefined ? null : String(r.chosen)), ok: !!r.ok,
     grade: m === 'record' ? r.grade : null, setting: S.mixed ? 'mixed' : S.dialect };
   fetch('api/v1/answers', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-    .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); setDbDown(false); })
-    .catch(e => { console.warn('Øre: answer not saved', e); setDbDown(true); });
+    .then(async res => { if (res.ok) return setDbDown(false); console.warn('Øre: answer not saved', res.status); if (await isDbDown(res)) setDbDown(true); },
+          e => { console.warn('Øre: answer not saved', e); setDbDown(true); });
 }
 async function refreshProgress() {
-  try {
-    const r = await fetch('api/v1/progress', { credentials: 'same-origin' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    PROG = await r.json(); setDbDown(false);
-  } catch (e) { PROG = null; setDbDown(true); }
+  let r;
+  try { r = await fetch('api/v1/progress', { credentials: 'same-origin' }); }
+  catch (e) { PROG = null; setDbDown(true); applyProgress(); return; }
+  if (r.ok) { try { PROG = await r.json(); setDbDown(false); } catch (e) { PROG = null; } }
+  else { PROG = null; if (await isDbDown(r)) setDbDown(true); }
   applyProgress();
 }
 
@@ -1137,17 +1155,18 @@ async function loadCatalogue() {
     await new Promise(res => setTimeout(res, Math.min(4000, 800 + attempt * 400)));
   }
 }
+/* true = loaded; false = the database is down; null = some other failure */
 async function loadSettings() {
+  const fallback = () => { try { const t = localStorage.getItem('ore.theme'); if (t) S.theme = t; } catch (e2) {} };
+  let r;
+  try { r = await fetch('api/v1/settings', { credentials: 'same-origin' }); }
+  catch (e) { fallback(); return false; }
+  if (!r.ok) { fallback(); return (await isDbDown(r)) ? false : null; }
   try {
-    const r = await fetch('api/v1/settings', { credentials: 'same-origin' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const v = await r.json();
     Object.assign(S, { dialect: v.dialect, mixed: v.mixed, autoplay: v.autoplay, len: v.len, theme: v.theme });
     applyTheme(); return true;
-  } catch (e) {
-    try { const t = localStorage.getItem('ore.theme'); if (t) S.theme = t; } catch (e2) {}
-    return false;
-  }
+  } catch (e) { fallback(); return null; }
 }
 async function boot() {
   syncDev();
@@ -1155,7 +1174,7 @@ async function boot() {
   const [cat, settingsOk] = await Promise.all([loadCatalogue(), loadSettings(), refreshProgress()]);
   IDX = cat.exercises; LAC = cat.lac;
   deriveData();
-  if (!settingsOk) setDbDown(true);
+  if (settingsOk === false) setDbDown(true);
   updateVoice();
   go('home');
   /* the Settings dialect cards play a sample of "ski" (as in the mockup) */

@@ -89,7 +89,7 @@ input { font: inherit; color: inherit; }
 .nav { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 22px; height: 58px; padding: 0 28px; background: color-mix(in oklab, var(--bg) 82%, transparent); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--line); }
 .device.phone .nav { top: 0; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; letter-spacing: -.01em; }
-.brand svg { width: 28px; height: 28px; filter: drop-shadow(0 2px 6px rgba(80,70,229,.25)); }
+.brand svg, .brand img { width: 28px; height: 28px; display: block; filter: drop-shadow(0 2px 6px rgba(80,70,229,.25)); }
 .nav-links { display: flex; gap: 2px; }
 .nav-links button { height: 32px; padding: 0 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--muted); transition: color var(--dur), background var(--dur); }
 .nav-links button:hover { color: var(--text); background: var(--surface-2); }

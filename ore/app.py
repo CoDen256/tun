@@ -242,31 +242,59 @@ MODES = {"identify", "axb", "write", "tone", "record", "focus", "focusq"}
 
 @app.route("/api/v1/answers", methods=["POST"])
 def post_answer():
-    b = request.get_json(silent=True) or {}
+    b = request.get_json(silent=True)
+    if not isinstance(b, dict):
+        return jsonify({"error": "invalid answer", "fields": ["body"]}), 400
     cat = LOADER.catalogue
     problems = []
-    if not isinstance(b.get("round"), str) or not b["round"] or len(b["round"]) > 64:
+
+    def is_int(v):          # bool is an int in Python; it is not one here
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    def short_str(v, limit):
+        return isinstance(v, str) and len(v) <= limit
+
+    def opt_str(key, limit):
+        if b.get(key) is not None and not short_str(b[key], limit):
+            problems.append(key)
+
+    if not short_str(b.get("round"), 64) or not b["round"]:
         problems.append("round")
     if not isinstance(b.get("ex"), str) or (cat is not None and b.get("ex") not in cat.by_id):
         problems.append("ex")
     if b.get("mode") not in MODES:
         problems.append("mode")
-    if not isinstance(b.get("target"), str) or not b["target"]:
+    if not short_str(b.get("target"), 500) or not b["target"]:
         problems.append("target")
-    if not isinstance(b.get("item"), int) or not isinstance(b.get("len"), int):
+    if not is_int(b.get("item")) or not is_int(b.get("len")) or not (0 <= b["item"] < 1000 and 0 < b["len"] <= 1000):
         problems.append("item/len")
+    pair = b.get("pair")
+    if pair is not None and not (isinstance(pair, list) and len(pair) == 2 and all(short_str(w, 200) for w in pair)):
+        problems.append("pair")
+    played = b.get("played")
+    if played is not None:
+        if (not isinstance(played, dict) or set(played) - {"word", "d", "sex", "f"}
+                or not all(v is None or short_str(v, 500) for v in played.values())
+                or played.get("sex") not in (None, "M", "F")):
+            problems.append("played")
+    opt_str("label", 200)
+    opt_str("choice", 500)
+    opt_str("setting", 32)
     grade = b.get("grade")
     if b.get("mode") == "record":
-        if grade not in (0, 1, 2):
+        if not is_int(grade) or grade not in (0, 1, 2):
             problems.append("grade")
-    elif grade is not None:
-        problems.append("grade")
+    else:
+        if grade is not None:
+            problems.append("grade")
+        if not isinstance(b.get("ok"), bool):
+            problems.append("ok")
     if problems:
         return jsonify({"error": "invalid answer", "fields": problems}), 400
-    played = b.get("played") or {}
-    ok = (grade == 2) if b["mode"] == "record" else bool(b.get("ok"))
+    played = played or {}
+    ok = (grade == 2) if b["mode"] == "record" else b["ok"]
     row = Answer(round_id=b["round"], round_label=b.get("label"), round_len=b["len"], item=b["item"],
-                 exercise_id=b["ex"], mode=b["mode"], target=b["target"], pair=b.get("pair"),
+                 exercise_id=b["ex"], mode=b["mode"], target=b["target"], pair=pair,
                  played_word=played.get("word"), played_dialect=played.get("d"),
                  played_voice=(played.get("sex") or None), played_file=played.get("f"),
                  choice=b.get("choice"), grade=grade, correct=ok, setting=b.get("setting"))

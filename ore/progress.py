@@ -20,7 +20,8 @@ the number; the whole history would freeze it after a few hundred items."""
 TREND_ROUNDS = 12        # the detail page's sparkline ("last 12 rounds")
 WEAK_MIN_ANSWERS = 3     # a pair needs this many answers to be called weak
 WEAK_LIMIT = 12
-CONFUSION_SOUNDS = 8
+CONFUSION_GRID = ('iː', 'ɪ', 'yː', 'ʏ', 'ʉː', 'ʉ', 'øː', 'œ')
+"""The Progress confusion grid's rows and columns: the mockup's set."""
 LISTENING = {"identify", "axb", "write", "tone", "focus", "focusq"}
 """Modes with a right answer. Record & compare is self-graded and counted
 separately, as the Pronunciation line."""
@@ -62,6 +63,15 @@ def exercise_stats(rows: list[dict]) -> dict:
     return out
 
 
+def _pair(r: dict) -> tuple[str, str] | None:
+    """The row's pair if it is two strings, else None — a malformed row is
+    skipped, never allowed to fail a progress view."""
+    p = r.get("pair")
+    if isinstance(p, list) and len(p) == 2 and all(isinstance(w, str) for w in p):
+        return tuple(sorted(p, key=str.lower))
+    return None
+
+
 def weak_pairs(rows: list[dict], kind_of) -> list[dict]:
     """Pairs ranked by miss rate (spec "Weak contrasts"): each with its last
     ten results and what its missed word is usually heard as."""
@@ -69,10 +79,10 @@ def weak_pairs(rows: list[dict], kind_of) -> list[dict]:
     for r in rows:
         if r["mode"] not in ("identify", "axb", "write", "tone"):
             continue
-        pair = r.get("pair") or []
-        if len(pair) != 2:
+        pair = _pair(r)
+        if pair is None or not isinstance(r.get("target"), str):
             continue
-        groups[(r["exercise_id"], tuple(sorted(pair, key=str.lower)))].append(r)
+        groups[(r["exercise_id"], pair)].append(r)
     out = []
     for (ex, pair), rs in groups.items():
         if len(rs) < WEAK_MIN_ANSWERS:
@@ -82,7 +92,7 @@ def weak_pairs(rows: list[dict], kind_of) -> list[dict]:
         if not misses:
             continue
         missed_word = Counter(r["target"] for r in misses).most_common(1)[0][0]
-        heard = Counter((r["choice"] or "") for r in misses if r["target"] == missed_word).most_common(1)[0][0]
+        heard = Counter((r["choice"] if isinstance(r.get("choice"), str) else "") for r in misses if r["target"] == missed_word).most_common(1)[0][0]
         other = pair[1] if pair[0] == missed_word else pair[0]
         out.append({"ex": ex, "a": missed_word, "b": other, "miss": _pct(len(misses), len(rs)),
                     "n": len(rs), "heard": heard or other, "last": [bool(r["correct"]) for r in rs[-10:]],
@@ -98,10 +108,10 @@ def pair_miss(rows: list[dict]) -> dict:
     for r in rows:
         if r["mode"] not in ("identify", "axb", "write", "tone"):
             continue
-        pair = r.get("pair") or []
-        if len(pair) != 2:
+        pair = _pair(r)
+        if pair is None:
             continue
-        t = tally[r["exercise_id"]]["|".join(sorted(pair, key=str.lower))]
+        t = tally[r["exercise_id"]]["|".join(pair)]
         t[0] += 0 if r["correct"] else 1
         t[1] += 1
     return {ex: {k: round(100 * m / n) for k, (m, n) in d.items() if m} for ex, d in tally.items()}
@@ -114,24 +124,23 @@ def confusion(rows: list[dict], sound_of) -> dict:
     for r in rows:
         if r["mode"] not in ("identify", "axb", "write"):
             continue
+        if not isinstance(r.get("target"), str):
+            continue
         ps = sound_of(r["exercise_id"], r["target"])
-        cs = sound_of(r["exercise_id"], r["choice"] or "")
+        cs = sound_of(r["exercise_id"], r["choice"] if isinstance(r.get("choice"), str) else "")
         if not ps or ps not in VOWEL_ORDER:
             continue
         counts[ps][cs if (cs and cs in VOWEL_ORDER) else ps] += 1
-    used = Counter({s: sum(c.values()) for s, c in counts.items()})
-    for s, c in counts.items():
-        for t in c:
-            used[t] += 0
-    top = [s for s, _n in used.most_common(CONFUSION_SOUNDS)]
-    sounds = [s for s in VOWEL_ORDER if s in top]
+    # The grid is the mockup's FIXED set of sounds (CONFUSION_GRID), always the
+    # same size; a cell nobody has answered stays empty. (It used to shrink to
+    # the practised sounds, which blew the cells up.)
     cells = {}
-    for r in sounds:
-        tot = sum(counts[r].values())
-        for c in sounds:
+    for r, c_counts in counts.items():
+        tot = sum(c_counts.values())
+        for c, n in c_counts.items():
             if r != c and tot:
-                cells[f"{r}|{c}"] = round(100 * counts[r][c] / tot)
-    return {"sounds": sounds, "cells": cells}
+                cells[f"{r}|{c}"] = round(100 * n / tot)
+    return {"sounds": list(CONFUSION_GRID), "cells": cells}
 
 
 def by_type(rows: list[dict], kind_of, kinds_total: dict) -> dict:

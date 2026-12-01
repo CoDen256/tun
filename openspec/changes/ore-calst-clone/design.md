@@ -25,7 +25,7 @@ smia already mounts `providers/` read-only into its own container, so a read-onl
   - 8,264 (word, dialect) entries have no take.
 - **Ids:** all 29 cluster exercises have `exercise_id` 0, and some exercises are listed in two lessons (13 duplicate records in the ø: group).
 - **Intonation:** the `LAS` pool (the only type crawled) is a flat list of 31 questions and 13 answers with no linkage. The structure lives in type **`LAC`** (`Calst.IntonationExerciseData`):
-  - 28 trials, each with 1 question (1 take) and 3 answer takes, exactly one `CAnswer`.
+  - 28 trials, each with 1 question (1 take) and 3 answer takes, exactly one `CAnswer`. *(Corrected during build: 30 trials — the probe keyed by question and folded 26/27 into 25.)*
   - All 8 dialects return the same trials, but only Oslo has audio, and all 58 Oslo takes are already local.
   - `focusWord` is always 0, so the stressed word is read from the take's image name.
 
@@ -61,7 +61,7 @@ smia already mounts `providers/` read-only into its own container, so a read-onl
    3. ID adjacency as a tie-break;
    4. an override file in `ore/` (committed, hand-edited) has the final say.
 5. **Intonation from LAC trials**, crawled by smia (companion change `smia/openspec/changes/calst-intonation-trials`) into `providers/calst/calst_intonation.json`.
-   - Groups = trials sharing the same three answer takes (9 × 3 + 1).
+   - Groups = trials sharing the same three answer takes (9 × 3 + 1). *(Corrected during build: 10 × 3 — the "+ 1" group has three rows with the same question, one ✓ each.)*
    - The stressed word comes from the image name via a small committed mapping (`naboer_mf` → Naboen, `dra_menneske` → drar, `12.00` → tolv, …).
    - CALST's data is used as it is, including its oddities (operator decision).
 6. **Audio is served by Øre** straight from the mount (content-addressed URL by sha256 or path, long cache headers). Takes are chosen per item: the selected dialect, falling back to Oslo; with mixed speakers, any dialect and voice.

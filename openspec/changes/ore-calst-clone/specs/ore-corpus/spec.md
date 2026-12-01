@@ -67,7 +67,7 @@ For every word with a `tonePattern` or `stressPattern`, Øre SHALL expose the pa
 
 ### Requirement: Intonation trials come from CALST's own question → answer data
 
-The intonation exercise SHALL be built from the LAC trials that smia's crawler stores. These are 28 trials of one question and three takes of an answer, exactly one take marked correct. Øre SHALL group trials that share the same three answer takes into groups (9 groups of 3 plus 1 single trial). It SHALL keep CALST's data as it is, including:
+The intonation exercise SHALL be built from the LAC trials that smia's crawler stores. These are 30 trials of one question and three takes of an answer, exactly one take marked correct. Øre SHALL group trials that share the same three answer takes into groups (10 groups of 3). *(corrected during build, 2026-12-01: CALST serves 30 trials; 25, 26 and 27 share the "question" "Anne drar om et kvarter." with three different correct takes. The design probe keyed trials by question and saw 28; with the data kept as-is that group has 3 rows like the others, so there are 10 groups of 3.)* It SHALL keep CALST's data as it is, including:
 - trials whose answer takes are different sentences;
 - the trial whose "question" is a statement;
 - the group whose correct takes do not form a diagonal.
@@ -80,7 +80,7 @@ Each answer take's stressed word SHALL be derived from the take's image name (e.
 
 #### Scenario: Data kept as CALST has it
 - **WHEN** the intonation exercise page is opened
-- **THEN** the trial with question "Anne drar om et kvarter." is present, with answers "Ivar så henne.", "Han så naboen." and "Han så henne på bussen."
+- **THEN** the trials with question "Anne drar om et kvarter." are present (three rows, each with a different correct take), with answers "Ivar så henne.", "Han så naboen." and "Han så henne på bussen." *(corrected during build: "the trial", singular)*
 
 ### Requirement: Takes are offered per dialect and voice
 

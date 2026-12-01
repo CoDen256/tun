@@ -478,10 +478,12 @@ def apply_override(pairs: list[list[str]], rest: list[str], pool: set[str], ov: 
                         rest.append(w)
 
     for p in ov.get("unpair", []):
-        for q in list(pairs):
-            if set(q) == set(p):
-                pairs.remove(q)
-                rest.extend(w for w in q if w not in rest)
+        hit = [q for q in pairs if set(q) == set(p)]
+        if not hit and log:
+            log(f"override unpair {p!r} matches no pair — ignored")
+        for q in hit:
+            pairs.remove(q)
+            rest.extend(w for w in q if w not in rest)
     for p in ov.get("pair", []):
         if len(p) != 2 or not all(w in pool for w in p):
             if log:
