@@ -192,3 +192,60 @@ docker compose up -d --build stabbur-backend
 Known limitations:
 - **Superlative loses a variant.** `superlativ` keeps only its first "/" variant once saved (existing normalisation), so a joined superlative shows one value.
 - **One-way containment check.** A taken value that already contains the kept one, e.g. kept "do" and taken "do / doen", leaves the kept text unchanged. That follows design D2.
+
+---
+
+## CALST clone — Øre: `ore-calst-clone` (new project `ore/`) + `calst-intonation-trials` (smia)
+
+**What it is.** Øre is a new operator zone at `/ore/` for drilling CALST exercises. It reads smia's committed CALST corpus through a read-only mount, and saves only your answers and settings in its own database `ore`. Spec: `openspec/specs/ore-*`. The UI is the accepted mockup, archived with the change: `openspec/changes/archive/2026-12-01-ore-calst-clone/mockups/ore-mockup.html`.
+
+**How it was verified.** An independent tester checked it in headless Chromium against throwaway containers and the real gateway image, using test credentials. Three things could not be checked in dev; they are steps 4, 5 and 6 below.
+
+### Deploy (one-time steps, in this order)
+
+1. Pull. The intonation data `smia/providers/calst/calst_intonation.json` (30 trials) is committed. **There is no crawl to run.**
+2. **Create the new database.** Rebuild, then let the cluster bootstrap create database `ore` and role `ore`. It runs on every boot and is idempotent (D156). The password is derived from `POSTGRES_PASSWORD`, so there is nothing to type.
+   ```bash
+   docker compose up -d --build postgres-init ore-backend caddy
+   ```
+   Then confirm:
+   ```bash
+   docker compose exec postgres psql -U postgres -c '\l' | grep ore
+   ```
+   It should list `ore`. Øre applies its own schema in the background (serve-before-migrate). Wait for `docker compose ps ore-backend` to show `healthy`; the catalogue load takes a few seconds.
+3. Rebuild the backup console so it lists `ore.sql`:
+   ```bash
+   docker compose up -d --build backup backup-console
+   ```
+
+### Test live (things the agents could not check)
+
+4. **A real root `docker compose up` on the VPS.** `ore-backend` comes up healthy with no published port, and `https://<host>/ore/` asks for the operator credential and then shows the sound map.
+5. **The next nightly backup** (or "Run now"). The log shows a dump line for `ore`, the commit contains `ore.sql`, and the backup console's sources panel shows ore.
+6. **The zone switcher** in another console (hub or stabbur) lists `ore` with the ear icon, and the status page lists it too.
+
+### Test live (UI, with the real browser and phone)
+
+7. **Home.** It shows only the vowel chart, the consonant chart and the four tiles. Clicking `yː` opens the drawer; clicking it again closes it; clicking `iː` switches it. Esc and a tap outside close it. On the phone it is a bottom sheet.
+8. **Search.** ⌘K or `/`, type `y`, press Enter: the drawer opens on `yː`. "bil" finds exercises with the partner words.
+9. **Real audio** (this is the one thing no agent could hear). Play `vin`/`vinn`, `ski`/`sky` and `bindene`/`bindende` on their exercise pages, and the katten/trappa intonation grid (each header plays its take; each cell plays the question, then the take).
+10. **Drills:**
+    - **Identify:** on `ski`/`sky`.
+    - **Match:** on `ski`/`sky`; it plays ski, then sky, then the unlabelled tile.
+    - **Write it:** on Tonelag 1C; both words get audio and a contour.
+    - **Tone sketch:** tone 1 is blue on the left, tone 2 orange on the right.
+    - **Record & compare** on `bindene`. Recording needs HTTPS, so it works on the VPS but not on plain-HTTP dev. The contour shows next to the reference; after recording, grade with ✕ / ≈ / ✓.
+    - **Focus and Which question?:** on katten/trappa.
+11. **Settings.** Set the dialect to Bergen, then run a vowel contrast drill: the reveal says Bergen. Mixed speakers draws several dialects. Round length 5 carries over to the phone.
+12. **Progress.** After a few rounds, By type shows each category plus Pronunciation (your self-grades), weak contrasts lists the pairs you miss, and the confusion grid is the fixed 8×8.
+13. **Install on the phone.** Open `/ore/` in Chrome on Android and choose Install. It launches standalone with the ear icon. Check that the service worker registers behind the gateway's basic auth; the agents verified this only on the throwaway gateway.
+
+### Known limitations (by design or data)
+
+- **Oslo-only material.** Clusters, stress, intonation and Tonelag 1C exist only in Oslo, so with another dialect selected their reveal says Oslo.
+- **Pairs are reconstructed** (99.3% of contrast words). If you spot a wrong pair, fix it in `ore/pairs_override.json`, then restart `ore-backend`.
+- **CALST data kept as it is:**
+  - the "Vi. / Spise. / Vi skal spise ute." group;
+  - "Anne drar om et kvarter." appears as 3 identical questions, each with a different correct take, so in Which question? any of the three counts as correct.
+- **Word search matches word beginnings** ("bil" doesn't find "mobil").
+- **Fonts load from Google Fonts,** as in the mockup.

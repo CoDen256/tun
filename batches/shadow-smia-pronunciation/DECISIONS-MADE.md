@@ -50,3 +50,13 @@
 - [stabbur small fixes] chose "whitespace-insensitive" = trim + collapse internal whitespace runs over stripping all whitespace — because "do en" and "doen" are different words
 - [stabbur small fixes] chose to join `superlativ` like every other slot over exempting it — because D2 says every slot; note the existing display normaliser still shows only the first "/" variant of `superlativ`, so a joined superlativ reads single in the editor
 - [stabbur small fixes] chose to preview the joined paradigm as its slot values joined with " · " (the same format the take row used before) over a per-slot table — because the take row is one line; B2.5 shows e.g. "doen / doet · doer"
+- [CALST clone] intonation: all 30 CALST trials kept verbatim (keyed by trialNumber) — over folding duplicate questions, because the operator chose "keep CALST's data as-is"
+- [CALST clone] audio served content-addressed (`audio/<sha256>.mp3`, immutable cache) — over path-based URLs, because no user input ever builds a path
+- [CALST clone] catalogue derived at boot in a background thread; /_health = catalogue + schema + live DB ping — over importing the corpus into the DB (D151, D170)
+- [CALST clone] pair heuristic: sound-substitution + vowel/consonant frame + length rule + edit distance, ID adjacency tie-break (99.3%); override `{id:{unpair,pair}}` — over adjacency alone
+- [CALST clone] word-accent/stress classification sets drilled with generated pairs of differing pattern; whole-set Identify capped at 12 options — over leaving them Tone-sketch-only
+- [CALST clone] accuracy = last 40 listening answers; Record & compare counts only in the Pronunciation line; a weak pair = ≥3 answers with a miss, top 12 shown
+- [CALST clone] confusion grid uses the mockup's fixed 8 vowels (iː ɪ yː ʏ ʉː ʉ øː œ) — over a grid that grows with practised sounds
+- [CALST clone] takes picked at random within the selected dialect; recording auto-stops at 4 s; phone layout ≤640 px
+- [CALST clone] PWA icons rendered from libs/icons/ore.svg by ore/scripts/render_icons.js; service worker caches nothing (installability only)
+- [CALST clone] spec over mockup where they differ: mini contours on Tonelag pair lists, "misses again" = exactly the misses, weak-pair button drills, Write it marks a typed partner with "≠"; intonation offers only Focus/Which question? (mockup)

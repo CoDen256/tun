@@ -18,7 +18,7 @@ Batch opened 2026-11-24 from three triaged packages.
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur small fixes | archived — `stabbur/openspec/changes/archive/2026-12-01-stabbur-small-fixes` (pytest-verified only, no browser check by operator direction; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | stabbur ui | archived — `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
-| CALST clone  | building — `openspec/changes/ore-calst-clone` (root: the new Øre project) + `smia/openspec/changes/calst-intonation-trials` (apply the smia change first) |
+| CALST clone  | archived — `openspec/changes/archive/2026-12-01-ore-calst-clone` + `smia/openspec/changes/archive/2026-12-01-calst-intonation-trials` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md — root `up`, backup run and zone switcher unverifiable in dev) |
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 
 ## Packages
