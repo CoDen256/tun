@@ -19,7 +19,7 @@ Batch opened 2026-11-24 from three triaged packages.
 | stabbur small fixes | archived — `stabbur/openspec/changes/archive/2026-12-01-stabbur-small-fixes` (pytest-verified only, no browser check by operator direction; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | stabbur ui | archived — `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | CALST clone  | archived — `openspec/changes/archive/2026-12-01-ore-calst-clone` + `smia/openspec/changes/archive/2026-12-01-calst-intonation-trials` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md — root `up`, backup run and zone switcher unverifiable in dev) |
-| Øre progress per dialect | designing |
+| Øre progress per dialect | building — `openspec/changes/ore-progress-per-dialect` |
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 
 ## Packages
@@ -148,3 +148,4 @@ this will:automatically read sentence by sentence of the whole chapter, just as 
   - the LAC literal parser.
 
   Everything visible is fixed by `openspec/changes/ore-calst-clone/mockups/ore-mockup.html`, to be implemented **1-1** (operator: "should be exactly like this and not any different").
+- *Øre progress per dialect*: API shapes; how mixed rounds spread dialects; undo-toast duration; long-press timing. Everything visible is fixed by `openspec/changes/ore-progress-per-dialect/mockups/ore-progress-mockup.html`, implemented 1-1. Design decisions (operator, 2026-12-01): a cell is done after the last 3 answers are correct; counted modes are the listening ones (Record & compare separate); clearing is a reset that keeps history, with undo; mixed rounds draw unfinished pair × dialect cells, up to 3× the round length.
