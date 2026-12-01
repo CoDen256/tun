@@ -19,6 +19,7 @@ Batch opened 2026-11-24 from three triaged packages.
 | stabbur small fixes | archived — `stabbur/openspec/changes/archive/2026-12-01-stabbur-small-fixes` (pytest-verified only, no browser check by operator direction; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | stabbur ui | archived — `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | CALST clone  | archived — `openspec/changes/archive/2026-12-01-ore-calst-clone` + `smia/openspec/changes/archive/2026-12-01-calst-intonation-trials` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md — root `up`, backup run and zone switcher unverifiable in dev) |
+| Øre progress per dialect | designing |
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 
 ## Packages
@@ -29,6 +30,16 @@ Batch opened 2026-11-24 from three triaged packages.
 [idea] use caslt/pygmalion data and create our own platform of sound training, or at least make an easy to navigate index to the calst excercises
 
 _(the item above moved here verbatim from *Pronunciation…* during design, 2026-11-30: Øre delivers it)_
+
+### Øre progress per dialect
+projects: ore
+
+_(added 2026-12-01 from operator live feedback on the archived CALST clone package; the operator chose to design it inside this batch. Depends on CALST clone, which is archived.)_
+
+[rehaul] ore progress: We need to rething the progress a little bit, i want to properly see the progress saveed per dialect, so if i switch the dialect it has different progress as the previous dilect. When i switch to mixed, this is the equivalent of all dialects, this should somehow display the total percentage of all dialects, what dialects are done, and what are left for each pair. Also each consonant has to have its progress based on all the positions of that consontat exercised, with all the pairs. So the progress per consontat/vowel is the sum of progresses of each pair it occurs in. And additionally this applies to the different exercise types within a pair. so the 100% of a pair is 100% of each of exercise of that pair, and 100% of a consonant for dialect is 100% of each pair that consonant occurs, and the 100% of consonant across all dialects is 100% of each consonant of dialect. would be nice to also have ability to clear the progress for a pair.
+[ux] ore: Match should be before Identify always.
+[ux] ore: When mixed mode is used i should get much more pairs and much more words than just 10.
+[idea] ore: If possible when i do the mixed mode, the vowels/consonants that are in audio and i get them wrong/right, should influence only the progress of that dialect for that consonant for that pair.
 
 ### stabbur ui
 [ux] stabbur gets additional page for grouping multiple notes as similar, so that i can remove duplicates, at least for the multiple "ready" types
@@ -44,8 +55,8 @@ _(the item above moved here verbatim from *Pronunciation…* during design, 2026
 
 projects: smia, stabbur
 [rehaul] make stabbur not solve most of the problems of particular smia providers, and move the logic to smia and make stabbur just the pure ui client of smia, reducing the logic it takes to properly fill the tokens:
-1. EXAMPLES:
-
+[rehaul] we should  verify provider by provider in detail, what they offer for format, what can we use more, if it's not good enough and how can we unify all providers within the type, really think this through. Starting with this item, let's discuss each type and each provider one by one in detail, what each has to offer and what do we use  
+1. EXAMPLES: ??
 2. IPA:
  - ipa should be merged on smia side, all the " " automatic joining should be done on smia side, if the providers don't support whole phrase, unify it
  - this should be done unified, so that different providers support it just fine

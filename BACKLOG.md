@@ -2,11 +2,6 @@
 
 ## Quick Log (Manual Dump)
 
-[rehaul] ore progress: We need to rething the progress a little bit, i want to properly see the progress saveed per dialect, so if i switch the dialect it has different progress as the previous dilect. When i switch to mixed, this is the equivalent of all dialects, this should somehow display the total percentage of all dialects, what dialects are done, and what are left for each pair. Also each consonant has to have its progress based on all the positions of that consontat exercised, with all the pairs. So the progress per consontat/vowel is the sum of progresses of each pair it occurs in. And additionally this applies to the different exercise types within a pair. so the 100% of a pair is 100% of each of exercise of that pair, and 100% of a consonant for dialect is 100% of each pair that consonant occurs, and the 100% of consonant across all dialects is 100% of each consonant of dialect. would be nice to also have ability to clear the progress for a pair.
-[ux] ore: Match should be before Identify always.
-[ux] ore: When mixed mode is used i should get much more pairs and much more words than just 10.
-[idea] ore: If possible when i do the mixed mode, the vowels/consonants that are in audio and i get them wrong/right, should influence only the progress of that dialect for that consonant for that pair.
-
 ## Triage & Planned Packages
 
 > Last triaged 2026-11-24.
