@@ -7,6 +7,7 @@ Batch opened 2026-11-24 from three triaged packages.
 - *CALST clone*, internally: `smia/…/calst-intonation-trials` before `ore-calst-clone`'s intonation UI (Øre reads the `calst_intonation.json` the smia change commits). It touches only `smia/scripts/crawl_calst.py` and `providers/calst/`, so it is disjoint from the *smia provider data…* package's files. The package has no dependency on any other package.
 - `smia provider data, PoS ownership & responses` before `Pronunciation, tonelag & minimal-pair exercise notes` — both change stabbur's note/import path (`stabbur/scripts/import/merge.py`, `stabbur/ui/ui.js`, `stabbur/db/models.py`), so the smia package's provider/PoS contract lands first.
 - `stabbur ui` before `smia provider data, PoS ownership & responses` and before `Pronunciation, tonelag & minimal-pair exercise notes` (operator decision, 2026-11-30 design) — all three edit `stabbur/ui/ui.js`; the UI package lands first and the other two rebase on it.
+- `stabbur small fixes` — edits `stabbur/ui/ui.js` and the merge in `stabbur/routes/notes.py`; build it on its own (not in parallel with the smia or Pronunciation packages), ideally before them.
 - `Shadow playback, splitting & chapter reading` — no dependency; shadow-only, parallel-safe with both.
 
 ## Status
