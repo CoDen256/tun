@@ -351,17 +351,30 @@ function cell(e, pi, m, d) {
   let st = 0; for (let i = h.length - 1; i >= 0 && h[i]; i--) st++;
   return { s: Math.min(3, st), h };
 }
+/* Every level is an EXACT fraction of done ('na' = no recordings), rounded
+   ONCE by pctOf — Math.round, the same half-up rounding as mastery.py — and
+   100 only when everything underneath is done (else at most 99). Type % is
+   the mean over every recorded pair of the type, not the mean of exercise %
+   (ore-progress-per-dialect fix round; the server's Rollup is the twin). */
+const fmean = v => { const x = v.filter(n => n !== 'na'); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : 'na'; };
+const pctOf = f => f === 'na' ? 'na' : f >= 1 - 1e-9 ? 100 : Math.min(99, Math.round(f * 100));
 const mean = v => { const x = v.filter(n => n !== 'na'); return x.length ? Math.round(x.reduce((a, b) => a + b, 0) / x.length) : 'na'; };
-function pairPct(e, pi, d) { return memo('pp' + e.i + '|' + pi + '|' + d, () => { if (!availD(e, pi)[DIAL.indexOf(d)]) return 'na'; const ms = PM(e); return Math.round(ms.filter(m => cell(e, pi, m, d).s >= 3).length / ms.length * 100); }); }
-const pairPctAll = (e, pi) => memo('pa' + e.i + '|' + pi, () => mean(DIAL.map(d => pairPct(e, pi, d))));
+const pairF = (e, pi, d) => memo('pf' + e.i + '|' + pi + '|' + d, () => { if (!availD(e, pi)[DIAL.indexOf(d)]) return 'na'; const ms = PM(e); return ms.filter(m => cell(e, pi, m, d).s >= 3).length / ms.length; });
+const exF = (e, d) => memo('ef' + e.i + '|' + d, () => fmean(itemsOf(e).map((p, pi) => pairF(e, pi, d))));
+const soundF = (s, d) => memo('sf' + s + '|' + d, () => fmean(contrastsOf(s).flatMap(e => itemsOf(e).map((p, pi) => pairF(e, pi, d)))));
+const kindF = (k, d) => memo('kf' + k + '|' + d, () => fmean(IDX.filter(e => e.k === k).flatMap(e => itemsOf(e).map((p, pi) => pairF(e, pi, d)))));
+const dialectF = d => memo('df' + d, () => fmean(['v', 'c', 'cl', 'wa', 'st', 'in'].map(k => kindF(k, d))));
+function pairPct(e, pi, d) { return pctOf(pairF(e, pi, d)); }
+const pairPctAll = (e, pi) => pctOf(fmean(DIAL.map(d => pairF(e, pi, d))));
 const pairPctCur = (e, pi) => S.mixed ? pairPctAll(e, pi) : pairPct(e, pi, S.dialect);
-const exPctD = (e, d) => memo('ed' + e.i + '|' + d, () => mean(itemsOf(e).map((p, pi) => pairPct(e, pi, d))));
-const exPctAll = e => memo('ea' + e.i, () => mean(DIAL.map(d => exPctD(e, d))));
-const soundPctD = (s, d) => memo('sd' + s + '|' + d, () => mean(contrastsOf(s).flatMap(e => itemsOf(e).map((p, pi) => pairPct(e, pi, d)))));
-const soundPctAll = s => memo('sa' + s, () => mean(DIAL.map(d => soundPctD(s, d))));
-const kindPctD = (k, d) => memo('kd' + k + '|' + d, () => mean(IDX.filter(e => e.k === k).map(e => exPctD(e, d))));
-const dialectPct = d => memo('dp' + d, () => mean(['v', 'c', 'cl', 'wa', 'st', 'in'].map(k => kindPctD(k, d))));
-const allPct = () => memo('all', () => mean(DIAL.map(dialectPct)));
+const exPctD = (e, d) => pctOf(exF(e, d));
+const exPctAll = e => pctOf(fmean(DIAL.map(d => exF(e, d))));
+const soundPctD = (s, d) => pctOf(soundF(s, d));
+const soundPctAll = s => pctOf(fmean(DIAL.map(d => soundF(s, d))));
+const kindPctD = (k, d) => pctOf(kindF(k, d));
+const kindPctAll = k => pctOf(fmean(DIAL.map(d => kindF(k, d))));
+const dialectPct = d => pctOf(dialectF(d));
+const allPct = () => pctOf(fmean(DIAL.map(dialectF)));
 function recalc() { IDX.forEach(e => { e.acc = S.mixed ? exPctAll(e) : exPctD(e, S.dialect); }); }
 /* an answer counts for the dialect whose take was PLAYED; mirrored locally
    so the page follows at once (the server is the record) */
@@ -683,11 +696,13 @@ async function clearPair(e, pi) {
   const post = url => fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body });
   let r; try { r = await post('api/v1/pairs/reset'); } catch (err) { r = null; }
   if (!r || !r.ok) { if (!r || await isDbDown(r)) setDbDown(true); toast(`<span class="w">${esc(itemLabel(e, pi))}</span> · not cleared`); return; }
+  const rid = (await r.json().catch(() => ({}))).id;
   const snap = (CELLS[e.id] || {})[key];
   if (CELLS[e.id]) delete CELLS[e.id][key];
   bump(); refreshDetail();
   toastUndo(`<span class="w">${esc(itemLabel(e, pi))}</span> · cleared`, async () => {
-    let u; try { u = await post('api/v1/pairs/undo'); } catch (err) { u = null; }
+    /* undo THIS reset only; the server refuses (409) if a later Clear came after it */
+    let u; try { u = await fetch('api/v1/pairs/undo', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ex: e.id, key, id: rid }) }); } catch (err) { u = null; }
     if (!u || !u.ok) { toast(`<span class="w">${esc(itemLabel(e, pi))}</span> · undo failed`); return; }
     if (snap) (CELLS[e.id] = CELLS[e.id] || {})[key] = snap;
     bump(); refreshDetail();
@@ -823,13 +838,15 @@ async function startDrill(exI, mode, opts = {}) {
       if (p.length === 1) {   /* a classification-set word: pair it with a word of another pattern recorded in that dialect */
         const me = ws.find(w => w[0] === p[0]) || [p[0], '', ''];
         const other = ws.filter(w => w[0] !== p[0] && cls(w) !== cls(me) && (AUDIO[w[0]] || []).some(t => t.d === c.d));
-        p = other.length ? [p[0], pick(other)[0]] : [p[0], p[0]];
+        if (!other.length) return null;   /* no partner recorded in that dialect: skip, never a same-word pair */
+        p = [p[0], pick(other)[0]];
       }
       const target = p.length === 2 && itemsOf(e)[c.i].length === 1 ? p[0] : pick(p);
       const it = { pair: p, target, ex: e, pi: c.i, d: c.d, take: takeD(target, c.d), options: p };
       if (mode === 'axb') { const [A, B] = p; it.A = takeD(A, c.d); it.B = takeD(B, c.d); it.X = takeD(target, c.d, target === A ? it.A : it.B); it.ansAB = target === A ? 'A' : 'B'; }
       return it;
-    });
+    }).filter(Boolean);
+    if (!items.length) { toast('✓ all dialects done'); return; }
     D = newRound({ ex: e, poolEx: e, mode, items, idvar: 'pair', prevAcc: e.acc0, mixed: { size: mixed.size, left: mixed.left }, restart: () => startDrill(exI, mode, opts) });
     go('drill'); return;
   }
@@ -1181,7 +1198,7 @@ const CATS = [['v', 'Vowels'], ['c', 'Consonants'], ['cl', 'Clusters'], ['wa', '
 function pcell(v, extra = '') { return v === 'na' ? `<span class="pc na" title="N/A">—</span>` : `<span class="pc" style="--p:${v}%" ${extra}>${v}</span>`; }
 function byDialectHTML() {
   const rows = DIAL.map(d => `<button class="pm-dl ${!S.mixed && S.dialect === d ? 'on' : ''}" data-dsel2="${d}"><span>${d}</span><span class="faint">${VOICE[d] === 'male' ? '♂' : '♀'}</span></button>` + CATS.map(([k]) => pcell(kindPctD(k, d))).join('') + pcell(dialectPct(d))).join('');
-  const all = `<span class="pm-dl tot"><span>All</span></span>` + CATS.map(([k]) => pcell(mean(DIAL.map(d => kindPctD(k, d))))).join('') + pcell(allPct());
+  const all = `<span class="pm-dl tot"><span>All</span></span>` + CATS.map(([k]) => pcell(kindPctAll(k))).join('') + pcell(allPct());
   const matrix = `<div class="card"><div class="card-h"><h2>Dialect × type</h2></div><div class="pmx"><span></span>${CATS.map(([, l]) => `<span class="h">${l}</span>`).join('')}<span class="h">Σ</span>${rows}${all}</div></div>`;
   // roll-up: sound → pairs → modes × dialects
   const s = S.rsel || 'yː', ex = contrastsOf(s), plist = ex.flatMap(e => itemsOf(e).map((p, pi) => ({ e, pi, v: pairPctCur(e, pi) }))).filter(x => x.v !== 'na');

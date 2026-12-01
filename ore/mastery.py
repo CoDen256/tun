@@ -12,18 +12,21 @@ Items are the catalogue's progress items (`e["ik"]`, `e["av"]`): a pair
 intonation trial group ("g:<file>"). `av` says in which dialects the item
 has recordings; a dialect without them is N/A — never counted, never 0.
 
-Roll-up (spec "Progress rolls up from cells to pairs, sounds and types"),
-rounded at each level exactly as the UI does it:
+Roll-up (spec "Progress rolls up from cells to pairs, sounds and types"):
+every level is an exact fraction of done, rounded ONCE, half up (JavaScript's
+Math.round) — the UI computes the same fractions and rounds the same way —
+and 100% only when everything underneath is done (else at most 99):
   pair %      = done counted modes / counted modes
-  exercise %  = mean pair % over the items recorded in that dialect
-  sound %     = mean pair % over every pair the sound occurs in
-  type %      = mean exercise % over the type's exercises
-  dialect %   = mean type %
-  All         = mean of the per-dialect % over the recorded dialects
+  exercise %  = mean pair fraction over the items recorded in that dialect
+  sound %     = mean pair fraction over every pair the sound occurs in
+  type %      = mean pair fraction over every recorded pair of that type
+  dialect %   = mean type fraction
+  All         = mean of the per-dialect fractions over the recorded dialects
 """
 
 from __future__ import annotations
 
+import math
 import random
 from collections import defaultdict
 
@@ -154,12 +157,52 @@ def is_done(flags: list[bool]) -> bool:
 # Roll-up
 # ---------------------------------------------------------------------------
 
-def mean(values):
+def round_half_up(x: float) -> int:
+    """JavaScript's Math.round (half up), not Python's round (half to even):
+    the UI rounds with Math.round, so the server must agree to the unit."""
+    return math.floor(x + 0.5)
+
+
+def pct(frac):
+    """A fraction of done (exact, 0..1) as the % shown, rounded ONCE.
+    100 only when everything underneath is done; otherwise at most 99, so a
+    rounding can never show a false 100% (fix round of ore-progress-per-dialect)."""
+    if frac is None:
+        return None
+    if frac >= 1 - 1e-9:
+        return 100
+    return min(99, round_half_up(frac * 100))
+
+
+def fmean(values):
+    """Exact mean of the fractions that exist; None (N/A) when none do."""
     xs = [v for v in values if v is not None]
-    return round(sum(xs) / len(xs)) if xs else None
+    return sum(xs) / len(xs) if xs else None
+
+
+def mean(values):
+    """Kept for callers that average shown %: the mean, rounded half up."""
+    xs = [v for v in values if v is not None]
+    return round_half_up(sum(xs) / len(xs)) if xs else None
 
 
 class Rollup:
+    """Every level is an EXACT fraction of done, rounded once by `pct`.
+
+      pair     = done counted modes / counted modes
+      exercise = mean pair fraction over its recorded pairs
+      type     = mean pair fraction over ALL recorded pairs of that type
+                 (not the mean of exercise %, which let a 5-pair set weigh as
+                 much as a 238-word one)
+      sound    = mean pair fraction over the pairs it occurs in
+      dialect  = mean of its type fractions
+      All      = mean over the recorded dialects
+
+    Pairs count per exercise: identical words in two exercises are two
+    pairs, because cells are per exercise. Each `x` method returns the
+    fraction; the plain method returns the %.
+    """
+
     def __init__(self, catalogue, cellmap):
         self.cat = catalogue
         self.c = cellmap
@@ -170,46 +213,66 @@ class Rollup:
             self._memo[key] = fn()
         return self._memo[key]
 
-    def pair(self, e: dict, i: int, d: str):
+    def pair_x(self, e: dict, i: int, d: str):
         def f():
             if d not in available(e, i):
                 return None
             ms = counted_modes(e["k"])
             key = e["ik"][i]
             done = sum(1 for m in ms if is_done(self.c.get((e["id"], key, m, d), [])))
-            return round(done / len(ms) * 100)
+            return done / len(ms)
         return self._m(("p", e["id"], i, d), f)
 
-    def pair_all(self, e, i):
-        return self._m(("pa", e["id"], i), lambda: mean(self.pair(e, i, d) for d in DIALECTS))
+    def _items(self, e):
+        return range(len(e.get("ik", [])))
 
-    def exercise(self, e, d):
-        return self._m(("e", e["id"], d), lambda: mean(self.pair(e, i, d) for i in range(len(e.get("ik", [])))))
-
-    def exercise_all(self, e):
-        return self._m(("ea", e["id"]), lambda: mean(self.exercise(e, d) for d in DIALECTS))
+    def exercise_x(self, e, d):
+        return self._m(("e", e["id"], d), lambda: fmean(self.pair_x(e, i, d) for i in self._items(e)))
 
     def contrasts_of(self, s):
         return [e for e in self.cat.exercises if e.get("a") == s or e.get("b") == s or e.get("g") == s]
 
+    def sound_x(self, s, d):
+        return self._m(("s", s, d), lambda: fmean(self.pair_x(e, i, d) for e in self.contrasts_of(s)
+                                                   for i in self._items(e)))
+
+    def kind_x(self, k, d):
+        return self._m(("k", k, d), lambda: fmean(self.pair_x(e, i, d) for e in self.cat.exercises
+                                                   if e["k"] == k for i in self._items(e)))
+
+    def dialect_x(self, d):
+        return self._m(("d", d), lambda: fmean(self.kind_x(k, d) for k in KINDS))
+
+    # shown % (rounded once) ------------------------------------------------
+    def pair(self, e, i, d):
+        return pct(self.pair_x(e, i, d))
+
+    def pair_all(self, e, i):
+        return pct(fmean(self.pair_x(e, i, d) for d in DIALECTS))
+
+    def exercise(self, e, d):
+        return pct(self.exercise_x(e, d))
+
+    def exercise_all(self, e):
+        return pct(fmean(self.exercise_x(e, d) for d in DIALECTS))
+
     def sound(self, s, d):
-        return self._m(("s", s, d), lambda: mean(self.pair(e, i, d) for e in self.contrasts_of(s)
-                                                  for i in range(len(e.get("ik", [])))))
+        return pct(self.sound_x(s, d))
 
     def sound_all(self, s):
-        return self._m(("sa", s), lambda: mean(self.sound(s, d) for d in DIALECTS))
+        return pct(fmean(self.sound_x(s, d) for d in DIALECTS))
 
     def kind(self, k, d):
-        return self._m(("k", k, d), lambda: mean(self.exercise(e, d) for e in self.cat.exercises if e["k"] == k))
+        return pct(self.kind_x(k, d))
 
     def kind_all(self, k):
-        return self._m(("ka", k), lambda: mean(self.kind(k, d) for d in DIALECTS))
+        return pct(fmean(self.kind_x(k, d) for d in DIALECTS))
 
     def dialect(self, d):
-        return self._m(("d", d), lambda: mean(self.kind(k, d) for k in KINDS))
+        return pct(self.dialect_x(d))
 
     def all(self):
-        return self._m(("all",), lambda: mean(self.dialect(d) for d in DIALECTS))
+        return pct(fmean(self.dialect_x(d) for d in DIALECTS))
 
 
 def sounds_of(catalogue) -> list[str]:
@@ -269,11 +332,42 @@ def cells_payload(cellmap) -> dict:
 # Mixed rounds (design §5)
 # ---------------------------------------------------------------------------
 
+def _pattern_class(e: dict, w: list) -> object:
+    """A classification-set word's class: tone 1 / 2 (0 = no pattern) for
+    word accent, the stress pattern for stress — the UI's `cls`."""
+    if e["k"] == "wa":
+        return (1 if w[1].startswith(("L", "m L")) else 2) if w[1] else 0   # the UI's isT1
+    return w[2]
+
+
+def partner_dialects(e: dict, i: int) -> set[str] | None:
+    """For a single-word item of a classification set: the dialects in which
+    some word of ANOTHER pattern is recorded, so a drill can pair it with
+    something to tell apart. None for a real pair (no constraint)."""
+    keys = e.get("ik", [])
+    if "|" in keys[i] or e["k"] not in ("wa", "st"):
+        return None
+    words = e.get("w") or []
+    me = next((w for w in words if w[0] == keys[i]), None)
+    if me is None:
+        return set()
+    out: set[str] = set()
+    for j, w in enumerate(words):
+        if w[0] != me[0] and _pattern_class(e, w) != _pattern_class(e, me) and w[0] in keys:
+            out.update(available(e, keys.index(w[0])))
+    return out
+
+
 def unfinished(catalogue, cellmap, e: dict, mode: str) -> list[tuple[int, str]]:
-    """(item index, dialect) cells of `mode` that have recordings and are not done."""
+    """(item index, dialect) cells of `mode` that have recordings and are not
+    done. A classification-set word counts only in dialects where a word of
+    another pattern is recorded too — never a same-word "pair"."""
     out = []
     for i, key in enumerate(e.get("ik", [])):
+        partners = partner_dialects(e, i)
         for d in available(e, i):
+            if partners is not None and d not in partners:
+                continue
             if not is_done(cellmap.get((e["id"], key, mode, d), [])):
                 out.append((i, d))
     return out

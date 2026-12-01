@@ -18,7 +18,7 @@ pairs (design "Risks").
 
 from __future__ import annotations
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Column, DateTime, Integer, SmallInteger, String, Text, func
+from sqlalchemy import JSON, Boolean, CheckConstraint, Column, DateTime, Index, Integer, SmallInteger, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import declarative_base
 from datetime import datetime, timezone
@@ -59,6 +59,8 @@ class Answer(Base):
 
     __table_args__ = (
         CheckConstraint("grade IS NULL OR grade BETWEEN 0 AND 2", name="ore_answers_grade_range"),
+        # migration b1f2a3c4d5e6: the per-cell scan of progress per dialect
+        Index("ix_ore_answers_cell", "exercise_id", "mode", "played_dialect", "at"),
     )
 
 
@@ -94,3 +96,5 @@ class PairReset(Base):
     pair_key = Column(Text, nullable=False)
     at = Column(DateTime(timezone=True), nullable=False, default=_now, server_default=func.now())
     undone_at = Column(DateTime(timezone=True))
+
+    __table_args__ = (Index("ix_ore_pair_resets_item", "exercise_id", "pair_key"),)

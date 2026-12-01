@@ -97,7 +97,7 @@ def test_all_dialects_averages_over_recorded_dialects_only(cat):
     assert R.pair(e, i, rec[0]) == 100
     missing = [d for d in M.DIALECTS if d not in rec]
     assert all(R.pair(e, i, d) is None for d in missing)
-    assert R.pair_all(e, i) == round(100 / len(rec))
+    assert R.pair_all(e, i) == M.pct(1 / len(rec))
 
 
 def test_a_sound_is_the_mean_of_every_pair_it_occurs_in(cat):
@@ -106,9 +106,9 @@ def test_a_sound_is_the_mean_of_every_pair_it_occurs_in(cat):
         for _ in range(3):
             L.add(e, ["ski", "sky"], m, "Oslo", True)
     R = M.Rollup(cat, M.cells(L.rows, [], cat))
-    pairs = [R.pair(x, i, "Oslo") for x in R.contrasts_of("yː") for i in range(len(x["ik"]))]
+    pairs = [R.pair_x(x, i, "Oslo") for x in R.contrasts_of("yː") for i in range(len(x["ik"]))]
     pairs = [p for p in pairs if p is not None]
-    assert R.sound("yː", "Oslo") == round(sum(pairs) / len(pairs)) > 0
+    assert R.sound("yː", "Oslo") == M.pct(sum(pairs) / len(pairs)) > 0
     assert R.sound("yː", "Bergen") == 0
 
 
@@ -180,10 +180,12 @@ def test_reset_and_undo_keep_the_answers(client, cat):
                        .get_json()["items"] if i["key"] == "ski|sky")["pct"]["Oslo"]
     assert pct() == 33
     total = client.get("/api/v1/progress", headers=AUTH).get_json()["total"]
-    assert client.post("/api/v1/pairs/reset", headers=AUTH, json={"ex": e["id"], "key": "ski|sky"}).status_code == 201
+    r = client.post("/api/v1/pairs/reset", headers=AUTH, json={"ex": e["id"], "key": "ski|sky"})
+    assert r.status_code == 201
     assert pct() == 0
     assert client.get("/api/v1/progress", headers=AUTH).get_json()["total"] == total
-    assert client.post("/api/v1/pairs/undo", headers=AUTH, json={"ex": e["id"], "key": "ski|sky"}).status_code == 200
+    assert client.post("/api/v1/pairs/undo", headers=AUTH,
+                       json={"ex": e["id"], "key": "ski|sky", "id": r.get_json()["id"]}).status_code == 200
     assert pct() == 33
     # after a reset, new answers build from zero; history keeps the old round
     client.post("/api/v1/pairs/reset", headers=AUTH, json={"ex": e["id"], "key": "ski|sky"})
@@ -197,7 +199,8 @@ def test_reset_and_undo_keep_the_answers(client, cat):
 def test_reset_rejects_unknown_items(client, cat):
     e = ex(cat, "y: - i:")
     assert client.post("/api/v1/pairs/reset", headers=AUTH, json={"ex": e["id"], "key": "x|y"}).status_code == 404
-    assert client.post("/api/v1/pairs/undo", headers=AUTH, json={"ex": e["id"], "key": "ski|sky"}).status_code == 404
+    assert client.post("/api/v1/pairs/undo", headers=AUTH, json={"ex": e["id"], "key": "ski|sky", "id": 1}).status_code == 409
+    assert client.post("/api/v1/pairs/undo", headers=AUTH, json={"ex": e["id"], "key": "ski|sky"}).status_code == 400
 
 
 def test_rollup_and_mixed_round_endpoints(client, cat):
@@ -216,3 +219,66 @@ def test_rollup_and_mixed_round_endpoints(client, cat):
 
 def test_match_comes_first():
     assert M.MODE_ORDER[0] == "axb" and M.counted_modes("v")[:2] == ["axb", "identify"]
+
+
+def test_undo_reverts_only_its_own_reset(client, cat):
+    e = ex(cat, "y: - i:")
+    for k in range(3):
+        post(client, e["id"], ["ski", "sky"], "axb", "Oslo", True, k)
+    body = {"ex": e["id"], "key": "ski|sky"}
+    first = client.post("/api/v1/pairs/reset", headers=AUTH, json=body).get_json()["id"]
+    second = client.post("/api/v1/pairs/reset", headers=AUTH, json=body).get_json()["id"]
+    assert client.post("/api/v1/pairs/undo", headers=AUTH, json={**body, "id": second}).status_code == 200
+    # the first Clear's Undo is stale now: refused, the progress stays cleared
+    assert client.post("/api/v1/pairs/undo", headers=AUTH, json={**body, "id": first}).status_code == 409
+    item = next(i for i in client.get(f"/api/v1/mastery/exercise/{e['id']}", headers=AUTH).get_json()["items"]
+                if i["key"] == "ski|sky")
+    assert item["pct"]["Oslo"] == 0
+    assert client.post("/api/v1/pairs/undo", headers=AUTH, json={**body, "id": second}).status_code == 409
+
+
+def test_type_is_the_mean_over_every_recorded_pair_of_the_type(cat):
+    e, L = ex(cat, "Tonelag 2A"), Log()
+    assert len(e["p"]) == 5
+    for key in e["ik"]:
+        for m in M.counted_modes("wa"):
+            for _ in range(3):
+                L.add(e, key.split("|"), m, "Oslo", True)
+    R = M.Rollup(cat, M.cells(L.rows, [], cat))
+    assert R.exercise(e, "Oslo") == 100
+    n = sum(1 for x in cat.exercises if x["k"] == "wa" for i in range(len(x["ik"])) if "Oslo" in M.available(x, i))
+    assert R.kind("wa", "Oslo") == M.pct(5 / n) == 1      # not 11 (the mean of exercise %)
+
+
+def test_rounding_is_half_up_once_and_never_a_false_100():
+    assert M.round_half_up(66.5) == 67 and round(66.5) == 66        # Python's own would differ from JS
+    assert M.pct((1 / 3 + 1) / 2) == 67                              # [33%, 100%] → 67, as Math.round
+    assert M.pct(0.996) == 99 and M.pct(1.0) == 100                  # 99.6 is not done
+    assert M.pct(None) is None
+
+
+def test_no_false_100_up_the_rollup(cat):
+    e, L = ex(cat, "Tonelag 1B"), Log()     # 53 pairs × 4 modes: one cell short of all
+    skip = e["ik"][0]
+    for key in e["ik"]:
+        for m in M.counted_modes("wa"):
+            if key == skip and m == "write":
+                continue
+            for _ in range(3):
+                L.add(e, key.split("|"), m, "Oslo", True)
+    R = M.Rollup(cat, M.cells(L.rows, [], cat))
+    assert R.exercise_x(e, "Oslo") > 0.995               # rounds to 100 …
+    assert R.exercise(e, "Oslo") == 99                   # … but is shown 99: not everything is done
+
+
+def test_classification_items_need_an_other_pattern_partner_in_the_dialect(cat):
+    e = ex(cat, "Tonelag 3A")
+    r = M.mixed_round(cat, {}, e, "axb", 20, random.Random(3))
+    for x in r["items"]:
+        assert x["d"] in M.partner_dialects(e, x["i"])
+    # a word with no other-pattern word recorded in a dialect is never offered there
+    for i in range(len(e["ik"])):
+        partners = M.partner_dialects(e, i)
+        for c_i, d in M.unfinished(cat, {}, e, "axb"):
+            if c_i == i:
+                assert d in partners

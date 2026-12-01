@@ -393,21 +393,26 @@ def reset_pair():
 
 @app.route("/api/v1/pairs/undo", methods=["POST"])
 def undo_reset():
-    """Undo the item's latest active reset."""
+    """Undo ONE reset: the one whose id the reset call returned. Refused (409)
+    unless it is still that item's latest reset and not yet undone — so an
+    old Undo can never revert a later Clear."""
     got, err = _item_body()
     if err:
         return err
     e, key = got
+    rid = (request.get_json(silent=True) or {}).get("id")
+    if not isinstance(rid, int) or isinstance(rid, bool):
+        return jsonify({"error": "invalid undo", "fields": ["id"]}), 400
     with get_sessionmaker()() as s:
-        row = s.execute(select(PairReset).where(PairReset.exercise_id == e["id"], PairReset.pair_key == key,
-                                                PairReset.undone_at.is_(None))
-                        .order_by(PairReset.at.desc(), PairReset.id.desc()).limit(1)).scalar_one_or_none()
-        if row is None:
-            return jsonify({"error": "nothing to undo", "ex": e["id"], "key": key}), 404
+        latest = s.execute(select(PairReset).where(PairReset.exercise_id == e["id"], PairReset.pair_key == key)
+                           .order_by(PairReset.at.desc(), PairReset.id.desc()).limit(1)).scalar_one_or_none()
+        if latest is None or latest.id != rid or latest.undone_at is not None:
+            return jsonify({"error": "not the latest active reset of this item", "ex": e["id"], "key": key,
+                            "id": rid}), 409
         from db.models import _now
-        row.undone_at = _now()
+        latest.undone_at = _now()
         s.commit()
-        return jsonify({"id": row.id, "undone": True})
+        return jsonify({"id": latest.id, "undone": True})
 
 
 @app.route("/api/v1/mixed-round")
