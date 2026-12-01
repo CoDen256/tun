@@ -600,7 +600,7 @@ function restore(s) {
 cd tun-backup
 git log --oneline -5          <span class="c"># pick the commit to restore</span>
 git checkout ${escapeHtml(head)}`)}
-  ${step(1, "A database — <code>mjolnir</code> / <code>stabbur</code> / <code>phonexa</code> / <code>shadow</code>",
+  ${step(1, "A database — <code>mjolnir</code> / <code>stabbur</code> / <code>phonexa</code> / <code>shadow</code> / <code>ore</code>",
     "Restore into an EMPTY database and do <b>not</b> run <code>alembic upgrade head</code> first — each dump carries its own <code>CREATE TABLE</code>s and its <code>alembic_version</code> row.",
     `docker compose exec postgres \\
     psql -U tunadmin -d postgres -c 'DROP DATABASE phonexa' -c 'CREATE DATABASE phonexa OWNER phonexa'

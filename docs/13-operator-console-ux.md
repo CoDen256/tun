@@ -72,7 +72,7 @@ tun/                 ← the ONLY thing ever `git pull`ed + `docker compose up`'
   *(Both halves corrected 2026-11-14: `/adminer/*` is gated by the same
   `basic_auth` as every operator zone — `unified-auth` 3.1 closed what was an
   openly reachable database tool — and the four instances are ONE Postgres 17
-  cluster of five databases, D155.)*
+  cluster of five databases, D155 — six since `ore`, D170.)*
 
 ### What "no shell commands" actually requires
 

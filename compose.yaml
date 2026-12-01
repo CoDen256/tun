@@ -66,7 +66,8 @@ services:
     restart: unless-stopped
     environment:
       # One cluster now (D155) — this is the only server there is, and all
-      # five databases are reachable from it with each service's own role.
+      # six databases (five until `ore`, D170) are reachable from it with each
+      # service's own role.
       ADMINER_DEFAULT_SERVER: postgres
     ports:
       - "127.0.0.1:8082:8080"

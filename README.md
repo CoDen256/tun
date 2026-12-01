@@ -40,9 +40,10 @@ Each directory owns its own `compose.yaml`, which the root `compose.yaml`
 | `smia/` | linguistics providers: inflect / ipa / tts / stt / translate |
 | `phonexa/` | phonetics lab: vowels, consonants, formants, live speech |
 | `shadow/` | shadowing: media, segments, transcription (split out of phonexa) |
-| `postgres/` | the one shared Postgres 17 cluster: five databases, five roles (D155/D156) |
+| `ore/` | Øre: CALST listening and pronunciation trainer (D170) |
+| `postgres/` | the one shared Postgres 17 cluster: six databases, six roles (D155/D156; `ore` since D170) |
 | `libs/` | code shared across projects: auth, prefix handling, layout, bootstrap |
-| `backup/` | the git-backup service: a `pg_dump` per covered database (mjolnir, stabbur, phonexa, shadow — smia deliberately excluded, see `DEPLOY.md` §7) plus blob and audio mirrors |
+| `backup/` | the git-backup service: a `pg_dump` per covered database (mjolnir, stabbur, phonexa, shadow, ore — smia deliberately excluded, see `DEPLOY.md` §7) plus blob and audio mirrors |
 | `bin/` | `check-standards.sh` and the device-plane probes, the mechanical enforcement of D150–D153 |
 | `batches/` | the agentic batch workflow's per-batch artifacts (D161, `docs/15-agentic-workflow.md`) |
 

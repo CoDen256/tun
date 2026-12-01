@@ -504,6 +504,7 @@ const SOURCE_DEFS = [
   { key: "stabbur.sql", label: "stabbur", kind: "db", note: "" },
   { key: "phonexa.sql", label: "phonexa", kind: "db", note: "no table excluded (D147)" },
   { key: "shadow.sql", label: "shadow", kind: "db", note: "" },
+  { key: "ore.sql", label: "ore", kind: "db", note: "" },
   {
     key: "blobs/",
     label: "stabbur blobs",

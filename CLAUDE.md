@@ -74,7 +74,7 @@ Mjølnir app internals live in `mjolnir/docs/findings.md`, not in `docs/`.
   `cd smia && docker compose up` publish ports while the root stack publishes
   none.
 - One test layout per language (`pytest.ini` + `tests/`). **One Postgres 17
-  cluster** (`postgres/`, D155/D156): five databases, five roles, every role
+  cluster** (`postgres/`, D155/D156): six databases, six roles (`ore` joined with D170), every role
   password derived from the single `POSTGRES_PASSWORD`. Every service
   **serves before it migrates** (D157) — a database outage degrades pages
   instead of preventing boot. *(Until 2026-11-14 this bullet read "four

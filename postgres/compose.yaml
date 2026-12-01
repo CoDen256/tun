@@ -74,5 +74,6 @@ volumes:
     # from `cd postgres && docker compose up` — which is precisely how this
     # host acquired a parallel `tun_caddy_data` / `tun_postgres_data` /
     # `tun_stabbur-pg-data` generation alongside the real one. The cluster that
-    # holds ALL FIVE databases is the worst possible place to repeat that.
+    # holds ALL SIX databases (five until `ore`, D170) is the worst possible
+    # place to repeat that.
     name: tun_postgres_cluster

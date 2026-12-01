@@ -228,7 +228,7 @@ caddy             TLS, path routing, the operator basic_auth gate, and STATIC
                   off disk — no application process in the path of those
                   bytes (D55). grind/'s service; the only one that publishes
                   a public port
-postgres          ONE Postgres 17 cluster (D155): five databases, five roles,
+postgres          ONE Postgres 17 cluster (D155): six databases, six roles,
                   each role's password derived from POSTGRES_PASSWORD
 postgres-init     the one-shot idempotent bootstrap (D156): databases, roles,
                   grants on every boot, never /docker-entrypoint-initdb.d
@@ -259,7 +259,7 @@ backup            git-backup: one `pg_dump` per covered database inside a
                   makes smia/providers/ the thing to keep safe (DEPLOY.md §7)
 ```
 
-**One Postgres 17 cluster, five databases** (D155/D156) — the four separate
+**One Postgres 17 cluster, six databases** (D155/D156; five until `ore` joined with D170) — the four separate
 per-project instances this section used to describe were consolidated at the
 2026-11-14 cutover, their four password keys retired (`bin/check-standards.sh`
 fails on them), and the pre-cutover volumes retired after the daily backup was
