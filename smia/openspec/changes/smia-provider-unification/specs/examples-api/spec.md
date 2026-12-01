@@ -1,0 +1,116 @@
+# Spec Delta — examples-api
+
+## MODIFIED Requirements
+
+### Requirement: Example lookup returns a short ranked candidate list
+`POST /examples` SHALL accept `{text, lang, provider, limit?, pos?}` (`lang` defaults to `nb`; only Norwegian Bokmål is supported; `pos` per the `candidate-contract` hint) and return `{provider, candidates: [{example, translation?, pos?, sense?, type?, source?, best?}]}`, following the `lookup-cache` contract and calling only the named provider.
+
+Each candidate's `example` SHALL be Norwegian example text from the source, **normalised as a sentence** as described in "Example text is returned as a well-formed sentence". No candidate SHALL carry a field named `text`.
+
+`translation`, `pos`, `sense` and `type` are **display-only** metadata: `translation` is the source's own translation of the example where it has one; `pos` follows `candidate-contract`; `sense` is the meaning the example illustrates where the provider attaches examples to a definition; `type` is `example` or `quotation` where the source distinguishes them. `source` SHALL name the sub-source a candidate came from. Every one of these fields SHALL be omitted by a provider that has nothing meaningful to report, rather than filled with a placeholder.
+
+`limit` SHALL default to 3 and SHALL be clamped to the range 1–10. It is part of the request's identifying input, so requests differing only in `limit` are distinct cache resources.
+
+A provider with no examples for the requested text SHALL return `{provider, candidates: []}` rather than an error.
+
+#### Scenario: A word with examples
+- **WHEN** `POST /examples` is called with `{text: "kalv", lang: "nb"}` and a provider that has examples for it
+- **THEN** the response contains at most 3 candidates, each with Norwegian `example` and no `text` field
+
+#### Scenario: Source translation is passed through
+- **WHEN** a provider's source holds an English translation of an example
+- **THEN** the candidate carries it as `translation`
+
+#### Scenario: Explicit limit
+- **WHEN** `POST /examples` is called with `limit: 10`
+- **THEN** at most 10 candidates are returned
+
+#### Scenario: Limit is clamped
+- **WHEN** `POST /examples` is called with a `limit` below 1 or above 10
+- **THEN** the effective limit is clamped into the 1–10 range rather than rejected
+
+#### Scenario: Limit participates in cache identity
+- **WHEN** the same text is requested with `limit: 3` and then with `limit: 10` for the same provider
+- **THEN** the two resolve to different resource ids, each retrievable via `GET /examples/{id}` and each returning the payload that its own `POST` returned
+
+#### Scenario: No examples found
+- **WHEN** the named provider has no examples for the requested text
+- **THEN** the response is `{provider, candidates: []}` and the request succeeds
+
+#### Scenario: Unsupported language
+- **WHEN** `POST /examples` is called with a `lang` other than `nb`
+- **THEN** the request is rejected with a client error rather than silently answered from Norwegian data
+
+### Requirement: Dictionary providers resolve source-specific example encodings
+`ordbokene` SHALL walk an article's definitions recursively, since example nodes nest inside definition elements, and SHALL resolve the placeholder markers the API uses inside example quotes by substituting the quote's own usage items in order. An example whose placeholder count does not match its available substitutions SHALL be skipped rather than returned with an unresolved placeholder.
+
+`kaikki` SHALL exclude examples that are morphology or derivation illustrations rather than usage examples (text containing `→` or ` + `, or a single token), and SHALL repair or exclude defective source records:
+
+- an example with no translation whose `ref` is not a citation (does not start with a year) and ends in a parenthesised source SHALL be returned with `example` = that `ref` without the parenthesised source, and `translation` = the source's `text`;
+- an example with no translation whose text contains ` — ` SHALL be split: the left side is `example`, the right side `translation`;
+- an example whose text contains `http` or `→ISBN` SHALL be excluded;
+- after the above, an example whose unambiguous English function words outnumber its Norwegian ones SHALL be excluded.
+
+#### Scenario: Placeholder resolution
+- **WHEN** `provider=ordbokene` returns an example whose quote contains a placeholder marker and a corresponding usage item
+- **THEN** the candidate's `example` has the placeholder replaced by that item, with no marker character remaining
+
+#### Scenario: Example without a placeholder
+- **WHEN** an ordbokene example quote contains no placeholder
+- **THEN** its text is returned verbatim
+
+#### Scenario: Unresolvable placeholder is skipped
+- **WHEN** an ordbokene example's placeholder count does not match its usage items
+- **THEN** that example is omitted rather than returned with a literal marker
+
+#### Scenario: Nested examples are found
+- **WHEN** an ordbokene article nests examples inside sub-definitions
+- **THEN** those examples are found rather than missed by a shallow scan
+
+#### Scenario: kaikki morphology fragments are excluded
+- **WHEN** a kaikki entry's examples include a derivation illustration rather than a sentence
+- **THEN** it is not returned as a candidate
+
+#### Scenario: kaikki translations are discarded
+- **WHEN** a kaikki example carries a translation field
+- **THEN** the candidate's `example` contains only the Norwegian text, and the translation is carried separately as display-only `translation` (it is no longer dropped from the candidate — smia-provider-unification E2)
+
+#### Scenario: kaikki swapped fields are repaired
+- **WHEN** `provider=kaikki` is used for `buss`
+- **THEN** a candidate has `example` `Jeg gråter heller i en Mercedes enn på bussen, for å si det sånn.` and `translation` starting `I'd rather cry in a Mercedes`, and no candidate's `example` is English
+
+#### Scenario: kaikki inline translation is split
+- **WHEN** `provider=kaikki` is used for `kamel`
+- **THEN** a candidate has `example` `Enpuklet kamel.` and `translation` `dromedary`
+
+#### Scenario: kaikki citations are excluded
+- **WHEN** `provider=kaikki` is used for any word
+- **THEN** no candidate's `example` contains `http` or `ISBN`
+
+## ADDED Requirements
+
+### Requirement: kaikki searches its own lists and its full example text
+`kaikki` SHALL return (a) the examples kaikki files under the entries of the queried word's lemma(s) — the query resolved through Ordbank's lemma grouping and kaikki's own inflected forms — and (b) any other kaikki example whose text contains any Ordbank form of the queried word. An example found by both SHALL appear once, as (a). Examples from (a) SHALL carry the entry's `pos` (per `candidate-contract`), the sense's English gloss(es) as `sense`, kaikki's English as `translation`, and kaikki's `type`; examples from (b) SHALL carry no `pos` and no `sense`.
+
+#### Scenario: Inflected query reaches the lemma's examples
+- **WHEN** `provider=kaikki` is used for `mannen`
+- **THEN** candidates are returned, including examples kaikki files under `mann`
+
+#### Scenario: Full-text hit from another entry
+- **WHEN** a word occurs inside an example kaikki files under a different headword
+- **THEN** that example is returned for the word, without `pos`
+
+### Requirement: kaikki ranks by part of speech, form and example type
+`kaikki` SHALL order candidates, when a `pos` hint is given, as: (1) own-list, matching PoS, containing the exact queried form; (2) own-list, matching PoS, other form; (3) full-text, exact form; (4) full-text, other form; (5) own-list, different PoS, exact form; (6) own-list, different PoS, other form; then (7) every `type: quotation`, ordered among themselves by the same tiers 1–6. An own-list entry whose source PoS is outside the canonical six counts as a different PoS. Without a hint, the order SHALL be own-list exact form, own-list other form, full-text exact form, full-text other form, then quotations. Within a tier, source order SHALL be kept. "Exact form" means the example contains the queried surface form as a whole word, case-insensitively, after a leading `å` or article is stripped. `best: true` SHALL mark the first candidate.
+
+#### Scenario: Matching PoS first
+- **WHEN** `provider=kaikki` is used for `få` with `pos: "adjektiv"` and `limit: 10`
+- **THEN** every candidate with `pos: "adjektiv"` precedes every candidate with `pos: "verb"`, and the first candidate carries `best: true`
+
+#### Scenario: Quotations last
+- **WHEN** `provider=kaikki` is used for `sol` with `limit: 10`
+- **THEN** no candidate with `type: "quotation"` precedes a candidate whose `type` is `example` or absent
+
+#### Scenario: Hint never filters
+- **WHEN** `provider=kaikki` is used for `få` with `limit: 10`, once with `pos: "adjektiv"` and once with `pos: "verb"`
+- **THEN** both responses contain the same set of `example` values
