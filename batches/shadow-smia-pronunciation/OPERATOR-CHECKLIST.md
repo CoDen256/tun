@@ -163,3 +163,32 @@ The seed script `stabbur/scripts/seed_duplicates_acceptance.py` is dev-only: it 
 Known and accepted:
 - If the merged-away ready note was itself promoted from a capture, the refill hands it the draft's capture. The old capture then shows as unattached again, just as an ordinary draft merge does.
 - The banner looks up duplicates against all notes of that type in Python. That is fine at today's size, and the lookup grows linearly.
+
+---
+
+## stabbur small fixes — `stabbur-small-fixes` (stabbur)
+
+Changes in this package:
+- audio suggestions show the voice or dialect;
+- merge takes of text and inflections now join with " / ".
+
+**Verified by pytest only.** No agent checked the UI criteria in a browser, at your direction. You are the first to look at them on screen.
+
+### Deploy
+
+There is no migration and no config change. After the standard pull, run:
+
+```bash
+docker compose up -d --build stabbur-backend
+```
+
+### Test live
+
+1. **Voice on audio suggestions.** On a note "sand" (or "sang"), open the audio suggestions and pick Pygmalion. Each recording shows its dialect (Oslo, Bergen, Trondheim) on a grey line. On "avis", the candidate reads "ei avis · Oslo". Audio from other providers looks as before.
+2. **Text take.** Merge a note "doen" into "do" and take text. The result is "do / doen". Taking text that differs only by case ("Do" and "do") changes nothing.
+3. **Inflection take.** Take inflections where the two notes' slots differ, e.g. `bestemt entall` "doen" vs "doet". That slot becomes "doen / doet". Slots that are equal stay single, and empty slots are filled in. The part of speech still comes along.
+4. **Preview and wording.** In the merge sheet, the take rows preview the joined value before you commit. The explanatory text says text and inflections join, translations and examples add, and the rest replace. IPA still replaces.
+
+Known limitations:
+- **Superlative loses a variant.** `superlativ` keeps only its first "/" variant once saved (existing normalisation), so a joined superlative shows one value.
+- **One-way containment check.** A taken value that already contains the kept one, e.g. kept "do" and taken "do / doen", leaves the kept text unchanged. That follows design D2.
