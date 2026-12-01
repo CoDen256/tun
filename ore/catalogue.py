@@ -413,6 +413,24 @@ def _level_letter(level: str) -> str:
     return (level or "?")[0].upper()
 
 
+def pair_key(words) -> str:
+    """A pair's identity inside its exercise (ore-progress-per-dialect design
+    §2): the words sorted case-insensitively, joined by '|'. A single word
+    (an item of a word-accent / stress classification set) is its own key."""
+    return "|".join(sorted(words, key=str.lower))
+
+
+def group_key(group: dict) -> str:
+    """An intonation trial group's key: its first answer take's file name,
+    stable as long as the committed trials are."""
+    return "g:" + (group["a"][0].get("f") or group["a"][0]["t"])
+
+
+def dialect_mask(dialects) -> int:
+    """A set of dialect names as a bitmask over DIALECTS (bit k = DIALECTS[k])."""
+    return sum(1 << k for k, d in enumerate(DIALECTS) if d in dialects)
+
+
 def stable_id(rec: dict) -> str:
     """Design §3: CALST's exercise_id when non-zero; (wrid, vwrid) for the
     29 cluster exercises that all carry exercise_id 0."""
@@ -629,6 +647,17 @@ def build(manifest_path: Path, audio_root: Path, intonation_path: Path | None,
                     cat.sound_of[(ore_id, o[0])] = e["a"]
                     cat.sound_of[(ore_id, o[1])] = e["b"]
 
+        # Progress items (ore-progress-per-dialect): the pairs, or for a
+        # word-accent / stress classification set with no pairs, each word.
+        # `av` = per item, the dialects in which EVERY word of it has a local
+        # take ("has recordings", design "Context"), as a bitmask.
+        if e["k"] != "in":
+            has = {t: {x["d"] for x in tk.get(t, [])} for t in texts}
+            items = [list(q) for q in e["p"]] if (e["p"] or e["k"] not in ("wa", "st")) \
+                else [[w[0]] for w in e.get("w", [])]
+            e["ik"] = [pair_key(q) for q in items]
+            e["av"] = [dialect_mask(set.intersection(*[has.get(w, set()) for w in q])) for q in items]
+
         cat.exercises.append(e)
         cat.by_id[ore_id] = e
 
@@ -640,6 +669,13 @@ def build(manifest_path: Path, audio_root: Path, intonation_path: Path | None,
         with open(intonation_path, encoding="utf-8") as fh:
             trials = _find_trials(json.load(fh))
         cat.lac = build_lac(trials, mapping, audio_index, cat, log)
+        # An intonation group "has recordings" in a dialect when every take of
+        # it does; every LAC take is an Oslo take (smia's crawl), so: Oslo.
+        ex_in = next((x for x in cat.exercises if x["k"] == "in"), None)
+        if ex_in is not None:
+            ex_in["ik"] = [group_key(g) for g in cat.lac]
+            ex_in["av"] = [dialect_mask({"Oslo"}) if all(x.get("take") for x in g["a"] + g["q"]) else 0
+                           for g in cat.lac]
     else:
         log(f"no intonation trials at {intonation_path} — the intonation exercise has no Focus material")
 

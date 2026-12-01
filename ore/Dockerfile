@@ -16,7 +16,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
 # Backend
-COPY ore/app.py ore/catalogue.py ore/progress.py ./
+COPY ore/app.py ore/catalogue.py ore/progress.py ore/mastery.py ./
 COPY ore/db/ ./db/
 COPY ore/alembic.ini .
 COPY ore/alembic/ ./alembic/

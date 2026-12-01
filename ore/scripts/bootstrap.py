@@ -63,7 +63,8 @@ def main() -> None:
     register_db_guard(
         app,
         boot,
-        protect=("/api/v1/settings", "/api/v1/answers", "/api/v1/progress"),
+        protect=("/api/v1/settings", "/api/v1/answers", "/api/v1/progress",
+                 "/api/v1/mastery", "/api/v1/pairs/", "/api/v1/mixed-round"),
         db_errors=(OperationalError,),
     )
 

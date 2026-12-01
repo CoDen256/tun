@@ -21,6 +21,14 @@ from __future__ import annotations
 from sqlalchemy import JSON, Boolean, CheckConstraint, Column, DateTime, Integer, SmallInteger, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import declarative_base
+from datetime import datetime, timezone
+
+
+def _now():
+    # Set by the app, to the microsecond, on BOTH tables: the reset cut-off
+    # compares answer times with reset times, and SQLite's CURRENT_TIMESTAMP
+    # (the unit tests) has one-second resolution.
+    return datetime.now(timezone.utc)
 
 Base = declarative_base()
 
@@ -29,7 +37,7 @@ class Answer(Base):
     __tablename__ = "ore_answers"
 
     id = Column(Integer, primary_key=True)
-    at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
+    at = Column(DateTime(timezone=True), nullable=False, default=_now, server_default=func.now(), index=True)
     round_id = Column(String(64), nullable=False, index=True)
     round_label = Column(Text)          # "Weak pairs", "… · misses"; NULL for a plain round
     round_len = Column(Integer, nullable=False)
@@ -70,3 +78,19 @@ class Settings(Base):
         CheckConstraint("round_len IN (5, 10, 20)", name="ore_settings_round_len"),
         CheckConstraint("theme IN ('system', 'light', 'dark')", name="ore_settings_theme"),
     )
+
+
+class PairReset(Base):
+    """A cleared pair's progress (ore-progress-per-dialect design §3).
+
+    Progress ignores answers up to `at` of the item's latest reset that is
+    not undone; Undo sets `undone_at`. Answers are never deleted, so History,
+    accuracy and backups keep them."""
+
+    __tablename__ = "ore_pair_resets"
+
+    id = Column(Integer, primary_key=True)
+    exercise_id = Column(String(32), nullable=False)
+    pair_key = Column(Text, nullable=False)
+    at = Column(DateTime(timezone=True), nullable=False, default=_now, server_default=func.now())
+    undone_at = Column(DateTime(timezone=True))

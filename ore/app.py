@@ -39,8 +39,9 @@ from pyservice.prefix import forwarded_prefix
 from sqlalchemy import select
 
 import catalogue as catalogue_mod
+import mastery as mastery_mod
 import progress as progress_mod
-from db.models import Answer, Settings
+from db.models import Answer, PairReset, Settings
 from db.session import get_sessionmaker
 
 HERE = Path(__file__).resolve().parent
@@ -322,6 +323,107 @@ def all_rows() -> list[dict]:
 @app.route("/api/v1/progress")
 def get_progress():
     return jsonify(progress_mod.summary(all_rows(), catalogue()))
+
+
+# ── progress per dialect (ore-progress-per-dialect) ───────────────────────
+
+def all_resets() -> list[dict]:
+    with get_sessionmaker()() as s:
+        res = s.execute(select(PairReset.exercise_id, PairReset.pair_key, PairReset.at, PairReset.undone_at))
+        rows = [dict(zip(("exercise_id", "pair_key", "at", "undone_at"), r)) for r in res]
+    from datetime import timezone
+    for r in rows:   # SQLite in tests returns naive times
+        for k in ("at", "undone_at"):
+            if r[k] is not None and r[k].tzinfo is None:
+                r[k] = r[k].replace(tzinfo=timezone.utc)
+    return rows
+
+
+def cellmap():
+    return mastery_mod.cells(all_rows(), all_resets(), catalogue())
+
+
+@app.route("/api/v1/mastery")
+def get_mastery_cells():
+    """Every non-empty cell, sparse; the UI rolls up from it."""
+    return jsonify({"cells": mastery_mod.cells_payload(cellmap()), "modes": mastery_mod.MODE_ORDER})
+
+
+@app.route("/api/v1/mastery/rollup")
+def get_mastery_rollup():
+    d = request.args.get("dialect", "all")
+    if d != "all" and d not in catalogue_mod.DIALECTS:
+        return jsonify({"error": "unknown dialect", "dialect": d}), 400
+    return jsonify(mastery_mod.rollup_payload(catalogue(), cellmap(), d))
+
+
+@app.route("/api/v1/mastery/exercise/<ex_id>")
+def get_mastery_exercise(ex_id):
+    cat = catalogue()
+    e = cat.by_id.get(ex_id)
+    if e is None:
+        return jsonify({"error": "no such exercise", "id": ex_id}), 404
+    return jsonify(mastery_mod.exercise_payload(cat, cellmap(), e))
+
+
+def _item_body():
+    b = request.get_json(silent=True)
+    if not isinstance(b, dict):
+        return None, (jsonify({"error": "invalid body"}), 400)
+    e = catalogue().by_id.get(b.get("ex")) if isinstance(b.get("ex"), str) else None
+    key = b.get("key")
+    if e is None or not isinstance(key, str) or key not in e.get("ik", []):
+        return None, (jsonify({"error": "no such item", "ex": b.get("ex"), "key": key}), 404)
+    return (e, key), None
+
+
+@app.route("/api/v1/pairs/reset", methods=["POST"])
+def reset_pair():
+    """Clear an item's progress in every dialect and mode. Answers stay."""
+    got, err = _item_body()
+    if err:
+        return err
+    e, key = got
+    with get_sessionmaker()() as s:
+        row = PairReset(exercise_id=e["id"], pair_key=key)
+        s.add(row)
+        s.commit()
+        return jsonify({"id": row.id, "ex": e["id"], "key": key}), 201
+
+
+@app.route("/api/v1/pairs/undo", methods=["POST"])
+def undo_reset():
+    """Undo the item's latest active reset."""
+    got, err = _item_body()
+    if err:
+        return err
+    e, key = got
+    with get_sessionmaker()() as s:
+        row = s.execute(select(PairReset).where(PairReset.exercise_id == e["id"], PairReset.pair_key == key,
+                                                PairReset.undone_at.is_(None))
+                        .order_by(PairReset.at.desc(), PairReset.id.desc()).limit(1)).scalar_one_or_none()
+        if row is None:
+            return jsonify({"error": "nothing to undo", "ex": e["id"], "key": key}), 404
+        from db.models import _now
+        row.undone_at = _now()
+        s.commit()
+        return jsonify({"id": row.id, "undone": True})
+
+
+@app.route("/api/v1/mixed-round")
+def get_mixed_round():
+    """A mixed round: unfinished (item × dialect) cells of one exercise and
+    mode, up to 3 × the round length, dialects spread (design §5)."""
+    cat = catalogue()
+    e = cat.by_id.get(request.args.get("ex", ""))
+    mode = request.args.get("mode", "")
+    try:
+        length = int(request.args.get("len", "10"))
+    except ValueError:
+        length = 0
+    if e is None or mode not in mastery_mod.counted_modes(e["k"]) or length not in (5, 10, 20):
+        return jsonify({"error": "invalid mixed round", "ex": request.args.get("ex"), "mode": mode}), 400
+    return jsonify(mastery_mod.mixed_round(cat, cellmap(), e, mode, length))
 
 
 @app.route("/api/<path:rest>")
