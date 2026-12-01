@@ -760,7 +760,8 @@ def test_both_directions_produce_the_mirror_survivor(client):
     assert resp.status_code == 200
     assert resp.get_json()["id"] == d["id"]
     assert resp.get_json()["examples"] == ["D.", "C."]
-    assert resp.get_json()["text"] == "bil"
+    # stabbur-small-fixes D2: the text take joins.
+    assert resp.get_json()["text"] == "bilen / bil"
     assert client.get(f"/api/notes/{c['id']}", headers=AUTH).status_code == 404
 
 
@@ -818,7 +819,7 @@ def test_absorbed_values_are_validated_and_must_name_an_absorbed_note(client):
     assert client.get(f"/api/notes/{open_note['id']}", headers=AUTH).status_code == 200
 
 
-def test_taking_inflections_replaces_the_paradigm_wholesale(client):
+def test_taking_inflections_joins_the_paradigm_over_the_union_of_slots(client):
     survivor = _create(
         client,
         text="hus",
@@ -845,9 +846,17 @@ def test_taking_inflections_replaces_the_paradigm_wholesale(client):
     )
     assert resp.status_code == 200
     body = resp.get_json()
-    assert body["inflections"] == {"infinitiv": "huse", "presens": "huser", "preteritum": "huset"}
-    # Not one slot of the survivor's own paradigm survives.
-    assert "sg_indef" not in body["inflections"]
+    # stabbur-small-fixes D2: slot by slot over the union — the survivor's
+    # own slots are kept, the taken paradigm's new slots are added.
+    assert body["inflections"] == {
+        "sg_indef": "hus",
+        "sg_def": "huset",
+        "pl_indef": "hus",
+        "infinitiv": "huse",
+        "presens": "huser",
+        "preteritum": "huset",
+    }
+    assert body["pos"] == "verb"
 
 
 def test_taking_inflections_carries_pos_even_when_the_survivor_already_has_one(client):
@@ -923,7 +932,7 @@ def test_transcription_still_replaces(client):
     assert resp.get_json()["transcription"] == "ˈhʉːs"
 
 
-def test_text_and_lemma_takes_replace(client):
+def test_text_take_joins_and_lemma_take_replaces(client):
     survivor = _create(client, text="hus", status="draft", lemma="hus")
     absorbed = _create(client, text="huset", status="draft", lemma="huset")
 
@@ -938,5 +947,119 @@ def test_text_and_lemma_takes_replace(client):
     )
     assert resp.status_code == 200
     body = resp.get_json()
-    assert body["text"] == "huset"
+    assert body["text"] == "hus / huset"
     assert body["lemma"] == "huset"
+
+
+# ---------------------------------------------------- stabbur-small-fixes --
+# acceptance.md B2: text and inflections takes join with " / ".
+
+
+def _merge_take(client, survivor, absorbed, *fields):
+    resp = client.post(
+        "/api/notes/merge",
+        json={
+            "survivor_id": survivor["id"],
+            "absorbed_ids": [absorbed["id"]],
+            "take": {f: absorbed["id"] for f in fields},
+        },
+        headers=AUTH,
+    )
+    assert resp.status_code == 200, resp.get_json()
+    return resp.get_json()
+
+
+def test_b2_1_text_take_joins(client):
+    survivor = _create(client, text="do", status="draft")
+    absorbed = _create(client, text="doen", status="draft")
+    assert _merge_take(client, survivor, absorbed, "text")["text"] == "do / doen"
+    assert client.get(f"/api/notes/{survivor['id']}", headers=AUTH).get_json()["text"] == "do / doen"
+
+
+def test_b2_2_identical_text_ignoring_case_adds_nothing(client):
+    survivor = _create(client, text="Do", status="draft")
+    absorbed = _create(client, text="do", status="draft")
+    assert _merge_take(client, survivor, absorbed, "text")["text"] == "Do"
+
+
+def test_text_take_already_a_part_adds_nothing(client):
+    survivor = _create(client, text="do / doen", status="draft")
+    absorbed = _create(client, text=" DOEN ", status="draft")
+    assert _merge_take(client, survivor, absorbed, "text")["text"] == "do / doen"
+    survivor = _create(client, text="do/doen", status="draft")
+    absorbed = _create(client, text="doen", status="draft")
+    assert _merge_take(client, survivor, absorbed, "text")["text"] == "do/doen"
+
+
+def test_text_take_whitespace_runs_are_ignored(client):
+    survivor = _create(client, text="vaske  seg", status="draft")
+    absorbed = _create(client, text="Vaske seg", status="draft")
+    assert _merge_take(client, survivor, absorbed, "text")["text"] == "vaske  seg"
+
+
+def test_b2_3_inflections_join_slot_by_slot(client):
+    survivor = _create(
+        client,
+        text="do",
+        status="draft",
+        pos="substantiv",
+        inflections={"article": "en", "bestemt entall": "doen", "ubestemt flertall": "doer", "bestemt flertall": "doene"},
+    )
+    absorbed = _create(
+        client,
+        text="do",
+        status="draft",
+        pos="substantiv",
+        inflections={"article": "et", "bestemt entall": "doet", "ubestemt flertall": "Doer", "ubestemt entall": "do"},
+    )
+    body = _merge_take(client, survivor, absorbed, "inflections")
+    assert body["inflections"] == {
+        "article": "en / et",  # the article slot follows the same rule
+        "bestemt entall": "doen / doet",  # differ -> joined
+        "ubestemt flertall": "doer",  # equal ignoring case -> single
+        "bestemt flertall": "doene",  # survivor only -> kept
+        "ubestemt entall": "do",  # empty on survivor -> the related value
+    }
+
+
+def test_b2_3_inflection_slot_empty_string_on_survivor_takes_related(client):
+    survivor = _create(client, text="do", status="draft", pos="substantiv", inflections={"bestemt entall": ""})
+    absorbed = _create(client, text="do2", status="draft", pos="substantiv", inflections={"bestemt entall": "doen"})
+    assert _merge_take(client, survivor, absorbed, "inflections")["inflections"] == {"bestemt entall": "doen"}
+
+
+def test_b2_4_inflections_take_still_takes_pos_and_pos_alone_leaves_inflections(client):
+    survivor = _create(client, text="do", status="draft", pos="substantiv", inflections={"bestemt entall": "doen"})
+    absorbed = _create(client, text="do2", status="draft", pos="verb", inflections={"bestemt entall": "doet"})
+    body = _merge_take(client, survivor, absorbed, "inflections")
+    assert body["pos"] == "verb"
+    assert body["inflections"] == {"bestemt entall": "doen / doet"}
+
+    survivor = _create(client, text="do", status="draft", pos="substantiv", inflections={"bestemt entall": "doen"})
+    absorbed = _create(client, text="do2", status="draft", pos="verb", inflections={"bestemt entall": "doet"})
+    body = _merge_take(client, survivor, absorbed, "pos")
+    assert body["pos"] == "verb"
+    assert body["inflections"] == {"bestemt entall": "doen"}
+
+
+def test_b2_8_ipa_take_still_replaces(client):
+    survivor = _create(client, text="do", status="draft", transcription="a")
+    absorbed = _create(client, text="do2", status="draft", transcription="b")
+    assert _merge_take(client, survivor, absorbed, "transcription")["transcription"] == "b"
+
+
+def test_text_take_joins_onto_the_submitted_survivor_value(client):
+    survivor = _create(client, text="do", status="draft")
+    absorbed = _create(client, text="doen", status="draft")
+    resp = client.post(
+        "/api/notes/merge",
+        json={
+            "survivor_id": survivor["id"],
+            "absorbed_ids": [absorbed["id"]],
+            "take": {"text": absorbed["id"]},
+            "survivor_values": {"text": "dass"},
+        },
+        headers=AUTH,
+    )
+    assert resp.status_code == 200
+    assert resp.get_json()["text"] == "dass / doen"

@@ -360,7 +360,8 @@ def test_refill_with_a_submitted_status_still_ready(client):
         headers=AUTH,
     )
     assert resp.status_code == 200, resp.get_json()
-    assert resp.get_json()["text"] == "huset!"  # the take read the submitted value
+    # the take read the submitted value, and joined it (stabbur-small-fixes D2)
+    assert resp.get_json()["text"] == "hus / huset!"
     refilled = _get(client, huset["id"]).get_json()
     assert refilled["text"] == "en stol"
     assert refilled["status"] == "ready"
@@ -474,3 +475,22 @@ def test_similar_match_carries_source_lang(client):
     b = _create(client, text="en opplevelse")
     match = next(m for m in client.get(f"/api/notes/{a['id']}/similar", headers=AUTH).get_json() if m["id"] == b["id"])
     assert match["source_lang"] == "no"
+
+
+def test_b2_7_group_merge_with_refill_joins_the_text_take(client):
+    """acceptance B2.7: the Duplicates group sheet's ready+ready refill flow
+    is the same endpoint, so a text take joins there too."""
+    hus, huset = _ready_pair(client)
+    c = _create(client, text="en stol")
+    resp = client.post(
+        "/api/notes/merge",
+        json={
+            "survivor_id": hus["id"],
+            "absorbed_ids": [huset["id"]],
+            "take": {"text": huset["id"]},
+            "refill": {huset["id"]: c["id"]},
+        },
+        headers=AUTH,
+    )
+    assert resp.status_code == 200, resp.get_json()
+    assert resp.get_json()["text"] == "hus / huset"

@@ -837,7 +837,11 @@
         list: cs.filter((c) => c.text).map((c) => ({ v: c.text, ctx: [p, c.sense, c.source].filter(Boolean).join(' · ') })),
       };
     }
-    if (kind === 'audio') return { list: cs.map((c) => ({ sha: c.sha256, v: c.context || q, tag: contextPosTag(c.context) })) };
+    // stabbur-small-fixes D1: a provider's `voice` (Pygmalion's dialect,
+    // "Oslo", "Bergen", …) is the candidate's grey context line, after its
+    // context when it has one ("ei avis · Oslo"). Any provider, no
+    // branching; a candidate without a voice keeps no context line.
+    if (kind === 'audio') return { list: cs.map((c) => ({ sha: c.sha256, v: c.context || q, tag: contextPosTag(c.context), ctx: c.voice ? [c.context, c.voice].filter(Boolean).join(' · ') : '' })) };
     return { list: [] };
   }
 
@@ -1303,7 +1307,7 @@
     if (k === 'audio') {
       const key = `cand:${c.sha}`;
       const dur = c.sha ? durationOf(previewUrl(c.sha)) : null;
-      return `<div class="cd"><button class="pl" data-act="cplay" data-key="${esc(key)}" data-url="${esc(previewUrl(c.sha))}" aria-label="Play">${ic(S.playKey === key ? 'pause' : 'play')}</button><div class="v"><b>${esc(c.v || p)}</b>${pm}<small>${dur ? `${dur.toFixed(2)} s` : (dur === 0 ? '—' : '… s')}</small></div>${btn}</div>`;
+      return `<div class="cd"><button class="pl" data-act="cplay" data-key="${esc(key)}" data-url="${esc(previewUrl(c.sha))}" aria-label="Play">${ic(S.playKey === key ? 'pause' : 'play')}</button><div class="v"><b>${esc(c.v || p)}</b>${pm}${c.ctx ? `<small>${esc(c.ctx)}</small>` : ''}<small>${dur ? `${dur.toFixed(2)} s` : (dur === 0 ? '—' : '… s')}</small></div>${btn}</div>`;
     }
     const v = k === 'ipa' ? `<b class="ipa">${esc(c.v)}</b>` : `<b>${esc(c.v || c.raw || '')}</b>`;
     const lead = k === 'translations' ? `<span class="lg">${esc(c.lang)}</span>` : '';
@@ -1439,6 +1443,31 @@
     }
     if (k === 'ipa') return o.ipa ? `/${o.ipa}/` : '';
     return o[k] || '';
+  }
+  // stabbur-small-fixes D2 — the server's join rule (routes/notes.py
+  // `_join_take_value`), mirrored only so a take row can preview the value
+  // the survivor will hold. The server applies it; this never does.
+  const joinKey = (s) => s.split(/\s+/).filter(Boolean).join(' ').toLowerCase();
+  const joinParts = (s) => s.split('/').filter((x) => x.trim()).map(joinKey);
+  function joinTake(kept, taken) {
+    const a = kept == null ? '' : String(kept); const b = taken == null ? '' : String(taken);
+    if (!a.trim()) return b;
+    if (!b.trim()) return a;
+    if (joinParts(b).includes(joinKey(a)) || joinParts(a).includes(joinKey(b))) return a;
+    return `${a.trim()} / ${b.trim()}`;
+  }
+  function joinInfl(kept, taken) {
+    const out = {};
+    [...Object.keys(kept || {}), ...Object.keys(taken || {}).filter((k) => !(k in (kept || {})))].forEach((k) => { out[k] = joinTake((kept || {})[k], (taken || {})[k]); });
+    return out;
+  }
+  // A take row's preview: what the survivor will HOLD after the take — the
+  // joined result for text and inflections, the source's value otherwise.
+  function takePreview(md, k) {
+    if (!tval(md.fromVals, k)) return '';
+    if (k === 'text') return joinTake(md.keepVals.text, md.fromVals.text);
+    if (k === 'infl') return tval({ infl: joinInfl(md.keepVals.infl, md.fromVals.infl) }, 'infl');
+    return tval(md.fromVals, k);
   }
   const openIsReady = () => (E.stored && E.stored.status === 'ready') || (E.ctx === 'note' && E.f.status === 'ready');
   // The take toggles' starting state: a field is pre-taken when the other
@@ -1588,7 +1617,7 @@
   function takesHtml(sh, md, key) {
     const tk = sh.take || {}; const from = md.fromVals;
     return `<div class="takes">${TAKES.map(([k, l]) => {
-      const v = tval(from, k); const on = !!tk[k] && !!v;
+      const v = takePreview(md, k); const on = !!tk[k] && !!v;
       return `<div class="take ${v ? '' : 'dis'}"><span class="k">${l}</span>${k === 'audio' && v ? `<button class="pl" data-act="cplay" data-key="${key}" data-url="${esc(blobUrl(from.audio))}" aria-label="Play ${esc(from.text)} audio">${ic(S.playKey === key ? 'pause' : 'play')}</button>` : ''}<span class="v ${k === 'ipa' ? 'ipa' : ''}" ${v ? `data-act="take" data-v="${k}"` : ''}>${v ? esc(v) : '<span style="color:var(--faint)">empty</span>'}</span><button class="tg" ${v ? `data-act="take" data-v="${k}"` : 'disabled'} aria-pressed="${on}" aria-label="Take ${l}"></button></div>`;
     }).join('')}</div>`;
   }
@@ -1619,7 +1648,7 @@
       }
       return `${html}</div>`;
     }).join('');
-    return sheetShell('Similar notes', 'Similar notes', `<div class="shb">${body || '<div class="none">No similar notes</div>'}<div class="shf">Taking IPA replaces the survivor's transcription. Translations and examples are added.</div></div>`, '', extra);
+    return sheetShell('Similar notes', 'Similar notes', `<div class="shb">${body || '<div class="none">No similar notes</div>'}<div class="shf">Text and inflections are joined with “ / ” (inflections slot by slot). Translations and examples are added. IPA, audio, lemma and part of speech replace the survivor's value.</div></div>`, '', extra);
   }
 
   // The merge sheet the identical-note banner (src 'editor') and a
@@ -1647,7 +1676,7 @@
       <div class="mstep"><span class="n">1</span>${editorSrc ? 'Direction' : 'Keep — the survivor'}</div>${dir}
       <div class="dirnote"><b>${esc(md.keep.text)}</b> survives. Take from <b>${esc(md.away.text)}</b>, which is then ${md.awayReady ? 'refilled' : 'deleted'}.</div>
       <div class="mstep"><span class="n">2</span>Take from ${qt(md.away.text)}</div>${takesHtml(sh, md, `take:${md.awayId}`)}
-      <div class="shf" style="padding-top:8px">Text, lemma, part of speech, inflections, audio and IPA replace the survivor's value. Translations and examples are added.</div>
+      <div class="shf" style="padding-top:8px">Text and inflections are joined with “ / ” (inflections slot by slot). Translations and examples are added. IPA, audio, lemma and part of speech replace the survivor's value.</div>
       ${md.awayReady ? refillStep(sh, md) : ''}</div>`;
     const foot = `<div class="shfoot col">${ci.why ? `<div class="why">${ci.why}</div>` : ''}<button class="pri" data-act="mcommit" ${ci.disabled || sh.busy ? 'disabled' : ''}>${sh.busy ? 'Merging…' : ci.label}</button></div>`;
     return sheetShell('Merge', editorSrc ? 'Similar notes · merge' : 'Merge duplicates', inner, foot, confirmHtml(sh, md));

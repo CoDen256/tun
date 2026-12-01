@@ -38,9 +38,10 @@ MERGE_TAKE_FIELDS = (
 # field. `translations` and `examples` add (stabbur-editor-redesign D10:
 # `examples` took over the old context text's additive role) — the survivor's own value is
 # never discarded, because combining two drafts' knowledge is the point of a
-# merge. Everything else replaces: an inflection paradigm is one coherent
-# object (unioning it slot-by-slot across two notes describes no actual
-# word), and the remaining fields are single-valued. Declared here so the
+# merge. Text and inflections JOIN (stabbur-small-fixes D2, superseding this
+# comment's earlier "a paradigm is one coherent object" reasoning: the
+# operator wants spelling variants kept side by side, slot by slot) — see
+# `_join_take_value`. Everything else replaces. Declared here so the
 # distinction is readable without tracing the merge loop; the loop below is
 # what enforces it.
 MERGE_ADDITIVE_FIELDS = ("translations", "examples")
@@ -373,6 +374,45 @@ def _merge_example_lists(existing: list | None, incoming: list | None) -> list:
         seen.add(sentence.strip())
         merged.append(sentence)
     return merged
+
+
+# stabbur-small-fixes D2: text and every inflection slot are JOINED by a
+# merge take, not replaced — spelling variants are kept side by side as
+# "kept / taken". A taken value the kept one already holds as one of its
+# "/"-separated parts (or vice versa), compared ignoring case and
+# whitespace runs, adds nothing; an empty side simply yields the other.
+MERGE_JOIN_SEPARATOR = " / "
+
+
+def _join_part_key(value: str) -> str:
+    return " ".join(value.split()).lower()
+
+
+def _join_parts(value: str) -> set:
+    return {_join_part_key(part) for part in value.split("/") if part.strip()}
+
+
+def _join_take_value(kept, taken):
+    kept_s = kept if isinstance(kept, str) else ("" if kept is None else str(kept))
+    taken_s = taken if isinstance(taken, str) else ("" if taken is None else str(taken))
+    if not kept_s.strip():
+        return taken
+    if not taken_s.strip():
+        return kept
+    if _join_part_key(kept_s) in _join_parts(taken_s) or _join_part_key(taken_s) in _join_parts(kept_s):
+        return kept
+    return f"{kept_s.strip()}{MERGE_JOIN_SEPARATOR}{taken_s.strip()}"
+
+
+def _join_inflections(kept: dict | None, taken: dict | None) -> dict:
+    """Slot by slot over the union of both notes' keys (survivor's order
+    first, then slots only the taken paradigm has)."""
+    kept = kept or {}
+    taken = taken or {}
+    out = {}
+    for key in list(kept.keys()) + [k for k in taken.keys() if k not in kept]:
+        out[key] = _join_take_value(kept.get(key), taken.get(key))
+    return out
 
 
 def _validate_examples(value) -> str | None:
@@ -1102,9 +1142,10 @@ def register_notes_routes(app):
     #   note must be a draft — stored AND as submitted — or the request is
     #   refused (the UI disables this direction for a ready note).
     #
-    # `take` keys: text, lemma, pos, inflections, audio_blob, audio_sel_ms,
-    # transcription (all REPLACE), translations, examples (both ADD with
-    # de-duplication). Taking `inflections` also brings the source's pos.
+    # `take` keys: lemma, pos, audio_blob, audio_sel_ms, transcription (all
+    # REPLACE), text and inflections (JOIN "kept / taken", inflections slot
+    # by slot — stabbur-small-fixes D2), translations, examples (both ADD
+    # with de-duplication). Taking `inflections` also brings the source's pos.
     #
     # stabbur-duplicates D2 — a READY note may be merged away only by
     # REFILLING it: `refill: {<ready absorbed id>: <draft id>}`. The takes
@@ -1299,6 +1340,10 @@ def register_notes_routes(app):
                     # values — stripped here too, so a merge never reintroduces
                     # it onto the survivor.
                     value = _normalize_inflections(value)
+                    if source is not survivor:
+                        value = _join_inflections(survivor.inflections, value)
+                elif field == "text" and source is not survivor:
+                    value = _join_take_value(survivor.text, value)
                 elif field in MERGE_ADDITIVE_FIELDS and source is not survivor:
                     if field == "translations":
                         value = _merge_translation_lists(survivor.translations, value)
