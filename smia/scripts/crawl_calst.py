@@ -58,7 +58,9 @@ calst-intonation-trials (2026-11-30):
   of trials, each `wordList` = [question, answer x3] with exactly one answer
   `soundPosition: "CAnswer"`. So for every exercise in INTONATION_EXERCISES
   the crawler also requests `LAC` per dialect, sampled to saturation keyed by
-  question (wordID, or text when 0), with the same cache / retry / failure
+  trialNumber (question only when a trial has none — corrected during build:
+  keying by question folded trials 26/27, which share trial 25's question
+  with different CAnswers), with the same cache / retry / failure
   isolation, and writes the trials VERBATIM to calst_intonation.json. A 200
   without parseable trials is a failure. LAC adds no audio: every take is
   already in the LAS pool; the report counts takes with no local file under
@@ -563,18 +565,26 @@ def trial_question(trial: dict) -> dict:
 
 
 def _trial_key(trial: dict) -> str:
+    """A LAC trial's identity: its trialNumber. NOT its question — CALST
+    serves trials 25/26/27 with one question ("Anne drar om et kvarter.") and
+    three different CAnswers, and the operator's rule is to keep CALST's data
+    as it is (corrected during build, 2026-12-01: keying by question folded
+    26 and 27 away). The question is the fallback only for a trial with no
+    trialNumber."""
+    n = trial.get("trialNumber")
+    if isinstance(n, int) and not isinstance(n, bool):
+        return f"n:{n}"
     q = trial_question(trial)
     return f"id:{q['wordID']}" if q.get("wordID") else f"text:{q.get('text', '')}"
 
 
 def sample_intonation(c, ex: dict, dialect: int, max_samples: int = MAX_SAMPLES) -> dict:
     """Sample one (intonation exercise, dialect) with type LAC to saturation,
-    keyed by question — the rule of `sample_exercise`. Never raises for a
-    request failure. A trial seen again is kept as first seen (verbatim)."""
+    keyed by trialNumber (`_trial_key`). Never raises for a request failure.
+    A trial seen again is kept as first seen (verbatim)."""
     data = {"ExerciseId": ex["exercise_id"], "wrid": ex["wrid"], "vwrid": ex["vwrid"],
             "Type": LAC_TYPE}
     pool: dict[str, dict] = {}
-    folded: set = set()  # trialNumbers whose question another trial already holds
     samples = zero_run = draw = 0
     status, error = "unsaturated", None
     for i in range(max_samples):
@@ -602,8 +612,6 @@ def sample_intonation(c, ex: dict, dialect: int, max_samples: int = MAX_SAMPLES)
             if k not in pool:
                 pool[k] = t
                 gain += 1
-            elif pool[k].get("trialNumber") != t.get("trialNumber"):
-                folded.add(t.get("trialNumber"))
         if i == 0 and len(trials) < RESPONSE_CAP:
             status = "saturated"
             break
@@ -620,7 +628,6 @@ def sample_intonation(c, ex: dict, dialect: int, max_samples: int = MAX_SAMPLES)
         "trial_count": len(trials),
         "samples": samples,
         "max_draw": draw,
-        "folded_trial_numbers": sorted(folded, key=str),
         "trials": trials,
     }
     if error:
@@ -658,8 +665,6 @@ def intonation_report(rows: list[tuple[dict, dict, dict]], network_calls: int, o
         p(f"LAC ex {ex['exercise_id']:>5} wrid {ex['wrid']:>4} vwrid {ex['vwrid']:>3} "
           f"{d['name']:<14} trials {r['trial_count']:>3} samples {r['samples']:>3} "
           f"{r['status']:<11} {title_of(ex)}")
-        if r.get("folded_trial_numbers"):
-            p(f"  ~ folded trial(s) {r['folded_trial_numbers']}: same question as a kept trial")
     failures = [
         {"exercise_id": ex["exercise_id"], "wrid": ex["wrid"], "vwrid": ex["vwrid"],
          "title": title_of(ex), "dialect_id": d["dialect_id"], "dialect": d["name"],
@@ -979,6 +984,10 @@ def main(argv: list[str] | None = None) -> int:
     # --exercises/--limit either keep an intonation exercise whole or drop it.
     intonation_partial = bool(args.dialects or args.max_samples != MAX_SAMPLES)
     intonation_out = args.intonation_out or INTONATION_FILE
+    # A non-default --out names a scratch run: its intonation file goes beside
+    # it, never over the committed default (corrected during build).
+    if not args.intonation_out and args.out and out.resolve() != OUT_FILE.resolve():
+        intonation_out = out.with_name(out.stem + ".intonation.json")
     if intonation_partial and intonation_out.resolve() == INTONATION_FILE.resolve():
         if args.intonation_only or args.intonation_out:
             ap.error("--dialects/--max-samples restrict the intonation crawl: it needs an "
@@ -1017,6 +1026,9 @@ def main(argv: list[str] | None = None) -> int:
     if not args.intonation_only:
         print(f"crawling {len(todo)} exercises x {len(dialects)} dialects")
         code = run(c, lessons, todo, dialects, out, args.max_samples, offered=offered)
+    if code == 3:
+        print("LAS run aborted; LAC phase skipped — re-run to resume from cache", file=sys.stderr)
+        return code
     print(f"crawling LAC for {len(intonation)} intonation exercise(s) x {len(dialects)} dialects")
     lac = run_intonation(c, intonation, dialects, intonation_out, args.max_samples,
                          offered=offered, missing_expected=missing)

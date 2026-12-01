@@ -5,14 +5,10 @@
     {
      "dialect": "Oslo",
      "dialect_id": 1,
-     "folded_trial_numbers": [
-      26,
-      27
-     ],
-     "max_draw": 28,
+     "max_draw": 30,
      "samples": 4,
      "status": "saturated",
-     "trial_count": 28,
+     "trial_count": 30,
      "trials": [
       {
        "extra": null,
@@ -2192,6 +2188,180 @@
       {
        "extra": null,
        "focusWord": 0,
+       "trialNumber": 26,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [
+          {
+           "asrFeature": null,
+           "asrPhoneme": "",
+           "sex": "Male",
+           "speed": "Normal",
+           "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_7NTK5AYF6T766Y3E.mp3"
+          }
+         ],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [
+          {
+           "asrFeature": null,
+           "asrPhoneme": "",
+           "sex": "Male",
+           "speed": "Normal",
+           "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_RZR781TJL6OGYQEL.mp3"
+          }
+         ],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
+         "sounds": [
+          {
+           "asrFeature": null,
+           "asrPhoneme": "",
+           "sex": "Male",
+           "speed": "Normal",
+           "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_JX0DCE4FOUTXI0VD.mp3"
+          }
+         ],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [
+          {
+           "asrFeature": null,
+           "asrPhoneme": "",
+           "sex": "Male",
+           "speed": "Normal",
+           "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_SLKBZWYTM47LDQOI.mp3"
+          }
+         ],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 27,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [
+          {
+           "asrFeature": null,
+           "asrPhoneme": "",
+           "sex": "Male",
+           "speed": "Normal",
+           "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_7NTK5AYF6T766Y3E.mp3"
+          }
+         ],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [
+          {
+           "asrFeature": null,
+           "asrPhoneme": "",
+           "sex": "Male",
+           "speed": "Normal",
+           "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_RZR781TJL6OGYQEL.mp3"
+          }
+         ],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [
+          {
+           "asrFeature": null,
+           "asrPhoneme": "",
+           "sex": "Male",
+           "speed": "Normal",
+           "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_JX0DCE4FOUTXI0VD.mp3"
+          }
+         ],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
+         "sounds": [
+          {
+           "asrFeature": null,
+           "asrPhoneme": "",
+           "sex": "Male",
+           "speed": "Normal",
+           "url": "/sfiles/Norwegian/Words_MP3/Oslo_Normal_SLKBZWYTM47LDQOI.mp3"
+          }
+         ],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
        "trialNumber": 28,
        "wordList": [
         {
@@ -2455,14 +2625,10 @@
     {
      "dialect": "Trondheim",
      "dialect_id": 2,
-     "folded_trial_numbers": [
-      26,
-      27
-     ],
-     "max_draw": 28,
+     "max_draw": 30,
      "samples": 4,
      "status": "saturated",
-     "trial_count": 28,
+     "trial_count": 30,
      "trials": [
       {
        "extra": null,
@@ -3829,6 +3995,116 @@
          "image": "/sfiles/pictures/buss_stort.gif",
          "soundGroup": 0,
          "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 26,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 27,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
          "sounds": [],
          "stressPattern": "Answers",
          "text": "Han så henne på bussen.",
@@ -4009,14 +4285,10 @@
     {
      "dialect": "Stavanger",
      "dialect_id": 3,
-     "folded_trial_numbers": [
-      26,
-      27
-     ],
-     "max_draw": 28,
+     "max_draw": 30,
      "samples": 4,
      "status": "saturated",
-     "trial_count": 28,
+     "trial_count": 30,
      "trials": [
       {
        "extra": null,
@@ -5383,6 +5655,116 @@
          "image": "/sfiles/pictures/buss_stort.gif",
          "soundGroup": 0,
          "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 26,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 27,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
          "sounds": [],
          "stressPattern": "Answers",
          "text": "Han så henne på bussen.",
@@ -5563,14 +5945,10 @@
     {
      "dialect": "Malm",
      "dialect_id": 4,
-     "folded_trial_numbers": [
-      26,
-      27
-     ],
-     "max_draw": 28,
+     "max_draw": 30,
      "samples": 4,
      "status": "saturated",
-     "trial_count": 28,
+     "trial_count": 30,
      "trials": [
       {
        "extra": null,
@@ -6937,6 +7315,116 @@
          "image": "/sfiles/pictures/buss_stort.gif",
          "soundGroup": 0,
          "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 26,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 27,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
          "sounds": [],
          "stressPattern": "Answers",
          "text": "Han så henne på bussen.",
@@ -7117,14 +7605,10 @@
     {
      "dialect": "Bergen",
      "dialect_id": 5,
-     "folded_trial_numbers": [
-      26,
-      27
-     ],
-     "max_draw": 28,
+     "max_draw": 30,
      "samples": 4,
      "status": "saturated",
-     "trial_count": 28,
+     "trial_count": 30,
      "trials": [
       {
        "extra": null,
@@ -8491,6 +8975,116 @@
          "image": "/sfiles/pictures/buss_stort.gif",
          "soundGroup": 0,
          "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 26,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 27,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
          "sounds": [],
          "stressPattern": "Answers",
          "text": "Han så henne på bussen.",
@@ -8671,14 +9265,10 @@
     {
      "dialect": "Sandnessjøen",
      "dialect_id": 6,
-     "folded_trial_numbers": [
-      26,
-      27
-     ],
-     "max_draw": 28,
+     "max_draw": 30,
      "samples": 4,
      "status": "saturated",
-     "trial_count": 28,
+     "trial_count": 30,
      "trials": [
       {
        "extra": null,
@@ -10045,6 +10635,116 @@
          "image": "/sfiles/pictures/buss_stort.gif",
          "soundGroup": 0,
          "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 26,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 27,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
          "sounds": [],
          "stressPattern": "Answers",
          "text": "Han så henne på bussen.",
@@ -10225,14 +10925,10 @@
     {
      "dialect": "Elverum",
      "dialect_id": 7,
-     "folded_trial_numbers": [
-      26,
-      27
-     ],
-     "max_draw": 28,
+     "max_draw": 30,
      "samples": 4,
      "status": "saturated",
-     "trial_count": 28,
+     "trial_count": 30,
      "trials": [
       {
        "extra": null,
@@ -11612,6 +12308,116 @@
       {
        "extra": null,
        "focusWord": 0,
+       "trialNumber": 26,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 27,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
        "trialNumber": 28,
        "wordList": [
         {
@@ -11779,14 +12585,10 @@
     {
      "dialect": "Tromsø",
      "dialect_id": 8,
-     "folded_trial_numbers": [
-      26,
-      27
-     ],
-     "max_draw": 28,
+     "max_draw": 30,
      "samples": 4,
      "status": "saturated",
-     "trial_count": 28,
+     "trial_count": 30,
      "trials": [
       {
        "extra": null,
@@ -13153,6 +13955,116 @@
          "image": "/sfiles/pictures/buss_stort.gif",
          "soundGroup": 0,
          "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 26,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så henne på bussen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        }
+       ]
+      },
+      {
+       "extra": null,
+       "focusWord": 0,
+       "trialNumber": 27,
+       "wordList": [
+        {
+         "image": "",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Questions",
+         "text": "Anne drar om et kvarter.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 11346
+        },
+        {
+         "image": "/sfiles/pictures/ivar_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Ivar så henne.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/naboer_mf_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "",
+         "sounds": [],
+         "stressPattern": "Answers",
+         "text": "Han så naboen.",
+         "tonePattern": "",
+         "translation": "",
+         "upsidSounds": [],
+         "wordID": 0
+        },
+        {
+         "image": "/sfiles/pictures/buss_stort.gif",
+         "soundGroup": 0,
+         "soundPosition": "CAnswer",
          "sounds": [],
          "stressPattern": "Answers",
          "text": "Han så henne på bussen.",

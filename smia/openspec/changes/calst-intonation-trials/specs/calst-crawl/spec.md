@@ -3,11 +3,11 @@
 ## ADDED Requirements
 
 ### Requirement: The intonation exercise's trial structure is crawled
-For every exercise whose data is intonation trials (exercise 948, "Intonation - Focus"), the crawler SHALL also request type `LAC` for every dialect, parse `Calst.IntonationExerciseData`, and sample until the set of trials (keyed by question) is saturated, using the same caching, retry and failure isolation as `LAS`. It SHALL write the trials, exactly as CALST returns them, to `providers/calst/calst_intonation.json`, per dialect with its status and sample count. An `LAC` response with HTTP 200 and no parseable trials SHALL be a failure.
+For every exercise whose data is intonation trials (exercise 948, "Intonation - Focus"), the crawler SHALL also request type `LAC` for every dialect, parse `Calst.IntonationExerciseData`, and sample until the set of trials (keyed by `trialNumber` — *corrected during build: this said "by question", which folded trials 26 and 27*) is saturated, using the same caching, retry and failure isolation as `LAS`. It SHALL write the trials, exactly as CALST returns them, to `providers/calst/calst_intonation.json`, per dialect with its status and sample count. An `LAC` response with HTTP 200 and no parseable trials SHALL be a failure.
 
 #### Scenario: Oslo trials
 - **WHEN** the crawl runs
-- **THEN** `calst_intonation.json` holds 28 Oslo trials, each with one question and three answer entries, exactly one of them with `soundPosition` `CAnswer`
+- **THEN** `calst_intonation.json` holds 30 Oslo trials *(corrected during build: "28" counted trials keyed by question; trials 25–27 share one question with different CAnswers and are kept verbatim)*, each with one question and three answer entries, exactly one of them with `soundPosition` `CAnswer`
 - **AND** the trial for "Løper jenta i skogen?" marks the answer take whose image is `gaa_stort.gif` as `CAnswer`
 
 #### Scenario: Dialects without audio

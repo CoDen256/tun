@@ -561,10 +561,10 @@ def _by_question(trials):
 
 def test_lac_fixture_parses_into_well_formed_trials():
     trials, err = cc.parse_trials(LAC_BODY.read_text())
-    # CALST serves 30 trials, but 25/26/27 share one question (wordID 11346),
-    # each with a different CAnswer: keyed by question that is 28 trials
+    # CALST serves 30 trials; 25/26/27 share one question (wordID 11346), each
+    # with a different CAnswer. Keyed by trialNumber all 30 are distinct.
     assert err is None and len(trials) == 30
-    assert len({cc._trial_key(t) for t in trials}) == 28
+    assert len({cc._trial_key(t) for t in trials}) == 30
     for t in trials:
         wl = t["wordList"]
         assert [w["stressPattern"] for w in wl] == ["Questions", "Answers", "Answers", "Answers"]
@@ -577,12 +577,15 @@ def test_lac_fixture_parses_into_well_formed_trials():
     assert "Anne drar om et kvarter." in q  # verbatim, no clean-up
 
 
-def test_lac_sampling_saturates_by_question_and_asks_for_lac():
+def test_lac_sampling_saturates_by_trial_number_and_asks_for_lac():
     c = LacClient(LAC_BODY.read_text())
     r = cc.sample_intonation(c, EX948, cc.OSLO)
-    assert r["status"] == "saturated" and r["trial_count"] == 28
-    assert r["folded_trial_numbers"] == [26, 27]  # same question as trial 25, kept
-    assert r["samples"] == 1 + cc.k_needed(28, 28)  # 28 >= RESPONSE_CAP: confirm it
+    assert r["status"] == "saturated" and r["trial_count"] == 30
+    assert "folded_trial_numbers" not in r  # nothing is folded: CALST's data as-is
+    same_q = [t["trialNumber"] for t in r["trials"]
+              if cc.trial_question(t)["text"] == "Anne drar om et kvarter."]
+    assert same_q == [25, 26, 27]
+    assert r["samples"] == 1 + cc.k_needed(30, 30)  # 30 >= RESPONSE_CAP: confirm it
     assert {call[2]["Type"] for call in c.calls} == {"LAC"}
     assert [t["trialNumber"] for t in r["trials"]] == sorted(t["trialNumber"] for t in r["trials"])
     assert cc.trial_question(r["trials"][0])["text"] == "Sitter hunden på trappa?"
@@ -621,16 +624,15 @@ def test_intonation_run_writes_every_dialect_and_counts_missing_takes(tmp_path):
     doc = json.loads(f.read_text())
     per = doc["exercises"][0]["dialects"]
     assert [d["dialect"] for d in per] == ["Oslo", "Trondheim"]
-    assert all(d["trial_count"] == 28 and d["status"] == "saturated" for d in per)
+    assert all(d["trial_count"] == 30 and d["status"] == "saturated" for d in per)
     assert all(w["sounds"] == [] for t in per[1]["trials"] for w in t["wordList"])
     assert doc["meta"]["type_requested"] == "LAC" and doc["failures"] == []
     first = f.read_bytes()
     cc.run_intonation(c, [EX948], dialects, f, report_out=io.StringIO(), audio_dir=audio)
     assert f.read_bytes() == first  # deterministic
     # the kept trials are what CALST sent, verbatim
-    assert per[0]["trials"] == [t for t in cc.parse_trials(body)[0]
-                                if t["trialNumber"] not in (26, 27)]
-    assert "folded trial(s) [26, 27]" in report
+    assert per[0]["trials"] == sorted(cc.parse_trials(body)[0], key=lambda t: t["trialNumber"])
+    assert "folded" not in report
 
 
 def test_lac_replays_from_cache_without_network(tmp_path, monkeypatch):
@@ -639,7 +641,7 @@ def test_lac_replays_from_cache_without_network(tmp_path, monkeypatch):
     cc.run_intonation(c, [EX948], DIALECTS, tmp_path / "a.json", report_out=io.StringIO(),
                       audio_dir=tmp_path)
     n = len(seen)
-    assert n == 1 + cc.k_needed(28, 28)
+    assert n == 1 + cc.k_needed(30, 30)
     out = io.StringIO()
     c2, seen2 = _client(tmp_path, monkeypatch, [])
     assert cc.run_intonation(c2, [EX948], DIALECTS, tmp_path / "b.json", report_out=out,
@@ -681,9 +683,26 @@ def test_intonation_only_leaves_the_las_manifest_alone(offline_lac):
 
 
 def test_exercise_948_alone_is_whole_for_the_intonation_file(offline_lac):
+    # --exercises 948 keeps the intonation crawl whole, so the committed
+    # default may be written — when no scratch --out is named.
+    assert cc.main(["--exercises", "948", "--intonation-out", str(cc.INTONATION_FILE),
+                    "--out", str(offline_lac / "x.json")]) == 0
+    assert (offline_lac / "intonation.json").exists()
+
+
+def test_a_scratch_out_puts_the_intonation_file_beside_it(offline_lac):
     out = offline_lac / "x.json"
     assert cc.main(["--exercises", "948", "--out", str(out)]) == 0
-    assert out.exists() and (offline_lac / "intonation.json").exists()
+    assert out.exists() and (offline_lac / "x.intonation.json").exists()
+    assert not (offline_lac / "intonation.json").exists()
+
+
+def test_an_aborted_las_run_skips_the_lac_phase(offline_lac, monkeypatch):
+    calls = []
+    monkeypatch.setattr(cc, "run", lambda *a, **k: 3)
+    monkeypatch.setattr(cc, "run_intonation", lambda *a, **k: calls.append(1) or 0)
+    assert cc.main([]) == 3
+    assert calls == []
 
 
 def test_dialect_restricted_run_never_writes_the_default_intonation_file(offline_lac):
