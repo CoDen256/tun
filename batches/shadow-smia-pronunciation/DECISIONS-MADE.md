@@ -60,3 +60,10 @@
 - [CALST clone] takes picked at random within the selected dialect; recording auto-stops at 4 s; phone layout ≤640 px
 - [CALST clone] PWA icons rendered from libs/icons/ore.svg by ore/scripts/render_icons.js; service worker caches nothing (installability only)
 - [CALST clone] spec over mockup where they differ: mini contours on Tonelag pair lists, "misses again" = exactly the misses, weak-pair button drills, Write it marks a typed partner with "≠"; intonation offers only Focus/Which question? (mockup)
+- [Øre progress per dialect] type/dialect % weighted per pair (spec) over the mockup engine's per-exercise mean — because the spec says each pair weighs equally
+- [Øre progress per dialect] percentages rounded once, half-up, capped at 99 until every pair below is done — over per-level rounding that could show a false 100%
+- [Øre progress per dialect] a pair occurring in two exercises counts as two pairs in a sound's % — over word-level dedupe, because cells are per exercise
+- [Øre progress per dialect] word-accent/stress classification words are progress items keyed by word; mixed rounds give them an other-pattern partner recorded in that dialect
+- [Øre progress per dialect] intonation group key = first answer take; legacy `pair: null` answers mapped by question text (Focus) / played take (Which question?)
+- [Øre progress per dialect] mixed rounds chosen server-side: every pair before repeats, no back-to-back dialect or pair; credit to the played take's dialect (X for Match, question for Focus)
+- [Øre progress per dialect] undo is bound to its reset id (409 otherwise); toast 7 s, long-press 550 ms (mockup values)
