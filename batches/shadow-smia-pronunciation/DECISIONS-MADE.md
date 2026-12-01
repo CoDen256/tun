@@ -45,3 +45,4 @@
 - [CALST clone] operator added mid-build: Øre is an installable phone web app like shadow/stabbur — spec requirement, acceptance 38–39 and task 4.9 added to ore-calst-clone
 - [CALST clone] crawler: full run does LAS then LAC; `--intonation-only` writes only calst_intonation.json — over a separate script, because the cache/retry machinery is shared
 - [CALST clone] CALST serves "Anne drar om et kvarter." as 3 trials differing only in CAnswer; folded by question (first-served kept, CAnswer = "Ivar så henne."), recorded as `folded_trial_numbers` — over keeping 30, because the design keys trials by question
+- [CALST clone] acceptance 13: replaced the probe word "helg" (also a real cluster word) with "lommebok" (vocabulary-only) — over keeping a criterion the data falsifies

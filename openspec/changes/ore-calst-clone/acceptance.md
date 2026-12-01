@@ -21,7 +21,7 @@ Observed in **dev compose** with claude-in-chrome (desktop window, then resized 
 10. Ten rapid clicks across different vowel symbols leave the drawer open on the last-clicked symbol's contrasts. Hovering a symbol opens nothing.
 11. At phone width, the drawer is a bottom sheet with a scrim, and the same toggle/switch/close behaviour holds.
 12. ⌘K (and `/`) opens search. Typing "bil" lists exercises containing `bil`, each showing its partner word. Typing "y" offers the sound `yː`, and Enter opens its drawer. At phone width, search is full screen.
-13. No Vocabulary exercise is reachable: searching "helg" or "alphabet" returns nothing.
+13. No Vocabulary exercise is reachable: searching "lommebok" (a word that occurs only in vocabulary) or "alphabet" returns nothing. *(Corrected during build: "helg" also occurs in the cluster set "tolk or toll", so it legitimately matches.)*
 
 ## Exercise pages
 
