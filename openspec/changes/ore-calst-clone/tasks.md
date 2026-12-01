@@ -28,7 +28,7 @@ Prerequisite: `smia/openspec/changes/calst-intonation-trials` is applied, and `s
 - [x] 3.1 Alembic migration: the answers table and the single-row settings store.
 - [x] 3.2 API: record an answer; read and update settings.
 - [x] 3.3 Derived views: per-exercise accuracy and trend, per-sound accuracy, weak contrasts, confusion grid, history, "By type" including Pronunciation.
-- [ ] 3.4 Degraded mode: with the database down, drills play, nothing is stored, and the UI shows that results are not being saved.
+- [x] 3.4 Degraded mode: with the database down, drills play, nothing is stored, and the UI shows that results are not being saved.
 
 ## 4. UI: implement `mockups/ore-mockup.html` 1-1
 
@@ -36,11 +36,11 @@ Prerequisite: `smia/openspec/changes/calst-intonation-trials` is applied, and `s
 - [x] 4.2 Home: vowel and consonant charts with accuracy rings, the four tiles, and the drawer (toggle, switch, Esc, scrim; no hover preview).
 - [x] 4.3 Exercise page: modes, pairs with play and contour, unpaired words, voices pool, accuracy ring and trend.
 - [x] 4.4 Intonation page: 3×3 group grids (rows, headers and cells all playable; correct marks as the data says).
-- [ ] 4.5 Drills: Identify (pair or set), Match (A, B, then X; word labels), Write it (diff, æøå, partner detection), Tone sketch, Record & compare (contour with the reference; three self-grades), Focus, Which question?
-- [ ] 4.6 Contour sketches after every answer in word-accent and stress drills (spec "Contour sketches…").
+- [x] 4.5 Drills: Identify (pair or set), Match (A, B, then X; word labels), Write it (diff, æøå, partner detection), Tone sketch, Record & compare (contour with the reference; three self-grades), Focus, Which question?
+- [x] 4.6 Contour sketches after every answer in word-accent and stress drills (spec "Contour sketches…").
 - [x] 4.7 Round summary, including "misses again"; Progress page; Settings page.
 - [x] 4.9 Installable web app (PWA): a manifest scoped to `/ore/`, a service worker, the ear icon in 192/512 + apple-touch-icon, and iOS meta tags, mirroring shadow's implementation and its `test_pwa_manifest.py` (operator addition during build).
-- [ ] 4.8 Audio: the WebAudio path with an HTMLAudio fallback, the error card (Retry/Skip), and the "tap to play" prompt.
+- [x] 4.8 Audio: the WebAudio path with an HTMLAudio fallback, the error card (Retry/Skip), and the "tap to play" prompt.
 
 ## 5. Docs
 
