@@ -31,7 +31,8 @@ def upgrade() -> None:
         sa.Column("exercise_id", sa.String(32), nullable=False),
         sa.Column("mode", sa.String(16), nullable=False),
         sa.Column("target", sa.Text(), nullable=False),
-        sa.Column("pair", postgresql.JSONB()),
+        # JSONB on Postgres; plain JSON elsewhere (a disposable SQLite test instance).
+        sa.Column("pair", sa.JSON().with_variant(postgresql.JSONB(), "postgresql")),
         sa.Column("played_word", sa.Text()),
         sa.Column("played_dialect", sa.String(32)),
         sa.Column("played_voice", sa.String(1)),

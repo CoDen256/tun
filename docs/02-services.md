@@ -20,11 +20,12 @@ exactly.
 | `smia/` | `/inflect` `/ipa` `/tts` `/stt` `/translate`, provider chains, and its UI at the prefix root `/smia/` (D46's `/ui` is superseded — D159) | nothing |
 | `phonexa/` | phonetics lab; deployed as part of the unified stack at the authenticated `/phonexa/` path (D147/D149) | smia (optional), stabbur (optional import) |
 | `shadow/` | shadowing: media, segments, transcription — split out of phonexa by `zone-isolation` | smia (transcription), phonexa (ingest, both optional-degrading) |
+| `ore/` | **Øre**, the CALST listening and pronunciation trainer (`ore-calst-clone`, D170): sound-map home, minimal-pair / word-accent / stress / intonation drills, self-graded Record & compare, results in its own `ore` database. Reads smia's CALST corpus through a READ-ONLY bind mount and derives its catalogue at boot | nothing at runtime (the corpus is smia's files, not smia's service) |
 | `grind/` | the gateway: TLS, path routing, the operator `basic_auth` gate, the status page, the off-disk device plane. Moved out of `mjolnir/` by `unified-auth` §1 | — |
-| `postgres/` | the one Postgres 17 cluster: five databases, five roles, bootstrap idempotent on every boot (D155/D156) | — |
+| `postgres/` | the one Postgres 17 cluster: six databases, six roles (`ore` joined with D170), bootstrap idempotent on every boot (D155/D156) | — |
 | `libs/` | shared code: the one operator-auth check (D159), prefix handling, layout, serve-before-migrate bootstrap (D157) | — |
 | *(external)* `hover-translate` | capture client (fork, Chrome-only, private/unpublished — D144). **Its own repository, not a project here — D154** (checked out as a pinned submodule since 2026-11-15). Never deployed | stabbur, smia |
-| `backup/` | the git-backup service (D-C1..D-C5): a `pg_dump` per covered database (mjolnir, stabbur, phonexa, shadow — smia deliberately excluded, operator decision 2026-11-14: its tables are caches and imported corpora) plus the blob and audio mirrors | the cluster |
+| `backup/` | the git-backup service (D-C1..D-C5): a `pg_dump` per covered database (mjolnir, stabbur, phonexa, shadow, ore — smia deliberately excluded, operator decision 2026-11-14: its tables are caches and imported corpora) plus the blob and audio mirrors | the cluster |
 
 `mjolnir` is **self-contained for everything Mjølnir**: bundle format knowledge,
 the JS patch set, the native patch source, the APK rebuild pipeline, the builder
@@ -70,6 +71,7 @@ and its own database but no dependency on the console.
 | `smia` | gateway, database | `providers/` → empty candidates |
 | `phonexa` | gateway, database | — |
 | `shadow` | gateway, database | smia → no transcription; phonexa → no ingest, no profile names |
+| `ore` | gateway, database, smia's committed `providers/` files (mounted read-only) | database → drills still play, results are not saved and the page says so |
 | `hover-translate` (external) | gateway | smia → no translation; stabbur → no capture |
 
 Two shared dependencies remain — the gateway and the database cluster — and
@@ -147,6 +149,7 @@ Routes through the gateway, as served today:
 | `/smia/*` | smia-backend | UI at `/smia/` (D46's `/ui` superseded) |
 | `/phonexa/*` | phonexa-backend | Caddy `basic_auth`; `/phonexa` must redirect to `/phonexa/` |
 | `/shadow/*` | shadow-backend | `basic_auth` at the gateway (D157's split-out service) |
+| `/ore/*` | ore-backend | `basic_auth` at the gateway; `/ore` redirects to `/ore/` (D170) |
 | `/adminer/*` | adminer | `basic_auth` at the gateway. ***Corrected***: this row said "**unauthenticated at the gateway**" until `unified-auth` 3.1 — a database-admin tool on the public origin behind nothing. It is gated now, like every other operator zone; the `127.0.0.1:8082` mapping is loopback-only and unchanged |
 
 **One credential for the whole operator plane, checked in the gateway**
@@ -242,12 +245,15 @@ phonexa-backend   web + API (/stream and js/realtime.js frame pipeline
                   /phonexa/ (D147/D149)
 shadow-backend    shadowing, split out of phonexa (zone-isolation), at
                   /shadow/
+ore-backend       Øre, the CALST trainer (D170), at /ore/: catalogue
+                  derived at boot from smia's corpus (read-only mount),
+                  takes served off that mount, answers + settings in `ore`
 adminer           ONE database browser for the one cluster (D-T3): log in as
                   a service role, which sees only its own database. Loopback
                   only, 127.0.0.1:8082, and gated at /adminer/
 backup            git-backup: one `pg_dump` per covered database inside a
                   single all-or-nothing set — mjolnir, stabbur, phonexa,
-                  shadow — plus the stabbur blob and phonexa audio mirrors.
+                  shadow, ore — plus the stabbur blob and phonexa audio mirrors.
                   smia is DELIBERATELY not dumped (operator decision,
                   2026-11-14): caches and imported corpora only — which
                   makes smia/providers/ the thing to keep safe (DEPLOY.md §7)

@@ -5,7 +5,7 @@
 **Start here.** This directory is the single source of truth for the whole
 ecosystem, which since D150 is **one repository** with each former repo as a
 top-level directory: **mjolnir** + **stabbur** + **smia** + **phonexa** +
-**shadow** + **grind** + **backup**.
+**shadow** + **ore** + **grind** + **backup**.
 It is written to survive between sessions: if you remember nothing else,
 read this file and `07-decisions.md`.
 
@@ -67,6 +67,7 @@ together from one `docker compose up` at the root.
 | `smia/` | linguistics providers (inflect / ipa / tts / stt / translate) |
 | `phonexa/` | phonetics lab: vowels, consonants, formants, live speech |
 | `shadow/` | shadowing: media, segments, transcription |
+| `ore/` | Øre: CALST listening and pronunciation trainer (sounds, word accent, stress, intonation) |
 | `postgres/` | the shared database cluster |
 | `backup/` | the git-backup service |
 | `libs/` | code shared across projects (auth, prefix handling, layout, bootstrap) |

@@ -22,7 +22,8 @@ pitfalls P41–P68, which are still live lessons).
 | `smia/` | linguistics: inflect / ipa / tts / stt / translate |
 | `phonexa/` | phonetics lab: vowels, consonants, formants, live speech |
 | `shadow/` | shadowing: media, segments, transcription |
-| `postgres/` | the shared database cluster: one Postgres 17, five databases, five roles |
+| `ore/` | Øre (`ore-backend`, `/ore/`): CALST listening and pronunciation trainer. Reads smia's CALST corpus through a **read-only** mount and derives its catalogue at boot (D170); results in its own `ore` database |
+| `postgres/` | the shared database cluster: one Postgres 17, six databases, six roles |
 | `backup/` | the git-backup service |
 | `libs/` | code shared across projects: auth, prefix handling, layout, bootstrap |
 
