@@ -12,7 +12,7 @@ Prerequisite: `smia/openspec/changes/calst-intonation-trials` is applied, and `s
 - [x] 1.3 Add `ore` to `DATABASES` in `postgres/init/bootstrap.sh` (and to its header comment's count), and include `./ore/compose.yaml` in the root `compose.yaml`.
 - [x] 1.4 Gateway: the `/ore/*` operator zone in `grind/caddy/Caddyfile` (`basic_auth`, the same pattern as `/shadow/*`), a status-page entry in `grind/caddy/status/index.html`, the zone switcher, and `libs/icons/ore.svg` (the ear disc from the mockup).
 - [x] 1.5 Backup: add `ore` to the dump list in `backup/entrypoint.sh` and the comment in `backup/compose.yaml`.
-- [ ] 1.6 Verify standalone (`cd ore && docker compose up`) and unified runs. `bin/check-standards.sh` passes.
+- [x] 1.6 Verify standalone (`cd ore && docker compose up`) and unified runs. `bin/check-standards.sh` passes. *(Standalone: observed healthy. Unified: `docker compose config` lists ore-backend unpublished, and `/ore/` was verified through the real gateway image in a throwaway project. A real root `up` was not run in dev, because it would attach a second Postgres to the pinned cluster volume. It goes to OPERATOR-CHECKLIST.)*
 
 ## 2. Catalogue (ore-corpus)
 
@@ -49,4 +49,4 @@ Prerequisite: `smia/openspec/changes/calst-intonation-trials` is applied, and `s
 
 ## 6. Verification
 
-- [ ] 6.1 Every criterion in `acceptance.md`, observed in dev compose with claude-in-chrome.
+- [x] 6.1 Every criterion in `acceptance.md`, observed in dev compose with claude-in-chrome. *(Independent tester, headless Chromium: 1–39 PASS after fix round 1, except 1 (root `up`) and 7 (backup run), NOT VERIFIABLE in dev, and the zone-switcher half of 2 (mjolnir-hub not running). All three go to OPERATOR-CHECKLIST.)*
