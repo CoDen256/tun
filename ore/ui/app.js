@@ -46,14 +46,19 @@ function deriveData() {
 function applyProgress() {
   const P = PROG && PROG.ex || {};
   S.fresh = !PROG || !PROG.total;
-  IDX.forEach(e => { const p = P[e.id]; e.acc = p ? p.acc : null; e.tries = p ? p.tries : 0; e.trend = p ? p.trend : []; e.best = p ? p.best : {}; });
+  /* acc0 = ACCURACY (answers table); acc = PROGRESS for the current dialect
+     or All, set by recalc() (ore-progress-per-dialect, as in its mockup) */
+  IDX.forEach(e => { const p = P[e.id]; e.acc0 = p ? p.acc : null; e.tries = p ? p.tries : 0; e.trend = p ? p.trend : []; e.best = p ? p.best : {}; });
   buildWeak();
+  recalc();
 }
-const avg = xs => { const p = xs.filter(e => e.acc !== null); return p.length ? Math.round(p.reduce((s, e) => s + e.acc, 0) / p.length) : null; };
+const avg = xs => { const p = xs.filter(e => typeof e.acc === 'number'); return p.length ? Math.round(p.reduce((s, e) => s + e.acc, 0) / p.length) : (xs.length && xs.every(e => e.acc === 'na') ? 'na' : null); };
 const contrastsOf = s => IDX.filter(e => e.a === s || e.b === s || e.g === s);
-const soundAcc = s => avg(contrastsOf(s));
+const soundAcc = s => S.mixed ? soundPctAll(s) : soundPctD(s, S.dialect);
+/* the weak dot still comes from ACCURACY */
+const soundAcc0 = s => { const xs = contrastsOf(s).filter(e => e.acc0 !== null && e.acc0 !== undefined && !S.fresh); return xs.length ? Math.round(xs.reduce((a, e) => a + e.acc0, 0) / xs.length) : null; };
 const WEAK_T = 66;
-function acc(a) { return a === null ? `<span class="acc new">new</span>` : `<span class="acc ${a < WEAK_T ? 'weak' : ''}"><span class="mt"><i style="width:${a}%"></i></span>${a}%</span>`; }
+function acc(a) { return a === 'na' ? `<span class="acc na" title="no recordings">N/A</span>` : a === null || a === undefined ? `<span class="acc new">new</span>` : `<span class="acc"><span class="mt"><i style="width:${a}%"></i></span>${a}%</span>`; }
 const isSeg = e => e.k === 'v' || e.k === 'c';
 function exName(e) {
   if (isSeg(e)) return `${esc(e.a)}<span class="vs">vs</span>${esc(e.b)}${e.pos ? `<span class="tag">${e.pos}</span>` : ''}${e.dup ? `<span class="tag">set ${e.dup}</span>` : ''}`;
@@ -217,6 +222,8 @@ function idleViz() { const cv = $('#viz'); if (!cv) return; vizRAF = 0; S.playin
 
 /* ---------- svg helpers ---------- */
 function ring(pct, size = 58, stroke = 6, label, color = 'var(--accent)', track = 'var(--track)', txt = 'var(--text)') {
+  if (label === undefined && pct === 'na') label = 'N/A';
+  if (typeof pct !== 'number') pct = null;
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
   return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" style="display:block"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${track}" stroke-width="${stroke}"/>
   <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(pct || 0) / 100 * c} ${c}" transform="rotate(-90 ${size/2} ${size/2})" style="transition:stroke-dasharray .8s var(--ease)"/>
@@ -324,11 +331,70 @@ let toastT;
 function toast(msg) { $$('.toast').forEach(t => t.remove()); const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = msg; $('#device').appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 3400); }
 
 /* =======================================================================
+   PROGRESS ENGINE — per dialect (ore-progress-per-dialect; its mockup's
+   engine, on real data). cell = (item, mode, dialect); done = the last 3
+   answers after the item's reset are correct. CELLS is the server's sparse
+   cell map (api/v1/mastery); `av` (catalogue) says which dialects have
+   recordings of an item — the rest are N/A, never counted.
+   ======================================================================= */
+const DAB = { Oslo:'Osl', Trondheim:'Trd', Stavanger:'Stv', Malm:'Mal', Bergen:'Brg', 'Sandnessjøen':'Snd', Elverum:'Elv', 'Tromsø':'Trm' };
+const PM = e => e.k === 'in' ? ['focus', 'focusq'] : e.k === 'wa' || e.k === 'st' ? ['axb', 'identify', 'write', 'tone'] : ['axb', 'identify', 'write'];
+/* items: the pairs; a word of a classification set; an intonation group */
+const itemsOf = e => e.k === 'in' ? LAC.map(g => g.a.map(a => a.w)) : (e.ik || []).map(k => k.split('|'));
+const itemLabel = (e, pi) => e.k === 'in' ? LAC[pi].a[0].t : itemsOf(e)[pi].join(' / ');
+let CELLS = {}, MEMO = new Map();
+function bump() { MEMO.clear(); }
+const memo = (k, f) => { if (MEMO.has(k)) return MEMO.get(k); const v = f(); MEMO.set(k, v); return v; };
+function availD(e, pi) { const m = (e.av || [])[pi] || 0; return DIAL.map((d, k) => !!(m & (1 << k))); }
+function cell(e, pi, m, d) {
+  const key = (e.ik || [])[pi], h = ((((CELLS[e.id] || {})[key] || {})[m] || {})[d]) || [];
+  let st = 0; for (let i = h.length - 1; i >= 0 && h[i]; i--) st++;
+  return { s: Math.min(3, st), h };
+}
+const mean = v => { const x = v.filter(n => n !== 'na'); return x.length ? Math.round(x.reduce((a, b) => a + b, 0) / x.length) : 'na'; };
+function pairPct(e, pi, d) { return memo('pp' + e.i + '|' + pi + '|' + d, () => { if (!availD(e, pi)[DIAL.indexOf(d)]) return 'na'; const ms = PM(e); return Math.round(ms.filter(m => cell(e, pi, m, d).s >= 3).length / ms.length * 100); }); }
+const pairPctAll = (e, pi) => memo('pa' + e.i + '|' + pi, () => mean(DIAL.map(d => pairPct(e, pi, d))));
+const pairPctCur = (e, pi) => S.mixed ? pairPctAll(e, pi) : pairPct(e, pi, S.dialect);
+const exPctD = (e, d) => memo('ed' + e.i + '|' + d, () => mean(itemsOf(e).map((p, pi) => pairPct(e, pi, d))));
+const exPctAll = e => memo('ea' + e.i, () => mean(DIAL.map(d => exPctD(e, d))));
+const soundPctD = (s, d) => memo('sd' + s + '|' + d, () => mean(contrastsOf(s).flatMap(e => itemsOf(e).map((p, pi) => pairPct(e, pi, d)))));
+const soundPctAll = s => memo('sa' + s, () => mean(DIAL.map(d => soundPctD(s, d))));
+const kindPctD = (k, d) => memo('kd' + k + '|' + d, () => mean(IDX.filter(e => e.k === k).map(e => exPctD(e, d))));
+const dialectPct = d => memo('dp' + d, () => mean(['v', 'c', 'cl', 'wa', 'st', 'in'].map(k => kindPctD(k, d))));
+const allPct = () => memo('all', () => mean(DIAL.map(dialectPct)));
+function recalc() { IDX.forEach(e => { e.acc = S.mixed ? exPctAll(e) : exPctD(e, S.dialect); }); }
+/* an answer counts for the dialect whose take was PLAYED; mirrored locally
+   so the page follows at once (the server is the record) */
+function credit(it, mode, ok, d) {
+  const e = it.ex; if (!e || it.pi === undefined || it.pi < 0 || !PM(e).includes(mode) || !d) return;
+  const key = (e.ik || [])[it.pi]; if (key === undefined) return;
+  const was = cell(e, it.pi, mode, d).s;
+  const byK = (CELLS[e.id] = CELLS[e.id] || {}), byM = (byK[key] = byK[key] || {}), byD = (byM[mode] = byM[mode] || {});
+  (byD[d] = byD[d] || []).push(ok ? 1 : 0); if (byD[d].length > 8) byD[d].shift();
+  const now = cell(e, it.pi, mode, d).s;
+  if (was < 3 && now >= 3 && D) (D.newDone = D.newDone || []).push({ e, pi: it.pi, mode, d });
+  bump();
+}
+async function loadCells() {
+  try { const r = await fetch('api/v1/mastery', { credentials: 'same-origin' }); if (r.ok) { CELLS = (await r.json()).cells || {}; bump(); } } catch (e) { /* no database: no cells */ }
+}
+/* 8-segment dialect strip: done / partial / none / N/A */
+function dstrip(vals, cls = '') {
+  return `<span class="dstrip ${cls}">${vals.map((v, k) => `<i class="${v === 'na' ? 'na' : v >= 100 ? 'done' : v > 0 ? 'part' : ''}" style="--p:${v === 'na' ? 0 : v}%" title="${DIAL[k]} · ${v === 'na' ? 'N/A' : v + '%'}"></i>`).join('')}</span>`;
+}
+function dialMatrix(e, pi) {
+  const av = availD(e, pi), ms = PM(e);
+  return `<div class="dmx" style="grid-template-columns:28px repeat(8, minmax(0, 1fr))"><span></span>${DIAL.map((d, k) => `<span class="h ${av[k] ? '' : 'na'}" title="${d}">${DAB[d]}</span>`).join('')}
+    ${ms.map(m => `<span class="h mi3" title="${MODES[m].name}">${I[MODES[m].icon]}</span>` + DIAL.map((d, k) => { if (!av[k]) return `<span class="c na" title="${d} · N/A"></span>`; const c = cell(e, pi, m, d); return `<span class="c ${c.s >= 3 ? 'done' : ''}" title="${d} · ${MODES[m].name} · ${Math.min(3, c.s)}/3">${c.s >= 3 ? '✓' : c.s ? c.s : ''}</span>`; }).join('')).join('')}</div>`;
+}
+
+/* =======================================================================
    ROUTING
    ======================================================================= */
 function go(view, opts = {}) {
-  stopAudio(); clearInterval(window.__rec); recOn = false; if (REC && REC.rec.state !== 'inactive') REC.rec.stop(); closeCmdk(); setDrawer(false);
-  S.view = view; Object.assign(S, opts);
+  stopAudio(); clearInterval(window.__rec); recOn = false; if (REC && REC.rec.state !== 'inactive') REC.rec.stop(); closeCmdk(); setDrawer(false); closeMenu();
+  if (view === 'detail' && !opts.keepScroll) S.pair = null;
+  S.view = view; Object.assign(S, opts); recalc();
   const navKey = view === 'settings' ? 'settings' : view === 'progress' ? 'progress' : 'home';
   $$('[data-nav]').forEach(b => b.setAttribute('aria-selected', b.dataset.nav === navKey));
   $('#device').classList.toggle('focus', view === 'drill');
@@ -342,7 +408,30 @@ function go(view, opts = {}) {
   if (view === 'detail') { const e = IDX[S.ex]; if (e && !TAKES_LOADED[e.id] && !TAKES_TRIED[e.id]) { TAKES_TRIED[e.id] = 1; ensureTakes([e.id]).then(() => { if (S.view === 'detail' && IDX[S.ex] === e) go('detail', { ex: e.i, keepScroll: true }); }); } }
 }
 const TAKES_TRIED = {};
-function updateVoice() { $('#voice').classList.toggle('mixed', S.mixed); $('#voiceLbl').textContent = S.mixed ? 'Mixed speakers' : `${S.dialect} · ${VOICE[S.dialect]}`; }
+function updateVoice() { $('#voice').classList.toggle('mixed', S.mixed); const p = IDX.length ? (S.mixed ? allPct() : dialectPct(S.dialect)) : 'na'; $('#voiceLbl').innerHTML = `${S.mixed ? 'All dialects' : S.dialect}<span class="vp">${p === 'na' ? '' : p + '%'}</span>`; }
+/* ---------- popover menus (dialect switcher, pair actions) ---------- */
+function closeMenu() { $$('.pmenu').forEach(m => m.remove()); }
+function openMenu(anchor, html, align = 'right') {
+  closeMenu();
+  const m = document.createElement('div'); m.className = 'pmenu'; m.innerHTML = html; document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect(), w = m.offsetWidth;
+  let x = align === 'right' ? r.right - w : r.left; x = Math.max(8, Math.min(innerWidth - w - 8, x));
+  let y = r.bottom + 8; if (y + m.offsetHeight > innerHeight - 8) y = Math.max(8, r.top - m.offsetHeight - 8);
+  m.style.left = x + 'px'; m.style.top = y + 'px';
+  return m;
+}
+document.addEventListener('click', e => { if (!$('.pmenu')) return; if (!document.contains(e.target) || e.target.closest('.pmenu, [data-more], #voice')) return; closeMenu(); });
+/* the top-bar dialect switcher: the same server-side settings as Settings (design §6) */
+function setDialectChoice(v) {
+  if (v === '*') S.mixed = true; else { S.mixed = false; S.dialect = v; }
+  saveSetting(v === '*' ? { mixed: true } : { mixed: false, dialect: v }, v === '*' ? 'mixed' : 'dial');
+}
+function openDialectMenu() {
+  const row = (key, label, sx, p, on) => `<button class="pm-row ${on ? 'on' : ''}" data-dsel="${key}"><span class="pm-l">${label}</span><span class="pm-sx">${sx}</span><span class="pm-p">${p === 'na' ? 'N/A' : p + '%'}</span><span class="pm-ck">${on ? '✓' : ''}</span></button>`;
+  const m = openMenu($('#voice'), row('*', 'All dialects', '<i class="mixdot"></i>', allPct(), S.mixed) + '<div class="pm-sep"></div>' + DIAL.map(d => row(d, d, VOICE[d] === 'male' ? '♂' : '♀', dialectPct(d), !S.mixed && S.dialect === d)).join(''));
+  m.classList.add('dmenu');
+  $$('[data-dsel]', m).forEach(b => b.onclick = () => { const v = b.dataset.dsel; setDialectChoice(v); closeMenu(); const keep = S.sheetOpen ? { sel: S.sel, tile: S.tile, pair: S.pair } : null; go(S.view === 'drill' ? 'home' : S.view, { keepScroll: true }); if (keep && S.view === 'home') { S.sheetOpen = false; keep.tile ? selectTile(keep.tile) : selectSound(keep.sel); } else if (keep && S.view === 'detail' && keep.pair !== null && keep.pair !== undefined) selectPair(keep.pair); });
+}
 
 /* =======================================================================
    WEAK PAIRS (api/v1/progress: pairs ranked by miss rate)
@@ -431,10 +520,12 @@ const CONS = { cols:['Labial','Dental','Retroflex','Palatal','Velar','Glottal'],
   ['Approx.', [['ʋ'],['l'],['ɭ'],['j'],[],[]]],
   ['Tap', [[],['ɾ'],[],[],[],[]]] ] };
 function chip(s, cls = '', inline) {
-  const a = soundAcc(s), own = OWN.has(s), m = a === null ? 0 : Math.max(.08, (a - 40) / 58);
-  const weak = a !== null && a < WEAK_T;
+  const a = soundAcc(s), a0 = soundAcc0(s), own = OWN.has(s), num = typeof a === 'number';
+  const m = num && a > 0 ? Math.max(.06, a / 100) : 0, weak = a0 !== null && a0 < WEAK_T;
   const pos = !inline && VPOS[s] ? `left:${VPOS[s][0]}%;top:${VPOS[s][1]}%;` : '';
-  return `<button class="sc ${a === null ? 'none' : ''} ${weak ? 'weak' : ''} ${own ? '' : 'partner'} ${cls} ${S.sheetOpen && !S.tile && S.sel === s ? 'sel' : ''}" data-snd="${esc(s)}" style="${pos}--m:${m.toFixed(2)}" title="${esc(s)} · ${a === null ? '–' : a + '%'}">${esc(s)}</button>`;
+  /* "unpractised" = no answers at all (spec); 0% progress with answers keeps a ring-less filled chip */
+  const unpr = S.fresh || !contrastsOf(s).some(e => e.tries);
+  return `<button class="sc ${!num || a === 0 ? (unpr ? 'none' : '') : ''} ${a === 'na' ? 'na' : ''} ${weak ? 'weak' : ''} ${own ? '' : 'partner'} ${cls} ${S.sheetOpen && !S.tile && S.sel === s ? 'sel' : ''}" data-snd="${esc(s)}" style="${pos}--m:${m.toFixed(2)}" title="${esc(s)} · ${a === 'na' ? 'N/A' : num ? a + '%' : '–'}">${esc(s)}</button>`;
 }
 const TILES = [
   { k:'wa', name:'Word accent', sub:'Tonelag 1A – 4B', art:() => contour('L l r', 'm u u', { w:200, h:54, px:6, area:false, sw:2.5 }) + contour('Fh1 fh2 r', 'm u u', { w:200, h:54, px:6, color:'var(--weak)', area:false, sw:2.5 }) },
@@ -466,17 +557,32 @@ function contrastRows(list, sel) {
       name = `<span class="ct">${other ? `${esc(sel)}<span class="vs">vs</span>${esc(other)}${e.pos ? `<span class="tag">${e.pos}</span>` : ''}${e.dup ? `<span class="tag">set ${e.dup}</span>` : ''}` : exName(e)}</span>`;
       meta = `L${e.L} · <span class="w">${esc(e.p.slice(0, 2).map(p => p.join(' / ')).join(' · '))}</span>`;
     } else { name = `<span class="ct ${e.k === 'cl' ? '' : 'ui'}">${exName(e)}</span>`; meta = `L${e.L} · ${e.n}`; }
-    return `<button class="crow" data-ex="${e.i}">${name}<span class="cm">${meta}</span>${acc(e.acc)}</button>`;
+    return `<button class="crow ${e.acc === 'na' ? 'na' : ''}" data-ex="${e.i}">${name}<span class="cm">${meta}${S.mixed ? dstrip(DIAL.map(d => exPctD(e, d)), 'sm') : ''}</span>${acc(e.acc)}</button>`;
   }).join('');
 }
+function pairDrawerHTML() {
+  const e = IDX[S.ex], pi = S.pair, it = itemsOf(e)[pi], av = availD(e, pi), ms = PM(e), cur = DIAL.indexOf(S.dialect);
+  const close = `<button class="dclose" data-close title="esc">${I.x}</button>`;
+  const words = e.k === 'in' ? `<span class="w" style="font-size:20px">${esc(itemLabel(e, pi))}</span>` : it.map(w => `<button class="cbtn" data-play="${esc(w)}"><span class="pb">${I.play}</span>${esc(w)}</button>`).join('');
+  let body;
+  if (S.mixed) body = `<div class="pd-sec">${dialMatrix(e, pi)}</div>`;
+  else if (!av[cur]) body = `<div class="empty-state"><span class="tag">N/A</span><span class="faint">${S.dialect}</span></div>`;
+  else body = ms.map(m => { const c = cell(e, pi, m, S.dialect), h = c.h.slice(-8);
+    return `<div class="pd-row"><span class="mi3" title="${MODES[m].name}">${I[MODES[m].icon]}</span><b>${MODES[m].name}</b><span class="hist">${h.map(x => `<i class="${x ? 'y' : 'n'}">${x ? '✓' : '✕'}</i>`).join('') || '<span class="faint">—</span>'}</span><span class="pd-s ${c.s >= 3 ? 'done' : ''}">${c.s >= 3 ? '✓' : `${c.s}/3`}</span></div>`; }).join('');
+  return `<span class="sheet-grip" data-close></span><div class="panel-top">${close}<div class="row" style="flex-wrap:wrap;gap:8px">${words}<span style="flex:1"></span>${ring(pairPctCur(e, pi), 56, 5)}</div>
+    <div class="pd-meta">${S.mixed ? dstrip(DIAL.map(d => pairPct(e, pi, d)), 'lg') : `<span class="chip">${S.dialect} ${VOICE[S.dialect] === 'male' ? '♂' : '♀'}</span>`}<span style="flex:1"></span><button class="iconbtn more" data-more="${pi}" title="More">⋯</button></div></div>
+    <div class="panel-list">${body}</div>`;
+}
 function drawerHTML() {
+  if (S.view === 'detail' && S.pair !== undefined && S.pair !== null) return pairDrawerHTML();
   const close = `<button class="dclose" data-close title="esc">${I.x}</button>`;
   if (S.tile) {
     const t = TILES.find(x => x.k === S.tile), list = IDX.filter(e => e.k === S.tile);
     return `<span class="sheet-grip" data-close></span><div class="panel-top">${close}<div class="tart">${t.art()}</div><div class="dname">${t.name}</div></div><div class="panel-list">${contrastRows(list)}</div>`;
   }
-  const s = S.sel, a = soundAcc(s), list = contrastsOf(s).sort((x, y) => (y.g === s) - (x.g === s) || (x.acc ?? 101) - (y.acc ?? 101));
-  return `<span class="sheet-grip" data-close></span><div class="panel-top">${close}<div class="row"><span class="big">${esc(s)}</span><span style="flex:1"></span>${ring(a, 56, 5)}</div></div>
+  const num = v => typeof v === 'number' ? v : 101;
+  const s = S.sel, a = soundAcc(s), list = contrastsOf(s).sort((x, y) => (y.g === s) - (x.g === s) || num(x.acc) - num(y.acc));
+  return `<span class="sheet-grip" data-close></span><div class="panel-top">${close}<div class="row"><span class="big">${esc(s)}</span><span style="flex:1"></span>${ring(a, 56, 5)}</div>${S.mixed ? `<div style="margin-top:12px">${dstrip(DIAL.map(d => soundPctD(s, d)), 'lg')}</div>` : ''}</div>
     <div class="panel-list">${list.length ? contrastRows(list, s) : `<div class="empty-state"><span class="ipa" style="font-size:40px;color:var(--faint)">∅</span></div>`}</div>`;
 }
 function markSel() {
@@ -489,6 +595,7 @@ function setDrawer(open) {
   if (d) { d.classList.toggle('open', S.sheetOpen); d.setAttribute('aria-hidden', String(!S.sheetOpen)); }
   if (sc) sc.classList.toggle('open', S.sheetOpen);
   $('#device').classList.toggle('dopen', S.sheetOpen && S.view === 'home');
+  if (!S.sheetOpen) $$('.prow.sel').forEach(r => r.classList.remove('sel'));
   markSel();
 }
 function fillDrawer() {
@@ -496,14 +603,17 @@ function fillDrawer() {
   const l = $('.panel-list', d); if (l) l.scrollTop = 0;
   $$('[data-ex]', d).forEach(b => b.onclick = () => go('detail', { ex: +b.dataset.ex }));
   $$('[data-close]', d).forEach(b => b.onclick = () => setDrawer(false));
+  $$('[data-play]', d).forEach(b => b.onclick = ev => { ev.stopPropagation(); playWord(b.dataset.play, b.querySelector('.pb')); });
+  $$('[data-more]', d).forEach(b => b.onclick = ev => { ev.stopPropagation(); openPairMenu(b, +b.dataset.more); });
 }
+function selectPair(pi) { if (S.sheetOpen && S.pair === pi) return setDrawer(false); S.pair = pi; fillDrawer(); setDrawer(true); $$('.prow').forEach(r => r.classList.toggle('sel', +r.dataset.pi === pi)); }
 /* same symbol toggles, another symbol switches; always synchronous, no hover state */
 function selectSound(s) { if (S.sheetOpen && !S.tile && S.sel === s) return setDrawer(false); S.sel = s; S.tile = null; fillDrawer(); setDrawer(true); }
 function selectTile(k) { if (S.sheetOpen && S.tile === k) return setDrawer(false); S.tile = k; fillDrawer(); setDrawer(true); }
 document.addEventListener('click', e => {
-  if (S.view !== 'home' || !S.sheetOpen) return;
-  if (e.target.closest('#drawer, [data-snd], [data-tile], .cmdk, .mk')) return;
-  setDrawer(false);
+  if (!(S.view === 'home' || S.view === 'detail') || !S.sheetOpen) return;
+  if (!document.contains(e.target) || e.target.closest('#drawer, [data-snd], [data-tile], [data-pi], .cmdk, .mk, .pmenu, .toast')) return;
+  setDrawer(false); $$('.prow.sel').forEach(r => r.classList.remove('sel'));
 });
 
 /* =======================================================================
@@ -527,12 +637,12 @@ const MODES = {
   tone: { name:'Tone sketch', icon:'tone', desc:'Hear a word, pick the pitch contour you heard.' },
   record: { name:'Record & compare', icon:'record', desc:'Say it, hear yours against the reference, grade the match.' },
 };
-const modesFor = e => e.k === 'wa' || e.k === 'st' ? ['tone','identify','axb','write','record'] : e.k === 'in' ? ['focus', 'focusq'] : ['identify','axb','write','record'];
+const modesFor = e => e.k === 'wa' || e.k === 'st' ? ['tone','axb','identify','write','record'] : e.k === 'in' ? ['focus', 'focusq'] : ['axb','identify','write','record'];
 const bestFor = (e, m) => e.best && e.best[m] !== undefined ? e.best[m] : null;
 /* a pair's miss rate on this exercise, from the answers table (0 = none/unknown) */
 const pairMiss = (e, p) => { const m = PROG && PROG.pairmiss && PROG.pairmiss[e.id]; return (m && m[[p[0], p[1]].sort((x, y) => x.toLowerCase() < y.toLowerCase() ? -1 : 1).join('|')]) || 0; };
 /* the small contour beside a word-accent / stress word in the pair list (spec: "each word playable, with its contour sketch") */
-const miniContour = w => { const [tp, sp] = TP[w] || ['', '']; if (!tp && !sp) return ''; const st = !tp; return `<span class="mc" title="${st ? stressLabel(sp) : toneLabel(tp)}">${contour(st ? '' : tp, sp, { w:60, h:26, px:4, area:false, sw:2.4, mode: st ? 'stress' : null, color: st || isT1(tp) ? 'var(--accent)' : 'var(--weak)' })}</span>`; };
+const miniContour = w => { const [tp, sp] = TP[w] || ['', '']; if (!tp && !sp) return ''; const st = !tp; return `<span class="mcs" title="${st ? stressLabel(sp) : toneLabel(tp)}">${contour(st ? '' : tp, sp, { w:60, h:26, px:4, area:false, sw:2.4, mode: st ? 'stress' : null, color: st || isT1(tp) ? 'var(--accent)' : 'var(--weak)' })}</span>`; };
 function lacGrids() {
   const grid = (g, gi) => {
     const au = true;   /* the mockup embedded audio for the first group only; every group has its takes here */
@@ -542,6 +652,51 @@ function lacGrids() {
     return `<details class="lac" ${gi === 0 ? 'open' : ''}><summary><span class="w">${esc(g.a[0].t)}</span>${g.a.some(a => a.t !== g.a[0].t) ? `<span class="w faint"> · ${esc(g.a.slice(1).map(a => a.t).filter(t => t !== g.a[0].t).filter((t, i, xs) => xs.indexOf(t) === i).join(' · '))}</span>` : ''}<span class="sub">${g.q.length}×${g.a.length}</span>${au ? '<span class="chip" style="height:20px">♪</span>' : ''}</summary><div class="lac-grid"><span></span>${head}${rows}</div></details>`;
   };
   return `<div class="card"><div class="card-h"><h2>Trials</h2><span class="sub">${LAC.reduce((n, g) => n + g.q.length, 0)}</span></div>${LAC.map(grid).join('')}</div>`;
+}
+function prow(e, pi) {
+  const it = itemsOf(e)[pi], ms = PM(e), av = availD(e, pi), cur = DIAL.indexOf(S.dialect), na = !S.mixed && !av[cur];
+  const pros = e.k === 'wa' || e.k === 'st';
+  const words = e.k === 'in' ? `<span class="w pl1">${esc(itemLabel(e, pi))}</span>` : it.map((w, k) => `<button class="word ${k ? 'r' : ''}" data-play="${esc(w)}"><span class="pb ${hasAudio(w) ? '' : 'dim'}">${I.play}</span><span class="t">${esc(w)}</span>${pros ? miniContour(w) : ''}</button>`).join('<span class="x">vs</span>');
+  const cells = ms.map(m => {
+    if (S.mixed) { const ds = DIAL.filter((d, k) => av[k]), done = ds.filter(d => cell(e, pi, m, d).s >= 3).length;
+      return `<span class="mc mix ${ds.length && done === ds.length ? 'done' : ''}" title="${MODES[m].name} · ${done}/${ds.length}"><span class="mf"><i style="height:${ds.length ? done / ds.length * 100 : 0}%"></i></span></span>`; }
+    const c = cell(e, pi, m, S.dialect);
+    return `<span class="mc ${c.s >= 3 ? 'done' : ''}" title="${MODES[m].name} · ${Math.min(3, c.s)}/3">${c.s >= 3 ? '✓' : `<span class="d3">${[0, 1, 2].map(i => `<i class="${i < c.s ? 'on' : ''}"></i>`).join('')}</span>`}</span>`;
+  }).join('');
+  const pct = pairPctCur(e, pi);
+  return `<div class="prow ${na ? 'na' : ''} ${S.sheetOpen && S.pair === pi ? 'sel' : ''}" data-pi="${pi}" role="button" tabindex="0"><div class="pw2">${words}</div>
+    ${S.mixed ? dstrip(DIAL.map(d => pairPct(e, pi, d)), 'sm') : '<span class="dsx"></span>'}<div class="cells">${na ? `<span class="tag" title="no recordings in ${S.dialect}">N/A</span>` : cells}</div><span class="pp">${pct === 'na' ? '' : pct + '%'}</span><button class="iconbtn more" data-more="${pi}" title="More">⋯</button></div>`;
+}
+function openPairMenu(btn, pi) {
+  const e = IDX[S.ex], label = itemLabel(e, pi), nd = availD(e, pi).filter(Boolean).length;
+  const m = openMenu(btn, `<button class="pm-row danger" data-clear1>${I.replay}<span class="pm-l">Clear progress</span></button>`);
+  $('[data-clear1]', m).onclick = () => {
+    m.innerHTML = `<div class="pm-conf"><b>Clear <span class="w">${esc(label)}</span>?</b><span class="faint">${nd} ${nd === 1 ? 'dialect' : 'dialects'} · ${PM(e).length} modes</span><div class="pm-btns"><button class="btn" data-cancel>${I.x}</button><button class="btn dangerb" data-clear2>Clear</button></div></div>`;
+    $('[data-cancel]', m).onclick = closeMenu;
+    $('[data-clear2]', m).onclick = () => { closeMenu(); clearPair(e, pi); };
+  };
+  return m;
+}
+/* Clear = a server-side reset (answers are kept); Undo undoes that reset */
+async function clearPair(e, pi) {
+  const key = e.ik[pi], body = JSON.stringify({ ex: e.id, key });
+  const post = url => fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body });
+  let r; try { r = await post('api/v1/pairs/reset'); } catch (err) { r = null; }
+  if (!r || !r.ok) { if (!r || await isDbDown(r)) setDbDown(true); toast(`<span class="w">${esc(itemLabel(e, pi))}</span> · not cleared`); return; }
+  const snap = (CELLS[e.id] || {})[key];
+  if (CELLS[e.id]) delete CELLS[e.id][key];
+  bump(); refreshDetail();
+  toastUndo(`<span class="w">${esc(itemLabel(e, pi))}</span> · cleared`, async () => {
+    let u; try { u = await post('api/v1/pairs/undo'); } catch (err) { u = null; }
+    if (!u || !u.ok) { toast(`<span class="w">${esc(itemLabel(e, pi))}</span> · undo failed`); return; }
+    if (snap) (CELLS[e.id] = CELLS[e.id] || {})[key] = snap;
+    bump(); refreshDetail();
+  });
+}
+function refreshDetail() { if (S.view !== 'detail') return; const sc = $('#scroller').scrollTop, wy = window.scrollY, open = S.sheetOpen, pi = S.pair; go('detail', { keepScroll: true }); $('#main .screen').style.animation = 'none'; $('#scroller').scrollTop = sc; if (S.dev === 'desk') window.scrollTo(0, wy); if (open && pi !== null && pi !== undefined) { S.pair = pi; fillDrawer(); setDrawer(true); } }
+function toastUndo(msg, undo) {
+  $$('.toast').forEach(t => t.remove()); const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${msg}<button class="tbtn">Undo</button>`; $('#device').appendChild(t);
+  $('.tbtn', t).onclick = () => { t.remove(); undo(); }; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 7000);
 }
 function detail(e) {
   const pros = e.k === 'wa' || e.k === 'st';
@@ -553,10 +708,9 @@ function detail(e) {
       <span class="ft">${m === 'record' || b === null ? '' : `<span title="best round">${b}/10</span>`}</span></button>`; }).join('');
   let words = '';
   if (isSeg(e) || e.k === 'cl' || (pros && e.p.length)) {
-    const ps = e.p.slice(0, isSeg(e) ? 99 : 18);
-    words = `<div class="card"><div class="card-h"><h2>Pairs</h2><span class="sub">${e.p.length}</span></div>
-      <div class="pairs ${pros ? 'pros' : ''}">${ps.map((p, k) => { const miss = pairMiss(e, p);
-        return `<div class="pair" ${miss ? `title="${Math.min(100, miss)}% missed"` : ''}><button class="word" data-play="${esc(p[0])}"><span class="pb ${hasAudio(p[0]) ? '' : 'dim'}">${I.play}</span><span class="t">${esc(p[0])}</span>${pros ? miniContour(p[0]) : ''}</button><span class="x">vs</span><button class="word r" data-play="${esc(p[1])}"><span class="pb ${hasAudio(p[1]) ? '' : 'dim'}">${I.play}</span><span class="t">${esc(p[1])}</span>${pros ? miniContour(p[1]) : ''}</button>${miss ? `<span class="miss" style="width:${Math.min(100, miss)}%"></span>` : ''}</div>`; }).join('')}</div>
+    const ps = itemsOf(e).slice(0, isSeg(e) ? 99 : 18);
+    words = `<div class="card"><div class="card-h"><h2>Pairs</h2><span class="sub">${e.p.length}</span><span class="sp"></span><span class="mhead">${PM(e).map(m => `<span title="${MODES[m].name}">${I[MODES[m].icon]}</span>`).join('')}</span></div>
+      <div class="plist">${ps.map((p, pi) => prow(e, pi)).join('')}</div>
       ${e.p.length > ps.length ? `<p class="faint" style="font-size:12.5px;margin:12px 0 0">+${e.p.length - ps.length}</p>` : ''}
       ${e.x && e.x.length ? `<div class="unp" title="no partner found"><span class="ipa faint">∅</span>${e.x.slice(0, 16).map(w => `<span class="chip w">${esc(w)}</span>`).join('')}</div>` : ''}</div>`;
   }
@@ -565,14 +719,14 @@ function detail(e) {
     words += `<div class="card"><div class="card-h"><h2>${e.k === 'st' ? 'Stress' : 'Tone'}</h2><span class="sub">${e.n}</span></div>
       ${Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([k, ws]) => `<div class="pat">${contour(e.k === 'st' ? '' : k, ws[0][2], { w:140, h:48, px:8, mode: e.k === 'st' ? 'stress' : null, color: e.k === 'st' || isT1(k) ? 'var(--accent)' : 'var(--weak)' })}<div style="min-width:0"><b style="font-weight:600;font-size:14px">${e.k === 'st' ? stressLabel(k) : toneLabel(k)}</b><div class="ws">${ws.slice(0, 10).map(w => esc(w[0])).join(' · ')}</div></div><span class="num muted" style="font-size:13px">${ws.length}</span></div>`).join('')}</div>`;
   }
-  if (e.k === 'in') words = lacGrids(); else if (false) words = `<div class="card"><div class="card-h"><h2>Sentences</h2><span class="sub">${e.n}</span></div><div style="display:grid;gap:8px">${e.w.slice(0, 12).map(w => `<div style="display:flex;gap:10px;align-items:center"><span class="tag">${w[1] === 'Questions' ? '?' : '.'}</span><span class="w" style="font-size:16px">${esc(w[0])}</span></div>`).join('')}</div></div>`;
+  if (e.k === 'in') words = `<div class="card"><div class="card-h"><h2>Groups</h2><span class="sub">${LAC.length}</span><span class="sp"></span><span class="mhead">${PM(e).map(m => `<span title="${MODES[m].name}">${I[MODES[m].icon]}</span>`).join('')}</span></div><div class="plist">${LAC.map((g, pi) => prow(e, pi)).join('')}</div></div>` + lacGrids(); else if (false) words = `<div class="card"><div class="card-h"><h2>Sentences</h2><span class="sub">${e.n}</span></div><div style="display:grid;gap:8px">${e.w.slice(0, 12).map(w => `<div style="display:flex;gap:10px;align-items:center"><span class="tag">${w[1] === 'Questions' ? '?' : '.'}</span><span class="w" style="font-size:16px">${esc(w[0])}</span></div>`).join('')}</div></div>`;
   const mx = Math.max(...e.ds, 1);
   const dials = DIAL.map((d, k) => `<div class="dial ${(!S.mixed && d === S.dialect) ? 'cur' : ''}"><span>${d}</span><span class="sx" title="${VOICE[d]}">${VOICE[d] === 'male' ? '♂' : '♀'}</span><span class="bar"><i style="width:${e.ds[k] / mx * 100}%"></i></span><span class="n">${e.ds[k] || '—'}</span></div>`).join('');
   return `<div class="wrap">
     <button class="back" data-back title="Back">${I.back}</button>
     <div class="det-hero"><div><div class="eyebrow">L${e.L} · ${e.g ? `<span class="ipa" style="text-transform:none;letter-spacing:0;font-size:14px">${esc(e.g)}</span>` : KIND[e.k]}</div>${title}
       <div class="det-meta">${e.p && e.p.length ? `<span class="chip">${e.p.length} pairs</span>` : `<span class="chip">${e.n}</span>`}${e.pos ? `<span class="chip">${e.pos}</span>` : ''}</div></div>
-      <div class="det-stats">${ring(e.acc, 62, 5)}<div class="stat" title="answers"><b>${e.tries}</b><span>${I.identify.replace('<svg', '<svg width="13" height="13"')}</span></div>${e.acc === null ? '' : `<div class="spk" title="last 12 rounds">${spark(e.trend)}</div>`}</div></div>
+      <div class="det-stats">${ring(e.acc, 62, 5)}<div class="stat" title="answers"><b>${e.tries}</b><span>${I.identify.replace('<svg', '<svg width="13" height="13"')}</span></div>${typeof e.acc !== 'number' || !e.acc ? '' : `<div class="spk" title="last 12 rounds">${spark(e.trend)}</div>`}</div></div>
     <div class="det-grid"><div><div class="modes">${modes}</div>${words}</div>
       <div><div class="card"><div class="card-h"><h2>Voices</h2></div><div class="dials">${dials}</div></div></div></div>
     <div class="sticky-start p-only"><button class="btn primary lg" data-start="${e.i}" data-mode="${ms[0]}">${I[MODES[ms[0]].icon]} ${MODES[ms[0]].name}</button></div></div>`;
@@ -597,21 +751,28 @@ function emphQ(qt, g) {
   return ws.map((w, k) => { if (!hit.has(k)) return esc(w); const m = w.match(/^(.*?)([.,?!]*)$/); return `<i class="trg">${esc(m[1])}</i>${esc(m[2])}`; }).join(' ');
 }
 function newRound(base) { base.prevPron = PROG && PROG.bytype && PROG.bytype.pron ? PROG.bytype.pron.acc : null; return Object.assign({ round: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)), k: 0, res: [], answered: false, idvar: 'pair' }, base); }
-function startFocus(e, opts) {
+async function startFocus(e, opts) {
+  const mixed = await mixedCells(e, 'focus', opts);
+  if (mixed && mixed.empty) return;
   const pool = opts.items ? null : LAC.flatMap(g => g.q.map(q => ({ g, q })));
   const n = opts.n || S.len, order = [];
-  if (pool) while (order.length < n) order.push(...shuffle(pool));
-  const items = opts.items || order.slice(0, n).map(({ g, q }) => ({ g, q: q.t, a: groupSentence(g), target: String(q.c), options: g.a.map((a, k) => String(k)), pair: [q.t], tq: q.take, take: q.take, takes: g.a.map(a => a.take), ex: e }));
-  D = newRound({ ex: e, poolEx: e, mode: 'focus', items, label: opts.label, prevAcc: e.acc, restart: () => startFocus(e, opts) });
+  if (pool && !mixed) while (order.length < n) order.push(...shuffle(pool));
+  const focusItem = ({ g, q }) => ({ g, pi: LAC.indexOf(g), q: q.t, a: groupSentence(g), target: String(q.c), options: g.a.map((a, k) => String(k)), pair: [q.t], tq: q.take, take: q.take, takes: g.a.map(a => a.take), ex: e });
+  const items = opts.items || (mixed ? mixed.items.map(c => { const g = LAC[c.i]; return Object.assign(focusItem({ g, q: pick(g.q) }), { d: c.d }); }) : order.slice(0, n).map(focusItem));
+  D = newRound({ mixed: mixed ? { size: mixed.size, left: mixed.left } : null, ex: e, poolEx: e, mode: 'focus', items, label: opts.label, prevAcc: e.acc0, restart: () => startFocus(e, opts) });
   go('drill');
 }
-function startFocusQ(e, opts) {
-  const pool = opts.items ? null : LAC.flatMap(g => g.a.map((a, t) => ({ g, a, t })).filter(x => g.q.some(q => q.c === x.t)));
+async function startFocusQ(e, opts) {
+  const mixed = await mixedCells(e, 'focusq', opts);
+  if (mixed && mixed.empty) return;
+  const cands = g => g.a.map((a, t) => ({ g, a, t })).filter(x => g.q.some(q => q.c === x.t));
+  const pool = opts.items ? null : LAC.flatMap(cands);
   const n = opts.n || S.len, order = [];
-  if (pool) while (order.length < n) order.push(...shuffle(pool));
-  const items = opts.items || order.slice(0, n).map(({ g, a, t }) => { const q = g.q.find(q => q.c === t);
-    return { g, a, target: q.t, options: g.q.map(q => q.t), pair: [aKey(a)], take: a.take, ex: e }; });
-  D = newRound({ ex: e, poolEx: e, mode: 'focusq', items, label: opts.label, prevAcc: e.acc, restart: () => startFocusQ(e, opts) });
+  if (pool && !mixed) while (order.length < n) order.push(...shuffle(pool));
+  const qItem = ({ g, a, t }) => { const q = g.q.find(q => q.c === t);
+    return { g, pi: LAC.indexOf(g), a, target: q.t, options: g.q.map(q => q.t), pair: [aKey(a)], take: a.take, ex: e }; };
+  const items = opts.items || (mixed ? mixed.items.map(c => Object.assign(qItem(pick(cands(LAC[c.i]))), { d: c.d })) : order.slice(0, n).map(qItem));
+  D = newRound({ mixed: mixed ? { size: mixed.size, left: mixed.left } : null, ex: e, poolEx: e, mode: 'focusq', items, label: opts.label, prevAcc: e.acc0, restart: () => startFocusQ(e, opts) });
   go('drill');
 }
 /* The pairs a drill draws from. Contrast, cluster and minimal-pair prosody
@@ -626,11 +787,52 @@ function drillPairs(e) {
   const ws = (e.w || []).filter(w => (e.k === 'wa' ? w[1] : w[2]) && hasAudio(w[0]));
   return shuffle(ws).slice(0, 40).map(w => { const other = ws.filter(x => cls(x) !== cls(w)); return other.length ? [w[0], pick(other)[0]] : null; }).filter(Boolean);
 }
+/* Mixed rounds (All dialects): the unfinished (item × dialect) cells of
+   this exercise and mode, up to 3 × the round length, dialects spread —
+   chosen by ore-backend (api/v1/mixed-round). null = an ordinary round. */
+async function mixedCells(e, mode, opts) {
+  if (!S.mixed || opts.pairs || opts.items || opts.label || !PM(e).includes(mode)) return null;
+  try {
+    const r = await fetch(`api/v1/mixed-round?ex=${encodeURIComponent(e.id)}&mode=${mode}&len=${S.len}`, { credentials: 'same-origin' });
+    if (!r.ok) return null;
+    const m = await r.json();
+    if (!m.items.length) { toast('✓ all dialects done'); return { size: 0, left: 0, items: [], empty: true }; }
+    return m;
+  } catch (err) { return null; }
+}
+/* a take of `w` in dialect `d` (the cell's dialect); the cell exists only where both words have one */
+function takeD(w, d, avoid) {
+  const all = (AUDIO[w] || []).filter(t => t.d === d && (!avoid || t.u !== avoid.u));
+  const c = all.length ? all : (AUDIO[w] || []).filter(t => t.d === d);
+  return c.length ? Object.assign({}, pick(c), { fb: false }) : takeFor(w, avoid);
+}
+const piOf = (e, p, target) => { const ik = e.ik || [], k = ik.indexOf([...p].sort((x, y) => x.toLowerCase() < y.toLowerCase() ? -1 : x.toLowerCase() > y.toLowerCase() ? 1 : 0).join('|')); return k >= 0 ? k : ik.indexOf(target); };
+/* the dialect an item's answer counts for: the take actually played */
+const playedD = it => { const t = D && D.mode === 'axb' ? it.X : D && D.mode === 'focus' ? it.tq : it.take; return t ? t.d : null; };
 async function startDrill(exI, mode, opts = {}) {
   const e = IDX[exI];
   if (mode === 'focus') return startFocus(e, opts);
   if (mode === 'focusq') return startFocusQ(e, opts);
   await ensureTakes(opts.exIds || [e.id]);
+  const mixed = await mixedCells(e, mode, opts);
+  if (mixed && mixed.empty) return;
+  if (mixed) {
+    const ws = e.w || [], cls = w => e.k === 'wa' ? (w[1] ? (isT1(w[1]) ? 1 : 2) : 0) : w[2];
+    const items = mixed.items.map(c => {
+      let p = itemsOf(e)[c.i].slice();
+      if (p.length === 1) {   /* a classification-set word: pair it with a word of another pattern recorded in that dialect */
+        const me = ws.find(w => w[0] === p[0]) || [p[0], '', ''];
+        const other = ws.filter(w => w[0] !== p[0] && cls(w) !== cls(me) && (AUDIO[w[0]] || []).some(t => t.d === c.d));
+        p = other.length ? [p[0], pick(other)[0]] : [p[0], p[0]];
+      }
+      const target = p.length === 2 && itemsOf(e)[c.i].length === 1 ? p[0] : pick(p);
+      const it = { pair: p, target, ex: e, pi: c.i, d: c.d, take: takeD(target, c.d), options: p };
+      if (mode === 'axb') { const [A, B] = p; it.A = takeD(A, c.d); it.B = takeD(B, c.d); it.X = takeD(target, c.d, target === A ? it.A : it.B); it.ansAB = target === A ? 'A' : 'B'; }
+      return it;
+    });
+    D = newRound({ ex: e, poolEx: e, mode, items, idvar: 'pair', prevAcc: e.acc0, mixed: { size: mixed.size, left: mixed.left }, restart: () => startDrill(exI, mode, opts) });
+    go('drill'); return;
+  }
   const pairs = opts.pairs || drillPairs(e), n = opts.n || S.len, idvar = opts.idvar || S.idvar;
   if (!pairs.length) { toast(`<span class="w">${esc(exPlain(e))}</span> · no takes`); return; }
   const order = []; while (order.length < n) order.push(...shuffle(pairs.map((p, k) => k)));
@@ -644,10 +846,11 @@ async function startDrill(exI, mode, opts = {}) {
     items.push(it);
   }
   items.forEach(it => {
+    it.pi = piOf(it.ex || e, it.pair, it.target);
     it.take = takeFor(it.target);
     if (mode === 'axb') { const [A, B] = it.pair; it.A = takeFor(A); it.B = takeFor(B); it.X = takeFor(it.target, it.target === A ? it.A : it.B); it.ansAB = it.target === A ? 'A' : 'B'; }
   });
-  D = newRound({ ex: e, poolEx: e, mode, items, label: opts.label, idvar, prevAcc: e.acc, restart: () => startDrill(exI, mode, opts) });
+  D = newRound({ ex: e, poolEx: e, mode, items, label: opts.label, idvar, prevAcc: e.acc0, restart: () => startDrill(exI, mode, opts) });
   go('drill');
 }
 const drillTitle = () => D.label || exPlain(D.poolEx);
@@ -656,7 +859,7 @@ function renderItem() {
   const it = D.items[D.k], m = D.mode, root = $('#drill');
   D.answered = !!D.res[D.k];
   if (m === 'record' && D.recorded !== D.k) D.userTake = null;
-  const sub = MODES[m].name + (m === 'identify' && D.idvar === 'set' && !D.label ? ' · set' : '') + ' · ' + (S.mixed ? 'mixed' : S.dialect);
+  const sub = MODES[m].name + (m === 'identify' && D.idvar === 'set' && !D.label ? ' · set' : '') + ' · ' + (D.mixed ? it.d : S.mixed ? 'mixed' : S.dialect);
   const listen = () => `<div class="listen"><button class="bigplay" id="bp" title="space">${I.big}</button><canvas class="viz" id="viz"></canvas></div><div class="aerr" id="aerr"></div>`;
   let stage = '', dock = '';
   if (m === 'identify') {
@@ -697,6 +900,7 @@ function renderItem() {
   const keys = m === 'record' ? 'space · R · P · 1 2 3' : m === 'axb' ? 'space · 1 2 · ↵' : m === 'focus' || m === 'focusq' ? 'space · 1 2 3 · ↵' : m === 'write' ? 'space · ↵' : `space · 1–${it.options.length} · ↵ · esc`;
   root.innerHTML = `<div class="d-top"><button class="d-x" id="dx" title="esc">${I.x}</button><div class="d-title"><span class="t">${esc(drillTitle())}</span><span class="m">${esc(sub)}</span></div><span class="d-count" title="${keys}">${D.k + 1}/${D.items.length}</span></div>
     <div class="pips">${pipsHTML()}</div>
+    ${D.mixed ? `<div class="banner mixb" title="mixed round · unfinished pair × dialect cells"><i class="mixdot"></i><b>Mixed</b><span class="num">${D.mixed.size}</span><span class="faint">/ ${D.mixed.left}</span></div>` : ''}
     ${S.dbDown ? `<div class="banner" title="The database is not reachable">${I.warn.replace(' width="22" height="22"', '')} Results are not being saved</div>` : ''}
     <div class="stage" id="stage">${stage}</div>
     <div class="dock">${dock}<div id="rev"></div></div>`;
@@ -750,6 +954,7 @@ function answer(val) {
   if (D.mode === 'focus') Object.assign(D.res[D.k], { target: it.g.a[+it.target].w, chosen: it.g.a[+val].w });
   D.answered = true;
   saveAnswer(D.k);
+  credit(it, D.mode, ok, playedD(it));
   if (D.mode === 'tone' || D.mode === 'focus' || D.mode === 'focusq') { renderItem(); return; }
   markOpts();
   if (D.mode === 'write') { const inp = $('#win'); inp.classList.add(ok ? 'right' : 'wrong'); inp.readOnly = true; }
@@ -813,7 +1018,7 @@ function showReveal() {
   $$('[data-play]', rev).forEach(b => b.onclick = () => playWord(b.dataset.play, b.querySelector('.pb')));
   if (S.dev === 'phone') rev.scrollIntoView({ block: 'end', behavior: RM ? 'auto' : 'smooth' });
 }
-function nextItem() { if (!D.answered) return; if (D.k < D.items.length - 1) { D.k++; renderItem(); } else { go('summary'); setTimeout(refreshProgress, 400); } }
+function nextItem() { if (!D.answered) return; if (D.k < D.items.length - 1) { D.k++; renderItem(); } else { go('summary'); setTimeout(() => { refreshProgress(); loadCells(); }, 400); } }
 function bindDrill() {
   $('#dx').onclick = () => D.label ? go('home') : go('detail', { ex: D.ex.i });
   const bp = $('#bp'); if (bp) bp.onclick = () => replay();
@@ -924,7 +1129,7 @@ function summary() {
   const ok = D.res.filter(r => r && r.ok).length, misses = D.res.map((r, k) => ({ r, k })).filter(x => x.r && !x.r.ok);
   const score = rec ? Math.round(D.res.reduce((s2, r) => s2 + (r ? r.grade : 0), 0) / (2 * n) * 100) : Math.round(ok / n * 100);
   /* against the average before this round: the exercise's accuracy, or the Pronunciation line for self-grades */
-  const prev = D.label ? null : rec ? (D.prevPron === undefined ? null : D.prevPron) : (D.prevAcc === undefined ? null : D.prevAcc);
+  const prev = D.label || D.mixed ? null : rec ? (D.prevPron === undefined ? null : D.prevPron) : (D.prevAcc === undefined ? null : D.prevAcc);
   const replayBtns = (r, k) => D.mode === 'focusq' ? `<button class="cbtn t" data-play="${esc(r.pair[0])}"><span class="pb">${I.play}</span>${emphA(D.items[k].a)}</button>` : D.mode === 'focus' ? `<button class="cbtn" data-play="${esc(r.pair[0])}"><span class="pb">${I.play}</span>${esc(r.pair[0])}</button><button class="cbtn t" data-play="${esc(aKey(D.items[k].g.a[+D.items[k].target]))}"><span class="pb">${I.play}</span>${emphA(D.items[k].g.a[+D.items[k].target])}</button>` : r.pair.map(w => `<button class="cbtn ${w === r.target ? 't' : ''}" data-play="${esc(w)}"><span class="pb">${I.play}</span>${esc(w)}</button>`).join('');
   const rows = rec
     ? D.res.map((r, k) => !r ? '' : `<div class="miss-row"><span class="n">${String(k + 1).padStart(2, '0')}</span><div class="wh"><span class="gtag g${r.grade}" title="${GRADES[r.grade][1]}">${GRADES[r.grade][0]}</span><span class="w">${esc(r.target)}</span></div><div class="pl"><button class="cbtn" data-play="${esc(r.target)}"><span class="pb">${I.play}</span>${esc(r.target)}</button></div></div>`).join('')
@@ -934,16 +1139,21 @@ function summary() {
     <div class="sum-hero">${ring(score, 136, 9, rec ? `${score}%` : `${ok}/${n}`)}<div><div class="eyebrow">${MODES[D.mode].name} · <span class="ipa" style="text-transform:none;letter-spacing:0;font-size:14px">${esc(D.label || drillTitle())}</span></div>
       <div class="sum-delta">${rec ? GRADES.map(([g], k) => `<span class="gcount g${k}">${g} ${D.res.filter(r => r && r.grade === k).length}</span>`).join('') : `${score}%`}${prev !== null ? `<span class="${score - prev >= 0 ? 'up' : 'dn'}">${score - prev >= 0 ? '▲' : '▼'} ${Math.abs(score - prev)}</span>` : ''}</div><div class="sum-bar">${bar}</div></div></div>
     ${rec ? `<div class="card"><div class="card-h"><h2>Takes</h2><span class="sub">${n}</span></div>${rows}</div>` : !misses.length ? `<div class="card"><div class="allgood"><span class="ic">✓</span></div></div>` : `<div class="card"><div class="card-h"><h2>Missed</h2><span class="sub">${misses.length}</span></div>${rows}</div>`}
+    ${D.mixed || (D.newDone && D.newDone.length) ? `<div class="card"><div class="card-h"><h2>Done</h2><span class="sub">${(D.newDone || []).length}</span>${D.mixed ? `<span class="sp"></span><span class="chip"><i class="mixdot"></i>${remainingLeft()} left</span>` : ''}</div>${(D.newDone || []).length ? (D.newDone || []).map(x => `<div class="done-row"><span class="w">${esc(itemLabel(x.e, x.pi))}</span><span class="mi3" title="${MODES[x.mode].name}">${I[MODES[x.mode].icon]}</span><span class="chip">${x.d}</span><span class="dn-ck">✓</span>${dstrip(DIAL.map(d => pairPct(x.e, x.pi, d)), 'sm')}</div>`).join('') : '<div class="allgood" style="padding:12px"><span class="faint">—</span></div>'}</div>` : ''}
     <div class="sum-acts">${misses.length ? `<button class="btn primary lg" id="againMiss">${I.replay} Misses<span class="kbd">M</span></button>` : ''}<button class="btn lg ${misses.length ? '' : 'primary'}" id="again">${I.replay} Again<span class="kbd">↵</span></button><button class="btn lg ghost" id="tomode" title="Modes">${I.axb}</button></div></div>`;
 }
+/* unfinished (item × dialect) cells of this round's exercise and mode */
+function remainingLeft() { const e = D.poolEx; let n = 0; itemsOf(e).forEach((p, pi) => { const av = availD(e, pi); DIAL.forEach((d, k) => { if (av[k] && cell(e, pi, D.mode, d).s < 3) n++; }); }); return n; }
+
 /* =======================================================================
    PROGRESS — weak contrasts + history
    ======================================================================= */
 const emptyArt = `<svg class="art" viewBox="0 0 120 70"><path d="M8 50c14 0 18-30 34-30s18 30 34 30 18-22 36-22" fill="none" stroke="var(--line-strong)" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 7"/><circle cx="42" cy="20" r="5" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/></svg>`;
 function progress() {
-  const tabs = `<div class="tabs" role="tablist"><button data-ptab="weak" aria-selected="${S.ptab === 'weak'}">Weak pairs</button><button data-ptab="history" aria-selected="${S.ptab === 'history'}">History</button></div>`;
+  const tabs = `<div class="tabs" role="tablist"><button data-ptab="weak" aria-selected="${S.ptab === 'weak'}">Weak pairs</button><button data-ptab="dialect" aria-selected="${S.ptab === 'dialect'}">By dialect</button><button data-ptab="history" aria-selected="${S.ptab === 'history'}">History</button></div>`;
   const head = `<h1>Progress</h1>${tabs}`;
   if (S.ptab === 'history') return `<div class="wrap narrow">${head}${historyHTML()}</div>`;
+  if (S.ptab === 'dialect') return `<div class="wrap">${head}${byDialectHTML()}</div>`;
   if (S.fresh) return `<div class="wrap">${head}<div class="card"><div class="empty-state">${emptyArt}<button class="btn primary" style="margin-top:6px" data-start="${byTitle('pʰ - b initial').i}" data-mode="identify">${I.big.replace('<svg', '<svg width="13" height="13"')} L1</button></div></div></div>`;
   const kindOf = w => w.e.k === 'v' ? 'v' : w.e.k === 'c' ? 'c' : 'p';
   const rows = WEAK.filter(w => S.wfilter === 'all' || kindOf(w) === S.wfilter);
@@ -966,6 +1176,23 @@ function progress() {
       ${list || `<div class="empty-state">${emptyArt}</div>`}</div>
     <div><div class="card"><div class="card-h"><h2>By type</h2></div><div class="standing">${stand}</div></div>
       <div class="card"><div class="card-h"><h2>Confusions</h2></div>${mx}</div></div></div></div>`;
+}
+const CATS = [['v', 'Vowels'], ['c', 'Consonants'], ['cl', 'Clusters'], ['wa', 'Word accent'], ['st', 'Stress'], ['in', 'Intonation']];
+function pcell(v, extra = '') { return v === 'na' ? `<span class="pc na" title="N/A">—</span>` : `<span class="pc" style="--p:${v}%" ${extra}>${v}</span>`; }
+function byDialectHTML() {
+  const rows = DIAL.map(d => `<button class="pm-dl ${!S.mixed && S.dialect === d ? 'on' : ''}" data-dsel2="${d}"><span>${d}</span><span class="faint">${VOICE[d] === 'male' ? '♂' : '♀'}</span></button>` + CATS.map(([k]) => pcell(kindPctD(k, d))).join('') + pcell(dialectPct(d))).join('');
+  const all = `<span class="pm-dl tot"><span>All</span></span>` + CATS.map(([k]) => pcell(mean(DIAL.map(d => kindPctD(k, d))))).join('') + pcell(allPct());
+  const matrix = `<div class="card"><div class="card-h"><h2>Dialect × type</h2></div><div class="pmx"><span></span>${CATS.map(([, l]) => `<span class="h">${l}</span>`).join('')}<span class="h">Σ</span>${rows}${all}</div></div>`;
+  // roll-up: sound → pairs → modes × dialects
+  const s = S.rsel || 'yː', ex = contrastsOf(s), plist = ex.flatMap(e => itemsOf(e).map((p, pi) => ({ e, pi, v: pairPctCur(e, pi) }))).filter(x => x.v !== 'na');
+  plist.sort((a, b) => b.v - a.v);
+  const open = S.ropen || (plist[0] ? plist[0].e.i + ':' + plist[0].pi : '');
+  const sel = ['iː', 'ɪ', 'yː', 'ʏ', 'ʉː', 'øː', 'œ', 'æi'].map(x => `<button class="sc inline-sc ${x === s ? 'sel' : ''}" data-rsel="${x}" style="--m:${(typeof soundAcc(x) !== 'number' ? 0 : soundAcc(x) / 100).toFixed(2)}">${x}</button>`).join('');
+  const prows = plist.slice(0, 10).map(x => { const key = x.e.i + ':' + x.pi;
+    return `<div class="ru-p ${key === open ? 'open' : ''}"><button class="ru-ph" data-ropen="${key}"><span class="w">${esc(itemLabel(x.e, x.pi))}</span><span class="faint ipa" style="font-size:13px">${esc(exPlain(x.e))}</span><span class="bar"><i style="width:${x.v}%"></i></span><span class="num">${x.v}%</span></button>${key === open ? `<div class="ru-body">${dialMatrix(x.e, x.pi)}</div>` : ''}</div>`; }).join('');
+  const rollup = `<div class="card"><div class="card-h"><h2>Roll-up</h2><span class="sp"></span><span class="ru-chain faint"><span class="ipa">${esc(s)}</span> → ${plist.length} pairs → ${PM(ex[0] || IDX[0]).length} modes × ${S.mixed ? 'dialects' : S.dialect}</span></div>
+    <div class="ru-top"><div class="ru-sel inline">${sel}</div>${ring(soundAcc(s), 64, 6)}</div><div class="ru-list">${prows}</div>${plist.length > 10 ? `<p class="faint" style="font-size:12px;margin:10px 0 0">+${plist.length - 10}</p>` : ''}</div>`;
+  return `<div class="wk-grid bd-grid">${matrix}${rollup}</div>`;
 }
 function dayLabel(d) {
   const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), now = new Date();
@@ -991,7 +1218,7 @@ function historyHTML() {
    SETTINGS
    ======================================================================= */
 function settings() {
-  const dcards = DIAL.map(d => `<button class="dcard" role="radio" data-dial="${d}" aria-checked="${d === S.dialect}"><b>${d}</b><small>${VOICE[d] === 'male' ? '♂' : '♀'}</small></button>`).join('');
+  const dcards = DIAL.map(d => `<button class="dcard" role="radio" data-dial="${d}" aria-checked="${d === S.dialect}"><b>${d}</b><small>${VOICE[d] === 'male' ? '♂' : '♀'} · ${dialectPct(d) === 'na' ? 'N/A' : dialectPct(d) + '%'}</small></button>`).join('');
   return `<div class="wrap narrow"><h1>Settings</h1>
     <div class="group"><div class="list">
       <div class="srow stack"><span class="copy"><b>Dialect</b><span class="saved" data-saved="dial">✓</span></span><div class="dgrid ${S.mixed ? 'off' : ''}" role="radiogroup" id="dgrid">${dcards}</div></div>
@@ -1033,6 +1260,13 @@ function bind(view) {
   $$('[data-start]', m).forEach(b => b.onclick = ev => { if (ev.target.closest('[data-idvar]')) return; startDrill(+b.dataset.start, b.dataset.mode); });
   $$('[data-idvar] span', m).forEach(s => s.onclick = ev => { ev.stopPropagation(); S.idvar = s.dataset.v; $$('[data-idvar] span', m).forEach(x => x.classList.toggle('on', x.dataset.v === S.idvar)); });
   $$('[data-back]', m).forEach(b => b.onclick = () => go('home'));
+  $$('.prow', m).forEach(r => {
+    r.onclick = ev => { if (ev.target.closest('[data-play], [data-more]')) return; selectPair(+r.dataset.pi); };
+    /* phone: a long press offers Clear progress */
+    let lp; r.onpointerdown = ev => { if (ev.pointerType === 'mouse') return; lp = setTimeout(() => { lp = 'fired'; openPairMenu(r.querySelector('[data-more]'), +r.dataset.pi); }, 550); };
+    r.onpointerup = r.onpointerleave = () => { if (lp && lp !== 'fired') clearTimeout(lp); lp = null; };
+  });
+  $$('[data-more]', m).forEach(b => b.onclick = ev => { ev.stopPropagation(); openPairMenu(b, +b.dataset.more); });
   $$('[data-pq]', m).forEach(b => b.onclick = async () => { $$('.lac-c.on', m).forEach(x => x.classList.remove('on')); b.classList.add('on'); await playWord(b.dataset.pq); await new Promise(r => setTimeout(r, 350)); await playWord(b.dataset.pa); b.classList.remove('on'); });
   if (view === 'home') {
     $$('[data-snd]', m).forEach(b => b.onclick = () => selectSound(b.dataset.snd));
@@ -1048,12 +1282,15 @@ function bind(view) {
     $$('[data-ptab]', m).forEach(b => b.onclick = () => go('progress', { ptab: b.dataset.ptab, keepScroll: true }));
     $$('#wfilt button', m).forEach(b => b.onclick = () => go('progress', { wfilter: b.dataset.v, keepScroll: true }));
     const dw = $('#drillweak'); if (dw) dw.onclick = drillWeak;
+    $$('[data-dsel2]', m).forEach(b => b.onclick = () => { setDialectChoice(b.dataset.dsel2); go('progress', { keepScroll: true }); });
+    $$('[data-rsel]', m).forEach(b => b.onclick = () => go('progress', { rsel: b.dataset.rsel, ropen: null, keepScroll: true }));
+    $$('[data-ropen]', m).forEach(b => b.onclick = () => go('progress', { ropen: S.ropen === b.dataset.ropen ? '-' : b.dataset.ropen, keepScroll: true }));
     /* a weak pair's own drill: a round on exactly that pair */
     $$('[data-weak]', m).forEach(b => b.onclick = () => { const w = WEAK[+b.dataset.weak]; if (w) startDrill(w.e.i, 'identify', { pairs: [[w.a, w.b]], label: `${w.a} / ${w.b}`, exFor: () => w.e, exIds: [w.e.id] }); });
   }
   if (view === 'settings') {
-    $$('[data-dial]', m).forEach(b => b.onclick = () => { S.dialect = b.dataset.dial; $$('[data-dial]', m).forEach(x => x.setAttribute('aria-checked', x === b)); saveSetting({ dialect: S.dialect }, 'dial'); updateVoice(); playWord('ski'); });
-    $$('[data-sw]', m).forEach(b => b.onclick = () => { const k = b.dataset.sw; S[k] = !S[k]; $('.switch', b).setAttribute('aria-checked', S[k]); saveSetting({ [k]: S[k] }, k); if (k === 'mixed') $('#dgrid').classList.toggle('off', S.mixed); updateVoice(); });
+    $$('[data-dial]', m).forEach(b => b.onclick = () => { S.dialect = b.dataset.dial; recalc(); $$('[data-dial]', m).forEach(x => x.setAttribute('aria-checked', x === b)); saveSetting({ dialect: S.dialect }, 'dial'); updateVoice(); playWord('ski'); });
+    $$('[data-sw]', m).forEach(b => b.onclick = () => { const k = b.dataset.sw; S[k] = !S[k]; $('.switch', b).setAttribute('aria-checked', S[k]); saveSetting({ [k]: S[k] }, k); if (k === 'mixed') { $('#dgrid').classList.toggle('off', S.mixed); recalc(); } updateVoice(); });
     $$('#lenSeg button', m).forEach(b => b.onclick = () => { S.len = +b.dataset.v; $$('#lenSeg button', m).forEach(x => x.setAttribute('aria-checked', x === b)); saveSetting({ len: S.len }, 'len'); });
     $$('#themeSeg button', m).forEach(b => b.onclick = () => { S.theme = b.dataset.v; $$('#themeSeg button', m).forEach(x => x.setAttribute('aria-checked', x === b)); applyTheme(); saveSetting({ theme: S.theme }, 'theme'); });
   }
@@ -1111,8 +1348,10 @@ async function refreshProgress() {
 document.addEventListener('keydown', ev => {
   const tag = (ev.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || tag === 'select';
   if ((ev.key === 'k' && (ev.metaKey || ev.ctrlKey)) || (ev.key === '/' && !typing && S.view !== 'drill')) { ev.preventDefault(); openCmdk(); return; }
+  if (ev.key === 'Escape' && $('.pmenu')) { closeMenu(); return; }
   if ($('.cmdk')) return;
   if (S.view === 'home') { if (ev.key === 'Escape' && S.sheetOpen) { ev.preventDefault(); setDrawer(false); } return; }
+  if (S.view === 'detail' && ev.key === 'Escape' && S.sheetOpen) { ev.preventDefault(); setDrawer(false); return; }
   if (S.view === 'detail' && !typing && /^[1-5]$/.test(ev.key)) { const b = $$('.mode')[+ev.key - 1]; if (b) b.click(); return; }
   if (S.view === 'summary' && !typing) { if (ev.key === 'Enter') { ev.preventDefault(); $('#again').click(); } if (ev.key.toLowerCase() === 'm' && $('#againMiss')) $('#againMiss').click(); return; }
   if (S.view === 'progress' && !typing && ev.key === 'Enter' && $('#drillweak')) { ev.preventDefault(); drillWeak(); return; }
@@ -1130,7 +1369,7 @@ document.addEventListener('keydown', ev => {
   else if (D.mode === 'record' && ev.key.toLowerCase() === 'p' && !$('#both').disabled) playBoth();
 });
 $$('[data-nav]').forEach(b => b.onclick = () => go(b.dataset.nav));
-$('#voice').onclick = () => go('settings');
+$('#voice').onclick = ev => { ev.stopPropagation(); if ($('.dmenu')) closeMenu(); else openDialectMenu(); };
 $('#kbar').onclick = () => openCmdk();
 
 /* ---------- responsive frame ----------
@@ -1171,7 +1410,7 @@ async function loadSettings() {
 async function boot() {
   syncDev();
   go('loading');
-  const [cat, settingsOk] = await Promise.all([loadCatalogue(), loadSettings(), refreshProgress()]);
+  const [cat, settingsOk] = await Promise.all([loadCatalogue(), loadSettings(), refreshProgress(), loadCells()]);
   IDX = cat.exercises; LAC = cat.lac;
   deriveData();
   if (settingsOk === false) setDbDown(true);

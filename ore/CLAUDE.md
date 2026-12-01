@@ -18,8 +18,9 @@ built it is `openspec/changes/ore-calst-clone/`.
   `../smia/providers/pygmalion/audio` are mounted `:ro`. Never write, copy or
   re-download them; smia owns the crawl. Øre never calls `smia-backend`.
 - **The catalogue is derived, not stored** (`catalogue.py`): rebuilt at every
-  boot in a background thread. Only results (`ore_answers`) and settings
-  (`ore_settings`, one row) are in the `ore` database.
+  boot in a background thread. Only results (`ore_answers`), settings
+  (`ore_settings`, one row) and pair resets (`ore_pair_resets`, since
+  ore-progress-per-dialect) are in the `ore` database.
 - **Serve before migrate (D157).** `/_health` is 200 only when the catalogue
   is built AND the schema is ready. With the database down, drills still play
   (catalogue, takes and audio are file-backed and unguarded) and the page says
@@ -34,6 +35,7 @@ built it is `openspec/changes/ore-calst-clone/`.
 | `pairs_override.json` | hand-kept pair fixes; final say over the heuristic. Restart to apply |
 | `intonation_words.json` | image name → stressed word for the intonation takes |
 | `progress.py` | every derived view (accuracy, trend, weak pairs, confusion, By type, history) |
+| `mastery.py` | progress per dialect: cells (item × mode × dialect, done = last 3 correct), roll-ups with N/A, mixed-round selection (ore-progress-per-dialect) |
 | `app.py` | routes; `scripts/bootstrap.py` is the entrypoint |
 | `ui/` | `index.html`, `app.css`, `app.js`, `sw.js` (pass-through service worker) |
 | `icons/` | PWA PNGs rendered from `libs/icons/ore.svg` by `scripts/render_icons.js` |
