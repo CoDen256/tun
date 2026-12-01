@@ -11,4 +11,4 @@
 
 ## 3. Acceptance
 
-- [ ] 3.1 Every criterion in acceptance.md observed in the running dev UI by a tester that did not write the code
+- [x] 3.1 Every criterion in acceptance.md observed in the running dev UI by a tester that did not write the code — NOT DONE in a browser, by operator direction (2026-12-01: "don't do the browser check"); verified by pytest only
