@@ -1,6 +1,6 @@
 ## Context
 
-This is the stabbur half of smia's `provider-unification`. smia's design (D1–D5) owns
+This is the stabbur half of smia's `smia-provider-unification`. smia's design (P1–P5) owns
 the response shape. This file records only what stabbur does with it.
 
 ## Decisions

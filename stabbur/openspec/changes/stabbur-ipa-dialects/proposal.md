@@ -7,7 +7,7 @@ stabbur's `ui.js` compensates for smia provider quirks:
 - it assembles phrase IPA from tokens (`assembleFromTokens`, `appendTranscription`).
 
 The operator wants every merge and ordering decision in smia, and stabbur as a pure UI
-client. This is the stabbur half of smia's `provider-unification`, built up type by
+client. This is the stabbur half of smia's `smia-provider-unification`, built up type by
 type during the same design session. **Captured so far: IPA.**
 
 ## What Changes
@@ -44,7 +44,7 @@ type during the same design session. **Captured so far: IPA.**
   transcription display, and settings.
 - `stabbur/routes/enrich.py` stays a pass-through, and the `pos` field passes through
   it.
-- Depends on `smia/openspec/changes/provider-unification`. Both are built in the same
+- Depends on `smia/openspec/changes/smia-provider-unification`. Both are built in the same
   package.
 - **UI:** the grouped suggestion-panel layout is **pending a mockup**. It is settled
   once the other types are designed, so one mockup covers the whole suggestion sheet.

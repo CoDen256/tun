@@ -1,7 +1,7 @@
-# Acceptance — smia-pure-client (stabbur)
+# acceptance — stabbur-ipa-dialects (stabbur)
 
 Observed in dev compose in stabbur's triage and note editor (claude-in-chrome), with
-smia's `provider-unification` built and NST imported.
+smia's `smia-provider-unification` built and NST imported.
 
 ## IPA
 

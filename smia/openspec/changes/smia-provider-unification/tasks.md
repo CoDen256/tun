@@ -58,4 +58,27 @@
 ## 4. Verification
 
 - [ ] 4.1 Unit tests for repair rules, tiers and hint invariance
-- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01 against the rebuilt dev stack
+- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01, P01–P09, N01–N08 against the rebuilt dev stack
+
+## 5. /ipa — type-wide contract
+
+- [ ] 5.1 Response shape: six fixed groups (`standard, east, southwest, west, central, north`) and the candidate shape `{ipa, pos, notation, place?, note?, partial?, tokens?}`; accept an optional `pos` hint (cache key includes it)
+- [ ] 5.2 In-group merge of identical `ipa` (union `pos`) and the five-key ordering; no `best` flag (P2); never filter on PoS
+- [ ] 5.3 Dialect mapping table (design P1): tags/places → group, `place`, `note`
+- [ ] 5.4 Phrase assembly per group (design P3): phrase-first, per-word pick, unstressed leading å/en/ei/et, the parentheses rule, partial `…` candidates; remove `mode` / `tokens` / `joined` per-word responses
+- [ ] 5.5 Notation normaliser shared by all adapters: `'` and `"` tonemes, `ˌ`, no delimiters, no dots
+- [ ] 5.6 (shared with X3) Update `smia/CLAUDE.md`'s "PoS is an ordering signal" section: smia now orders by the caller's hint; never-a-filter stays
+- [ ] 5.7 Bump the smia UI's `/ipa` view to render the grouped response
+
+## 6. /ipa — nst
+
+- [ ] 6.1 Migration: `nst_lexicon` gains `pos`, `feats`, `source` (`main` / `newwords` / `alt`); `nst_dialect` gains `pos`, `feats`; drop the written register on import
+- [ ] 6.2 `import_nst`: import the main lexicon, `newwords_2022.csv` (with `alt_transcription_*`) and the `.pron` alternatives; the dialect zip is optional (warn and skip only the dialect half)
+- [ ] 6.3 Consonant-length derivation on NOFABET (design P5), applied to standard and dialect rows
+- [ ] 6.4 Agreement test vs kaikki's phonemic forms over shared single-transcription words: exact ≥ 85%, over-marks ≤ 0.1%, and no over-mark after a guarded prefix
+- [ ] 6.5 The nst adapter emits the grouped shape with PoS
+- [ ] 6.6 `bin/_check_backup_sources.py` / bootstrap: the dialect zip stays acknowledged as disk-only; the standard half is re-importable from tracked files
+
+## 7. /ipa — operator checklist entries
+
+- [ ] 7.1 OPERATOR-CHECKLIST: re-run `import_nst` on the VPS (it reads the existing `nb_uttale_leksika.zip`), then confirm `nst` shows a non-zero record count on `/smia/`
