@@ -371,27 +371,46 @@ def partner_dialects(e: dict, i: int) -> set[str] | None:
     return out
 
 
-def unfinished(catalogue, cellmap, e: dict, mode: str) -> list[tuple[int, str]]:
-    """(item index, dialect) cells of `mode` that have recordings and are not
-    done. A classification-set word counts only in dialects where a word of
+def unfinished(catalogue, cellmap, e: dict, mode: str, level: int = DONE_RUN,
+               dialect: str | None = None) -> list[tuple[int, str]]:
+    """(item index, dialect) cells of `mode` that have recordings and whose
+    best streak is below `level` (default: not done); only `dialect` if given. A classification-set word counts only in dialects where a word of
     another pattern is recorded too — never a same-word "pair"."""
     out = []
     for i, key in enumerate(e.get("ik", [])):
         partners = partner_dialects(e, i)
         for d in available(e, i):
+            if dialect is not None and d != dialect:
+                continue
             if partners is not None and d not in partners:
                 continue
-            if not is_done(cellmap.get((e["id"], key, mode, d), [])):
+            if streak(cellmap.get((e["id"], key, mode, d), [])) < level:
                 out.append((i, d))
     return out
 
 
-def mixed_round(catalogue, cellmap, e: dict, mode: str, length: int, rng: random.Random | None = None) -> dict:
+def lesson_round(catalogue, cellmap, e: dict, mode: str, length: int, level: int, dialect: str,
+                 rng: random.Random | None = None) -> dict:
+    """A single-dialect path lesson (ore-learning-path §5): `length` items from
+    the pairs still below `level` in `dialect`, furthest behind first, cycling
+    through them again if the round is longer than the lagging set. Same item
+    shape as a mixed round."""
+    rng = rng or random.Random()
+    cand = unfinished(catalogue, cellmap, e, mode, level, dialect)
+    rng.shuffle(cand)
+    cand.sort(key=lambda c: streak(cellmap.get((e["id"], e["ik"][c[0]], mode, c[1]), [])))
+    items = [cand[k % len(cand)] for k in range(length)] if cand else []
+    return {"size": len(items), "left": len(cand),
+            "items": [{"i": i, "key": e["ik"][i], "d": d} for i, d in items]}
+
+
+def mixed_round(catalogue, cellmap, e: dict, mode: str, length: int, rng: random.Random | None = None,
+                level: int = DONE_RUN) -> dict:
     """Up to 3 × `length` unfinished cells, spread over every item first and
     over dialects within an item, then ordered so that neither the dialect
     nor the item repeats back to back where that can be avoided."""
     rng = rng or random.Random()
-    cand = unfinished(catalogue, cellmap, e, mode)
+    cand = unfinished(catalogue, cellmap, e, mode, level)
     size = min(3 * length, len(cand))
     by_item: dict[int, list[str]] = defaultdict(list)
     for i, d in cand:

@@ -40,6 +40,7 @@ from sqlalchemy import select
 
 import catalogue as catalogue_mod
 import mastery as mastery_mod
+import path as path_mod
 import progress as progress_mod
 from db.models import Answer, PairReset, Settings
 from db.session import get_sessionmaker
@@ -429,7 +430,28 @@ def get_mixed_round():
         length = 0
     if e is None or mode not in mastery_mod.counted_modes(e["k"]) or length not in (5, 10, 20):
         return jsonify({"error": "invalid mixed round", "ex": request.args.get("ex"), "mode": mode}), 400
-    return jsonify(mastery_mod.mixed_round(cat, cellmap(), e, mode, length))
+    # ore-learning-path: a path lesson restricts the round to the cells below a level
+    lv = request.args.get("level")
+    level, dialect = mastery_mod.DONE_RUN, request.args.get("dialect")
+    if lv is not None:
+        if lv not in ("1", "2", "3") or (dialect is not None and dialect not in catalogue_mod.DIALECTS):
+            return jsonify({"error": "invalid mixed round", "level": lv, "dialect": dialect}), 400
+        level = int(lv)
+    if dialect is not None:
+        return jsonify(mastery_mod.lesson_round(cat, cellmap(), e, mode, length, level, dialect))
+    return jsonify(mastery_mod.mixed_round(cat, cellmap(), e, mode, length, level=level))
+
+
+@app.route("/api/v1/path")
+def get_path():
+    """The next 10 steps of the curriculum for a dialect or "all" (ore-learning-path)."""
+    d = request.args.get("dialect", "all")
+    if d != "all" and d not in catalogue_mod.DIALECTS:
+        return jsonify({"error": "unknown dialect", "dialect": d}), 400
+    rows = all_rows()
+    recorded = {(r["exercise_id"], r["played_dialect"]) for r in rows if r["mode"] == "record"}
+    cm = mastery_mod.cells(rows, all_resets(), catalogue())
+    return jsonify(path_mod.path_payload(catalogue(), cm, d, recorded))
 
 
 @app.route("/api/<path:rest>")

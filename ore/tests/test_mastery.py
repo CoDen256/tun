@@ -307,3 +307,149 @@ def test_classification_items_need_an_other_pattern_partner_in_the_dialect(cat):
         for c_i, d in M.unfinished(cat, {}, e, "axb"):
             if c_i == i:
                 assert d in partners
+
+
+# ---------------------------------------------------------------------------
+# ore-learning-path
+# ---------------------------------------------------------------------------
+
+import path as P
+
+
+def _fill(L, cat, e, mode, d, runs=3):
+    """Answer every recorded item of `e` correctly `runs` times in `mode`/`d`."""
+    for i, k in enumerate(e["ik"]):
+        if d not in M.available(e, i):
+            continue
+        ps = M.partner_dialects(e, i)
+        if ps is not None and d not in ps:
+            continue
+        pair = k.split("|") if "|" in k else None
+        for _ in range(runs):
+            L.add(e, pair, mode, d, True, target=None if pair else k)
+
+
+def _list(cat, rows=(), d="Oslo", recorded=None):
+    cm = M.cells(list(rows), [], cat)
+    return P.path_payload(cat, cm, d, recorded)["steps"]
+
+
+def _key(s):
+    return (s["ex"], s["mode"], s["level"])
+
+
+def test_path_has_ten_steps_matches_first_across_types(cat):
+    steps = _list(cat)
+    assert len(steps) == 10
+    kinds = [cat.by_id[s["ex"]]["k"] for s in steps[:4]]
+    assert len(set(kinds)) == len(kinds) > 1
+    assert all(s["mode"] == "axb" and s["level"] == 1 for s in steps[:3])
+
+
+def test_path_is_deterministic(cat):
+    assert _list(cat) == _list(cat)
+
+
+def test_no_step_precedes_the_match_step_of_its_exercise(cat):
+    seen = {}
+    full = P.path_payload(cat, {}, "Oslo", None, limit=10_000)["steps"]
+    for k, s in enumerate(full):
+        if s["mode"] != "axb" and s["mode"] != "focus" and s["level"] == 1:
+            assert (s["ex"], 1) in seen, s
+        if s["mode"] in ("axb", "focus") and s["level"] == 1:
+            seen[(s["ex"], 1)] = k
+    # a follow-up (Identify) comes after at least 2 other rows following its Match row
+    first = full[0]
+    ident = next(k for k, s in enumerate(full) if s["ex"] == first["ex"] and s["mode"] == "identify" and s["level"] == 1)
+    assert ident >= 3
+
+
+def test_completing_step_one_leaves_the_rest_unchanged(cat):
+    before = _list(cat)
+    e = cat.by_id[before[0]["ex"]]
+    L = Log()
+    _fill(L, cat, e, before[0]["mode"], "Oslo")
+    after = _list(cat, L.rows)
+    assert [_key(s) for s in after[:9]] == [_key(s) for s in before[1:]]
+    assert _key(after[9]) not in {_key(s) for s in before}
+
+
+def test_a_step_not_reached_stays_first_with_a_pair_count(cat):
+    before = _list(cat)
+    e = cat.by_id[before[0]["ex"]]
+    L = Log()
+    k = e["ik"][0]
+    pair = k.split("|") if "|" in k else None
+    L.add(e, pair, before[0]["mode"], "Oslo", True, target=None if pair else k)
+    after = _list(cat, L.rows)
+    assert _key(after[0]) == _key(before[0]) and after[0]["pairsDone"] <= before[0]["pairsDone"] + 1
+
+
+def test_out_of_order_work_removes_only_that_step(cat):
+    before = _list(cat)
+    e = cat.by_id[before[4]["ex"]]
+    L = Log()
+    _fill(L, cat, e, before[4]["mode"], "Oslo", runs=before[4]["level"])
+    after = _list(cat, L.rows)
+    keys = [_key(s) for s in after]
+    assert _key(before[4]) not in keys
+    rest = [_key(s) for s in before if _key(s) != _key(before[4])]
+    assert keys[:len(rest)] == rest[:len(keys)]
+
+
+def test_per_dialect_lists_only_recorded_exercises_and_ignore_other_dialects(cat):
+    steps = _list(cat, d="Bergen")
+    for s in steps:
+        e = cat.by_id[s["ex"]]
+        assert any("Bergen" in M.available(e, i) for i in range(len(e["ik"])))
+    e = cat.by_id[steps[0]["ex"]]
+    L = Log()
+    _fill(L, cat, e, steps[0]["mode"], "Oslo")
+    assert [_key(s) for s in _list(cat, L.rows, "Bergen")] == [_key(s) for s in steps]
+
+
+def test_record_step_only_after_every_counted_mode_is_3_of_3(cat):
+    e = cat.exercises[0] if cat.exercises[0]["k"] != "in" else next(x for x in cat.exercises if x["k"] != "in")
+    full = lambda rows, rec=None: P.path_payload(cat, M.cells(rows, [], cat), "Oslo", rec, limit=10_000)["steps"]  # noqa: E731
+    assert not any(s["ex"] == e["id"] and s["mode"] == "record" for s in full([]))
+    L = Log()
+    for m in M.counted_modes(e["k"]):
+        _fill(L, cat, e, m, "Oslo")
+    assert any(s["ex"] == e["id"] and s["mode"] == "record" for s in full(L.rows))
+    assert not any(s["ex"] == e["id"] and s["mode"] == "record" for s in full(L.rows, {(e["id"], "Oslo")}))
+
+
+def test_all_dialects_is_its_own_line_done_when_every_dialect_reaches_it(cat):
+    cm = lambda rows: M.cells(rows, [], cat)  # noqa: E731
+    first = P.path_payload(cat, cm([]), "all")["steps"][0]
+    assert first["mixed"]
+    e = cat.by_id[first["ex"]]
+    L = Log()
+    _fill(L, cat, e, first["mode"], "Oslo")
+    again = P.path_payload(cat, cm(L.rows), "all")["steps"][0]
+    assert _key(again) == _key(first)            # one dialect is not enough
+    for d in M.DIALECTS:
+        _fill(L, cat, e, first["mode"], d)
+    assert _key(P.path_payload(cat, cm(L.rows), "all")["steps"][0]) != _key(first)
+
+
+def test_lesson_round_is_restricted_to_pairs_below_the_level(cat):
+    e = ex(cat, "y: - i:")
+    L = Log()
+    for _ in range(3):
+        L.add(e, ["ski", "sky"], "axb", "Oslo", True)
+    cm = M.cells(L.rows, [], cat)
+    r = M.lesson_round(cat, cm, e, "axb", 10, 1, "Oslo")
+    assert r["size"] == 10 and all(i["d"] == "Oslo" and i["key"] != "ski|sky" for i in r["items"])
+    m = M.mixed_round(cat, cm, e, "axb", 5, level=1)
+    assert all(not (i["key"] == "ski|sky" and i["d"] == "Oslo") for i in m["items"])
+
+
+def test_path_endpoint_and_lesson_params(client, cat):
+    r = client.get("/api/v1/path?dialect=Oslo", headers=AUTH).get_json()
+    assert len(r["steps"]) == 10 and r["dialect"] == "Oslo"
+    assert client.get("/api/v1/path?dialect=Paris", headers=AUTH).status_code == 400
+    s = r["steps"][0]
+    q = f"/api/v1/mixed-round?ex={s['ex']}&mode={s['mode']}&len=10&level={s['level']}&dialect=Oslo"
+    assert client.get(q, headers=AUTH).get_json()["size"] == 10
+    assert client.get(q.replace("level=1", "level=9"), headers=AUTH).status_code == 400
