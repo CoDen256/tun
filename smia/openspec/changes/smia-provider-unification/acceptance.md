@@ -226,3 +226,26 @@ be imported first: `nb_uttale_tillegg.zip` plus the local `nb_uttale_leksika.zip
   - still imports the standard lexicon (N1 holds);
   - logs a warning naming the missing file;
   - leaves `nst`'s five dialect groups empty instead of failing.
+
+## /ipa — kaikki (P6)
+
+- **KI01:** `POST /ipa {text:"vatnet", provider:"kaikki", pos:"substantiv"}`.
+  - `groups.standard[0]` is `{"ipa":"'ʋatnə", "notation":"phonetic", "pos":[…"substantiv"…]}`.
+  - `"ʋatnə`, with `pos` containing `verb`, follows it.
+  - With `pos:"verb"`, `"ʋatnə` is first.
+  - No `'ʋatnə` candidate appears twice.
+- **KI02:** `POST /ipa {text:"karaten", provider:"kaikki"}`.
+  - `groups.standard` contains `ka'rɑːtən` and `ka"rɑːtən`.
+  - No `ipa` contains `¹`, `²`, `/`, `[` or `.`.
+  - No candidate has a `note` field.
+- **KI03:** `POST /ipa {text:"huldre", provider:"kaikki"}`. `groups.standard` holds
+  `'hʉldɾə` (phonetic), then `'hʉldrə` (phonemic).
+- **KI04:** `POST /ipa {text:"grønnest", provider:"kaikki"}`. `groups.east[0].place`
+  is `Fredrikstad`, and `groups.standard` is `[]`.
+- **KI05:** `POST /ipa {text:"17. mai-toga", provider:"kaikki"}`. An `ipa` contains
+  `(ə)`.
+- **KI06:** `POST /ipa {text:"V", provider:"kaikki"}`. All six groups are `[]`.
+- **KI07:** For every candidate in KI01–KI05, the `ipa` contains none of the combining
+  tone diacritics U+0300, U+0301, U+0302 or U+030C.
+- **KI08:** `POST /ipa {text:"å bo", provider:"kaikki"}`. `groups.standard[0].ipa`
+  starts with `ɔ ` (kaikki's unstressed particle form).

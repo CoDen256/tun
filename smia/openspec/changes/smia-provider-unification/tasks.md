@@ -58,7 +58,7 @@
 ## 4. Verification
 
 - [ ] 4.1 Unit tests for repair rules, tiers and hint invariance
-- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01, P01–P09, N01–N08 against the rebuilt dev stack
+- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01, P01–P09, N01–N08, KI01–KI08 against the rebuilt dev stack
 
 ## 5. /ipa — type-wide contract
 
@@ -82,3 +82,11 @@
 ## 7. /ipa — operator checklist entries
 
 - [ ] 7.1 OPERATOR-CHECKLIST: re-run `import_nst` on the VPS (it reads the existing `nb_uttale_leksika.zip`), then confirm `nst` shows a non-zero record count on `/smia/`
+
+## 8. /ipa — kaikki
+
+- [ ] 8.1 Adapter carries the entry PoS (X2 mapping)
+- [ ] 8.2 Tone conversion: digit → mark at `ˈ`/first syllable; grave/circumflex → mark; strip all tone diacritics (P6.2)
+- [ ] 8.3 Merge identical normalised phonetic and phonemic strings as phonetic; keep `(ə)`-style optional segments (P6.3, P6.4)
+- [ ] 8.4 Tags: place → region + `place`; `unstressed` → reduced form for assembly; drop the rest and the notes (P6.5)
+- [ ] 8.5 Drop character/symbol/letter entries, phoneme/letter-name sounds, and unbalanced strings (P6.6)

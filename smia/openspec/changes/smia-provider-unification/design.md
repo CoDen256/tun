@@ -344,7 +344,9 @@ Mapping table (applies to every provider):
 | north | `n_spoken` | `Northern`, Tromsø, Sandnessjøen |
 
 - A place becomes a `place` field on the candidate, never a group.
-- Non-dialect tags (`stressed`, `unstressed`, `dated`, `colloquial`, …) go to `note`.
+- Non-dialect tags are not passed through. There is no `note` field: the operator
+  declined it, 2026-12-02. `unstressed` marks the reduced form used by P3; the others
+  are dropped.
 - **Written registers are dropped.** NB's "written" lexicon means "reading bokmål aloud
   in that region". It differs from standard in only 3.7–5.2% of rows (east, central,
   north) and 22% (west, southwest; mostly un-retroflexed r). Those r-variants also
@@ -352,7 +354,7 @@ Mapping table (applies to every provider):
 - **`unspecified` does not exist.** An untagged candidate is `standard`.
 
 #### P2 — Candidate shape and in-group order
-A candidate is `{ipa, pos: [..], notation: "phonemic"|"phonetic", place?, note?}`.
+A candidate is `{ipa, pos: [..], notation: "phonemic"|"phonetic", place?}`.
 `pos` uses the candidate-contract's six canonical values. A source PoS outside them
 is omitted from the list but still counts as a *wrong* PoS for ordering (X2). One IPA string carries every PoS it
 serves: `"tœmːər` serves both verb and plural noun. Identical `ipa` values inside one
@@ -436,6 +438,38 @@ the provider holds the whole expression. The operator accepted this.
      `full /fʉl/`.
    - The comparison ships as a test with a ceiling (see acceptance).
 
+
+#### P6 — kaikki (locked 2026-12-02)
+The raw data, `kaikki_entry.sounds[]`:
+- 10,533 of 79,403 entries carry IPA. `forms[]` never do.
+- 11,396 phonemic `/…/` and 4,195 phonetic `[…]` strings.
+
+Today smia drops the entry PoS, the tags and the notes.
+1. **PoS** comes from the entry's `pos` (X2 mapping). Homographs then order by hint:
+   `vatnet` is noun `'ʋatnə` and verb `"ʋatnə`; `laget` is verb `lɑːɡət` and noun
+   `lɑːɡə`.
+2. **Tone.** In a phonemic form, a `¹`/`²` digit becomes `'`/`"`, placed at the `ˈ`
+   position, or before the first syllable when there is no `ˈ`. In a phonetic form, a
+   grave `̀` on the stressed vowel means tone 1 and a circumflex `̂` means tone 2.
+   Every tone diacritic (`̀ ̂ ̌ ́`) is then removed. `ˈ` alone (tone unknown) waits
+   for P4.
+3. **Phonetic and phonemic forms that normalise to the same string merge** into one
+   candidate with `notation: "phonetic"`: `[ˈʋàtnə̌]` and `/¹ʋatnə/` both become
+   `'ʋatnə`. Narrow segments (`ɾ`, `r̥`, `ʰ`) are kept, so different strings stay
+   separate (`huldre`: `'hʉldɾə` phonetic, `'hʉldrə` phonemic).
+4. **Optional segments** such as `(ə)` and `(d)` are kept as they are, in
+   parentheses. The operator accepts that this clashes with P3's parenthesised
+   prepositions.
+5. **Tags:**
+   - Place tags (Fredrikstad, Oslo, Stavanger, …) map to their region with `place`
+     (P1).
+   - `unstressed` marks the reduced form P3 uses (`den` → `dən`, the particle `å` →
+     `ɔ`).
+   - kaikki's free-text `note` ("from karate", "windsock noun") is **not** passed
+     through.
+6. **Dropped entirely:**
+   - entries of pos `character`, `symbol` or `letter`, and phoneme/letter-name sounds;
+   - IPA strings with unbalanced delimiters (the source split a proverb on its comma).
 
 ### /ipa risks
 - **The grouped shape is ~6× larger.** Negligible: hundreds of bytes.

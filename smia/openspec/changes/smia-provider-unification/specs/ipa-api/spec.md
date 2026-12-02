@@ -12,7 +12,9 @@ A candidate's dialect SHALL be mapped onto exactly one group:
 - An untagged candidate belongs to `standard`.
 - A place-level tag (Fredrikstad, Bergen, …) belongs to its region's group and is
   kept in the candidate's `place` field.
-- Tags that are not dialects (`stressed`, `dated`, …) go into `note`.
+- Tags that are not dialects are not passed through. `unstressed` marks the
+  provider's reduced form, which phrase assembly uses; the others (`stressed`,
+  `dated`, …) are dropped.
 
 #### Scenario: A provider without dialect data
 - **WHEN** a provider with no dialect information answers `hus`
@@ -24,7 +26,7 @@ A candidate's dialect SHALL be mapped onto exactly one group:
 - **THEN** all six groups each hold `'seː`; no group lists several dialects
 
 ### Requirement: Candidates carry PoS and are ordered by the hint
-Each candidate SHALL be `{ipa, pos, notation, place?, note?}`:
+Each candidate SHALL be `{ipa, pos, notation, place?}`:
 - `pos` is a list in stabbur's Norwegian PoS vocabulary, possibly empty.
 - `notation` is `phonemic` or `phonetic`.
 
@@ -157,3 +159,33 @@ requirement.
 **Reason**: smia now makes the per-word choice (in-group order with the PoS hint),
 and partial assemblies are flagged rather than withheld.
 **Migration**: Use the group's first non-partial candidate.
+
+### Requirement: kaikki serves entry PoS, unified tone and merged notations
+The kaikki provider SHALL give each candidate the canonical PoS of the kaikki entry it
+came from.
+
+It SHALL convert tone to `'`/`"`:
+- in phonemic forms, from the `¹`/`²` digit, placed at the `ˈ` position, or before
+  the first syllable when there is no `ˈ`;
+- in phonetic forms, from a grave or circumflex accent on the stressed vowel.
+
+It SHALL then remove every tone diacritic.
+
+Phonetic and phonemic forms that normalise to an identical string SHALL be merged into
+one phonetic candidate. Optional segments in parentheses SHALL be kept.
+
+It SHALL map place tags into dialect groups, use `unstressed` sounds as reduced forms
+for phrase assembly, and pass through no other tag or note.
+
+It SHALL drop character, symbol and letter entries, phoneme and letter-name sounds,
+and strings with unbalanced delimiters.
+
+#### Scenario: Homograph tones by PoS
+- **WHEN** kaikki is asked for `vatnet` with `pos: "substantiv"`
+- **THEN** `groups.standard[0]` is `'ʋatnə` with `pos` containing `substantiv` and `notation: "phonetic"`
+- **AND** `"ʋatnə` (verb) follows
+
+#### Scenario: Place tag
+- **WHEN** kaikki is asked for `grønnest`
+- **THEN** `groups.east` holds a candidate with `place: "Fredrikstad"`
+- **AND** `groups.standard` is empty
