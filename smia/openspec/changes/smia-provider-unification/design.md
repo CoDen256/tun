@@ -25,7 +25,7 @@ display-only field.
   operator's provider order). `best: true` on at most one candidate; stabbur's
   Prefill takes the best candidate of each provider it walks. **Exception:
   `/examples` carries no `best`** (E4) — stabbur picks per type there.
-- **X2 — Structured `pos`, Norwegian canonical vocabulary.** *(Amended 2026-12-02: `/ipa` carries a list, because one merged transcription can serve several parts of speech.)* Replaces the
+- **X2 — Structured `pos`, Norwegian canonical vocabulary.** *(Amended 2026-12-02: `/ipa` carries a list, because one merged transcription can serve several parts of speech.)* ***Amended 2026-12-02 (operator, inflections walk, IF8): the vocabulary is the full Norwegian set, identical in smia and stabbur — the six below plus `subjunksjon`, `pronomen`, `determinativ`, `interjeksjon`, `egennavn`, `tallord`, `uttrykk`. kaikki `pron`/`det`/`intj`/`name`/`num`/`phrase` now map onto these and DO carry `pos`; only the junk classes (`prefix`, `suffix`, `symbol`, `character`) are dropped. The "outside the six → no pos" rule below is superseded.*** Replaces the
   `[noun] phrase` tag stabbur regex-parses. Source PoS outside the six
   canonical values (kaikki `name`, `pron`, `det`, `num`, `intj`, `prefix`,
   `suffix`, `phrase`…) yields no `pos` on output — but such an entry still
@@ -528,3 +528,149 @@ goes; lexin remains a `/translations` and `/examples` provider.
   displays them is a stabbur concern, settled by its mockup.
 - **A breaking response change.** stabbur is the only caller, and both halves ship in
   one batch build.
+
+## Decisions — /inflections (operator, 2026-12-02)
+
+Walked provider by provider against the real data: ordbank's raw paradigm rows,
+the kaikki dump, and dict.cc's live inflection tables. Words examined: `kaste`,
+`liten`, `bok`, `fort`, `han`, `kastet`, `rett`, `stille`, `hus`, `ta på`.
+
+#### IF1 — Provider set: ordbank, kaikki. dict.cc dropped
+dict.cc gives at most one table per PoS. It has no homographs (only "book" for
+`bok`, never "beech"), no participles, no phrases and no adverbs. It reports the
+*query* as `lemma`, and its forms carry annotations (`liten [m] / lita [f]`,
+`lille [best. sg.] / små [pl.]`). It is also a live, sequential call per
+pair × variant. Every table we pulled matched ordbank's forms, with fewer variants.
+The operator dropped it from `/inflections`. Its `/translations` and `/tts`
+adapters are unaffected.
+
+#### IF2 — Request: the note text as written, and smia reads it
+Request: `{text, lang, provider, pos?}`. `word` is renamed `text`, like every
+other kind. stabbur sends the note's text unmodified. smia derives from it:
+
+| text | detected pos | gender | looked up as | rule |
+|---|---|---|---|---|
+| `ta (på)` | — | — | `ta` | anything in parentheses is extra info and is ignored |
+| `å stille` | verb | — | `stille` | infinitive marker |
+| `et ting` / `ei jente` | substantiv | et / en-ei | `ting` / `jente` | article |
+| `stille om`, `glede seg` | verb | — | `stille` + particle `om` | a trailing particle or `seg` marks a verb |
+| `ta opp` | verb | — | the provider's `ta opp` headword if it has one, else `ta` + `opp` | multi-word headword first |
+| `kastet` | — (taken from the first candidate) | — | `kastet` | no text signal |
+
+- **Particle carry.** A particle verb's paradigm carries the particle through
+  every form: `ta på` → `tar på`, `tok på`, `har tatt på`, participles likewise.
+  Its `lemma` is `ta på`.
+- **Precedence.** An explicit `pos` hint beats the PoS read from the text.
+- **Particle list.** The set of recognised particles/adverbs (`om`, `opp`, `ut`,
+  `på`, `inn`, `av`, `ned`, `fram/frem`, `til`, `over`, `bort`, `igjen`, `seg`, …)
+  is the builder's (tier 2). It must cover at least the words in acceptance.
+
+#### IF3 — Ranking ladder, and the response
+Response: `{provider, detected:{pos, gender, lemma}, candidates:[{lemma, pos, paradigm}]}`.
+- `detected.pos` is the hint if given, else what the text says, else the first
+  candidate's `pos`.
+- `detected.gender` is `en/ei`, `et` or null.
+- `detected.lemma` is the text as looked up: parentheses, `å` and the article removed.
+
+Candidates are ordered by the ladder below. The first candidate is the one to
+take (X1, order-only):
+
+1. PoS matches, gender matches, the looked-up word **is** the lemma
+2. PoS matches, gender matches, the word is only a form of the lemma
+3. PoS matches, gender differs, lemma
+4. PoS matches, gender differs, form
+5. … the same four steps with PoS not matching
+
+- A dimension the request gives no signal for (no hint and no text PoS, or no
+  article) is neutral. It neither promotes nor demotes.
+- Within one rung, order is stable and the builder's choice (tier 2).
+- The ladder only orders; it never removes a candidate (X3).
+
+#### IF4 — Candidate identity and variants
+- One candidate per **lemma × PoS × gender class**. `en` and `ei` are one class
+  (a masculine and a feminine paradigm of one lemma merge); `et` is its own class.
+- Two different lemmas spelled the same (ordbank's `bok` "book" and `bok` "beech")
+  stay separate candidates. The operator judged that sufficient: no gloss, no
+  `lemma_id` exposed.
+- Spelling variants inside one class are merged into the slot, joined with `/`
+  with no spaces. The et/en-form comes first (`kastet/kasta`, `boken/boka`), and
+  the merged article is `en/ei`.
+- This replaces the current spec's "a table SHALL NOT be split into one candidate
+  per gender": `en`+`et` nouns (`do`) now give two candidates.
+
+#### IF5 — `lemma` is the base form
+- verb: the infinitive without `å`, particle included (`ta på`)
+- adjektiv: positiv (`liten`)
+- substantiv: article + indefinite singular (`en/ei bok`, `et ting`)
+- every other PoS: the headword
+
+Never the query (dict.cc's bug).
+
+#### IF6 — Shapes
+- **substantiv:** `article`, `sg_indef`, `sg_def`, `pl_indef`, `pl_def`
+- **verb:** `infinitiv`, `presens`, `preteritum`, `perfektum`, plus
+  `perfektum_partisipp` (m/f), `perfektum_partisipp_nøytrum`,
+  `perfektum_partisipp_flertall` (plural = definite), `presens_partisipp`
+- **adjektiv:** `positiv`, `nøytrum`, `flertall`, `komparativ`, `superlativ`.
+  Indefinite forms only:
+  - `flertall` holds the plural, which also serves as the definite for regular
+    adjectives;
+  - the definite singular (`lille`, `vesle`), the feminine (`lita`) and the
+    definite superlative (`minste`) are not in the shape;
+  - `liten`'s `lille` is the accepted loss.
+- **adverb:** `form`, `komparativ`, `superlativ`
+- **every other PoS** (pronomen, determinativ, preposisjon, …): `paradigm: {}`.
+  `han`/`ham` is deliberately not kept.
+
+A slot the source has no form for is absent. In particular, kaikki has a single
+past participle, so it fills `perfektum_partisipp` only and leaves
+`_nøytrum`/`_flertall` absent (no copying).
+
+The key names above are fixed here, because stabbur stores exactly these keys.
+
+#### IF7 — Provider repairs
+- **ordbank:**
+  - variants and m/f paradigms merged per IF4;
+  - participle slots filled from `partisipp_hanhun`/`_intet`/`_flertall`
+    (`_bestemt` equals `_flertall`) and `partisipp_presens`;
+  - imperative, passive and the pronoun case forms stay dropped;
+  - non-core groups get the IF8 name instead of the raw first ORDKLASSE token.
+- **kaikki:**
+  - Tag mapping fixed:
+    - `presens` = `present` minus `participle` (today `kaster / kastende`);
+    - `flertall` = plural only (today every `definite` form, `lille / vesle / små / minste`);
+    - `superlativ` = the indefinite superlative (today `minst / minste`);
+    - `presens_partisipp` = `participle,present`.
+  - `f or m` nouns (empty gender column) → `en/ei`, not the `en` fallback.
+  - **Form-of entries are redirected** to their lemma:
+    - `hus` verb ("imperative of huse") → the `huse` verb;
+    - `lita` → `liten`;
+    - `bok` "alternative form of bøk" → `bøk`.
+    The redirected candidate then merges with the real lemma's candidate per IF4.
+
+#### IF8 — One PoS vocabulary, identical in smia and stabbur
+`substantiv`, `verb`, `adjektiv`, `adverb`, `preposisjon`, `konjunksjon`,
+`subjunksjon`, `pronomen`, `determinativ`, `interjeksjon`, `egennavn` (kaikki
+`name`), `tallord` (`num`), `uttrykk` (`phrase`, `proverb`, `prep_phrase`).
+
+- kaikki's `prefix`, `suffix`, `symbol` and `character` entries are dropped from
+  `/inflections`.
+- kaikki's tiny leftover classes (`article` 8, `contraction` 4, `interfix` 3,
+  `particle` 3) are mapped onto one of the thirteen values or dropped. The
+  builder chooses per class (tier 2).
+- The `pos` hint accepts exactly these thirteen values. This amends X2 and the
+  candidate-contract spec for every kind.
+
+#### IF9 — Cache
+`/inflections` cache rows from before this change are not served: they have a
+different request field, shape and ranking. The builder invalidates them the same
+way as `/examples` (tier 2).
+
+### /inflections risks
+- **Particle detection false positives.** A noun phrase ending in a particle-like
+  word could be read as a verb. → The PoS hint wins, and detection only orders,
+  never filters.
+- **Merging m/f paradigms hides a real gender restriction.** → Only `en`+`ei`
+  merge, as the operator specified. Bokmål treats them as interchangeable for
+  almost all nouns.
+

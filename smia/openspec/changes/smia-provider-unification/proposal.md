@@ -23,6 +23,11 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
 - Every candidate MAY carry a structured `pos` in stabbur's canonical
   Norwegian vocabulary (`substantiv`, `adjektiv`, `verb`, `adverb`,
   `preposisjon`, `konjunksjon`); absent when unknown or outside it.
+  *Amended 2026-12-02 (operator, inflections walk, IF8): the vocabulary is
+  the full Norwegian PoS set, identical in smia and stabbur —
+  `substantiv`, `verb`, `adjektiv`, `adverb`, `preposisjon`, `konjunksjon`,
+  `subjunksjon`, `pronomen`, `determinativ`, `interjeksjon`, `egennavn`,
+  `tallord`, `uttrykk`. `pos` is absent only when the PoS is unknown.*
 - Requests MAY carry an optional `pos` hint. It **orders, never filters**:
   the same candidates come back with or without it. This amends
   `smia/CLAUDE.md`'s "ordering is the caller's" rule; "never a filter" stands.
@@ -82,7 +87,31 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
   - Derives consonant length.
   - The standard import no longer depends on the dialect zip.
 
-Other kinds (`/translations`, `/tts`, `/inflections`): *still to be walked.*
+`/inflections` (decided 2026-12-02, design IF1–IF9):
+
+- **Provider set = `ordbank`, `kaikki`.** `dictcc_api` is removed from
+  `/inflections` (it stays for `/translations` and `/tts`).
+- **BREAKING (request):** `{text, lang, provider, pos?}` — `word` is renamed
+  `text` like every other kind. The caller sends the note text as written.
+- **Text parsing in smia:** parentheses ignored (`ta (på)` → `ta`); `å …`
+  → verb; `en/ei/et …` → noun + gender; a trailing particle or `seg`
+  (`stille om`, `glede seg`) → verb, the particle carried through every
+  form; a multi-word headword the provider has (`ta opp`) is used as is.
+- **BREAKING (response):** `{provider, detected:{pos, gender, lemma},
+  candidates:[…]}`, ranked by the PoS/gender/lemma ladder (IF3). The first
+  candidate is the one to take.
+- **One candidate per lemma × PoS × gender class** (`en` and `ei` one
+  class, `et` another); spelling variants joined `/` in one slot, et/en-form
+  first; `lemma` = the base form (infinitive without `å`, positiv,
+  article + indefinite singular).
+- **Verb shape grows** by perfektum partisipp (m/f, n, pl/def) and presens
+  partisipp. Every PoS outside substantiv/verb/adjektiv/adverb returns an
+  empty paradigm.
+- **kaikki repaired:** tag mapping bugs (present participle in `presens`,
+  definite forms in `flertall`/`superlativ`), `f or m` → `en/ei`, form-of
+  entries redirected to their lemma.
+
+Other kinds (`/translations`, `/tts`): *still to be walked.*
 
 ## Capabilities
 
@@ -95,6 +124,9 @@ Other kinds (`/translations`, `/tts`, `/inflections`): *still to be walked.*
   full-text search and source repair.
 - `ipa-api`: response grouped by six dialects, PoS hint and ordering, smia-side
   phrase assembly, unified notation, nst data completeness.
+- `inflect-api`: `text` request field, text-based PoS/gender detection,
+  `detected`, PoS/gender/lemma ranking, merged variants, extended verb
+  shape, kaikki repairs, `dictcc_api` removed.
 
 ## Impact
 
@@ -125,3 +157,18 @@ Other kinds (`/translations`, `/tts`, `/inflections`): *still to be walked.*
   `smia/.gitignore` already excludes it).
 - Amends the smia-local rule in `smia/CLAUDE.md`, "the ordering is the caller's".
   The new rule: smia orders by the caller's PoS hint and never filters.
+
+/inflections impact:
+
+- `smia/routes` (the `/inflections` request/response), `smia/adapters/ordbank.py`,
+  `smia/adapters/kaikki.py`, `smia/norwegian.py` (text parsing), and the
+  `dictcc_api` inflections registration (removed; the translations and tts
+  adapters in the same module stay).
+- Callers: stabbur only (`stabbur/openspec/changes/stabbur-inflections`).
+  Mjølnir's builder reads only the four existing verb keys by name
+  (`mjolnir/builder/src/projector.js:71`), so the new participle keys are
+  stored and shown in stabbur but not projected onto cards. That is a later
+  Mjølnir change, outside this package.
+- `/inflections` lookup-cache rows written before this change must not be
+  served (new request field, new shape, new ranking). The builder invalidates
+  them the same way as `/examples` (tier-2).

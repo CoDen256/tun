@@ -16,7 +16,8 @@ change's code first (on 2026-12-01 the running dev image predated
   and the same with `pos:"verb"`: the two sets of `example` values are equal.
 - **C03** `pos:"noun"` (not canonical) → HTTP 4xx.
 - **C04** No candidate from any `/examples` provider has a `pos` outside
-  `substantiv|adjektiv|verb|adverb|preposisjon|konjunksjon`.
+  `substantiv|verb|adjektiv|adverb|preposisjon|konjunksjon|subjunksjon|pronomen|determinativ|interjeksjon|egennavn|tallord|uttrykk`
+  *(vocabulary widened from six to thirteen values, 2026-12-02, IF8).*
 
 ## Examples — shape (E1, E2)
 
@@ -287,3 +288,62 @@ be imported first: `nb_uttale_tillegg.zip` plus the local `nb_uttale_leksika.zip
 - **P11:** `POST /ipa/normalize {ipa:"/¹ʋatnə/"}` → `{"ipa":"'ʋatnə"}`.
   `{ipa:"[ˈʋâtnə̌]"}` → `"ʋatnə`. `{ipa:"/aˈbrɔd.də.nə/"}` → `aˈbrɔddənə`.
   `{ipa:"'seː"}` → `'seː`.
+
+## /inflections (IF1–IF9)
+
+All calls are `POST /inflections` with `lang:"nb"`. "First candidate" means
+`candidates[0]`.
+
+- **IF01:** `GET /providers` lists `inflections` as exactly `["kaikki","ordbank"]`.
+  `{text:"bok", provider:"dictcc_api"}` gets a 4xx unknown-provider error.
+- **IF02:** `{word:"bok", provider:"ordbank"}` (the old field) gets a 4xx.
+- **IF03:** `{text:"kaste", provider:"ordbank"}`.
+  - There is exactly one `verb` candidate. Its `preteritum` and `perfektum` are
+    both `kastet/kasta`, and its `presens_partisipp` is `kastende`.
+  - It has `perfektum_partisipp`, `perfektum_partisipp_nøytrum` and
+    `perfektum_partisipp_flertall`, the last containing `kastede`.
+  - No value anywhere contains ` / ` (space-slash-space).
+- **IF04:** `{text:"bok", provider:"ordbank"}`.
+  - There are exactly two candidates, both `substantiv` with `article:"en/ei"`,
+    `sg_def:"boken/boka"` and `lemma:"en/ei bok"`.
+  - One has `pl_indef:"bøker"` and the other `pl_indef:"boker"`.
+- **IF05:** `{text:"et ting", provider:"ordbank"}`.
+  - The first candidate has `article:"et"`.
+  - A later candidate has `article` `en` or `en/ei`.
+  - `detected` is `{pos:"substantiv", gender:"et", lemma:"ting"}`.
+- **IF06:** `{text:"kastet", provider:"ordbank", pos:"verb"}`: the first candidate
+  is the verb with `lemma:"kaste"`. The same call with `pos:"substantiv"`: the
+  first candidate has `lemma:"et kast"`. Both responses hold the same set of
+  candidates. No candidate in either has `lemma:"kastet"`.
+- **IF07:** `{text:"kastet", provider:"ordbank"}` (no hint): `detected.pos` equals
+  the first candidate's `pos`.
+- **IF08:** `{text:"ta på", provider:"ordbank"}`.
+  - The first candidate is a `verb` with `lemma:"ta på"`, `presens:"tar på"`,
+    `preteritum:"tok på"` and `perfektum:"tatt på"`.
+  - `detected.pos` is `verb`.
+- **IF09:** `{text:"ta (på)", provider:"ordbank"}`: the first candidate has
+  `lemma:"ta"`, `presens:"tar"`, and no slot value contains `på`.
+- **IF10:** `{text:"stille om", provider:"ordbank"}`: the first candidate is a verb
+  whose `presens` is `stiller om` and whose lemma is `stille om`.
+  `{text:"å stille", provider:"ordbank"}`: the first candidate is a verb.
+- **IF11:** `{text:"ta opp", provider:"kaikki"}`: the first candidate has
+  `lemma:"ta opp"` and `pos:"verb"`.
+- **IF12:** `{text:"kaste", provider:"kaikki"}`.
+  - The verb candidate has `presens:"kaster"` exactly, and
+    `presens_partisipp:"kastende"`.
+  - It has `perfektum_partisipp`, but no `perfektum_partisipp_nøytrum` or
+    `_flertall` key.
+- **IF13:** `{text:"liten", provider:"kaikki"}`.
+  - The adjective has `flertall:"små"` and `superlativ:"minst"`.
+  - No value contains `lille`, `vesle` or `minste`.
+  - No candidate has `lemma:"lita"`.
+- **IF14:** `{text:"hus", provider:"kaikki"}`: no candidate is a verb with
+  `infinitiv:"hus"`, and a verb candidate with `lemma:"huse"` exists.
+  `{text:"bok", provider:"kaikki"}`: every noun candidate's `article` is `en/ei`
+  or (for `bøk`) its own gender, never a bare `en` fallback on a `bok` lemma.
+- **IF15:** `{text:"han", provider:"ordbank"}`: a candidate with
+  `pos:"pronomen"` and `paradigm:{}`. `{text:"Oslo", provider:"kaikki"}`: a
+  candidate with `pos:"egennavn"`.
+- **IF16:** Across every IF call above, no `pos` value falls outside IF8's thirteen,
+  and `{text:"bok", provider:"ordbank", pos:"noun"}` gets a 4xx.
+
