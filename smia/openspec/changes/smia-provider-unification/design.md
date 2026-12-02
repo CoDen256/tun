@@ -65,8 +65,8 @@ display-only field.
   expressions alone and leave stabbur's per-provider "other examples" count
   unfillable. `limit` therefore counts only non-expression candidates;
   expressions are returned in full, capped at 10 per response. (Derived
-  2026-12-02 while capturing stabbur-examples-types S8; flagged to the
-  operator at capture.)
+  2026-12-02 while capturing stabbur-examples-types S8; **confirmed by the
+  operator** the same day: "keep it".)
 
 ### kaikki (locked 2026-12-01)
 
