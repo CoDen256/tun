@@ -55,8 +55,24 @@ bug fix.
 
 `stabbur/CLAUDE.md` is updated in the same build (task 1.7).
 
+### S6 — Existing transcriptions are migrated to the new notation (operator, 2026-12-02)
+A one-time, **notation-only** migration over every note's `transcription`:
+- remove `/…/` and `[…]` delimiters and syllable dots;
+- turn the superscript tone digits `¹`/`²` into `'`/`"`, placed at the `ˈ` position or
+  before the first syllable;
+- turn grave/circumflex tone accents into `'`/`"`, and remove every tone diacritic;
+- keep `ˈ` where no tone is known, and keep `ˌ`.
+
+The segments are never changed, and no note is re-looked-up from a provider. The rules
+are smia's (smia-provider-unification P4/P6). stabbur does **not** re-implement them:
+the script sends each value to smia's `POST /ipa/normalize` and writes back what it
+returns, so one implementation serves new lookups and old data alike.
+
+It runs as a **dry run first**, listing note id, before and after for every value that
+would change, and an `--apply` step afterwards. Both go in OPERATOR-CHECKLIST. The
+daily backup is the rollback. Values the normaliser leaves unchanged are not touched
+(no write, no `updated_at` bump).
+
 ## Open Questions
 
-- Whether existing stored transcriptions are migrated to the new notation, and if so
-  how.
 - The panel layout (mockup).

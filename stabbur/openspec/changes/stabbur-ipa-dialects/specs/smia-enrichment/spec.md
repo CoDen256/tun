@@ -30,6 +30,24 @@ stored, with no added `/…/` delimiters.
 - **WHEN** the candidate `'tɑː 'poː` is used
 - **THEN** the field holds exactly `'tɑː 'poː`
 
+### Requirement: Stored transcriptions are migrated once to smia's notation
+A one-time migration SHALL rewrite every note's non-empty `transcription` to the value
+smia's IPA normaliser returns for it. It changes notation only: delimiters, dots, tone
+digits and tone accents. A dry run SHALL list every value that would change, with note
+id, before and after, and SHALL write nothing. The apply step SHALL write only the
+values that change.
+
+#### Scenario: Dry run writes nothing
+- **GIVEN** a note whose transcription is `/¹ʋatnə/`
+- **WHEN** the migration runs as a dry run
+- **THEN** it lists that note with before `/¹ʋatnə/` and after `'ʋatnə`
+- **AND** the stored value is still `/¹ʋatnə/`
+
+#### Scenario: Apply
+- **WHEN** the migration runs with apply
+- **THEN** the note's transcription is `'ʋatnə`
+- **AND** a note already holding `'seː` is not written
+
 ## REMOVED Requirements
 
 ### Requirement: Using a transcription candidate adds to the field

@@ -281,3 +281,9 @@ be imported first: `nb_uttale_tillegg.zip` plus the local `nb_uttale_leksika.zip
   contains `lexin` and `ordbokene`, and `translations` still contains `lexin`.
 - **R03:** `POST /ipa {text:"garasje", provider:"lexin"}` is rejected as an unknown
   provider.
+
+## /ipa — normaliser endpoint
+
+- **P11:** `POST /ipa/normalize {ipa:"/¹ʋatnə/"}` → `{"ipa":"'ʋatnə"}`.
+  `{ipa:"[ˈʋâtnə̌]"}` → `"ʋatnə`. `{ipa:"/aˈbrɔd.də.nə/"}` → `aˈbrɔddənə`.
+  `{ipa:"'seː"}` → `'seː`.

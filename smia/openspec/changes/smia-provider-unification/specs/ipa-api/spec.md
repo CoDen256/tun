@@ -174,6 +174,24 @@ and strings with unbalanced delimiters.
 - **THEN** `groups.east` holds a candidate with `place: "Fredrikstad"`
 - **AND** `groups.standard` is empty
 
+### Requirement: The IPA normaliser is exposed
+`POST /ipa/normalize {ipa}` SHALL return `{ipa}`, the input rewritten under the
+unified notation, applying the same rules every `/ipa` provider's output goes through:
+- delimiters and syllable dots removed;
+- `¹`/`²` and grave/circumflex tone accents turned into `'`/`"`;
+- every tone diacritic removed;
+- `ˈ` kept when no tone is known.
+
+Segments SHALL NOT change. The endpoint calls no provider and is not cached.
+
+#### Scenario: Old kaikki values
+- **WHEN** `/ipa/normalize` is called with `/¹ʋatnə/`, then with `[ˈʋâtnə̌]`
+- **THEN** it returns `'ʋatnə`, then `"ʋatnə`
+
+#### Scenario: Already normalised
+- **WHEN** it is called with `'seː`
+- **THEN** it returns `'seː`
+
 ## MODIFIED Requirements
 
 ### Requirement: Provider set

@@ -58,7 +58,7 @@
 ## 4. Verification
 
 - [ ] 4.1 Unit tests for repair rules, tiers and hint invariance
-- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01, P01–P09, N01–N08, KI01–KI08, W01–W02, D01–D02, P10, R01–R03 against the rebuilt dev stack
+- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01, P01–P09, N01–N08, KI01–KI08, W01–W02, D01–D02, P10, R01–R03, P11 against the rebuilt dev stack
 
 ## 5. /ipa — type-wide contract
 
@@ -108,3 +108,7 @@
 ## 12. /ipa — lexin removal
 
 - [ ] 12.1 Remove `adapters/lexin_ipa.py` and its tests; keep lexin's `/translations` and `/examples` adapters; update `docs/06-smia.md` and annotate D70's `/ipa` list (P10). The `/ipa` catalogue is now exactly `kaikki`, `nst`
+
+## 13. /ipa — exposed normaliser (for stabbur's one-time migration)
+
+- [ ] 13.1 `POST /ipa/normalize {ipa}` → `{ipa}`, using the same normaliser as the adapters (P4/P6); no provider, no cache

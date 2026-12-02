@@ -28,3 +28,7 @@ smia's `smia-provider-unification` built and NST imported.
 - **S9:** A phrase note whose only smia candidates are `partial` (e.g. text `hus xqzv`)
   stays with an empty transcription after Prefill. Its suggestions show the `…`
   candidate with a partial marker.
+- **S10:** Seed dev notes with the transcriptions `/¹ʋatnə/`, `[ˈʋâtnə̌]`,
+  `/aˈbrɔd.də.nə/` and `'seː`. The dry run lists exactly the first three, with afters
+  `'ʋatnə`, `"ʋatnə` and `aˈbrɔddənə`, and the stored values are unchanged. After
+  `--apply`, the editor shows those afters, and `'seː`'s `updated_at` is unchanged.

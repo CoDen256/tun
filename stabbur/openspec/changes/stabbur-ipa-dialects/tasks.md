@@ -7,3 +7,4 @@
 - [ ] 1.5 Prefill: dialect-major walk with the strict provider order inside each dialect; skip `partial`
 - [ ] 1.6 Grouped panel layout per the accepted mockup (pending, see design S4)
 - [ ] 1.7 Update `stabbur/CLAUDE.md`: drop the IPA append asymmetry, and say that the PoS hint is sent to smia for IPA (design S5)
+- [ ] 1.8 One-time transcription migration script (design S6): dry run lists id/before/after; `--apply` writes only changed values via smia's `POST /ipa/normalize`; add both steps to OPERATOR-CHECKLIST

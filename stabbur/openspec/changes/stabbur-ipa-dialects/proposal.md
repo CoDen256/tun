@@ -48,5 +48,6 @@ type during the same design session. **Captured so far: IPA.**
   package.
 - **UI:** the grouped suggestion-panel layout is **pending a mockup**. It is settled
   once the other types are designed, so one mockup covers the whole suggestion sheet.
-- **Data:** existing notes may hold transcriptions with `/…/` or `[…]` and old
-  notation. Whether to migrate them is open; it is decided at the end of the IPA round.
+- **Data:** a one-time, notation-only migration of every stored transcription to the
+  new standard (S6). It calls smia's normaliser, runs as a dry run first, then
+  `--apply`. It is a one-time step in OPERATOR-CHECKLIST.

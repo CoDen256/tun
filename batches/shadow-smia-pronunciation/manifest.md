@@ -14,7 +14,7 @@ Batch opened 2026-11-24 from three triaged packages.
 
 | package | status |
 |---|---|
-| smia provider data, PoS ownership & responses | designing — `smia/openspec/changes/smia-provider-unification` (all five /examples providers) + `stabbur/openspec/changes/stabbur-examples-types` (Examples sheet, new-expression-note, per-provider Prefill; mockup 1-1); + `stabbur/openspec/changes/stabbur-ipa-dialects` (IPA type-wide P1–P4 + nst P5 captured 2026-12-02; stabbur IPA panel mockup pending); next: IPA kaikki/wikipron/ipadict/ordbokene/lexin, translations, TTS, PoS |
+| smia provider data, PoS ownership & responses | designing — `smia/openspec/changes/smia-provider-unification` (all five /examples providers) + `stabbur/openspec/changes/stabbur-examples-types` (Examples sheet, new-expression-note, per-provider Prefill; mockup 1-1); + `stabbur/openspec/changes/stabbur-ipa-dialects` (IPA complete 2026-12-02: P1–P10, providers = nst + kaikki; wikipron/ipadict dropped, ordbokene/lexin off /ipa; stored transcriptions migrated notation-only; stabbur IPA panel mockup pending); next: translations, TTS, PoS on translations/TTS |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur small fixes | archived — `stabbur/openspec/changes/archive/2026-12-01-stabbur-small-fixes` (pytest-verified only, no browser check by operator direction; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | stabbur ui | archived — `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
