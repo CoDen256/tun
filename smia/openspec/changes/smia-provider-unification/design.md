@@ -514,6 +514,14 @@ Converting it would need a grapheme-to-phoneme engine (excluded by D70). NST alr
 carries real IPA for those loanwords. Only the `/ipa` registration goes; ordbokene
 remains an `/examples` provider.
 
+#### P10 — lexin is dropped from /ipa (operator, 2026-12-02)
+LEXIN's `utt` is a learner respelling (`gar'a:sje`, `sji:`, `sjen.i:`), not IPA, with
+no tone. It is stored once per entry, so an inflected form gets its lemma's
+pronunciation (`lyset` → `ly:s`, `gutten` → `gut`). Only the `/ipa` registration
+goes; lexin remains a `/translations` and `/examples` provider.
+
+**The `/ipa` provider set is now `nst` and `kaikki`.**
+
 ### /ipa risks
 - **The grouped shape is ~6× larger.** Negligible: hundreds of bytes.
 - **Near-identical groups:** east matches standard in about 96% of rows. How stabbur

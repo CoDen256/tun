@@ -144,27 +144,6 @@ immediately after the first stressed vowel. It SHALL NOT mark:
 - **THEN** their standard transcriptions are `"tœmːər` (verb first), `'rɛtː`,
   `'hɛst` and one with no `ː` after the `m`
 
-## REMOVED Requirements
-
-### Requirement: Pronunciation lookup returns multiple variety candidates
-**Reason**: Replaced by six fixed dialect groups. The `/`-joined `variety` string and
-the `mode` discriminator are gone.
-**Migration**: Read `groups[<dialect>]` instead of `candidates[].variety`.
-
-### Requirement: Multi-word input is tried as a phrase before being split
-**Reason**: Superseded by "Multi-word text is assembled in smia per dialect group".
-**Migration**: None for callers; the phrase-first attempt is kept inside the new
-requirement.
-
-### Requirement: Per-word responses report one token entry per token, including gaps
-**Reason**: smia now assembles phrases itself. There is no `per_word` mode.
-**Migration**: Use the assembled candidate and its read-only `tokens`.
-
-### Requirement: The assembled `joined` string is present only when it requires no choice
-**Reason**: smia now makes the per-word choice (in-group order with the PoS hint),
-and partial assemblies are flagged rather than withheld.
-**Migration**: Use the group's first non-partial candidate.
-
 ### Requirement: kaikki serves entry PoS, unified tone and merged notations
 The kaikki provider SHALL give each candidate the canonical PoS of the kaikki entry it
 came from.
@@ -195,27 +174,68 @@ and strings with unbalanced delimiters.
 - **THEN** `groups.east` holds a candidate with `place: "Fredrikstad"`
 - **AND** `groups.standard` is empty
 
-### Requirement: wikipron is not an /ipa provider
-`/ipa` SHALL NOT offer a `wikipron` provider. The provider catalogue SHALL NOT list it,
-and a request naming it SHALL be rejected as an unknown provider.
+## MODIFIED Requirements
 
-#### Scenario: Catalogue without wikipron
-- **WHEN** `GET /providers` is called
-- **THEN** the `ipa` list does not contain `wikipron`
+### Requirement: Provider set
+`/ipa` SHALL be backed by exactly two providers: `nst` (the NST lexicon with its 2022
+new words, alternative pronunciations and spoken dialect lexica, all local) and
+`kaikki` (the kaikki.org Wiktionary dump, local). espeak-ng and every other
+grapheme-to-phoneme engine are excluded: every provider is a real pronunciation
+lookup. `wikipron` and `ipadict` are removed entirely. `ordbokene` and `lexin` are not
+`/ipa` providers, because their pronunciations are Norwegian respellings, not IPA;
+they remain providers of their other kinds.
 
-### Requirement: ipadict is not an /ipa provider
-`/ipa` SHALL NOT offer an `ipadict` provider. The provider catalogue SHALL NOT list it,
-and a request naming it SHALL be rejected as an unknown provider.
-
-#### Scenario: Catalogue without ipadict
-- **WHEN** `GET /providers` is called
-- **THEN** the `ipa` list contains neither `ipadict` nor `wikipron`
-
-### Requirement: ordbokene is not an /ipa provider
-`/ipa` SHALL NOT offer an `ordbokene` provider. ordbokene SHALL remain available for
-`/examples`.
+Every provider's adapter matches a single wordform. Phrase handling lives above the
+adapter layer (the phrase-first attempt, then per-group assembly), so no provider
+needs to handle phrases.
 
 #### Scenario: Catalogue
 - **WHEN** `GET /providers` is called
-- **THEN** the `ipa` list does not contain `ordbokene`
-- **AND** the `examples` list still does
+- **THEN** the `ipa` list is exactly `kaikki` and `nst`
+- **AND** `examples` still lists `ordbokene` and `lexin`, and `translations` still lists `lexin`
+
+#### Scenario: Removed provider named
+- **WHEN** `POST /ipa` names `wikipron`, `ipadict`, `ordbokene` or `lexin`
+- **THEN** the request is rejected as an unknown provider
+
+#### Scenario: No g2p fallback
+- **WHEN** neither provider has an entry for the requested `text`
+- **THEN** every group is empty, rather than filled by a g2p engine
+
+#### Scenario: Multi-word support requires no adapter change
+- **WHEN** a new `/ipa` provider is added with a single-wordform lookup
+- **THEN** it gains phrase-first lookup and per-group assembly without implementing either, because both live above the adapter layer
+
+## REMOVED Requirements
+
+### Requirement: Pronunciation lookup returns multiple variety candidates
+**Reason**: Replaced by six fixed dialect groups. The `/`-joined `variety` string and
+the `mode` discriminator are gone.
+**Migration**: Read `groups[<dialect>]` instead of `candidates[].variety`.
+
+### Requirement: Multi-word input is tried as a phrase before being split
+**Reason**: Superseded by "Multi-word text is assembled in smia per dialect group".
+**Migration**: None for callers; the phrase-first attempt is kept inside the new
+requirement.
+
+### Requirement: Per-word responses report one token entry per token, including gaps
+**Reason**: smia now assembles phrases itself. There is no `per_word` mode.
+**Migration**: Use the assembled candidate and its read-only `tokens`.
+
+### Requirement: The assembled `joined` string is present only when it requires no choice
+**Reason**: smia now makes the per-word choice (in-group order with the PoS hint),
+and partial assemblies are flagged rather than withheld.
+**Migration**: Use the group's first non-partial candidate.
+
+### Requirement: The split stays within the named provider
+**Reason**: Superseded by "Multi-word text is assembled in smia per dialect group",
+which keeps the same no-cross-provider rule and also forbids filling from another
+group.
+**Migration**: None.
+
+### Requirement: lexin pronunciation provider
+**Reason**: LEXIN's `utt` is a learner respelling, not IPA, and it is per lemma, so it
+is wrong for every inflected form (`lyset` → `ly:s`). Dropped from `/ipa` (operator,
+2026-12-02).
+**Migration**: Use `nst` or `kaikki`. lexin remains a `/translations` and `/examples`
+provider.

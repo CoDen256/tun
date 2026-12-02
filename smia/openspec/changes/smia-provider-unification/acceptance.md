@@ -274,3 +274,10 @@ be imported first: `nb_uttale_tillegg.zip` plus the local `nb_uttale_leksika.zip
 - **R01:** In `GET /providers`, `ipa` does not contain `ordbokene`, and `examples`
   does. `POST /ipa {text:"sjanger", provider:"ordbokene"}` is rejected as an unknown
   provider.
+
+## /ipa — provider set (P7–P10)
+
+- **R02:** In `GET /providers`, `ipa` is exactly `["kaikki","nst"]`. `examples` still
+  contains `lexin` and `ordbokene`, and `translations` still contains `lexin`.
+- **R03:** `POST /ipa {text:"garasje", provider:"lexin"}` is rejected as an unknown
+  provider.

@@ -58,7 +58,7 @@
 ## 4. Verification
 
 - [ ] 4.1 Unit tests for repair rules, tiers and hint invariance
-- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01, P01–P09, N01–N08, KI01–KI08, W01–W02, D01–D02, P10, R01 against the rebuilt dev stack
+- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01, P01–P09, N01–N08, KI01–KI08, W01–W02, D01–D02, P10, R01–R03 against the rebuilt dev stack
 
 ## 5. /ipa — type-wide contract
 
@@ -104,3 +104,7 @@
 ## 11. /ipa — ordbokene removal
 
 - [ ] 11.1 Remove ordbokene's `/ipa` registration and its `/ipa` tests; keep the `/examples` adapter; update `docs/06-smia.md` and annotate D70's `/ipa` list (P9)
+
+## 12. /ipa — lexin removal
+
+- [ ] 12.1 Remove `adapters/lexin_ipa.py` and its tests; keep lexin's `/translations` and `/examples` adapters; update `docs/06-smia.md` and annotate D70's `/ipa` list (P10). The `/ipa` catalogue is now exactly `kaikki`, `nst`
