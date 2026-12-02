@@ -1,0 +1,22 @@
+{
+"translations": [
+	{ "id":378533, "term1":"quiet", "term2":"stille", "entry_type":"adj", "subj_ids":"", "vt_usage":7, "sort_num":12 },
+	{ "id":421622, "term1":"still", "term2":"stille", "entry_type":"adj", "subj_ids":"", "vt_usage":2, "sort_num":12 },
+	{ "id":383116, "term1":"silent", "term2":"stille", "entry_type":"adj", "subj_ids":"", "vt_usage":0, "sort_num":12 },
+	{ "id":1127940, "term1":"to ask [a question]", "term2":"å stille [et spørsmål]", "entry_type":"verb", "subj_ids":"", "vt_usage":5, "sort_num":14 },
+	{ "id":1975617, "term1":"Sit still!", "term2":"Sitt stille!", "entry_type":"", "subj_ids":"", "vt_usage":0, "sort_num":22 },
+	{ "id":2016116, "term1":"to set the clock", "term2":"å stille klokka", "entry_type":"verb", "subj_ids":",50,", "vt_usage":0, "sort_num":24 },
+	{ "id":2016117, "term1":"to set the clock", "term2":"å stille klokken", "entry_type":"verb", "subj_ids":",50,", "vt_usage":0, "sort_num":24 },
+	{ "id":1149015, "term1":"to feature", "term2":"å stille ut", "entry_type":"verb", "subj_ids":"", "vt_usage":0, "sort_num":24 },
+	{ "id":1975616, "term1":"Shut up!", "term2":"Ti nå stille!", "entry_type":"", "subj_ids":"", "vt_usage":0, "sort_num":32 },
+	{ "id":2101646, "term1":"to make a diagnosis", "term2":"å stille en diagnose", "entry_type":"verb", "subj_ids":",14,", "vt_usage":0, "sort_num":34 },
+	{ "id":1130166, "term1":"to ask a question", "term2":"å stille et spørsmål", "entry_type":"verb", "subj_ids":"", "vt_usage":0, "sort_num":34 },
+	{ "id":1975614, "term1":"to change to sth. [shift]", "term2":"å stille om til noe", "entry_type":"verb", "subj_ids":"", "vt_usage":0, "sort_num":34 },
+	{ "id":1849840, "term1":"Still waters run deep.", "term2":"Stille vann har dypest grunn.", "entry_type":"", "subj_ids":",47,", "vt_usage":0, "sort_num":52 },
+	{ "id":421568, "term1":"to hover", "term2":"å stå stille i lufta / luften", "entry_type":"verb", "subj_ids":"", "vt_usage":0, "sort_num":54 }
+],
+"dir":2,
+"inflections":"<tr title=\"m/f | n | pl/definitecomparative | superlative\"><td valign=\"top\"></td><td valign=\"top\"><b>ADJ</b>&nbsp;&nbsp;</td><td width=\"95%\" > stille <span class=\"infl_pipe\">|</span> stille <span class=\"infl_pipe\">|</span> stille </td></tr><tr title=\"å infinitive | present | preterite | pp\"><td valign=\"top\"></td><td valign=\"top\"><b>VERB</b>&nbsp;&nbsp;</td><td width=\"95%\" > å&nbsp;stille <span class=\"infl_pipe\">|</span> stiller <span class=\"infl_pipe\">|</span> stillet / stilte <span class=\"infl_pipe\">|</span> stillet / stilt </td></tr>",
+"inflections_repl":" stille \tstille\t;\t stille \tstille\t;\t stille \tstille\t;\t å&nbsp;stille \tstille\t;\t stiller \tstiller\t;\t stillet \tstillet\t;\t stilte \tstilte\t;\t stillet \tstillet\t;\t stilt \tstilt\t;\t",
+"inflections_info":"<br><b>ADJ</b> &nbsp; m/f | n | pl/definite<br />comparative | superlative<br><b>VERB</b> &nbsp; å infinitive | present | preterite | pp"
+}

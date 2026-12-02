@@ -1,0 +1,11 @@
+{
+"translations": [
+	{ "id":362113, "term1":"to clean", "term2":"å rense", "entry_type":"verb", "subj_ids":"", "vt_usage":2, "sort_num":14 },
+	{ "id":1302549, "term1":"to purify", "term2":"å rense", "entry_type":"verb", "subj_ids":"", "vt_usage":0, "sort_num":14 },
+	{ "id":2031307, "term1":"to clean up", "term2":"å rense opp", "entry_type":"verb", "subj_ids":"", "vt_usage":0, "sort_num":24 }
+],
+"dir":2,
+"inflections":"<tr title=\"å infinitive | present | preterite | pp\"><td valign=\"top\"></td><td valign=\"top\"><b>VERB</b>&nbsp;&nbsp;</td><td width=\"95%\" > å&nbsp;rense <span class=\"infl_pipe\">|</span> renser <span class=\"infl_pipe\">|</span> rensa / renset <span class=\"infl_pipe\">|</span> rensa / renset </td></tr>",
+"inflections_repl":" å&nbsp;rense \trense\t;\t renser \trenser\t;\t rensa \trensa\t;\t renset \trenset\t;\t rensa \trensa\t;\t renset \trenset\t;\t",
+"inflections_info":"<br><b>VERB</b> &nbsp; å infinitive | present | preterite | pp"
+}

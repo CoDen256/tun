@@ -1,0 +1,141 @@
+# Design — provider-contract-unify
+
+Settled with the operator in the design session of batch
+`shadow-smia-pronunciation`, walked **one type and one provider at a time**
+(operator's explicit request). Sections are appended as each provider is
+locked in; a type/provider with no section here is not yet designed.
+
+## Cross-type contract
+
+### D1 — smia owns normalisation, PoS and the pick; stabbur is a pure client
+
+Operator choice among three splits ("unified shape only" / "plus a smia
+best pick" / "smia does all of Prefill"): **unified shape plus a smia best
+pick.** Every kind returns one normalised shape for all its providers;
+smia orders candidates and marks exactly one `best: true` per non-empty
+response. stabbur still walks the operator's provider order (D70 — no
+fan-out in smia), but per provider it takes the `best` candidate verbatim,
+with no parsing, splitting or re-ordering.
+
+"smia does all of Prefill" was rejected: it would reverse D70 and make
+smia hold the operator's provider preferences.
+
+### D2 — `pos` is a structured field, in stabbur's Norwegian vocabulary
+
+Every candidate of every kind that knows a part of speech carries
+`pos ∈ {substantiv, adjektiv, verb, adverb, preposisjon, konjunksjon,
+pronomen, determinativ, interjeksjon, subjunksjon}` — the first six being
+stabbur's canonical set (`stabbur/ui/ui.js` `POS`,
+`stabbur/scripts/import/normalize.py` `CANONICAL_POS`), the rest the
+Norwegian names of the remaining word classes so nothing has to fall back
+to a raw provider string. A provider's own vocabulary (dict.cc
+`noun/adj/adv/verb`, kaikki `noun/conj`, ordbank `subst/prep/konj`) is
+mapped inside smia and never leaks. Absent when the provider gives no
+PoS. `context` becomes human-readable text only — it no longer carries a
+machine-parsed `[tag]` prefix.
+
+### D3 — optional `pos` request field orders, never filters
+
+`/translations` (and every other kind as its design lands) accepts an
+optional `pos` in the D2 vocabulary. Candidates whose `pos` equals it sort
+first (stable); no candidate is ever removed on account of PoS. The hint is
+part of the cache key's input only insofar as ordering is applied **after**
+the cache read — the cached payload is the unordered provider answer, so a
+different hint never re-hits the provider.
+
+This rewrites `smia/CLAUDE.md`'s section "Part of speech is an ordering
+signal, never a filter": "never a filter" stands; "the ordering is the
+caller's" and "neither accepts a `pos` parameter" are reversed.
+
+### D4 — `best`
+
+Exactly one candidate in a non-empty response carries `best: true`: the
+first after ordering. Ordering is the provider's rule (below). An empty
+response has no `best`.
+
+## /translations
+
+### dictcc_api (locked 2026-12-02)
+
+What the raw `app_translations.php` entry offers (`term2` = Norwegian side
+for `dir=2`, `term1` = target):
+
+| field | example | used today | used after |
+|---|---|---|---|
+| `entry_type` | `noun` / `verb` / `adj` / `adv` / `""` | as `[tag]` in context | mapped to `pos` (D2); `""` (sentences) never matches anyway |
+| `{m}` `{f}` `{n}` `{m/f}` in `term2` | `fyr {m}`, `bok {m/f}` | verbatim in context | `gender` field + ordering |
+| sense label `[…]` in `term2` | `[mann]`, `[brann]`, `[slekt Fagus]`, `[om farge]`, `[et spørsmål]` | verbatim in context | kept in the candidate text, grouping words |
+| register label in `term2` | `[uform.]`, `[ubøy.]`, `[også fig.]` | verbatim in context | dropped from the text, kept in `context` (T4) |
+| `{gender}` / `[note]` in `term1` | `Buch {n}`, `Typ {m} [ugs.] [Kerl, Bursche]`, `guy [coll.]` | in text | stripped from text, kept in `context` |
+| `vt_usage` | `quiet` 7, `still` 2 | no | orders words and candidates |
+| `sort_num` | 16 noun, 12 adj, 24 phrase | no | tie-break after usage |
+
+**T1 — exact match only.** An entry survives only when its `term2`,
+stripped of every `{…}` and `[…]` group, a leading `å `, surrounding
+whitespace and case, equals the query stripped of a leading
+`en`/`ei`/`et`/`å` the same way. Everything else — sentences (`Har du
+fyr?`), phrasal verbs (`å stille ut`), compounds and multiword nouns
+(`e-bok`, `grønt lys`) — is dropped. Operator: "when i query "stille" it
+should really match only that one word". A multiword query matches a
+multiword entry by the same rule (`stille ut` → `å stille ut`).
+
+**T2 — gender.** Each noun entry's gender is read from its `{…}` group:
+`m`, `f`, `n`, or `m/f` (dict.cc's Bokmål two-gender mark). The query's
+article gives a gender hint: `en` → matches `m` and `m/f`; `ei` → matches
+`f` and `m/f`; `et` → matches `n`. No article → no gender hint.
+
+**T3 — one candidate per (pos, gender).** All surviving entries with the
+same mapped PoS and (for nouns) gender become one candidate, with
+`pos` and, for nouns, `gender` (`m`/`f`/`n`/`m/f`).
+
+**T4 — candidate text, grouped by sense.** Inside a candidate, target words
+are grouped by their Norwegian sense label (the `[…]` groups of `term2`,
+joined with `, ` when several); words sharing a label are joined with `/`
+and the label follows in brackets; groups are joined with ` · `. A group
+with no label has no bracket. Target-side `{gender}` and `[notes]` are
+stripped from the words and listed in `context`. **Register labels are not
+sense labels**: smia keeps a short list of dict.cc's register/grammar
+abbreviations (`uform.`, `ubøy.`, `også fig.`, `fig.`, `formell`,
+`sjelden`, `uvanl.`, `pej.`, … — the builder completes it from observed
+payloads) and moves them from the label into `context` (operator choice
+over "every bracket is a label"). Worked example (`fyr`,
+NO→DE, gender m):
+
+```
+Typ/Kerl [mann] · Feuer [brann] · Bursche [ung mann] · Feuerzeug [fyrtøy]
+```
+
+(Operator chose "group by sense, clean" over keeping target notes in the
+text and over a flat per-word list; and "merge, keep sense labels" over
+dropping labels or splitting one candidate per sense.)
+
+**T5 — order.** Words within a group, and groups within a candidate, by
+`vt_usage` descending (a group ranks by its highest word), then `sort_num`,
+then dict.cc's order. Candidates: those whose `pos` equals the hint first;
+then (nouns) those whose gender matches the article hint; then by their
+highest `vt_usage`; then dict.cc's order. The first is `best` (D4).
+
+Worked examples (expected, from the raw payloads captured in design):
+
+| query | hint | best (NO→EN) | rest |
+|---|---|---|---|
+| `en fyr` | — | `guy` (substantiv, m) | `lighthouse` (n) |
+| `et fyr` | — | `lighthouse` (substantiv, n) | `guy` (m) |
+| `stille` | adjektiv | `quiet/still/silent` | `to ask [et spørsmål]` (verb) |
+| `stille` | verb | `to ask [et spørsmål]` | `quiet/still/silent` |
+| `rense` | — | `to clean/to purify` (verb) | — (`rense opp` dropped) |
+| `lys` | substantiv | `light` (n) | `bright · fair [om farge]` (adjektiv) |
+
+**T6 — query variants.** `query_variants` still produces the lookups
+(`å rense` → `å rense`, `rense`); entries are deduplicated by dict.cc `id`
+before grouping, so a variant that returns the same entry twice adds
+nothing.
+
+hover-translate (external, D154) keeps working: `text` and `context`
+remain; `pos`/`gender`/`best` are additive.
+
+## Not yet designed
+
+The remaining `/translations` providers (`dictcc_static`, `google`, `bing`,
+`deepl`, `lexin`), then `/ipa`, `/tts`, `/examples`, `/inflections` — each
+appended above as it is locked in.

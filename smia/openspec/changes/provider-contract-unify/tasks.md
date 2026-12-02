@@ -1,0 +1,25 @@
+# Tasks — provider-contract-unify
+
+Grows as each type/provider is designed. Acceptance criteria per item are
+in `acceptance.md`.
+
+## 1. Cross-type contract
+
+- [ ] 1.1 Shared PoS vocabulary + per-provider mapping helper (design D2);
+      `pos` request field accepted on `/translations` (D3), applied after
+      the cache read
+- [ ] 1.2 `best` flag on the first candidate of every non-empty
+      `/translations` response, all providers (D4)
+- [ ] 1.3 Rewrite `smia/CLAUDE.md` "Part of speech is an ordering signal,
+      never a filter" to match D3; update `docs/06-smia.md`'s
+      `/translations` shape (pos, gender, best)
+
+## 2. /translations · dictcc_api
+
+- [ ] 2.1 Exact-match filter on the normalised source side (T1)
+- [ ] 2.2 Gender parse from `{…}`; article → gender hint from the query (T2)
+- [ ] 2.3 Group by (pos, gender); sense-grouped text; register list;
+      target notes to `context`; usage ordering (T3–T5)
+- [ ] 2.4 Dedupe entries by dict.cc `id` across query variants (T6)
+- [ ] 2.5 Tests from the captured raw payloads (`fyr`, `stille`, `bok`,
+      `rense`, `lys`) as fixtures

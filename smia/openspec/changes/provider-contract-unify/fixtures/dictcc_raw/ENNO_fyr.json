@@ -1,0 +1,13 @@
+{
+"translations": [
+	{ "id":380896, "term1":"guy [coll.]", "term2":"fyr {m} [uform.] [mann]", "entry_type":"noun", "subj_ids":"", "vt_usage":3, "sort_num":16 },
+	{ "id":390556, "term1":"lighthouse", "term2":"fyr {n}", "entry_type":"noun", "subj_ids":",17,", "vt_usage":0, "sort_num":16 },
+	{ "id":1999016, "term1":"Fire away! [coll.]", "term2":"Fyr løs! [uform.]", "entry_type":"", "subj_ids":"", "vt_usage":0, "sort_num":22 },
+	{ "id":463157, "term1":"to catch fire", "term2":"å ta fyr", "entry_type":"verb", "subj_ids":"", "vt_usage":0, "sort_num":24 },
+	{ "id":463163, "term1":"Have you got a light? [for a cigarette]", "term2":"Har du fyr?", "entry_type":"", "subj_ids":"", "vt_usage":0, "sort_num":32 }
+],
+"dir":2,
+"inflections":"<tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > en&nbsp;fyr <span class=\"infl_pipe\">|</span> fyren <span class=\"infl_pipe\">|</span> fyrer <span class=\"infl_pipe\">|</span> fyrene </td></tr><tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > et&nbsp;fyr <span class=\"infl_pipe\">|</span> fyret <span class=\"infl_pipe\">|</span> fyr <span class=\"infl_pipe\">|</span> fyra / fyrene </td></tr>",
+"inflections_repl":" en&nbsp;fyr \tfyr\t;\t fyren \tfyren\t;\t fyrer \tfyrer\t;\t fyrene \tfyrene\t;\t et&nbsp;fyr \tfyr\t;\t fyret \tfyret\t;\t fyr \tfyr\t;\t fyra \tfyra\t;\t fyrene \tfyrene\t;\t",
+"inflections_info":"<br><b>NOUN</b> &nbsp; article indefinite.sg | definite.sg | indefinite.pl | definite.pl"
+}

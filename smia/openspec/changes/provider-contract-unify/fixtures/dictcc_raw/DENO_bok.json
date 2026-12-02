@@ -1,0 +1,13 @@
+{
+"translations": [
+	{ "id":115830, "term1":"Buch {n}", "term2":"bok {m/f}", "entry_type":"noun", "subj_ids":"", "vt_usage":36, "sort_num":16 },
+	{ "id":929963, "term1":"Buche {f}", "term2":"bok {m/f} [slekt Fagus]", "entry_type":"noun", "subj_ids":",5,142,", "vt_usage":3, "sort_num":16 },
+	{ "id":926910, "term1":"E-Book {n}", "term2":"e-bok {m/f}", "entry_type":"noun", "subj_ids":",128,21,", "vt_usage":0, "sort_num":26 },
+	{ "id":1052392, "term1":"Neuerscheinung {f} [Buch]", "term2":"nyutkommen bok {m/f}", "entry_type":"noun", "subj_ids":",21,", "vt_usage":0, "sort_num":26 },
+	{ "id":2268663, "term1":"Psalter {m} [Buch der Psalmen]", "term2":"Salmenes bok {m/f}", "entry_type":"noun", "subj_ids":",39,130,21,", "vt_usage":0, "sort_num":66 }
+],
+"dir":2,
+"inflections":"<tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > ei/en&nbsp;bok <span class=\"infl_pipe\">|</span> boka / boken <span class=\"infl_pipe\">|</span> bøker <span class=\"infl_pipe\">|</span> bøkene </td></tr>",
+"inflections_repl":" eix0s0xen&nbsp;bok \tbok\t;\t boka \tboka\t;\t boken \tboken\t;\t bøker \tbøker\t;\t bøkene \tbøkene\t;\t",
+"inflections_info":"<br><b>NOUN</b> &nbsp; article indefinite.sg | definite.sg | indefinite.pl | definite.pl"
+}
