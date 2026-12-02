@@ -1,0 +1,43 @@
+## ADDED Requirements
+
+### Requirement: Transcription suggestions are shown grouped by smia's dialects
+The transcription suggestions SHALL show smia's six dialect groups, each group's
+candidates in smia's order. stabbur SHALL NOT re-order, strip, merge or assemble them.
+Each candidate's PoS list and place, when present, SHALL be visible. A candidate
+flagged `partial` SHALL be visibly marked as partial.
+
+The lookup SHALL send the note's part of speech as smia's `pos` hint whenever the note
+has one.
+
+#### Scenario: Groups in smia's order
+- **GIVEN** a verb note with text `tømmer`
+- **WHEN** the transcription suggestions are opened with nst
+- **THEN** the standard group's first row reads `"tœmːər`
+- **AND** a row for each of the six dialects is reachable
+
+#### Scenario: Partial is marked
+- **GIVEN** a phrase for which smia returns a `partial` candidate in some group
+- **WHEN** that group is shown
+- **THEN** the candidate shows its `…` gap and a partial marker
+
+### Requirement: Using a transcription candidate replaces the field
+Using any transcription candidate SHALL replace the transcription field with that
+candidate's `ipa` exactly as smia returned it. The field SHALL be displayed exactly as
+stored, with no added `/…/` delimiters.
+
+#### Scenario: Replace, not append
+- **GIVEN** a transcription field holding `'seː`
+- **WHEN** the candidate `'tɑː 'poː` is used
+- **THEN** the field holds exactly `'tɑː 'poː`
+
+## REMOVED Requirements
+
+### Requirement: Using a transcription candidate adds to the field
+**Reason**: smia now assembles phrases per dialect group. Building a phrase by
+appending tokens on the client is gone.
+**Migration**: Use the phrase candidate smia returns.
+
+### Requirement: A transcription's variety is available on hover only
+**Reason**: smia no longer returns a `variety` string. The dialect is the group the
+candidate is in.
+**Migration**: None.

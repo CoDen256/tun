@@ -1,0 +1,52 @@
+## Why
+
+stabbur's `ui.js` compensates for smia provider quirks:
+- it strips and assembles IPA;
+- it parses PoS tags out of context strings;
+- it orders candidates by PoS (`orderByPos`, `contextPosTag`);
+- it assembles phrase IPA from tokens (`assembleFromTokens`, `appendTranscription`).
+
+The operator wants every merge and ordering decision in smia, and stabbur as a pure UI
+client. This is the stabbur half of smia's `provider-unification`, built up type by
+type during the same design session. **Captured so far: IPA.**
+
+## What Changes
+
+- **IPA suggestions** consume smia's six dialect groups. stabbur sends the note's PoS
+  as the hint and shows the groups.
+- **Prefill** for the transcription walks **dialect-major**: for each dialect in the
+  operator's ordered dialect preference, it walks the providers in the operator's
+  order, and takes the first non-partial candidate. Transcription prefill now waits for
+  part of speech, as translations and audio already do.
+- **Settings:** a new ordered dialect preference covering the six dialects. Default:
+  standard, east, southwest, west, central, north.
+- **Removed** (all done by smia now):
+  - client-side IPA assembly (`assembleFromTokens`, the `…` gap marker);
+  - appending a single token's transcription to the field;
+  - the per-word / `joined` / `variety` handling;
+  - the hover-only variety.
+- The transcription field is no longer wrapped in `/…/` on display. smia's notation has
+  no delimiters, and the display adds none.
+
+## Capabilities
+
+### Modified Capabilities
+- `smia-enrichment`: transcription candidates are grouped by dialect; using one
+  replaces the field.
+- `note-triage`: transcription prefill walks dialect-major, carries the PoS hint, and
+  never takes a partial candidate.
+- `operator-settings`: an ordered dialect preference.
+- `note-editor`: the assembled-phrase requirement goes; smia now assembles phrases.
+
+## Impact
+
+- `stabbur/ui/ui.js`: the IPA candidate parsing, the Prefill IPA step, the
+  transcription display, and settings.
+- `stabbur/routes/enrich.py` stays a pass-through, and the `pos` field passes through
+  it.
+- Depends on `smia/openspec/changes/provider-unification`. Both are built in the same
+  package.
+- **UI:** the grouped suggestion-panel layout is **pending a mockup**. It is settled
+  once the other types are designed, so one mockup covers the whole suggestion sheet.
+- **Data:** existing notes may hold transcriptions with `/…/` or `[…]` and old
+  notation. Whether to migrate them is open; it is decided at the end of the IPA round.
