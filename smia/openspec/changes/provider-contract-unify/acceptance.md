@@ -21,7 +21,8 @@ pre-change cached payload cannot answer.
    No candidate in any response carries a `best` key.
 2. Same with `text:"et fyr"`: the first candidate's text is `lighthouse`,
    `gender:"n"`, `pick:true`; the `guy` candidate has no `pick`.
-3. Same with `text:"fyr"`: no candidate's text contains `Fire away`,
+3. Same with `text:"fyr"` and `gender:"n"`: the first candidate is
+   `lighthouse` with `pick:true`. Without `gender`: no candidate's text contains `Fire away`,
    `catch fire` or `a light`.
 4. `{text:"stille", from:"nb", to:"en", provider:"dictcc_api", pos:"adjektiv"}`:
    the first candidate has `pos:"adjektiv"`, `pick:true` and text exactly

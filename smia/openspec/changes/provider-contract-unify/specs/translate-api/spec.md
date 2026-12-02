@@ -47,11 +47,15 @@ This replaces the `(entry_type, source_phrase)` grouping key for `dictcc_api`.
 - **THEN** the `substantiv`/`m` candidates' texts are, in order, `Typ/Kerl [mann]`, `Feuer [brann]`, `Bursche [ung mann]`, `Feuerzeug [fyrtøy]`, and no `{` or `[ugs.]` appears in any text
 
 ### Requirement: dictcc_api orders by part of speech, then gender from the article
-For `provider=dictcc_api`, candidates SHALL be ordered: those matching the `pos` hint first; then nouns whose gender matches the query's article (`en` → `m` or `m/f`; `ei` → `f` or `m/f`; `et` → `n`); then by the candidate's highest `vt_usage`; then dict.cc's order.
+For `provider=dictcc_api`, candidates SHALL be ordered: those matching the `pos` hint first; then nouns whose gender matches the gender hint — the optional `gender` request field (`m`, `f`, `n`, `m/f`) when given, otherwise the query's article (`en` → `m` or `m/f`; `ei` → `f` or `m/f`; `et` → `n`); then by the candidate's highest `vt_usage`; then dict.cc's order.
 
 #### Scenario: Masculine article
 - **WHEN** `dictcc_api` is asked for `en fyr` (nb→en)
 - **THEN** the first candidate's text is `guy`, with `gender: "m"` and `pick: true`, and a `lighthouse` candidate without `pick` follows
+
+#### Scenario: Explicit gender field
+- **WHEN** `dictcc_api` is asked for `fyr` (nb→en) with `gender: "n"`
+- **THEN** the first candidate's text is `lighthouse`
 
 #### Scenario: Neuter article
 - **WHEN** `dictcc_api` is asked for `et fyr` (nb→en)

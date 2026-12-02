@@ -17,7 +17,7 @@ in `acceptance.md`.
 ## 2. /translations · dictcc_api
 
 - [ ] 2.1 Exact-match filter on the normalised source side (T1)
-- [ ] 2.2 Gender parse from `{…}`; article → gender hint from the query (T2)
+- [ ] 2.2 Gender parse from `{…}`; article → gender hint from the query, or the `gender` request field (T2)
 - [ ] 2.3 Group by (pos, gender, sense); `Typ/Kerl [mann]` text; register
       list; target notes to `context`; usage ordering (T3–T5)
 - [ ] 2.4 Dedupe entries by dict.cc `id` across query variants (T6)

@@ -94,6 +94,10 @@ multiword entry by the same rule (`stille ut` → `å stille ut`).
 `m`, `f`, `n`, or `m/f` (dict.cc's Bokmål two-gender mark). The query's
 article gives a gender hint: `en` → matches `m` and `m/f`; `ei` → matches
 `f` and `m/f`; `et` → matches `n`. No article → no gender hint.
+`/translations` also accepts an optional **`gender` request field**
+(`m`/`f`/`n`/`m/f`) — stabbur sends it from a noun note's inflections
+article, because its notes usually store the bare `fyr` with the article
+in `inflections`. An explicit `gender` wins over an article in `text`.
 
 **T3 — one candidate per (pos, gender, sense).** *(Revised 2026-12-02:
 first locked as one candidate per (pos, gender) with senses joined by
