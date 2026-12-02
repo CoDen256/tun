@@ -332,8 +332,8 @@ function toast(msg) { $$('.toast').forEach(t => t.remove()); const t = document.
 
 /* =======================================================================
    PROGRESS ENGINE — per dialect (ore-progress-per-dialect; its mockup's
-   engine, on real data). cell = (item, mode, dialect); done = the last 3
-   answers after the item's reset are correct. CELLS is the server's sparse
+   engine, on real data). cell = (item, mode, dialect); its value is the BEST
+   streak (longest run of correct, cap 3) after the item's reset; done = 3. CELLS is the server's sparse
    cell map (api/v1/mastery); `av` (catalogue) says which dialects have
    recordings of an item — the rest are N/A, never counted.
    ======================================================================= */
@@ -347,11 +347,10 @@ function bump() { MEMO.clear(); }
 const memo = (k, f) => { if (MEMO.has(k)) return MEMO.get(k); const v = f(); MEMO.set(k, v); return v; };
 function availD(e, pi) { const m = (e.av || [])[pi] || 0; return DIAL.map((d, k) => !!(m & (1 << k))); }
 function cell(e, pi, m, d) {
-  const key = (e.ik || [])[pi], h = ((((CELLS[e.id] || {})[key] || {})[m] || {})[d]) || [];
-  let st = 0; for (let i = h.length - 1; i >= 0 && h[i]; i--) st++;
-  return { s: Math.min(3, st), h };
+  const key = (e.ik || [])[pi], c = ((((CELLS[e.id] || {})[key] || {})[m] || {})[d]) || {};
+  return { s: Math.min(3, c.s || 0), r: c.r || 0, h: c.h || [] };   /* s = BEST streak, never drops */
 }
-/* Every level is an EXACT fraction of done ('na' = no recordings), rounded
+/* Every level is an EXACT fraction of best-streak credit ('na' = no recordings), rounded
    ONCE by pctOf — Math.round, the same half-up rounding as mastery.py — and
    100 only when everything underneath is done (else at most 99). Type % is
    the mean over every recorded pair of the type, not the mean of exercise %
@@ -359,7 +358,7 @@ function cell(e, pi, m, d) {
 const fmean = v => { const x = v.filter(n => n !== 'na'); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : 'na'; };
 const pctOf = f => f === 'na' ? 'na' : f >= 1 - 1e-9 ? 100 : Math.min(99, Math.round(f * 100));
 const mean = v => { const x = v.filter(n => n !== 'na'); return x.length ? Math.round(x.reduce((a, b) => a + b, 0) / x.length) : 'na'; };
-const pairF = (e, pi, d) => memo('pf' + e.i + '|' + pi + '|' + d, () => { if (!availD(e, pi)[DIAL.indexOf(d)]) return 'na'; const ms = PM(e); return ms.filter(m => cell(e, pi, m, d).s >= 3).length / ms.length; });
+const pairF = (e, pi, d) => memo('pf' + e.i + '|' + pi + '|' + d, () => { if (!availD(e, pi)[DIAL.indexOf(d)]) return 'na'; const ms = PM(e); return ms.reduce((n, m) => n + cell(e, pi, m, d).s, 0) / (3 * ms.length); });
 const exF = (e, d) => memo('ef' + e.i + '|' + d, () => fmean(itemsOf(e).map((p, pi) => pairF(e, pi, d))));
 const soundF = (s, d) => memo('sf' + s + '|' + d, () => fmean(contrastsOf(s).flatMap(e => itemsOf(e).map((p, pi) => pairF(e, pi, d)))));
 const kindF = (k, d) => memo('kf' + k + '|' + d, () => fmean(IDX.filter(e => e.k === k).flatMap(e => itemsOf(e).map((p, pi) => pairF(e, pi, d)))));
@@ -383,7 +382,8 @@ function credit(it, mode, ok, d) {
   const key = (e.ik || [])[it.pi]; if (key === undefined) return;
   const was = cell(e, it.pi, mode, d).s;
   const byK = (CELLS[e.id] = CELLS[e.id] || {}), byM = (byK[key] = byK[key] || {}), byD = (byM[mode] = byM[mode] || {});
-  (byD[d] = byD[d] || []).push(ok ? 1 : 0); if (byD[d].length > 8) byD[d].shift();
+  const c = (byD[d] = byD[d] || { s: 0, r: 0, h: [] });
+  c.r = ok ? c.r + 1 : 0; c.s = Math.min(3, Math.max(c.s, c.r)); c.h.push(ok ? 1 : 0); if (c.h.length > 8) c.h.shift();
   const now = cell(e, it.pi, mode, d).s;
   if (was < 3 && now >= 3 && D) (D.newDone = D.newDone || []).push({ e, pi: it.pi, mode, d });
   bump();
@@ -843,7 +843,17 @@ async function startDrill(exI, mode, opts = {}) {
       }
       const target = p.length === 2 && itemsOf(e)[c.i].length === 1 ? p[0] : pick(p);
       const it = { pair: p, target, ex: e, pi: c.i, d: c.d, take: takeD(target, c.d), options: p };
-      if (mode === 'axb') { const [A, B] = p; it.A = takeD(A, c.d); it.B = takeD(B, c.d); it.X = takeD(target, c.d, target === A ? it.A : it.B); it.ansAB = target === A ? 'A' : 'B'; }
+      if (mode === 'axb') {
+        const [A, B] = p;
+        /* ~1/3 of the trials are cross-dialect: X in the cell's dialect, A and B in another dialect
+           where both words are recorded. A random sample — never the dialect × dialect product. */
+        const refs = Math.random() < 1 / 3 ? DIAL.filter(r => r !== c.d && [A, B].every(w => (AUDIO[w] || []).some(t => t.d === r))) : [];
+        const rd = refs.length ? pick(refs) : c.d;
+        if (rd !== c.d) it.refD = rd;
+        it.A = takeD(A, rd); it.B = takeD(B, rd);
+        it.X = takeD(target, c.d, rd === c.d ? (target === A ? it.A : it.B) : undefined);
+        it.ansAB = target === A ? 'A' : 'B';
+      }
       return it;
     }).filter(Boolean);
     if (!items.length) { toast('✓ all dialects done'); return; }
@@ -1154,7 +1164,7 @@ function summary() {
   const bar = D.res.map((r, k) => `<i class="${!r ? '' : rec ? ['bad','mid','ok'][r.grade] : r.ok ? 'ok' : 'bad'}">${k + 1}</i>`).join('');
   return `<div class="wrap narrow"><button class="back" data-back-ex title="Back">${I.back}</button>
     <div class="sum-hero">${ring(score, 136, 9, rec ? `${score}%` : `${ok}/${n}`)}<div><div class="eyebrow">${MODES[D.mode].name} · <span class="ipa" style="text-transform:none;letter-spacing:0;font-size:14px">${esc(D.label || drillTitle())}</span></div>
-      <div class="sum-delta">${rec ? GRADES.map(([g], k) => `<span class="gcount g${k}">${g} ${D.res.filter(r => r && r.grade === k).length}</span>`).join('') : `${score}%`}${prev !== null ? `<span class="${score - prev >= 0 ? 'up' : 'dn'}">${score - prev >= 0 ? '▲' : '▼'} ${Math.abs(score - prev)}</span>` : ''}</div><div class="sum-bar">${bar}</div></div></div>
+      <div class="sum-delta">${rec ? GRADES.map(([g], k) => `<span class="gcount g${k}">${g} ${D.res.filter(r => r && r.grade === k).length}</span>`).join('') : `${score}%`}${prev !== null ? `<span class="${score - prev >= 0 ? 'up' : 'dn'}">${score - prev >= 0 ? '▲' : '▼'} ${Math.abs(score - prev)}</span>` : ''}</div><div class="sum-bar ${n > 20 ? 'many' : ''}">${bar}</div></div></div>
     ${rec ? `<div class="card"><div class="card-h"><h2>Takes</h2><span class="sub">${n}</span></div>${rows}</div>` : !misses.length ? `<div class="card"><div class="allgood"><span class="ic">✓</span></div></div>` : `<div class="card"><div class="card-h"><h2>Missed</h2><span class="sub">${misses.length}</span></div>${rows}</div>`}
     ${D.mixed || (D.newDone && D.newDone.length) ? `<div class="card"><div class="card-h"><h2>Done</h2><span class="sub">${(D.newDone || []).length}</span>${D.mixed ? `<span class="sp"></span><span class="chip"><i class="mixdot"></i>${remainingLeft()} left</span>` : ''}</div>${(D.newDone || []).length ? (D.newDone || []).map(x => `<div class="done-row"><span class="w">${esc(itemLabel(x.e, x.pi))}</span><span class="mi3" title="${MODES[x.mode].name}">${I[MODES[x.mode].icon]}</span><span class="chip">${x.d}</span><span class="dn-ck">✓</span>${dstrip(DIAL.map(d => pairPct(x.e, x.pi, d)), 'sm')}</div>`).join('') : '<div class="allgood" style="padding:12px"><span class="faint">—</span></div>'}</div>` : ''}
     <div class="sum-acts">${misses.length ? `<button class="btn primary lg" id="againMiss">${I.replay} Misses<span class="kbd">M</span></button>` : ''}<button class="btn lg ${misses.length ? '' : 'primary'}" id="again">${I.replay} Again<span class="kbd">↵</span></button><button class="btn lg ghost" id="tomode" title="Modes">${I.axb}</button></div></div>`;
@@ -1347,7 +1357,7 @@ function saveAnswer(k) {
     target: m === 'focus' ? it.q : it.target, pair: it.pair && it.pair.length === 2 ? it.pair : null,
     played: pt ? { word: m === 'focus' ? it.q : m === 'focusq' ? aKey(it.a) : it.target, d: pt.d, sex: pt.sex, f: pt.f } : null,
     choice: m === 'record' ? null : (r.chosen === undefined ? null : String(r.chosen)), ok: !!r.ok,
-    grade: m === 'record' ? r.grade : null, setting: S.mixed ? 'mixed' : S.dialect };
+    grade: m === 'record' ? r.grade : null, ref_d: m === 'axb' && it.refD ? it.refD : null, setting: S.mixed ? 'mixed' : S.dialect };
   fetch('api/v1/answers', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     .then(async res => { if (res.ok) return setDbDown(false); console.warn('Øre: answer not saved', res.status); if (await isDbDown(res)) setDbDown(true); },
           e => { console.warn('Øre: answer not saved', e); setDbDown(true); });

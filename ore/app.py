@@ -279,6 +279,7 @@ def post_answer():
                 or played.get("sex") not in (None, "M", "F")):
             problems.append("played")
     opt_str("label", 200)
+    opt_str("ref_d", 32)
     opt_str("choice", 500)
     opt_str("setting", 32)
     grade = b.get("grade")
@@ -296,7 +297,7 @@ def post_answer():
     ok = (grade == 2) if b["mode"] == "record" else b["ok"]
     row = Answer(round_id=b["round"], round_label=b.get("label"), round_len=b["len"], item=b["item"],
                  exercise_id=b["ex"], mode=b["mode"], target=b["target"], pair=pair,
-                 played_word=played.get("word"), played_dialect=played.get("d"),
+                 played_word=played.get("word"), played_dialect=played.get("d"), ref_dialect=b.get("ref_d"),
                  played_voice=(played.get("sex") or None), played_file=played.get("f"),
                  choice=b.get("choice"), grade=grade, correct=ok, setting=b.get("setting"))
     with get_sessionmaker()() as s:

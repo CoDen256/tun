@@ -1,9 +1,9 @@
 """
 mastery.py — progress per dialect (ore-progress-per-dialect).
 
-A CELL is (exercise, item key, mode, dialect). It is DONE when the last 3
-answers in it, made after the item's latest active reset, are all correct;
-a miss resets the streak. Everything is computed from `ore_answers` (and
+A CELL is (exercise, item key, mode, dialect). Its value is its BEST streak:
+the longest run of correct answers (capped at 3) made after the item's latest
+active reset. A miss never lowers it. It is DONE when that best run is 3. Everything is computed from `ore_answers` (and
 `ore_pair_resets`) on request, like every other progress view (design §1):
 no counters are stored.
 
@@ -13,10 +13,10 @@ intonation trial group ("g:<file>"). `av` says in which dialects the item
 has recordings; a dialect without them is N/A — never counted, never 0.
 
 Roll-up (spec "Progress rolls up from cells to pairs, sounds and types"):
-every level is an exact fraction of done, rounded ONCE, half up (JavaScript's
+every level is an exact fraction of best-streak credit, rounded ONCE, half up (JavaScript's
 Math.round) — the UI computes the same fractions and rounds the same way —
 and 100% only when everything underneath is done (else at most 99):
-  pair %      = done counted modes / counted modes
+  pair %      = mean over counted modes of best streak / 3
   exercise %  = mean pair fraction over the items recorded in that dialect
   sound %     = mean pair fraction over every pair the sound occurs in
   type %      = mean pair fraction over every recorded pair of that type
@@ -141,16 +141,26 @@ def cells(rows: list[dict], resets: list[dict], catalogue) -> dict[tuple, list[b
 
 
 def streak(flags: list[bool]) -> int:
+    """Best streak: the longest run of correct flags, capped at DONE_RUN."""
+    best = n = 0
+    for f in flags:
+        n = n + 1 if f else 0
+        best = max(best, n)
+    return min(DONE_RUN, best)
+
+
+def _run(flags: list[bool]) -> int:
+    """The current trailing run of correct flags (uncapped)."""
     n = 0
     for f in reversed(flags):
         if not f:
             break
         n += 1
-    return min(DONE_RUN, n)
+    return n
 
 
 def is_done(flags: list[bool]) -> bool:
-    return len(flags) >= DONE_RUN and all(flags[-DONE_RUN:])
+    return streak(flags) >= DONE_RUN
 
 
 # ---------------------------------------------------------------------------
@@ -187,9 +197,9 @@ def mean(values):
 
 
 class Rollup:
-    """Every level is an EXACT fraction of done, rounded once by `pct`.
+    """Every level is an EXACT fraction of best-streak credit, rounded once by `pct`.
 
-      pair     = done counted modes / counted modes
+      pair     = mean of best streak / 3 over counted modes
       exercise = mean pair fraction over its recorded pairs
       type     = mean pair fraction over ALL recorded pairs of that type
                  (not the mean of exercise %, which let a 5-pair set weigh as
@@ -219,8 +229,8 @@ class Rollup:
                 return None
             ms = counted_modes(e["k"])
             key = e["ik"][i]
-            done = sum(1 for m in ms if is_done(self.c.get((e["id"], key, m, d), [])))
-            return done / len(ms)
+            got = sum(streak(self.c.get((e["id"], key, m, d), [])) for m in ms)
+            return got / (DONE_RUN * len(ms))
         return self._m(("p", e["id"], i, d), f)
 
     def _items(self, e):
@@ -320,11 +330,14 @@ def exercise_payload(catalogue, cellmap, e: dict) -> dict:
 
 def cells_payload(cellmap) -> dict:
     """GET /api/v1/mastery: every non-empty cell, sparse —
-    {ex: {key: {mode: {dialect: [last flags]}}}}; the UI rolls up from it."""
+    {ex: {key: {mode: {dialect: {"s": best streak, "r": current run, "h": [last flags]}}}}};
+    the UI rolls up from it. `s` is sent (not derived from `h`) because the
+    best streak may lie further back than the kept history."""
     out: dict = {}
     for (ex, key, m, d), f in cellmap.items():
         if f:
-            out.setdefault(ex, {}).setdefault(key, {}).setdefault(m, {})[d] = [1 if x else 0 for x in f[-HISTORY:]]
+            out.setdefault(ex, {}).setdefault(key, {}).setdefault(m, {})[d] = {
+                "s": streak(f), "r": _run(f), "h": [1 if x else 0 for x in f[-HISTORY:]]}
     return out
 
 

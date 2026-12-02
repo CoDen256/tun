@@ -122,3 +122,20 @@ def test_catalogue_loading_is_503(db_url, monkeypatch):
     monkeypatch.setattr(app_mod.LOADER, "catalogue", None)
     r = app_mod.app.test_client().get("/api/v1/catalogue", headers=AUTH)
     assert r.status_code == 503 and r.get_json()["loading"] is True
+
+
+def test_cross_trial_stores_ref_dialect_and_credits_the_target_only(client, cat):
+    e = next(x for x in cat.exercises if x["k"] == "v")
+    key = e["ik"][0]
+    pair = key.split("|")
+    body = {"round": "r", "item": 0, "len": 10, "ex": e["id"], "mode": "axb", "target": pair[0], "pair": pair,
+            "played": {"word": pair[0], "d": "Bergen", "sex": "M", "f": "x.mp3"}, "choice": pair[0], "ok": True,
+            "ref_d": "Oslo", "setting": "mixed"}
+    assert client.post("/api/v1/answers", headers=AUTH, json=body).status_code == 201
+    from db.session import get_sessionmaker
+    from db.models import Answer
+    with get_sessionmaker()() as s:
+        row = s.query(Answer).order_by(Answer.id.desc()).first()
+        assert (row.played_dialect, row.ref_dialect) == ("Bergen", "Oslo")
+    cells = client.get("/api/v1/mastery", headers=AUTH).get_json()["cells"][e["id"]][key]["axb"]
+    assert cells["Bergen"]["s"] == 1 and "Oslo" not in cells

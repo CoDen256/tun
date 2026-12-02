@@ -486,8 +486,8 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
    ===================================================================== */
 .sum-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; margin: 10px 0 26px; }
 .sum-hero h1 { font-size: 36px; }
-.sum-bar { display: flex; gap: 4px; margin-top: 14px; }
-.sum-bar i { flex: 1; height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font: 500 10px var(--mono); color: #fff; }
+.sum-bar { display: flex; gap: 4px; margin-top: 14px; min-width: 0; }
+.sum-bar i { flex: 1; min-width: 0; overflow: hidden; height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font: 500 10px var(--mono); color: #fff; }
 .sum-bar i.ok { background: var(--ok); } .sum-bar i.bad { background: var(--bad); } .sum-bar i.done { background: var(--muted); }
 .miss-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; }
 .miss-row + .miss-row { border-top: 1px solid var(--line); }
@@ -660,7 +660,7 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
   .reveal .next { grid-column: 1; grid-row: auto; width: 100%; height: 50px; }
   .reveal .next .kbd { display: none; }
   .miniplay { display: inline-flex; }
-  .sum-hero { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 14px; }
+  .sum-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 14px; }
   .sum-acts .btn { flex: 1 1 100%; }
   .miss-row { grid-template-columns: 22px minmax(0, 1fr); }
   .miss-row .pl { grid-column: 2; }
@@ -960,3 +960,6 @@ i.trg { font-style: normal; color: var(--accent); box-shadow: inset 0 -1.5px 0 v
 .word .mcs { flex: 0 0 auto; display: inline-flex; width: 40px; height: 18px; opacity: .9; }
 .word .mcs svg { width: 40px; height: 18px; display: block; }
 @container app (max-width: 640px) { .pairs.pros { grid-template-columns: 1fr; } }
+
+/* result line: numbers hide once the boxes get too small (summary() sets .many above 20 items) */
+.sum-bar.many i { font-size: 0; }

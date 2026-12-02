@@ -50,6 +50,7 @@ class Answer(Base):
     pair = Column(JSON().with_variant(JSONB(), "postgresql"))  # the item's pair (or the options offered)
     played_word = Column(Text)
     played_dialect = Column(String(32))
+    ref_dialect = Column(String(32))        # cross-dialect Match: the A/B reference dialect (null = same as played)
     played_voice = Column(String(1))        # M / F
     played_file = Column(Text)
     choice = Column(Text)                   # what was picked or typed

@@ -45,12 +45,36 @@ def test_three_in_a_row_counts_only_for_the_dialect_played(cat):
     assert (e["id"], "ski|sky", "axb", "Oslo") not in c
 
 
-def test_a_miss_resets_the_streak(cat):
+def test_a_miss_does_not_lower_the_best_streak(cat):
+    e, L = ex(cat, "y: - i:"), Log()
+    for ok in (True, True, False, False, False):
+        L.add(e, ["ski", "sky"], "axb", "Bergen", ok)
+    f = M.cells(L.rows, [], cat)[(e["id"], "ski|sky", "axb", "Bergen")]
+    assert M.streak(f) == 2 and not M.is_done(f)
+
+
+def test_done_stays_done(cat):
     e, L = ex(cat, "y: - i:"), Log()
     for ok in (True, True, True, False):
         L.add(e, ["ski", "sky"], "axb", "Bergen", ok)
     f = M.cells(L.rows, [], cat)[(e["id"], "ski|sky", "axb", "Bergen")]
-    assert not M.is_done(f) and M.streak(f) == 0
+    assert M.is_done(f) and M.streak(f) == 3
+
+
+def test_best_streak_needs_consecutive_answers(cat):
+    assert M.streak([True, False, True, False, True]) == 1
+    assert M.streak([True] * 7) == 3
+
+
+def test_partial_credit_rolls_up(cat):
+    e, L = ex(cat, "y: - i:"), Log()
+    for m, n in (("axb", 3), ("identify", 2)):
+        for _ in range(n):
+            L.add(e, ["ski", "sky"], m, "Oslo", True)
+    for _ in range(4):
+        L.add(e, ["ski", "sky"], "write", "Oslo", False)
+    R = M.Rollup(cat, M.cells(L.rows, [], cat))
+    assert R.pair(e, idx(e, "ski|sky"), "Oslo") == 56
 
 
 def test_pair_rollup_two_of_three_modes(cat):
@@ -58,7 +82,6 @@ def test_pair_rollup_two_of_three_modes(cat):
     for m in ("axb", "identify"):
         for _ in range(3):
             L.add(e, ["ski", "sky"], m, "Oslo", True)
-    L.add(e, ["ski", "sky"], "write", "Oslo", True)
     R = M.Rollup(cat, M.cells(L.rows, [], cat))
     assert R.pair(e, idx(e, "ski|sky"), "Oslo") == 67
 
@@ -179,6 +202,8 @@ def test_reset_and_undo_keep_the_answers(client, cat):
     pct = lambda: next(i for i in client.get(f"/api/v1/mastery/exercise/{e['id']}", headers=AUTH)  # noqa: E731
                        .get_json()["items"] if i["key"] == "ski|sky")["pct"]["Oslo"]
     assert pct() == 33
+    post(client, e["id"], ["ski", "sky"], "axb", "Oslo", False, 5)
+    assert pct() == 33   # a miss never lowers it
     total = client.get("/api/v1/progress", headers=AUTH).get_json()["total"]
     r = client.post("/api/v1/pairs/reset", headers=AUTH, json={"ex": e["id"], "key": "ski|sky"})
     assert r.status_code == 201
@@ -211,7 +236,7 @@ def test_rollup_and_mixed_round_endpoints(client, cat):
     assert r["exercises"][e["id"]] > 0 and r["dialects"]["Oslo"] == 0
     assert client.get("/api/v1/mastery/rollup?dialect=Paris", headers=AUTH).status_code == 400
     cells = client.get("/api/v1/mastery", headers=AUTH).get_json()["cells"]
-    assert cells[e["id"]]["ski|sky"]["axb"]["Bergen"] == [1, 1, 1]
+    assert cells[e["id"]]["ski|sky"]["axb"]["Bergen"] == {"s": 3, "r": 3, "h": [1, 1, 1]}
     m = client.get(f"/api/v1/mixed-round?ex={e['id']}&mode=axb&len=10", headers=AUTH).get_json()
     assert m["size"] == 30 and not any(x["key"] == "ski|sky" and x["d"] == "Bergen" for x in m["items"])
     assert client.get(f"/api/v1/mixed-round?ex={e['id']}&mode=record&len=10", headers=AUTH).status_code == 400
