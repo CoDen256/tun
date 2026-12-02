@@ -51,7 +51,10 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
 - **lexin**: only entries whose headword is the queried word (phrasal verbs
   and compounds dropped); entry PoS; idioms become `expression` candidates
   with their parenthesised meaning as sense; expressions first.
-- tatoeba, leipzig: *still to be walked.*
+- **tatoeba**: imports Tatoeba's English links (75% coverage, all versions
+  joined ` / `) and `idiom`/`proverb` tags (→ `expression`); expressions
+  first, then exact-form sentences.
+- leipzig: *still to be walked.*
 
 Other kinds (`/ipa`, `/translations`, `/tts`, `/inflections`): *still to be walked.*
 

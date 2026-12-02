@@ -106,3 +106,23 @@ All with `provider:"lexin"`, `text:"stille"`, `limit:10` unless stated.
 - **L06** `text:"stilte"`: non-empty, all candidates come from `stille`
   entries (resolved through `mor`).
 - **L07** No lexin candidate carries `translation`.
+
+## Examples — tatoeba (T1–T5)
+
+Requires the tatoeba import re-run with links, English sentences and tags.
+
+- **T01** `{provider:"tatoeba", text:"rett", limit:10}`: `Du har rett.` is a
+  candidate with `translation` `You're right. / You are right.`, `type`
+  `sentence`, `source` `tatoeba`, no `pos`.
+- **T02** `{text:"stille", limit:10}`: `Hun er en stille kvinne.` (if
+  returned) has `translation` `She is a quiet woman.`; every candidate has
+  `type` `sentence` or `expression` and no `pos`.
+- **T03** `{text:"stille", limit:10}`: no `sentence` candidate lacking the
+  whole word `stille` precedes one containing it.
+- **T04** The builder finds a word occurring in a Tatoeba sentence tagged
+  `idiom` or `proverb` (recorded in DECISIONS-MADE); that lookup returns the
+  sentence as `type:"expression"`, before every `type:"sentence"`.
+- **T05** `{text:"stille", limit:10}` with `pos:"verb"` and with
+  `pos:"adjektiv"`: identical responses.
+- **T06** A sentence with no English link (builder picks one, recorded)
+  comes back without `translation`.

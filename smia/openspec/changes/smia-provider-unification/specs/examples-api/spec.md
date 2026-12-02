@@ -130,6 +130,48 @@ A lookup LEXIN refuses (an error body in an otherwise successful HTTP response) 
 - **WHEN** `provider=lexin` is used for `stille` with `pos: "adjektiv"` and `limit: 10`
 - **THEN** no `type: "example"` candidate precedes a `type: "expression"` candidate, and among examples every `pos: "adjektiv"` candidate precedes every other `pos`
 
+### Requirement: Corpus candidates are ranked, and ties are broken without positional bias
+Because a corpus query can match tens of thousands of sentences while at most ten are returned, a corpus provider SHALL rank its matches and return the highest-ranked. The ranking SHALL prefer, in descending order of influence:
+
+1. Sentences of a card-usable length, strongly preferring short ones.
+2. Sentences that appear syntactically complete — beginning with a capital letter and ending in sentence-final punctuation.
+3. Sentences with few capitalised words after the first, which indicate source-specific named entities.
+4. Sentences with few or no digits.
+
+A corpus provider SHALL exclude outright any matched sentence that contains a URL, or that contains an internal sentence boundary indicating the line holds more than one sentence.
+
+Ties in rank SHALL be broken deterministically but **without positional bias** — specifically not by source row order. The corpora are approximately alphabetically ordered, so breaking ties by row order produces candidate sets whose sentences all begin with the same letter. Tie-breaking SHALL be a deterministic function of the sentence and the query, so that a repeated request yields the same candidates while exhibiting no alphabetical skew.
+
+Dictionary providers SHALL NOT apply this ranking: they order by type, part of speech and form tiers, and keep source order within a tier; those examples were selected by a lexicographer and reordering them by length would degrade them.
+
+#### Scenario: Short complete sentences outrank long ones
+- **WHEN** a corpus provider matches both a short complete sentence and a long one for the same word
+- **THEN** the short one is ranked higher
+
+#### Scenario: Embedded metadata is ranked down
+- **WHEN** a matched sentence begins with embedded source metadata such as a date and timestamp
+- **THEN** its digit content ranks it below a comparable sentence without digits
+
+#### Scenario: Multi-sentence lines are excluded
+- **WHEN** a matched corpus line contains two sentences joined together
+- **THEN** it is not returned as a candidate
+
+#### Scenario: URLs are excluded
+- **WHEN** a matched corpus line contains a URL
+- **THEN** it is not returned as a candidate
+
+#### Scenario: No alphabetical bias in tie-breaking
+- **WHEN** a corpus query produces many matches of equal rank
+- **THEN** the returned candidates are not all sentences beginning with the same letter
+
+#### Scenario: Ranking is reproducible
+- **WHEN** the same query is made twice against the same corpus data
+- **THEN** the same candidates are returned in the same order
+
+#### Scenario: Dictionary providers preserve source order
+- **WHEN** `provider=ordbokene` or `provider=kaikki` returns several examples within one ranking tier
+- **THEN** they appear in the order the source lists them, not reordered by length
+
 ## ADDED Requirements
 
 ### Requirement: kaikki searches its own lists and its full example text
@@ -191,3 +233,21 @@ Each fixed expression the article lists (sub-article), at any depth, SHALL yield
 #### Scenario: Matching PoS examples before others
 - **WHEN** `provider=ordbokene` is used for `stille` with `pos: "adjektiv"` and `limit: 10`
 - **THEN** among `type: "example"` candidates, every `pos: "adjektiv"` candidate precedes every candidate with another `pos`
+
+### Requirement: tatoeba returns typed sentences with their English translations
+`tatoeba` candidates SHALL carry `source: "tatoeba"` and no `pos`. A sentence Tatoeba tags `idiom` or `proverb` SHALL have `type: "expression"` with no `sense`; every other sentence SHALL have `type: "sentence"`. Where Tatoeba links English translations to a sentence, `translation` SHALL be all of them joined with ` / `; otherwise it is omitted. Other community tags SHALL have no effect.
+
+#### Scenario: All linked translations joined
+- **WHEN** `provider=tatoeba` is used for `rett` with `limit: 10`
+- **THEN** the candidate `Du har rett.` has `translation` `You're right. / You are right.` (in Tatoeba's link order)
+
+#### Scenario: Sentences are typed
+- **WHEN** `provider=tatoeba` is used for `stille`
+- **THEN** every candidate's `type` is `sentence` or `expression`, and none carries `pos`
+
+### Requirement: tatoeba orders expressions, then exact-form sentences
+`tatoeba` SHALL return every `expression` before every `sentence`. Within each type, sentences containing the queried form exactly (as a whole word, case-insensitively) SHALL precede sentences matched only through another inflected form; within that, the corpus ranking applies. The `pos` hint SHALL have no effect on order.
+
+#### Scenario: Exact form first
+- **WHEN** `provider=tatoeba` is used for `stille` with `limit: 10`
+- **THEN** no `type: "sentence"` candidate lacking the whole word `stille` precedes one containing it

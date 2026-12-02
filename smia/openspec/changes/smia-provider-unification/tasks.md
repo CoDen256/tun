@@ -41,7 +41,13 @@
 - [ ] 3c.4 `idi` → `expression` candidates, final balanced parenthesis as sense (L4)
 - [ ] 3c.5 Ordering as ordbokene (L5)
 
+## 3d. /examples — tatoeba
+
+- [ ] 3d.1 Import nob→eng links, the linked English sentences and the `idiom`/`proverb` tags alongside `nob_sentences` (design T1/T2)
+- [ ] 3d.2 `translation` = all linked English joined ` / `; `type` expression/sentence (T1/T2)
+- [ ] 3d.3 Order: expressions, then exact-form before other-form, then corpus ranking (T5)
+
 ## 4. Verification
 
 - [ ] 4.1 Unit tests for repair rules, tiers and hint invariance
-- [ ] 4.2 Verify acceptance.md C01–C04, E01–E02, K01–K10, O01–O09, L01–L07 against the rebuilt dev stack
+- [ ] 4.2 Verify acceptance.md C01–C04, E01–E02, K01–K10, O01–O09, L01–L07, T01–T06 against the rebuilt dev stack

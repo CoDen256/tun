@@ -208,6 +208,32 @@ adjectives, three `stille` verbs (`kom` `pol-1..3`), the phrasal verbs
   paired by entry id, unverified — operator declined; kaikki supplies
   translated examples.
 
+### tatoeba (locked 2026-12-02)
+
+Today only `nob_sentences.tsv` (id · lang · text, 18,898 rows) is imported;
+candidates are `{text, source}` with no translation. Tatoeba's own exports
+for the same sentence ids (checked 2026-12-02): `nob-eng_links` +
+`eng_sentences` — English for **14,230 (75%)**, 818 with several versions;
+`nob_tags` — 3,956 tagged (`@needs native check` 1,968, `OK` 1,579,
+`@change` 236, `@check` 108, `idiom` 16, `proverb` 10, topics…);
+`sentences_with_audio` — **0** Norwegian sentences; detailed export —
+authors/dates only.
+
+- **T1 — Translation.** Import the nob→eng links and the linked English
+  sentences; `translation` = every linked English version joined ` / ` in
+  link order (`You're right. / You are right.`).
+- **T2 — Type.** Tag `idiom` or `proverb` → `type: expression` (no `sense`);
+  everything else `type: sentence`.
+- **T3 — Tags otherwise ignored**, including `@needs native check` (operator:
+  treat like any other sentence). Author/dates not imported.
+- **T4 — No PoS.** The hint has no effect on tatoeba.
+- **T5 — Order.** Expressions first; within each type, exact queried form
+  before other Ordbank forms (kaikki's tiers 3/4); within that, the existing
+  corpus length/quality ranking and stable hash tie-break.
+- **Spec note.** The corpus-ranking requirement's "dictionary providers
+  return source order" is amended now: dictionary providers keep source order
+  *within a tier* (K2/O6/L5).
+
 ## Risks / Trade-offs
 
 - [Lemma resolution over-expands, e.g. D137's `fort`/`for`] → own-list
