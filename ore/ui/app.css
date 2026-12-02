@@ -589,7 +589,7 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
   .nav-links, .kbar .t, .kbar .kbd, .voice .lbl { display: none; }
   .kbar { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 99px; }
   .voice { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 99px; }
-  .tabbar { display: grid; grid-template-columns: repeat(3, 1fr); position: sticky; bottom: 0; z-index: 45; padding: 6px 12px calc(6px + var(--safe-bot)); background: color-mix(in oklab, var(--surface) 86%, transparent); backdrop-filter: blur(18px) saturate(1.5); border-top: 1px solid var(--line); }
+  .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); position: sticky; bottom: 0; z-index: 45; padding: 6px 12px calc(6px + var(--safe-bot)); background: color-mix(in oklab, var(--surface) 86%, transparent); backdrop-filter: blur(18px) saturate(1.5); border-top: 1px solid var(--line); }
   .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 50px; justify-content: center; font-size: 10.5px; font-weight: 500; color: var(--faint); border-radius: 12px; }
   .tabbar button svg { width: 23px; height: 23px; }
   .tabbar button[aria-selected="true"] { color: var(--accent); }
@@ -964,3 +964,42 @@ i.trg { font-style: normal; color: var(--accent); box-shadow: inset 0 -1.5px 0 v
 
 /* result line: numbers hide once the boxes get too small (summary() sets .many above 20 items) */
 .sum-bar.many i { font-size: 0; }
+
+/* ---- new rules (these move into ore/ui/app.css on build) ---- */
+.path-h { display:flex; align-items:flex-end; gap:14px; flex-wrap:wrap; margin-bottom:18px; }
+.path-h h1 { margin:0; font-size:28px; letter-spacing:-.02em; }
+.path-h .sub { color:var(--faint); font-size:13px; }
+.path-list { display:flex; flex-direction:column; gap:8px; }
+.step { text-align:left; display:grid; grid-template-columns: 28px minmax(0,1.5fr) auto 92px minmax(120px,1fr) auto; align-items:center; gap:16px;
+  padding:12px 16px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--sh-1); }
+.step.first { border-color:var(--accent-line); background:linear-gradient(180deg,var(--accent-soft),transparent 70%),var(--surface); }
+.step .n { font:500 12px var(--mono); color:var(--faint); text-align:center; }
+.step.first .n { color:var(--accent); }
+.step .ex { min-width:0; display:flex; flex-direction:column; gap:1px; }
+.step .ex .ty { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.1em; color:var(--faint); }
+.step .ex .t { font-family:var(--ipa); font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mode { display:inline-flex; align-items:center; gap:7px; height:28px; padding:0 11px; border-radius:999px; font-size:13px; font-weight:500; background:var(--surface-2); border:1px solid var(--line); }
+.lvl { display:flex; align-items:center; gap:5px; font:500 12px var(--mono); color:var(--muted); }
+.lvl i { width:9px; height:9px; border-radius:99px; background:var(--track); }
+.lvl i.got { background:var(--ok); } .lvl i.target { background:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.lvl b { color:var(--text); font-weight:600; margin-left:4px; }
+.step .cnt { display:flex; flex-direction:column; gap:5px; font-size:12.5px; color:var(--muted); }
+.step .cnt .bar { height:5px; border-radius:99px; background:var(--track); overflow:hidden; } .step .cnt .bar i { display:block; height:100%; background:var(--accent); border-radius:99px; }
+.step .cnt .num b { color:var(--text); }
+.step .mix { font-size:11px; font-weight:600; letter-spacing:.06em; color:var(--accent); background:var(--accent-soft); border:1px solid var(--accent-line); border-radius:99px; padding:1px 7px; margin-left:8px; vertical-align:2px; }
+.path-foot { text-align:center; color:var(--faint); font-size:12.5px; margin-top:16px; }
+.nextup { text-align:left; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:18px; margin-bottom:14px; padding:16px 20px;
+  background:linear-gradient(180deg,var(--accent-soft),transparent 80%),var(--surface); border:1px solid var(--accent-line); border-radius:var(--r-lg); box-shadow:var(--sh-1); }
+.nextup .k { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.nextup .l { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--muted); }
+.nextup .t { font-family:var(--ipa); font-size:20px; }
+.nextup .act { display:flex; gap:8px; align-items:center; }
+.path-empty { text-align:center; padding:56px 20px; color:var(--muted); }
+.path-empty b { display:block; font-size:18px; color:var(--text); margin-bottom:6px; }
+@container app (max-width: 720px) {
+  .step { grid-template-columns: 22px minmax(0,1fr) auto; grid-template-areas: "n ex go" "n meta meta" "n cnt cnt"; gap:6px 12px; padding:12px 14px; }
+  .step .n { grid-area:n; align-self:start; padding-top:4px; } .step .ex { grid-area:ex; } .step > .btn { grid-area:go; }
+  .step .metaRow { grid-area:meta; display:flex; gap:12px; align-items:center; } .step .cnt { grid-area:cnt; }
+  .nextup { grid-template-columns:1fr; } .nextup .act .btn { flex:1; }
+}
+@container app (min-width: 721px) { .step .metaRow { display:contents; } }

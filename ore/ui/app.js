@@ -402,22 +402,73 @@ function dialMatrix(e, pi) {
 }
 
 /* =======================================================================
+   PATH (ore-learning-path) — the next 10 steps of the curriculum, computed
+   by ore-backend (api/v1/path) from progress alone; nothing is stored here.
+   A step = (exercise, mode, level). The Next up banner is row 1.
+   ======================================================================= */
+let PATH = null, PATH_RENDER = false;
+const pathDialect = () => S.mixed ? 'all' : S.dialect;
+const pathFresh = () => !!PATH && PATH.dialect === pathDialect();
+async function loadPath() {
+  const want = pathDialect();
+  try {
+    const r = await fetch(`api/v1/path?dialect=${encodeURIComponent(want)}`, { credentials: 'same-origin' });
+    if (!r.ok) return;
+    const j = await r.json(); if (pathDialect() !== want) return;
+    PATH = j;
+    if (S.view === 'path' || S.view === 'home') { const sc = $('#scroller').scrollTop; PATH_RENDER = true; try { go(S.view, { keepScroll: true }); } finally { PATH_RENDER = false; } $('#scroller').scrollTop = sc; }
+  } catch (e) { /* no database: no path */ }
+}
+const TYPE_NAME = { v: 'Vowels', c: 'Consonants', cl: 'Clusters', wa: 'Word accent', st: 'Stress', in: 'Intonation' };
+const stepE = st => BYID[st.ex];
+function lvlDots(l) { return `<span class="lvl">${[1, 2, 3].map(i => `<i class="${i < l ? 'got' : i === l ? 'target' : ''}"></i>`).join('')}<b>${l}/3</b></span>`; }
+function stepCount(st) { return st.mode === 'record' ? `<span class="num faint">ready</span>` : `<span class="num"><b>${st.pairsDone}</b> / ${st.pairsTotal} pairs</span><span class="bar"><i style="width:${st.pairsTotal ? st.pairsDone / st.pairsTotal * 100 : 0}%"></i></span>`; }
+function stepRow(st, k) {
+  const e = stepE(st); if (!e) return '';
+  return `<div class="step ${k === 0 ? 'first' : ''}"><span class="n">${k + 1}</span>
+    <div class="ex"><span class="ty">${TYPE_NAME[e.k] || ''}${st.mixed ? '<span class="mix">MIXED</span>' : ''}</span><span class="t">${esc(exPlain(e))}</span></div>
+    <div class="metaRow"><span class="mode">${MODES[st.mode].name}</span>${lvlDots(st.level || 3)}</div>
+    <div class="cnt">${stepCount(st)}</div>
+    <button class="btn ${k === 0 ? 'primary' : ''}" data-step="${k}">Start</button></div>`;
+}
+function pathView() {
+  if (!pathFresh()) return `<div class="wrap narrow"><div class="path-h"><h1>Path</h1></div><div class="path-foot">…</div></div>`;
+  const where = S.mixed ? 'All dialects · each step is a mixed round' : S.dialect;
+  if (!PATH.steps.length) return `<div class="wrap narrow"><div class="path-h"><h1>Path</h1><span class="sub">${esc(where)}</span></div><div class="card path-empty"><b>Path complete</b>Every exercise recorded in ${S.mixed ? 'any dialect' : esc(S.dialect)} is at 3/3 and recorded. Switch dialect for more.</div></div>`;
+  return `<div class="wrap narrow"><div class="path-h"><h1>Path</h1><span class="sub">Next ${PATH.steps.length} steps · ${esc(where)}${S.mixed ? '' : ' · ' + PATH.remaining.toLocaleString('en').replace(/,/g, '\u2009') + ' left'}</span></div>
+    <div class="path-list">${PATH.steps.map(stepRow).join('')}</div>
+    <div class="path-foot">${S.mixed ? 'A step is done when every recorded dialect has reached the level.' : 'The order never changes while you follow it. Do anything else, and only the steps you complete disappear.'}</div></div>`;
+}
+function startStep(st) {
+  const e = stepE(st); if (!e) return;
+  if (st.mode === 'record') return startDrill(e.i, 'record');
+  return startDrill(e.i, st.mode, { lesson: { level: st.level } });
+}
+function nextUpHTML() {
+  const st = pathFresh() && PATH.steps[0], e = st && stepE(st); if (!e) return '';
+  return `<div class="nextup"><div class="k"><span class="eyebrow">Next up</span><span class="t">${esc(exPlain(e))}</span>
+    <span class="l"><span class="mode" style="height:24px">${MODES[st.mode].name}</span>${lvlDots(st.level || 3)}${st.mode === 'record' ? '' : `<span class="num"><b style="color:var(--text)">${st.pairsDone}</b> / ${st.pairsTotal} pairs</span>`}</span></div>
+    <div class="act"><button class="btn ghost" data-pathgo>Path →</button><button class="btn primary lg" data-step="0">Start</button></div></div>`;
+}
+
+/* =======================================================================
    ROUTING
    ======================================================================= */
 function go(view, opts = {}) {
   stopAudio(); clearInterval(window.__rec); recOn = false; if (REC && REC.rec.state !== 'inactive') REC.rec.stop(); closeCmdk(); setDrawer(false); closeMenu();
   if (view === 'detail' && !opts.keepScroll) S.pair = null;
   S.view = view; Object.assign(S, opts); recalc();
-  const navKey = view === 'settings' ? 'settings' : view === 'progress' ? 'progress' : 'home';
+  const navKey = view === 'settings' ? 'settings' : view === 'progress' ? 'progress' : view === 'path' ? 'path' : 'home';
   $$('[data-nav]').forEach(b => b.setAttribute('aria-selected', b.dataset.nav === navKey));
   $('#device').classList.toggle('focus', view === 'drill');
   const m = $('#main');
-  const html = view === 'home' ? homeA() : view === 'detail' ? detail(IDX[S.ex]) : view === 'drill' ? '<div class="drill" id="drill"></div>' : view === 'summary' ? summary() : view === 'progress' ? progress() : view === 'settings' ? settings() : view === 'loading' ? loadingHTML() : '';
+  const html = view === 'home' ? homeA() : view === 'detail' ? detail(IDX[S.ex]) : view === 'drill' ? '<div class="drill" id="drill"></div>' : view === 'summary' ? summary() : view === 'progress' ? progress() : view === 'path' ? pathView() : view === 'settings' ? settings() : view === 'loading' ? loadingHTML() : '';
   m.innerHTML = `<div class="screen">${html}</div>`;
   bind(view);
   if (view === 'drill') renderItem();
   if (!opts.keepScroll) { $('#scroller').scrollTop = 0; if (S.dev === 'desk') window.scrollTo(0, 0); }
   updateVoice();
+  if ((view === 'path' || view === 'home') && !PATH_RENDER) loadPath();
   if (view === 'detail') { const e = IDX[S.ex]; if (e && !TAKES_LOADED[e.id] && !TAKES_TRIED[e.id]) { TAKES_TRIED[e.id] = 1; ensureTakes([e.id]).then(() => { if (S.view === 'detail' && IDX[S.ex] === e) go('detail', { ex: e.i, keepScroll: true }); }); } }
 }
 const TAKES_TRIED = {};
@@ -553,7 +604,7 @@ function homeA() {
     </svg><span class="axl" style="left:6%">front</span><span class="axl" style="left:50%;transform:translateX(-50%)">central</span><span class="axl" style="right:6.8%">back</span>`;
   const tiles = TILES.map(t => { const xs = IDX.filter(e => e.k === t.k);
     return `<button class="tile ${S.sheetOpen && S.tile === t.k ? 'sel' : ''}" data-tile="${t.k}" title="${t.name} · ${xs.length}"><span class="art">${t.art()}</span><span class="ft"><b>${t.name}</b>${acc(avg(xs))}</span></button>`; }).join('');
-  return `<div class="wrap home">
+  return `<div class="wrap home">${nextUpHTML()}
     <div class="card"><div class="map-h"><h2>Vowels</h2></div>
       <div class="trap">${tri}${VOWELS.map(s => chip(s, /ː/.test(s) ? '' : 'short')).join('')}</div>
       <div class="diph inline">${DIPHS.map(s => chip(s, '', true)).join('')}</div></div>
@@ -774,7 +825,7 @@ async function startFocus(e, opts) {
   if (pool && !mixed) while (order.length < n) order.push(...shuffle(pool));
   const focusItem = ({ g, q }) => ({ g, pi: LAC.indexOf(g), q: q.t, a: groupSentence(g), target: String(q.c), options: g.a.map((a, k) => String(k)), pair: [q.t], tq: q.take, take: q.take, takes: g.a.map(a => a.take), ex: e });
   const items = opts.items || (mixed ? mixed.items.map(c => { const g = LAC[c.i]; return Object.assign(focusItem({ g, q: pick(g.q) }), { d: c.d }); }) : order.slice(0, n).map(focusItem));
-  D = newRound({ mixed: mixed ? { size: mixed.size, left: mixed.left } : null, ex: e, poolEx: e, mode: 'focus', items, label: opts.label, prevAcc: e.acc0, restart: () => startFocus(e, opts) });
+  D = newRound({ mixed: mixed && S.mixed ? { size: mixed.size, left: mixed.left } : null, ex: e, poolEx: e, mode: 'focus', items, label: opts.label, prevAcc: e.acc0, restart: () => startFocus(e, opts) });
   go('drill');
 }
 async function startFocusQ(e, opts) {
@@ -787,7 +838,7 @@ async function startFocusQ(e, opts) {
   const qItem = ({ g, a, t }) => { const q = g.q.find(q => q.c === t);
     return { g, pi: LAC.indexOf(g), a, target: q.t, options: g.q.map(q => q.t), pair: [aKey(a)], take: a.take, ex: e }; };
   const items = opts.items || (mixed ? mixed.items.map(c => Object.assign(qItem(pick(cands(LAC[c.i]))), { d: c.d })) : order.slice(0, n).map(qItem));
-  D = newRound({ mixed: mixed ? { size: mixed.size, left: mixed.left } : null, ex: e, poolEx: e, mode: 'focusq', items, label: opts.label, prevAcc: e.acc0, restart: () => startFocusQ(e, opts) });
+  D = newRound({ mixed: mixed && S.mixed ? { size: mixed.size, left: mixed.left } : null, ex: e, poolEx: e, mode: 'focusq', items, label: opts.label, prevAcc: e.acc0, restart: () => startFocusQ(e, opts) });
   go('drill');
 }
 /* The pairs a drill draws from. Contrast, cluster and minimal-pair prosody
@@ -806,9 +857,10 @@ function drillPairs(e) {
    this exercise and mode, up to 3 × the round length, dialects spread —
    chosen by ore-backend (api/v1/mixed-round). null = an ordinary round. */
 async function mixedCells(e, mode, opts) {
-  if (!S.mixed || opts.pairs || opts.items || opts.label || !PM(e).includes(mode)) return null;
+  const les = opts.lesson;   /* a Path step: restricted to the cells below `level` (ore-learning-path) */
+  if ((!S.mixed && !les) || opts.pairs || opts.items || opts.label || !PM(e).includes(mode)) return null;
   try {
-    const r = await fetch(`api/v1/mixed-round?ex=${encodeURIComponent(e.id)}&mode=${mode}&len=${S.len}`, { credentials: 'same-origin' });
+    const r = await fetch(`api/v1/mixed-round?ex=${encodeURIComponent(e.id)}&mode=${mode}&len=${S.len}` + (les ? `&level=${les.level}` : '') + (les && !S.mixed ? `&dialect=${encodeURIComponent(S.dialect)}` : ''), { credentials: 'same-origin' });
     if (!r.ok) return null;
     const m = await r.json();
     if (!m.items.length) { toast('✓ all dialects done'); return { size: 0, left: 0, items: [], empty: true }; }
@@ -847,7 +899,7 @@ async function startDrill(exI, mode, opts = {}) {
         const [A, B] = p;
         /* ~1/3 of the trials are cross-dialect: X in the cell's dialect, A and B in another dialect
            where both words are recorded. A random sample — never the dialect × dialect product. */
-        const refs = Math.random() < 1 / 3 ? DIAL.filter(r => r !== c.d && [A, B].every(w => (AUDIO[w] || []).some(t => t.d === r))) : [];
+        const refs = S.mixed && Math.random() < 1 / 3 ? DIAL.filter(r => r !== c.d && [A, B].every(w => (AUDIO[w] || []).some(t => t.d === r))) : [];
         const rd = refs.length ? pick(refs) : c.d;
         if (rd !== c.d) it.refD = rd;
         it.A = takeD(A, rd); it.B = takeD(B, rd);
@@ -857,7 +909,7 @@ async function startDrill(exI, mode, opts = {}) {
       return it;
     }).filter(Boolean);
     if (!items.length) { toast('✓ all dialects done'); return; }
-    D = newRound({ ex: e, poolEx: e, mode, items, idvar: 'pair', prevAcc: e.acc0, mixed: { size: mixed.size, left: mixed.left }, restart: () => startDrill(exI, mode, opts) });
+    D = newRound({ ex: e, poolEx: e, mode, items, idvar: 'pair', prevAcc: e.acc0, mixed: S.mixed ? { size: mixed.size, left: mixed.left } : null, restart: () => startDrill(exI, mode, opts) });
     go('drill'); return;
   }
   const pairs = opts.pairs || drillPairs(e), n = opts.n || S.len, idvar = opts.idvar || S.idvar;
@@ -1045,7 +1097,7 @@ function showReveal() {
   $$('[data-play]', rev).forEach(b => b.onclick = () => playWord(b.dataset.play, b.querySelector('.pb')));
   if (S.dev === 'phone') rev.scrollIntoView({ block: 'end', behavior: RM ? 'auto' : 'smooth' });
 }
-function nextItem() { if (!D.answered) return; if (D.k < D.items.length - 1) { D.k++; renderItem(); } else { go('summary'); setTimeout(() => { refreshProgress(); loadCells(); }, 400); } }
+function nextItem() { if (!D.answered) return; if (D.k < D.items.length - 1) { D.k++; renderItem(); } else { go('summary'); setTimeout(() => { refreshProgress(); loadCells().then(loadPath); }, 400); } }
 function bindDrill() {
   $('#dx').onclick = () => D.label ? go('home') : go('detail', { ex: D.ex.i });
   const bp = $('#bp'); if (bp) bp.onclick = () => replay();
@@ -1287,6 +1339,8 @@ function bind(view) {
   $$('[data-start]', m).forEach(b => b.onclick = ev => { if (ev.target.closest('[data-idvar]')) return; startDrill(+b.dataset.start, b.dataset.mode); });
   $$('[data-idvar] span', m).forEach(s => s.onclick = ev => { ev.stopPropagation(); S.idvar = s.dataset.v; $$('[data-idvar] span', m).forEach(x => x.classList.toggle('on', x.dataset.v === S.idvar)); });
   $$('[data-back]', m).forEach(b => b.onclick = () => go('home'));
+  $$('[data-step]', m).forEach(b => b.onclick = () => startStep(PATH.steps[+b.dataset.step]));
+  $$('[data-pathgo]', m).forEach(b => b.onclick = () => go('path'));
   $$('.prow', m).forEach(r => {
     r.onclick = ev => { if (ev.target.closest('[data-play], [data-more]')) return; selectPair(+r.dataset.pi); };
     /* phone: a long press offers Clear progress */

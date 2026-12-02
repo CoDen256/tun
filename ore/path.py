@@ -26,7 +26,7 @@ is done when a record round exists, and is only offered once the exercise is
 from __future__ import annotations
 
 from catalogue import DIALECTS
-from mastery import DONE_RUN, MODE_ORDER, available, counted_modes, partner_dialects, streak
+from mastery import DONE_RUN, MODE_ORDER, _pattern_class, available, counted_modes, streak
 
 LIMIT = 10
 TYPE_ROTATION = ["v", "c", "wa", "st", "cl", "in"]
@@ -37,14 +37,49 @@ def _ordered_modes(kind: str) -> list[str]:
     return [m for m in MODE_ORDER if m in ms] + [m for m in ms if m not in MODE_ORDER]
 
 
-def item_cells(e: dict, dialects: list[str]) -> dict[int, list[str]]:
+_CACHE: dict = {}
+"""Everything that depends on the catalogue only is computed once per catalogue
+(the catalogue is rebuilt only at boot). Keyed by identity; the value keeps the
+catalogue alive so an id is never reused."""
+
+
+def _memo(owner, key, fn):
+    slot = _CACHE.setdefault(id(owner), (owner, {}))
+    if slot[0] is not owner:
+        slot = _CACHE[id(owner)] = (owner, {})
+    if key not in slot[1]:
+        slot[1][key] = fn()
+    return slot[1][key]
+
+
+def _partners(e: dict) -> dict[int, set[str]]:
+    """Classification-set word index → the dialects in which a word of ANOTHER
+    pattern is recorded (the same rule as mastery.partner_dialects, computed
+    for the whole set in one pass instead of one scan per word)."""
+    keys = e.get("ik", [])
+    pos = {k: i for i, k in enumerate(keys)}
+    words = {w[0]: w for w in (e.get("w") or []) if w[0] in pos}
+    by_class: dict = {}
+    for k, w in words.items():
+        by_class.setdefault(_pattern_class(e, w), set()).update(available(e, pos[k]))
+    out: dict[int, set[str]] = {}
+    for i, k in enumerate(keys):
+        if "|" in k:
+            continue
+        me = words.get(k)
+        out[i] = set() if me is None else set().union(*(ds for c, ds in by_class.items() if c != _pattern_class(e, me)))
+    return out
+
+
+def item_cells(e: dict, dialects: list[str], owner=None) -> dict[int, list[str]]:
     """item index → the dialects (of `dialects`) it is practised in; items
     without any are left out. Classification-set words need a partner of
     another pattern in the dialect, as in mixed rounds."""
+    partners = _partners(e) if e["k"] in ("wa", "st") else {}
     out: dict[int, list[str]] = {}
     for i in range(len(e.get("ik", []))):
-        partners = partner_dialects(e, i)
-        ds = [d for d in available(e, i) if d in dialects and (partners is None or d in partners)]
+        ps = partners.get(i)
+        ds = [d for d in available(e, i) if d in dialects and (ps is None or d in ps)]
         if ds:
             out[i] = ds
     return out
@@ -59,7 +94,11 @@ def stages(e: dict) -> list[tuple]:
 
 
 def canonical(catalogue, dialects: list[str]) -> list[tuple[dict, tuple]]:
-    """The fixed order of (exercise, stage) for these dialects."""
+    """The fixed order of (exercise, stage) for these dialects (cached)."""
+    return _memo(catalogue, ("canon", tuple(dialects)), lambda: _canonical(catalogue, dialects))
+
+
+def _canonical(catalogue, dialects: list[str]) -> list[tuple[dict, tuple]]:
     by_type: dict[str, list[dict]] = {k: [] for k in TYPE_ROTATION}
     for e in catalogue.exercises:
         if e["k"] in by_type and item_cells(e, dialects):
@@ -89,7 +128,7 @@ def path_payload(catalogue, cellmap, dialect: str, recorded: set | None = None, 
     """GET /api/v1/path?dialect=<name>|all"""
     recorded = recorded or set()
     dialects = list(DIALECTS) if dialect == "all" else [dialect]
-    cache: dict[str, dict[int, list[str]]] = {}
+    cache = _memo(catalogue, ("cells", tuple(dialects)), dict)
     steps, remaining = [], 0
     for e, (mode, level) in canonical(catalogue, dialects):
         cells = cache.setdefault(e["id"], item_cells(e, dialects))

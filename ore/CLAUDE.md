@@ -36,6 +36,7 @@ built it is `openspec/changes/ore-calst-clone/`.
 | `intonation_words.json` | image name → stressed word for the intonation takes |
 | `progress.py` | every derived view (accuracy, trend, weak pairs, confusion, By type, history) |
 | `mastery.py` | progress per dialect: cells (item × mode × dialect, value = best streak ≤ 3, done = 3), roll-ups with N/A, mixed-round selection (ore-progress-per-dialect) |
+| `path.py` | the learning path: fixed per-dialect step order, filtered by progress; pure, cached per catalogue (ore-learning-path) |
 | `app.py` | routes; `scripts/bootstrap.py` is the entrypoint |
 | `ui/` | `index.html`, `app.css`, `app.js`, `sw.js` (pass-through service worker) |
 | `icons/` | PWA PNGs rendered from `libs/icons/ore.svg` by `scripts/render_icons.js` |
