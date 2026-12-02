@@ -22,8 +22,8 @@ smia's `smia-provider-unification` built and NST imported.
   `central`.
 - **S7:** With `central` first and nst first, prefilling an empty verb note `kjøre`
   writes `"çøːr`. With the default order, it writes `"çøːrə`.
-- **S8:** With a preference of `west, standard` and only wikipron enabled for
-  transcription, prefilling `hus` writes wikipron's standard candidate.
+- **S8:** With a preference of `west, standard` and only ipadict enabled for
+  transcription, prefilling `hus` writes ipadict's standard candidate.
 - **S9:** A phrase note whose only smia candidates are `partial` (e.g. text `hus xqzv`)
   stays with an empty transcription after Prefill. Its suggestions show the `…`
   candidate with a partial marker.

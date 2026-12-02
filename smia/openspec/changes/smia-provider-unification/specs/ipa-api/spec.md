@@ -189,3 +189,11 @@ and strings with unbalanced delimiters.
 - **WHEN** kaikki is asked for `grønnest`
 - **THEN** `groups.east` holds a candidate with `place: "Fredrikstad"`
 - **AND** `groups.standard` is empty
+
+### Requirement: wikipron is not an /ipa provider
+`/ipa` SHALL NOT offer a `wikipron` provider. The provider catalogue SHALL NOT list it,
+and a request naming it SHALL be rejected as an unknown provider.
+
+#### Scenario: Catalogue without wikipron
+- **WHEN** `GET /providers` is called
+- **THEN** the `ipa` list does not contain `wikipron`

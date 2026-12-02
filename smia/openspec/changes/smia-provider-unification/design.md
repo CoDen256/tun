@@ -471,6 +471,20 @@ Today smia drops the entry PoS, the tags and the notes.
    - entries of pos `character`, `symbol` or `letter`, and phoneme/letter-name sounds;
    - IPA strings with unbalanced delimiters (the source split a proverb on its comma).
 
+#### P7 — wikipron is dropped (operator, 2026-12-02)
+wikipron scrapes the same Wiktionary pronunciation sections kaikki carries, from an
+older snapshot, keeping only the segments. Of its 2,726 words:
+- 2,723 are in kaikki, 96% of them with an identical transcription;
+- the rest differ because wikipron lost stress (no `ˈ` anywhere in the file) and
+  usually the tone digit, expanded optional segments into separate rows, or kept an
+  older revision;
+- only 3 words are wikipron-only (`i`, `sving`, `tynn`), and NST has all three.
+
+The provider registration, `import_wikipron`, the `wikipron_entry` table and its tests
+are removed. The `deu_`/`eng_` files in `providers/wikipron/` were never used by
+`/ipa`. Whether they are deleted is left to the builder (tier 2); the default is to
+keep them, untouched.
+
 ### /ipa risks
 - **The grouped shape is ~6× larger.** Negligible: hundreds of bytes.
 - **Near-identical groups:** east matches standard in about 96% of rows. How stabbur

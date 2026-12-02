@@ -58,7 +58,7 @@
 ## 4. Verification
 
 - [ ] 4.1 Unit tests for repair rules, tiers and hint invariance
-- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01, P01–P09, N01–N08, KI01–KI08 against the rebuilt dev stack
+- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01, P01–P09, N01–N08, KI01–KI08, W01–W02 against the rebuilt dev stack
 
 ## 5. /ipa — type-wide contract
 
@@ -90,3 +90,8 @@
 - [ ] 8.3 Merge identical normalised phonetic and phonemic strings as phonetic; keep `(ə)`-style optional segments (P6.3, P6.4)
 - [ ] 8.4 Tags: place → region + `place`; `unstressed` → reduced form for assembly; drop the rest and the notes (P6.5)
 - [ ] 8.5 Drop character/symbol/letter entries, phoneme/letter-name sounds, and unbalanced strings (P6.6)
+
+## 9. /ipa — wikipron removal
+
+- [ ] 9.1 Remove the `wikipron` /ipa adapter, `scripts/import_wikipron.py`, its bootstrap entry, its tests, and the `wikipron_entry` model; add an alembic migration dropping the table (P7)
+- [ ] 9.2 Remove wikipron from `backup/entrypoint.sh`'s table list and from `docs/06-smia.md`; annotate D70's `/ipa` provider list in `docs/07-decisions.md` (wikipron removed, smia-provider-unification), never deleting the row

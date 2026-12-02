@@ -165,7 +165,7 @@ be imported first: `nb_uttale_tillegg.zip` plus the local `nb_uttale_leksika.zip
 
 ## /ipa — type-wide (P1–P4)
 
-- **P01:** `POST /ipa {text:"hus", provider:"wikipron"}`.
+- **P01:** `POST /ipa {text:"hus", provider:"ipadict"}`.
   - The response has a `groups` object with exactly the keys `standard, east,
     southwest, west, central, north`, in that order.
   - `standard` is non-empty and the other five are `[]`.
@@ -249,3 +249,10 @@ be imported first: `nb_uttale_tillegg.zip` plus the local `nb_uttale_leksika.zip
   tone diacritics U+0300, U+0301, U+0302 or U+030C.
 - **KI08:** `POST /ipa {text:"å bo", provider:"kaikki"}`. `groups.standard[0].ipa`
   starts with `ɔ ` (kaikki's unstressed particle form).
+
+## /ipa — wikipron removed (P7)
+
+- **W01:** On `/smia/`, and in `GET /providers`, the `ipa` provider list does not
+  contain `wikipron`.
+- **W02:** `POST /ipa {text:"hus", provider:"wikipron"}` is rejected as an unknown
+  provider: a 4xx, with the available list not naming wikipron.
