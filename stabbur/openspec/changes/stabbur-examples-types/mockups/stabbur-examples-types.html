@@ -690,6 +690,14 @@ a.ob{text-decoration:none}
 .tyi.expression{color:var(--ty-exp)}.tyi.example{color:var(--ty-ex)}.tyi.quotation{color:var(--ty-quo)}.tyi.sentence{color:var(--ty-sen)}
 .cd .v .pm{font:500 9px/13px var(--f-mono);padding:0 4px;margin-left:6px;vertical-align:2px}
 .cd .v small.sub.s2{color:var(--faint);padding-top:0}
+.cd .v .au{display:inline-grid;place-items:center;margin-left:5px;vertical-align:-1px;color:var(--faint)}
+.cd .v .au svg.i{width:12px;height:12px;stroke-width:1.7}
+/* new-expression-note dialog: the /tts recordings to pick from */
+.cf .nxau .cd{padding:6px 0;gap:10px;cursor:pointer}
+.cf .nxau .pl{width:28px;height:28px}
+.cf .nxau .v{font:13.5px var(--f-mono);color:var(--ink-2)}
+.cf .nxau .v.none-au{font-family:var(--f-ui);color:var(--mute);padding-left:38px}
+.cf .nxau input{accent-color:var(--accent);margin:0;flex:none}
 .chip .tyi{margin-right:0;width:14px;height:14px}
 .chip .tyi svg.i{width:13px;height:13px}
 .si .t .tyl .tyi{margin:0}
@@ -805,15 +813,15 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const exKey = (t) => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase().replace(/[.!?…]+$/, '');
 
 /* ---------- smia /examples answers (real data from the sources) ---------- */
-const PROVIDERS = ['ordbokene', 'kaikki', 'lexin', 'tatoeba', 'leipzig'];
+const PROVIDERS = ['ordbokene', 'kaikki', 'lexin', 'tatoeba', 'leipzig', 'dictcc_api'];
 const TYPES = [['expression', 'Expressions', 'expression', 'expressions'], ['example', 'Examples', 'example', 'examples'], ['quotation', 'Quotations', 'quotation', 'quotations'], ['sentence', 'Sentences', 'sentence', 'sentences']];
-const TYPE_SRC = { expression: 'ordbokene · lexin · leipzig', example: 'ordbokene · kaikki · lexin', quotation: 'kaikki', sentence: 'tatoeba · leipzig' };
+const TYPE_SRC = { expression: 'ordbokene · lexin · leipzig · dictcc_api', example: 'ordbokene · kaikki · lexin', quotation: 'kaikki', sentence: 'tatoeba · leipzig' };
 const c = (type, example, o = {}) => ({ type, example, ...o });
 const POSAB = { substantiv: 'subst', adjektiv: 'adj', verb: 'verb', adverb: 'adv', preposisjon: 'prep', konjunksjon: 'konj' };
 const tyi = (t) => `<span class="tyi ${t}" title="${t}" aria-label="${t}">${ic(`t_${t}`)}</span>`;
 const ANSWERS = {
   ordbokene: [
-    c('expression', 'Gå stille i dørene.', { translation: 'tread softly; keep a low profile', sense: 'fare varsomt fram; tie', pos: 'adjektiv', expression_examples: ['Han gikk stille i dørene etter skandalen.'] }),
+    c('expression', 'Gå stille i dørene.', { translations: { en: 'tread softly; keep a low profile' }, sense: 'fare varsomt fram; tie', pos: 'adjektiv', expression_examples: ['Han gikk stille i dørene etter skandalen.'] }),
     c('expression', 'Stille vann har dypest grunn.', { sense: 'den som sier lite, kan ofte være den mest dyptenkte' }),
     c('expression', 'I det stille.', { sense: 'i all hemmelighet' }),
     c('example', 'Det er et stille og fredelig sted.', { sense: 'uten bråk og uro', pos: 'adjektiv' }),
@@ -822,9 +830,9 @@ const ANSWERS = {
     c('example', 'Tablettene stilte de verste smertene.', { sense: 'stanse, stagge', pos: 'verb' }),
   ],
   kaikki: [
-    c('example', 'Det var helt stille i rommet.', { translation: 'It was completely quiet in the room.', sense: 'quiet, silent', pos: 'adjektiv' }),
-    c('quotation', 'Fjorden lå blikk stille.', { translation: 'The fjord lay dead calm.', pos: 'adjektiv' }),
-    c('example', 'Stille sulten.', { translation: "to satisfy one's hunger", sense: 'to satisfy, still', pos: 'verb' }),
+    c('example', 'Det var helt stille i rommet.', { translations: { en: 'It was completely quiet in the room.' }, sense: 'quiet, silent', pos: 'adjektiv' }),
+    c('quotation', 'Fjorden lå blikk stille.', { translations: { en: 'The fjord lay dead calm.' }, pos: 'adjektiv' }),
+    c('example', 'Stille sulten.', { translations: { en: "to satisfy one's hunger" }, sense: 'to satisfy, still', pos: 'verb' }),
   ],
   lexin: [
     c('expression', 'Holde stille om noe.', { sense: 'ikke avsløre noe', pos: 'adjektiv' }),
@@ -834,9 +842,9 @@ const ANSWERS = {
     c('example', 'Stille krav.', { sense: 'framføre, rette', pos: 'verb' }),
   ],
   tatoeba: [
-    c('sentence', 'Hun er en stille kvinne.', { translation: 'She is a quiet woman.' }),
-    c('sentence', 'Vær stille mens vi spiser.', { translation: "Be quiet while we're eating." }),
-    c('sentence', 'Kan jeg stille et par spørsmål?', { translation: 'May I ask a couple of questions? / May I ask a few questions?' }),
+    c('sentence', 'Hun er en stille kvinne.', { translations: { en: 'She is a quiet woman.' } }),
+    c('sentence', 'Vær stille mens vi spiser.', { translations: { en: "Be quiet while we're eating." } }),
+    c('sentence', 'Kan jeg stille et par spørsmål?', { translations: { en: 'May I ask a couple of questions?/May I ask a few questions?' } }),
   ],
   leipzig: [
     c('expression', 'Stille opp.', { expression_examples: ['Dermed kunne han stille opp i borgermestervalget i Moskva i begynnelsen av september.', 'Grunnloven tillater bare «konstruktive mistillitsforslag», og da må man stille opp med alternativ regjering og regjeringsprogram.'] }),
@@ -844,7 +852,23 @@ const ANSWERS = {
     c('sentence', 'Det å stille krav til innvandrere er å vise dem respekt.', { source: 'news_2013' }),
     c('sentence', 'En stille strøm av mennesker går til og fra det som var hjemmene deres.', { source: 'news_2013' }),
   ],
+  // dict.cc multi-word entries: always type expression, never expression_examples
+  dictcc_api: [
+    c('expression', 'Sitt stille!', { translations: { en: 'Sit still!', de: 'Sitz still!' }, audio: true }),
+    c('expression', 'Å stille om.', { pos: 'verb', translations: { de: 'umstellen/umschalten' }, audio: true }),
+    c('expression', 'Å stille krav.', { pos: 'verb', translations: { de: 'Forderungen stellen' }, audio: true }),
+    c('expression', 'Å stille klokka.', { pos: 'verb', translations: { en: 'to set the clock' }, audio: true }),
+    c('expression', 'Ti nå stille!', { translations: { en: 'Shut up!', de: 'Schweig!/Sei still!' }, audio: true }),
+    c('expression', 'Å stille et spørsmål.', { pos: 'verb', translations: { en: 'to ask a question', de: 'eine Frage stellen' }, audio: true }),
+    c('expression', 'Stille som en mus.', { pos: 'adverb', translations: { de: 'mucksmäuschenstill' }, audio: true }),
+    c('expression', 'Å gå stille i dørene.', { pos: 'verb', translations: { de: 'sich zurückhalten' } }),
+    c('expression', 'Å stille noen opp mot veggen.', { pos: 'verb', sense: 'for å bli henrettet', translations: { de: 'jdn. an die Wand stellen' }, audio: true }),
+    c('expression', 'Stille vann har dypest grunn.', { translations: { en: 'Still waters run deep.', de: 'Stille Wasser sind tief.' } }),
+  ],
 };
+// smia /tts voices for an exact phrase (mock): only fetched when the note is created
+const TTS = { 'Ti nå stille!': ['mtbboy1993', 'nordlys'] };
+const trLine = (x) => { const t = x.translations || {}; return [t.en, t.de].filter(Boolean).join('/'); };
 const ALL = PROVIDERS.flatMap((p) => ANSWERS[p].map((x, i) => ({ ...x, p, i, id: `${p}:${i}` })));
 const byId = (id) => ALL.find((x) => x.id === id);
 
@@ -854,19 +878,21 @@ const STILLE = { text: 'stille', type: 'word', status: 'draft', pos: 'adjektiv',
 /* ---------- screens ---------- */
 const SCREENS = [
   ['Examples sheet', [
-    ['s-sheet', 'Sheet · all types', '<b>Examples sheet</b> for “stille” (adjektiv). Each row: a small type icon (💬 expression · ≡ example · 📖 quotation · ◎ corpus sentence) before the sentence, the abbreviated pos (highlighted when it matches the note), then the English translation and, below it, the sense. The first row, “Gå stille i dørene.”, shows both — its English is added for layout only (ordbokene has none).'],
+    ['s-sheet', 'Sheet · all types', '<b>Examples sheet</b> for “stille” (adjektiv). Each row: a small type icon (💬 expression · ≡ example · 📖 quotation · ◎ corpus sentence) before the sentence, the abbreviated pos (highlighted when it matches the note), then one translation line — en, then de, joined with “/” — and, below it, the sense. The first row, “Gå stille i dørene.”, shows both — its English is added for layout only (ordbokene has none). The last box is <b>dictcc_api</b>: dict.cc’s multi-word entries, all expressions; a small muted speaker next to the pos means a human recording exists (fetched only when a note is created).'],
     ['s-filter', 'Sheet · Expressions filter', '<b>Type chips</b> narrow every box to one type; a box with none says so. Every expression row, from any provider, has the compact <b>+</b> button = New expression note. An expression’s own examples appear only in that popup.'],
   ]],
   ['New expression note', [
     ['n-confirm', 'Confirm · with examples', '<b>New expression note</b> from ordbokene’s “Gå stille i dørene.”: text lowercased without the final dot, type expression; Translations prefilled — the candidate’s English → en, its (Norwegian) sense → nb; Examples prefilled from expression_examples. All editable. Create → toast + the row’s + becomes ✓. “stille” itself is not changed.'],
     ['n-empty', 'Confirm · provider had none', 'lexin’s “Ti stille!” has no expression_examples: the Examples list starts empty, with its empty-state line.'],
     ['n-done', 'After Create', 'Toast “Created expression note … · Open”; the row now links to the new note. The current note is unchanged.'],
+    ['d-sheet', 'Sheet · dict.cc', 'The <b>dictcc_api</b> box under the Expressions filter: every row is an expression with the compact <b>+</b>. The translation line carries en and de together (“Shut up!/Schweig!/Sei still!”); the speaker after the pos marks a recording. “Å gå stille i dørene.” and “Stille vann har dypest grunn.” have none.'],
+    ['d-confirm', 'Confirm · dict.cc with audio', '<b>New expression note</b> from dictcc_api’s “Ti nå stille!”: Translations prefilled en ← en, de ← de (each its own line). dict.cc has no expression_examples, so Examples starts empty. <b>Audio</b> lists what smia’s /tts returned for exactly this phrase — two voices, the first preselected — or No audio. Without a recording the section is absent.'],
   ]],
   ['Settings', [
     ['set-ex', 'Settings → Examples', '<b>Examples section redesigned</b>: (1) which providers’ expressions Prefill puts on top — all of them; (2) how many other examples Prefill takes from each provider (0 = none). Changes update the explanation and the Prefill result on the next screen.'],
   ]],
   ['Note editor', [
-    ['e-prefill', 'Editor after Prefill', '<b>Prefill</b> with the Settings above: all expressions of ordbokene, lexin, tatoeba first, then 2 from ordbokene, 1 each from kaikki, lexin, tatoeba. Each line carries a small provenance tag. Prefill again from the bar; the ✦ on Examples opens the sheet.'],
+    ['e-prefill', 'Editor after Prefill', '<b>Prefill</b> with the Settings above: all expressions of ordbokene, lexin, tatoeba, dictcc_api first (dictcc_api’s “Stille vann har dypest grunn.” is already there from ordbokene and is skipped), then 2 from ordbokene, 1 each from kaikki, lexin, tatoeba. Each line carries a small provenance tag. Prefill again from the bar; the ✦ on Examples opens the sheet.'],
   ]],
 ];
 const FLAT = SCREENS.flatMap(([, l]) => l);
@@ -875,7 +901,7 @@ const NAV = [['triage', 'Triage'], ['notes', 'Notes'], ['dups', 'Duplicates'], [
 // Prefill settings (operator, 2026-12-02): expressions from the chosen
 // providers always go first, all of them; then N other examples per provider.
 const XPROV = PROVIDERS.filter((p) => p !== 'kaikki'); // kaikki has no expressions
-const SET = { xp: { ordbokene: true, lexin: true, tatoeba: true, leipzig: false }, n: { ordbokene: 2, kaikki: 1, lexin: 1, tatoeba: 1, leipzig: 0 }, sheet: 5, st: '' };
+const SET = { xp: { ordbokene: true, lexin: true, tatoeba: true, leipzig: false, dictcc_api: true }, n: { ordbokene: 2, kaikki: 1, lexin: 1, tatoeba: 1, leipzig: 0 }, sheet: 5, st: '' };
 const S = { screen: 's-sheet', vp: matchMedia('(min-width: 960px)').matches ? 'desktop' : 'phone', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', page: 'editor', tab: 'meaning', sheet: null, swOpen: matchMedia('(min-width: 700px)').matches, toast: null };
 let E = null;
 
@@ -884,9 +910,12 @@ function examplesSheet(o = {}) { return { kind: 'examples', filter: 'all', open:
 function nxDialog(id) {
   const x = byId(id);
   const tr = [];
-  if (x.translation) tr.push({ lang: 'en', text: x.translation });
+  const xt = x.translations || {};
+  if (xt.en) tr.push({ lang: 'en', text: xt.en });
+  if (xt.de) tr.push({ lang: 'de', text: xt.de });
   if (x.sense) tr.push({ lang: 'nb', text: x.sense });
-  return { id, text: x.example.trim().replace(/[.!]$/, '').toLowerCase(), ex: (x.expression_examples || []).slice(), tr };
+  const au = x.audio ? (TTS[x.example] || ['mtbboy1993']) : null;
+  return { id, text: x.example.trim().replace(/[.!]$/, '').toLowerCase(), ex: (x.expression_examples || []).slice(), tr, au, auSel: 0 };
 }
 function go(screen) {
   S.screen = screen; S.toast = null;
@@ -896,6 +925,8 @@ function go(screen) {
   else if (screen === 'n-confirm') { S.sheet = examplesSheet(); S.sheet.nx = nxDialog('ordbokene:0'); }
   else if (screen === 'n-empty') { S.sheet = examplesSheet({ filter: 'expression' }); S.sheet.nx = nxDialog('lexin:1'); }
   else if (screen === 'n-done') { S.sheet = examplesSheet(); E.made['ordbokene:0'] = 'gå stille i dørene'; S.toast = { text: 'Created expression note “gå stille i dørene”', act: true }; }
+  else if (screen === 'd-sheet') { S.sheet = examplesSheet({ filter: 'expression', scrollTo: 'dictcc_api' }); }
+  else if (screen === 'd-confirm') { S.sheet = examplesSheet({ filter: 'expression', scrollTo: 'dictcc_api' }); S.sheet.nx = nxDialog('dictcc_api:4'); }
   else if (screen === 'set-ex') { S.page = 'settings'; }
   else if (screen === 'e-prefill') { S.tab = 'meaning'; prefill(); }
   render(true);
@@ -997,7 +1028,9 @@ function candRow(x) {
   const sh = S.sheet;
   const u = onNote(x);
   const pm = x.pos ? `<span class="pm ${x.pos === E.f.pos ? '' : 'off'}" title="${x.pos === E.f.pos ? `matches ${esc(E.f.pos)}` : esc(x.pos)}">${esc(POSAB[x.pos] || x.pos)}</span>` : '';
-  const sub = `${x.translation ? `<small class="sub">${esc(x.translation)}</small>` : ''}${x.sense ? `<small class="sub s2">${esc(x.sense)}</small>` : ''}`;
+  const au = x.audio ? `<span class="au" title="Recording available" aria-label="Recording available">${ic('snd')}</span>` : '';
+  const tl = trLine(x);
+  const sub = `${tl ? `<small class="sub">${esc(tl)}</small>` : ''}${x.sense ? `<small class="sub s2">${esc(x.sense)}</small>` : ''}`;
   let nb = '';
   if (x.type === 'expression') {
     const made = E.made[x.id];
@@ -1006,7 +1039,7 @@ function candRow(x) {
       : `<button class="xb" data-act="nx" data-v="${x.id}" title="New expression note" aria-label="New expression note">${ic('plus')}</button>`;
   }
   const btn = `<button class="use ${u ? 'done' : ''}" data-act="use" data-v="${x.id}" ${u ? 'disabled' : ''}>${u ? 'On note' : 'Use'}</button>`;
-  return `<div class="cd xr"><div class="v"><b>${tyi(x.type)}${esc(x.example)}</b>${pm}${sub}</div>${nb}${btn}</div>`;
+  return `<div class="cd xr"><div class="v"><b>${tyi(x.type)}${esc(x.example)}</b>${pm}${au}${sub}</div>${nb}${btn}</div>`;
 }
 function provBox(p, pi) {
   const sh = S.sheet;
@@ -1014,7 +1047,7 @@ function provBox(p, pi) {
   const list = sh.filter === 'all' ? all : all.filter((x) => x.type === sh.filter);
   const tl = TYPES.find(([t]) => t === sh.filter);
   const count = sh.filter === 'all' ? `${all.length} result${all.length === 1 ? '' : 's'}` : `${list.length} of ${all.length}`;
-  let body = `<div class="prv"><div class="prvh"><span class="n">${pi + 1}</span>${esc(p)}
+  let body = `<div class="prv" data-p="${p}"><div class="prvh"><span class="n">${pi + 1}</span>${esc(p)}
     <button class="pqb" data-act="toast" data-v="Per-provider query and count (unchanged)" title="Query and count for ${esc(p)} only">${ic('pen', 's')} query</button>
     <span class="sp"></span><span class="c">${count}</span></div>`;
   if (!list.length) body += `<div class="none">No ${esc(tl[3])} from ${esc(p)}</div>`;
@@ -1033,6 +1066,8 @@ function nxCard() {
     <div class="f ex"><div class="fl"><label>Examples</label></div>
       <div class="rows">${d.ex.map((e, i) => `<div class="row"><textarea class="in" rows="1" data-f="nxe" data-i="${i}" aria-label="Example ${i + 1}">${esc(e)}</textarea><button class="x" data-act="nxdel" data-i="${i}" aria-label="Remove example">${ic('x')}</button></div>`).join('') || `<div class="empty">${esc(x.p)} gave no examples for this expression</div>`}</div>
       <button class="add" data-act="nxadd">+ Add example</button></div>
+    ${d.au ? `<div class="f"><div class="fl"><label>Audio</label></div>
+      <div class="rows nxau">${d.au.map((v, i) => `<label class="cd"><button class="pl" data-act="toast" data-v="▶ ${esc(v)} (mockup)" aria-label="Play ${esc(v)}">${ic('play')}</button><span class="v">${esc(v)}</span><input type="radio" name="nxau" data-f="nxau" value="${i}" ${d.auSel === i ? 'checked' : ''}></label>`).join('')}<label class="cd"><span class="v none-au">No audio</span><input type="radio" name="nxau" data-f="nxau" value="-1" ${d.auSel === -1 ? 'checked' : ''}></label></div></div>` : ''}
     <div class="keep">“${esc(E.f.text)}” is not changed.</div>
     <div class="two"><button data-act="nxno">Cancel</button><button class="go" data-act="nxyes" ${d.text.trim() ? '' : 'disabled'}>Create note</button></div>
   </div></div>`;
@@ -1056,7 +1091,7 @@ function settingsPage() {
   const step = (key, cur, min = 1) => `<div class="stepper"><button data-act="step" data-k="${key}" data-v="-1" aria-label="Fewer" ${cur <= min ? `disabled title="at least ${min}"` : ''}>−</button><span>${cur}</span><button data-act="step" data-k="${key}" data-v="1" aria-label="More" ${cur >= 10 ? 'disabled title="at most 10"' : ''}>+</button></div>`;
   const savest = `<span class="savest ${SET.st === 'Saved' ? 'ok' : ''}" aria-live="polite">${esc(SET.st)}</span>`;
   const xRows = XPROV.map((p) => `<div class="si ${SET.xp[p] ? '' : 'off'}"><div class="t"><span class="tyl">${tyi('expression')}${p}</span></div><div class="ctl"><button class="tg" data-act="xpon" data-k="${p}" aria-pressed="${!!SET.xp[p]}" aria-label="Expressions from ${p}"></button></div></div>`).join('');
-  const nRows = PROVIDERS.map((p) => `<div class="si ${SET.n[p] ? '' : 'off'}"><div class="t">${p}<small>${p === 'kaikki' ? 'examples, quotations' : p === 'tatoeba' || p === 'leipzig' ? 'corpus sentences' : 'examples'}</small></div><div class="ctl"><span class="stl">Prefill takes</span>${step(p, SET.n[p], 0)}</div></div>`).join('');
+  const nRows = PROVIDERS.filter((p) => p !== 'dictcc_api' /* expressions only */).map((p) => `<div class="si ${SET.n[p] ? '' : 'off'}"><div class="t">${p}<small>${p === 'kaikki' ? 'examples, quotations' : p === 'tatoeba' || p === 'leipzig' ? 'corpus sentences' : 'examples'}</small></div><div class="ctl"><span class="stl">Prefill takes</span>${step(p, SET.n[p], 0)}</div></div>`).join('');
   const xOn = XPROV.filter((p) => SET.xp[p]);
   const nOn = PROVIDERS.filter((p) => SET.n[p]).map((p) => `<b>${SET.n[p]}</b> from ${p}`);
   const custom = '#c2185b';
@@ -1094,6 +1129,11 @@ function render(top) {
   if (S.sheet) S.sheet.anim = false;
   app.querySelector('.scroll').scrollTop = y;
   const nb = app.querySelector('.shb'); if (nb) nb.scrollTop = sy;
+  if (nb && S.sheet && S.sheet.scrollTo) { // mockup: open a screen on one provider's box
+    const bx = nb.querySelector(`.prv[data-p="${S.sheet.scrollTo}"]`);
+    if (bx) nb.scrollTop = bx.getBoundingClientRect().top - nb.getBoundingClientRect().top + nb.scrollTop - 4;
+    S.sheet.scrollTo = null;
+  }
   app.querySelectorAll('textarea.in').forEach((x) => { x.style.height = 'auto'; x.style.height = `${x.scrollHeight}px`; });
   if (refocus) {
     const el = app.querySelector(`[data-f="${refocus[0]}"]${refocus[1] !== undefined ? `[data-i="${refocus[1]}"]` : ''}`);
@@ -1151,6 +1191,7 @@ app.addEventListener('click', (ev) => {
 app.addEventListener('input', (ev) => {
   const t = ev.target; const sh = S.sheet;
   if (t.dataset.f === 'nxt' && sh && sh.nx) { sh.nx.text = t.value; const b = app.querySelector('[data-act="nxyes"]'); if (b) b.disabled = !t.value.trim(); }
+  if (t.dataset.f === 'nxau' && sh && sh.nx) sh.nx.auSel = +t.value;
   if (t.dataset.f === 'nxr' && sh && sh.nx) sh.nx.tr[+t.dataset.i].text = t.value;
   if (t.dataset.f === 'nxe' && sh && sh.nx) { sh.nx.ex[+t.dataset.i] = t.value; t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }
   if (t.dataset.f === 'ex') { E.f.ex[+t.dataset.i] = t.value; E.dirty = true; t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }

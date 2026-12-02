@@ -14,6 +14,9 @@
 - [ ] 3.1 Row: type icon, sentence, abbreviated pos (match accent), translation line, sense line; no labels, no source, no expression examples (S1)
 - [ ] 3.2 Type filter chips with icons and counts; empty-box line (S2)
 - [ ] 3.3 Compact + on expression rows; dialog; Create → new draft expression note, toast with Open, ✓ on the row (S3)
+- [ ] 3.4 Read `translations {en, de}` (not `translation`): one `/`-joined line in the row; en/de prefill in the dialog (S1, S3 v4)
+- [ ] 3.5 Speaker mark on rows with `audio`; dialog Audio section via `/tts` on open, pick → stored as the new note's audio blob, "No audio" option (S3 v4)
+- [ ] 3.6 `dictcc_api` in the Examples provider order (after leipzig), sheet box, expressions switch default on, no count (S9)
 
 ## 4. Prefill
 
@@ -30,4 +33,4 @@
 ## 7. Verification
 
 - [ ] 7.1 Tests for settings validation, migration, prefill walk
-- [ ] 7.2 Verify acceptance.md A01–A22 in the browser against the mockup, desktop + phone, light + dark
+- [ ] 7.2 Verify acceptance.md A01–A27 in the browser against the mockup, desktop + phone, light + dark

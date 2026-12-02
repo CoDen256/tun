@@ -3,7 +3,8 @@
 > stabbur half of the *smia provider data, PoS ownership & responses* package
 > (batch `shadow-smia-pronunciation`). Depends on smia's
 > `smia-provider-unification` (`/examples` shape: `example`, `type`, `pos`,
-> `translation`, `sense`, `expression_examples`; the `pos` hint). Build smia
+> `translations {en, de}`, `sense`, `expression_examples`, `audio`; the `pos`
+> hint; the `dictcc_api` examples provider). Build smia
 > first, or both in one build.
 
 ## Why
@@ -22,15 +23,18 @@ provider".
 - **Examples sheet** (mockup `mockups/stabbur-examples-types.html`, to be
   implemented **1-1**): each row = a small type icon before the sentence, the
   abbreviated pos after it (highlighted when it matches the note), then the
-  English translation on line 2 and the sense on line 3 — no labels, no
-  source. Type filter chips (All · Expressions · Examples · Quotations ·
+  translation on line 2 (English then German, joined `/`) and the sense on
+  line 3 — no labels, no source; a small speaker mark when a recording
+  exists (v4). Type filter chips (All · Expressions · Examples · Quotations ·
   Sentences, with counts) at the top. Expression rows get a compact **+**
   button (New expression note); an expression's own examples are shown only
   in that popup.
 - **New expression note** from any provider's expression: a dialog prefilled
   with text = the expression (lower-cased, final `.`/`!` dropped), type
-  `expression`, translations en = the candidate's English, nb = its sense,
-  examples = its `expression_examples`; all editable. Create makes a separate
+  `expression`, translations en / de = the candidate's English / German, nb =
+  its sense, examples = its `expression_examples`; when the candidate has a
+  recording, an Audio section lists `/tts` recordings to play and pick (or
+  No audio); all editable. Create makes a separate
   draft note; the current note is not changed; a toast offers Open; the row's
   + becomes ✓ (opens the new note).
 - **Prefill for examples**: (1) **every** expression from the providers the
@@ -41,6 +45,9 @@ provider".
   that can return expressions), a "Prefill takes N" stepper per provider, and
   the existing "Sentences in the suggestion sheet". **Removed**: "Providers
   to ask" and "Sentences per provider".
+- **dict.cc** (`dictcc_api`, v4): a new examples provider of expressions
+  only — its own sheet box after leipzig, an Expressions switch (default on)
+  and no count.
 - stabbur sends the note's part of speech as smia's `pos` hint on `/examples`
   and reads `example` (was `text`).
 

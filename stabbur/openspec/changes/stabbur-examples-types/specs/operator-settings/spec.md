@@ -23,12 +23,13 @@ The **Examples** section SHALL carry, in this order: an **Expressions** group
 — one on/off switch per examples provider able to return expressions,
 under the hint "Expressions — Prefill puts every expression from these
 providers on top"; an **Other examples** group — one "Prefill takes N"
-stepper (0–10) per examples provider, under the hint "Other examples — how
+stepper (0–10) per examples provider that returns more than expressions
+(none for `dictcc_api`), under the hint "Other examples — how
 many Prefill takes from each provider, below the expressions"; **Sentences
 in the suggestion sheet**; and a line restating what Prefill will add with
 the current values. It SHALL NOT carry "Providers to ask" or "Sentences per
-provider". Defaults: expressions on for ordbokene, lexin and tatoeba and off
-for leipzig; counts ordbokene 2, kaikki 1, lexin 1, tatoeba 1, leipzig 0; a
+provider". Defaults: expressions on for ordbokene, lexin, tatoeba and dictcc_api
+and off for leipzig; counts ordbokene 2, kaikki 1, lexin 1, tatoeba 1, leipzig 0; a
 provider without a stored value reads expressions off and count 0.
 
 #### Scenario: A translations list per language
@@ -50,11 +51,11 @@ provider without a stored value reads expressions off and count 0.
 
 #### Scenario: The examples controls say what they mean
 - **WHEN** the operator opens Settings
-- **THEN** the Examples section shows an expressions switch for ordbokene, lexin, tatoeba and leipzig (none for kaikki), a "Prefill takes" stepper for each of the five examples providers, "Sentences in the suggestion sheet", and a line restating what Prefill adds; "Providers to ask" and "Sentences per provider" appear nowhere
+- **THEN** the Examples section shows an expressions switch for ordbokene, lexin, tatoeba, leipzig and dictcc_api (none for kaikki), a "Prefill takes" stepper for ordbokene, kaikki, lexin, tatoeba and leipzig (none for dictcc_api), "Sentences in the suggestion sheet", and a line restating what Prefill adds; "Providers to ask" and "Sentences per provider" appear nowhere
 
 #### Scenario: Defaults
 - **WHEN** the operator opens Settings on a database whose example settings were never set
-- **THEN** expressions are on for ordbokene, lexin and tatoeba and off for leipzig, and the counts read ordbokene 2, kaikki 1, lexin 1, tatoeba 1, leipzig 0
+- **THEN** expressions are on for ordbokene, lexin, tatoeba and dictcc_api and off for leipzig, and the counts read ordbokene 2, kaikki 1, lexin 1, tatoeba 1, leipzig 0
 
 ### Requirement: The suggestion-sheet example count is an operator preference
 The system SHALL store a **sheet sentence count**: how many non-expression

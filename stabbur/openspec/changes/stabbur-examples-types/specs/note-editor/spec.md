@@ -9,7 +9,11 @@ distinct icon and colour each for expression, example, quotation and
 sentence, with the type name as its tooltip), the sentence, then the
 candidate's part of speech abbreviated (subst, adj, verb, adv, prep, konj) —
 accented when it equals the note's part of speech, muted otherwise. Below,
-the English translation on its own line, and the sense on the line after it.
+the translation on its own line — English, then German, joined with `/`,
+without language labels — and the sense on the line after it. A candidate
+that reports a recording SHALL show a small muted speaker mark after its part
+of speech (or after the sentence when it has none), with the tooltip
+"Recording available"; the sheet SHALL NOT fetch or play that recording.
 No field SHALL carry a text label ("en", "sense", "source"), and the
 sub-source SHALL NOT be shown. Each line SHALL be shown only when the
 provider reports it, with no placeholder in its place. An expression's own
@@ -20,7 +24,7 @@ examples SHALL NOT be listed in the sheet.
 - **THEN** the row shows the expression icon, the sentence, an accented `adj`, and the sense on the line below, with no label in front of it
 
 #### Scenario: A corpus provider's candidate
-- **WHEN** tatoeba returns `Hun er en stille kvinne.` with translation `She is a quiet woman.` and source `tatoeba`
+- **WHEN** tatoeba returns `Hun er en stille kvinne.` with `translations.en` `She is a quiet woman.` and source `tatoeba`
 - **THEN** the row shows the sentence icon, the sentence and the translation below it, and the word `tatoeba` appears nowhere in the row
 
 #### Scenario: A provider reports neither
@@ -86,13 +90,20 @@ Every `expression` row in the Examples sheet, from any provider, SHALL carry
 a compact + button ("New expression note"). It SHALL open a dialog,
 prefilled and fully editable, with: Text = the expression lower-cased with a
 final `.` or `!` removed; type `expression`; Translations `en` = the
-candidate's translation and `nb` = the candidate's sense, each only when
-present; Examples = the expression's own examples, or an empty list with the
+candidate's English translation, `de` = its German translation and `nb` =
+the candidate's sense, each only when present; Examples = the expression's own examples, or an empty list with the
 line "<provider> gave no examples for this expression". Create SHALL make a
 new draft note with those values and SHALL NOT change the open note; a toast
 "Created expression note “<text>”" with an Open action SHALL follow, and the
 row's + SHALL become a ✓ that opens the new note. Cancel or Escape SHALL
 close the dialog without creating anything.
+
+When the candidate reports a recording, the dialog SHALL also show an
+**Audio** section listing the recordings smia's `/tts` returns for that
+expression from the same provider, each playable and selectable, the first
+preselected, with a final "No audio" option; Create SHALL store the chosen
+recording as the new note's audio. Without a reported recording the dialog
+SHALL show no Audio section and SHALL NOT call `/tts`.
 
 #### Scenario: From a dictionary expression
 - **WHEN** the operator presses + on ordbokene's `Gå stille i dørene.`
@@ -116,3 +127,11 @@ show only that type's rows in every box; a box left empty SHALL say
 #### Scenario: Expressions only
 - **WHEN** the operator chooses Expressions
 - **THEN** every box lists only expression rows, and kaikki's box says "No expressions from kaikki"
+
+#### Scenario: dict.cc expression with both languages and audio
+- **WHEN** the operator presses + on dictcc_api's `Ti nå stille!`
+- **THEN** the dialog shows Text `ti nå stille`, `en` = `Shut up!`, `de` = `Schweig!/Sei still!`, the empty Examples line naming dictcc_api, and an Audio section whose first recording is selected and whose last option is "No audio"
+
+#### Scenario: Chosen recording becomes the note's audio
+- **WHEN** the operator keeps the preselected recording and presses Create
+- **THEN** the new expression note has audio, and playing it plays that recording
