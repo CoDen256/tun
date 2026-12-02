@@ -60,6 +60,14 @@ display-only field.
   on/off and count in its settings (stabbur change, mockup pending). smia's
   job is ranking *within* each type.
 
+- **E5 — `limit` bounds non-expression candidates.** Every provider ranks
+  `expression` candidates first, so a `limit` of 3–5 could be filled by
+  expressions alone and leave stabbur's per-provider "other examples" count
+  unfillable. `limit` therefore counts only non-expression candidates;
+  expressions are returned in full, capped at 10 per response. (Derived
+  2026-12-02 while capturing stabbur-examples-types S8; flagged to the
+  operator at capture.)
+
 ### kaikki (locked 2026-12-01)
 
 What the raw data holds per example (9,861 total): `text`; `english` /

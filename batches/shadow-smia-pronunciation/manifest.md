@@ -14,7 +14,7 @@ Batch opened 2026-11-24 from three triaged packages.
 
 | package | status |
 |---|---|
-| smia provider data, PoS ownership & responses | designing — `smia/openspec/changes/smia-provider-unification` (captured so far: cross-type contract, /examples shape + type vocabulary, all five /examples providers (kaikki, ordbokene, lexin, tatoeba, leipzig); next: stabbur examples UI + mockup, then IPA, translations, TTS, PoS provider by provider) |
+| smia provider data, PoS ownership & responses | designing — `smia/openspec/changes/smia-provider-unification` (all five /examples providers) + `stabbur/openspec/changes/stabbur-examples-types` (Examples sheet, new-expression-note, per-provider Prefill; mockup 1-1); next: IPA, translations, TTS, PoS |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur small fixes | archived — `stabbur/openspec/changes/archive/2026-12-01-stabbur-small-fixes` (pytest-verified only, no browser check by operator direction; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | stabbur ui | archived — `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
@@ -131,6 +131,13 @@ this will:automatically read sentence by sentence of the whole chapter, just as 
   - how the merge request carries the refill draft id.
 
   Everything visible is fixed by `mockups/stabbur-duplicates.html`, to be implemented **1-1** (its floating switcher/phone frame are mockup chrome only).
+
+- *smia provider data…* (so far):
+  - smia: merging leipzig collocation scores across the three corpora, and their min count/significance cut-off;
+  - smia: how pre-change `/examples` cache rows are invalidated (purge or key version);
+  - stabbur: the storage shape of the expression-provider set and per-provider counts.
+
+  Everything visible in the stabbur Examples sheet/Settings is fixed by `stabbur/openspec/changes/stabbur-examples-types/mockups/stabbur-examples-types.html` (v3), to be implemented **1-1** (its floating switcher/phone frame are mockup chrome only).
 
 - *Shadow playback…*:
   - how the old `settings.html` redirects to the in-app Settings screen;

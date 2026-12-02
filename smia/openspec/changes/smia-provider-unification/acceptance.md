@@ -27,6 +27,10 @@ change's code first (on 2026-12-01 the running dev image predated
   {`expression`, `example`, `quotation`, `sentence`}; kaikki candidates are
   only `example`/`quotation`, ordbokene only `expression`/`example`.
 
+- **E03** `{provider:"ordbokene", text:"stille", limit:3}`: at least 3
+  non-expression candidates are returned in addition to every expression
+  (expressions ≤ 10), i.e. the expressions do not consume the limit.
+
 ## Examples — kaikki (K1–K6)
 
 - **K01** `{text:"få", pos:"adjektiv", limit:10}`: the first candidate has

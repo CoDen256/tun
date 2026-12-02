@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en" data-val="blue">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>stabbur examples types</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Charis+SIL:wght@400;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Schibsted+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* ===== stabbur/ui/ui.css, inlined verbatim ===== */
+/* ui.css — stabbur's one visual language (stabbur-editor-redesign).
+   The tokens, type and control shapes below are copied verbatim from the
+   locked reference, openspec/changes/stabbur-editor-redesign/mockups/
+   stabbur-editor-redesign.html (design D2: the mockup is normative). Only the
+   mockup's own chrome (its page/viewport switcher and device frame) is left
+   out; the app shell that replaces the frame is at the end of this file.
+   Phone vs desktop is the `vp-phone` / `vp-desktop` class on <html>, set
+   before first paint by index.html and kept in sync by ui.js. */
+/* Layout: one editor, three contexts. Phone = header + segmented tabs + pinned verdict bar.
+   Desktop = headword band, three quiet zones (Word | Sound | Meaning), grammar as one line. */
+:root{
+  --bg:#fbfbfc; --surface:#ffffff; --sunk:#f2f3f5; --ink:#101318; --ink-2:#3a3f47; --mute:#6c727d; --faint:#a3a8b0;
+  --line:#e6e8ec; --line-2:#d4d7dd; --accent:#2747d0; --accent-ink:#ffffff; --accent-soft:#e9edfb; --val:#1f3a8f;
+  --ok:#1d7f55; --warn:#a66a12; --danger:#bf3434; --danger-soft:#fbecec; --wave:#cdd1d8;
+  --chrome:#eceef1; --scrim:rgba(16,19,24,.28); --shadow:0 18px 50px rgba(16,19,24,.16);
+  --f-hw:"Schibsted Grotesk","Inter",system-ui,sans-serif;
+  --f-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-ipa:"Charis SIL","Noto Sans","Doulos SIL","Gentium Plus","Lucida Grande","Segoe UI",serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1013; --surface:#14171b; --sunk:#1b1e23; --ink:#eceef1; --ink-2:#c2c6cd; --mute:#8f95a0; --faint:#5b616a;
+  --line:#24282e; --line-2:#333841; --accent:#8aa2ff; --accent-ink:#0a0e1c; --accent-soft:#1b2342; --val:#b9c8ff;
+  --ok:#4cc38a; --warn:#e0a84a; --danger:#f07a7a; --danger-soft:#3a1b1d; --wave:#3a3f47;
+  --chrome:#08090b; --scrim:rgba(0,0,0,.55); --shadow:0 18px 50px rgba(0,0,0,.5); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1013; --surface:#14171b; --sunk:#1b1e23; --ink:#eceef1; --ink-2:#c2c6cd; --mute:#8f95a0; --faint:#5b616a;
+  --line:#24282e; --line-2:#333841; --accent:#8aa2ff; --accent-ink:#0a0e1c; --accent-soft:#1b2342; --val:#b9c8ff;
+  --ok:#4cc38a; --warn:#e0a84a; --danger:#f07a7a; --danger-soft:#3a1b1d; --wave:#3a3f47;
+  --chrome:#08090b; --scrim:rgba(0,0,0,.55); --shadow:0 18px 50px rgba(0,0,0,.5); color-scheme:dark}
+
+/* value colour presets (stabbur-editor-redesign D12); a custom colour sets --val inline */
+:root[data-val="blue"]{--val:#0b5cff} :root[data-val="teal"]{--val:#00897b} :root[data-val="violet"]{--val:#7c3aed} :root[data-val="orange"]{--val:#d9480f}
+@media (prefers-color-scheme: dark){
+ :root[data-val="blue"]:not([data-theme="light"]){--val:#82adff} :root[data-val="teal"]:not([data-theme="light"]){--val:#4fd1c0}
+ :root[data-val="violet"]:not([data-theme="light"]){--val:#b79cff} :root[data-val="orange"]:not([data-theme="light"]){--val:#ff9b5e}}
+:root[data-theme="dark"][data-val="blue"]{--val:#82adff} :root[data-theme="dark"][data-val="teal"]{--val:#4fd1c0}
+:root[data-theme="dark"][data-val="violet"]{--val:#b79cff} :root[data-theme="dark"][data-val="orange"]{--val:#ff9b5e}
+.rhtml{font-size:15px;line-height:1.6;color:var(--ink);max-width:68ch}
+.rhtml p{margin:0 0 10px}.rhtml ul{margin:0 0 10px;padding-left:20px}.rhtml em{font-style:normal;font-weight:600;color:var(--val)}
+.rhtml table{border-collapse:collapse;margin:6px 0 12px;font-size:14px}.rhtml th,.rhtml td{border-bottom:1px solid var(--line);padding:5px 14px 5px 0;text-align:left}.rhtml th{font-weight:600;color:var(--mute);font-size:12px}
+.htmlsrc{font:13px/1.5 var(--f-mono)!important}
+.swr{display:flex;gap:10px;align-items:center}
+.sw{width:30px;height:30px;border-radius:50%;background:var(--c);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line-2);position:relative;cursor:pointer;flex:none}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+.swc{background:conic-gradient(#e53935,#fdd835,#43a047,#1e88e5,#8e24aa,#e53935)}
+.swc[aria-pressed="true"]{background:var(--c)}
+.swc input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--chrome);color:var(--ink);font:15px/1.45 var(--f-ui);-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i.s{width:13px;height:13px}
+
+
+
+/* app top line */
+.top{display:flex;align-items:center;gap:14px;height:48px;border-bottom:1px solid var(--line)}
+.wm{font:700 15px var(--f-hw);letter-spacing:-.01em}
+.wm i{font-style:normal;color:var(--accent)}
+.nav{display:flex;gap:2px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.nav button{padding:6px 6px;border-radius:6px;color:var(--mute);font-size:13.5px;white-space:nowrap}
+.nav button[aria-current="page"]{color:var(--ink);font-weight:500}
+.nav button:hover{color:var(--ink)}
+.vp-desktop .top{height:56px}
+
+/* ---------- editor head ---------- */
+.belt{display:flex;align-items:center;gap:12px;padding-top:14px}
+.qbtn{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500;padding:4px 0;min-width:0;white-space:nowrap}
+.qbtn svg.i{color:var(--mute)}
+.pos{margin-left:auto;font:500 12.5px var(--f-mono);color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos b{color:var(--ink);font-weight:500}
+.track{height:2px;background:var(--line);margin-top:8px;position:relative}
+.track span{position:absolute;inset:0 auto 0 0;background:var(--ink-2)}
+.eh{padding-top:16px}
+.meta{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);min-height:28px;flex-wrap:wrap}
+.meta .dot,.dotsep{width:3px;height:3px;border-radius:50%;background:var(--faint);display:inline-block}
+.st{display:inline-flex;align-items:center;gap:5px}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid var(--faint)}
+.st.ready{color:var(--ok)}.st.ready::before{background:var(--ok);border-color:var(--ok)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);border-radius:999px;padding:2px 10px;font-size:12.5px;color:var(--ink-2);background:var(--surface)}
+.chip:hover{border-color:var(--ink-2)}
+.meta .chip{margin-left:auto}
+.tpill{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 11px;border-radius:999px;background:var(--ink);color:var(--bg);font:500 12.5px var(--f-ui);white-space:nowrap;flex:none}
+.tpill svg.i{width:12px;height:12px}
+.hwrow{display:flex;align-items:center;gap:6px;min-width:0}
+.hw{flex:1;min-width:0;border:0;background:transparent;resize:none;overflow:hidden;color:var(--ink);font:600 32px/1.1 var(--f-hw);letter-spacing:-.025em;padding:4px 0 6px;outline:none;border-bottom:1px solid transparent}
+.hw:focus{border-bottom-color:var(--accent)}
+.hw::placeholder{color:var(--faint)}
+.vp-desktop .hw{font-size:60px;letter-spacing:-.03em}
+@supports (field-sizing:content){.hwrow .hw{field-sizing:content;flex:0 1 auto;width:auto;min-width:4ch}}
+.hwrow .grow{flex:1}
+.bari .pfb{height:44px;border-radius:10px;padding:0 14px}
+.vp-phone .bari .pfb{padding:0;width:44px;justify-content:center}
+.vp-phone .bari .pfb svg.i{width:20px;height:20px}
+.vp-phone .bari .ib{min-width:40px;padding:0 6px}
+.vp-phone .bari .pri{font-size:14px;padding:0 12px}
+.pfb{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--line-2);font-size:13.5px;font-weight:500;color:var(--ink);background:var(--surface);flex:none;white-space:nowrap}
+.pfb svg.i{color:var(--accent);width:16px;height:16px}
+.pfb:hover{border-color:var(--accent)}
+.pfb.spin svg.i{animation:rot .8s linear infinite}
+.vp-desktop .hwrow .tpill{align-self:flex-end;margin:0 0 16px 10px}
+
+/* tabs */
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);margin-top:12px;padding:0 6px!important}
+.tabs button{display:flex;align-items:center;justify-content:center;gap:5px;height:44px;color:var(--mute);font-size:13.5px;white-space:nowrap;font-weight:500;position:relative}
+.tabs button[aria-selected="true"]{color:var(--ink)}
+.tabs button[aria-selected="true"]::after{content:"";position:absolute;left:14%;right:14%;bottom:-1px;height:2px;background:var(--ink)}
+.tabs button.opt{color:var(--faint);font-weight:400}
+.tabs button.opt[aria-selected="true"]{color:var(--ink-2)}
+.mk{display:inline-flex;align-items:center;gap:3px;font:500 10px var(--f-mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.mk::before{content:"";width:6px;height:6px;border-radius:50%;border:1.4px solid var(--faint)}
+.mk.full::before{background:var(--ok);border-color:var(--ok)}
+.mk.opt::before{border-style:dashed}
+.pane{padding:22px 0 28px;display:flex;flex-direction:column;gap:26px}
+
+/* fields: labels are small uppercase tracked, values are 16px ink */
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl{display:flex;align-items:center;gap:7px;min-height:28px}
+.fl label,.fl .lb{font:600 10.5px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.fl .grow{flex:1}
+.prov{font:400 10.5px var(--f-mono);color:var(--mute);border:1px solid var(--line-2);border-radius:3px;padding:0 4px;line-height:15px}
+.opt-tag{font:400 10.5px var(--f-mono);color:var(--faint)}
+.sg{position:relative;width:30px;height:28px;display:inline-grid;place-items:center;color:var(--mute);border-radius:6px;flex:none}
+.sg:hover{color:var(--accent);background:var(--accent-soft)}
+.sg b{position:absolute;top:0;right:-2px;min-width:15px;height:15px;border-radius:8px;background:var(--accent);color:var(--accent-ink);font:500 9.5px/15px var(--f-mono);padding:0 3px;text-align:center}
+.in{width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;padding:6px 0 7px;font-size:16px;color:var(--val);outline:none;border-radius:0}
+.selbtn span{color:var(--val)}
+.selbtn.none span{color:var(--faint)}
+.lang{color:var(--val)!important}
+.in:focus{border-bottom-color:var(--accent)}
+.in::placeholder{color:var(--faint)}
+.in.ipa{font:19px var(--f-ipa)}
+textarea.in{resize:none;line-height:1.45;overflow:hidden;min-height:34px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 2px}
+.ch{font-size:13.5px;border:1px solid var(--line-2);border-radius:999px;padding:3px 11px;color:var(--ink-2);white-space:nowrap}
+.ch:hover{border-color:var(--ink-2)}
+.ch[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ch.dash{border-style:dashed;color:var(--mute)}
+.custin{width:140px;border:0;border-bottom:1px solid var(--accent);background:transparent;font-size:13.5px;padding:3px 2px;outline:none}
+.para{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+.para .f{gap:0}
+.para .k{font-size:11px;color:var(--faint);letter-spacing:.02em}
+.para .in{font-size:15px}
+.nopara{font-size:13.5px;color:var(--faint);padding:4px 0}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;align-items:flex-start;gap:10px;border-bottom:1px solid var(--line)}
+.row .in{border-bottom:0}
+.row:focus-within{border-bottom-color:var(--accent)}
+.lang{flex:none;margin-top:8px;height:22px;min-width:30px;padding:0 6px;border:1px solid var(--line-2);border-radius:5px;font:500 11px var(--f-mono);color:var(--ink-2);text-transform:uppercase}
+.lang:hover{border-color:var(--ink-2)}
+.x{width:28px;height:34px;display:grid;place-items:center;color:var(--faint);flex:none}
+.x:hover{color:var(--danger)}
+.x svg.i{width:15px;height:15px}
+.add{align-self:flex-start;font-size:13.5px;color:var(--accent);padding:8px 0 0}
+.ex .in{font-size:15.5px}
+.empty{font-size:13.5px;color:var(--faint);padding:8px 0;border-bottom:1px dashed var(--line-2)}
+.selbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:6px 0 7px;font-size:16px}
+.selbtn span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selbtn.none span{color:var(--faint)}
+.selbtn svg.i{color:var(--mute);width:14px;height:14px}
+.selbtn:hover{border-bottom-color:var(--ink-2)}
+
+/* audio */
+.player{display:flex;align-items:center;gap:12px;padding:8px 0 4px}
+.play{width:42px;height:42px;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;flex:none;color:var(--ink)}
+.play:hover{border-color:var(--ink)}
+.play svg.i{width:16px;height:16px;fill:currentColor;stroke:none}
+.wv{flex:1;min-width:0;height:56px;touch-action:none;cursor:ew-resize}
+.wv svg{width:100%;height:56px;display:block}
+.arange{display:flex;gap:10px;font:12px var(--f-mono);color:var(--mute);font-variant-numeric:tabular-nums;padding-left:54px;flex-wrap:wrap}
+.aacts{display:flex;gap:4px 16px;flex-wrap:wrap;padding-top:10px}
+.lnk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ink-2);padding:4px 0}
+.lnk:hover{color:var(--accent)}
+.lnk svg.i{width:15px;height:15px}
+.cap{font:11px var(--f-mono);color:var(--faint)}
+.noaudio{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line-2);color:var(--faint);font-size:13.5px}
+
+.rule{font-size:14px;color:var(--ink-2);line-height:1.55;padding-top:6px;max-width:60ch}
+.rule em{font-style:normal;color:var(--ink);font-weight:500}
+
+/* desktop editor */
+.dmeta{display:flex;align-items:center;gap:16px;padding-top:26px;flex-wrap:wrap}
+.dmeta .meta{flex:1}
+.simline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.simline button.nm{color:var(--ink-2);border-bottom:1px solid var(--line-2)}
+.simline button.nm:hover{color:var(--accent);border-color:var(--accent)}
+.zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0;border-top:1px solid var(--line);margin-top:18px}
+.zone{padding:22px 32px 30px;display:flex;flex-direction:column;gap:22px;min-width:0}
+.zone:first-child{padding-left:0}
+.zone:last-child{padding-right:0}
+.zone+.zone{border-left:1px solid var(--line)}
+.zh{display:flex;align-items:center;gap:10px;font:600 16px var(--f-hw);letter-spacing:-.01em;color:var(--ink)}
+.gline{display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);padding:14px 0;font-size:13.5px;color:var(--mute);flex-wrap:wrap}
+.gline .zh{color:var(--mute);font-size:15px}
+.gline .selbtn{width:auto;min-width:260px;font-size:14px;border-bottom-color:var(--line)}
+.gbody{padding:0 0 24px}
+
+/* ---------- bar ---------- */
+.bar{flex:none;border-top:1px solid var(--line);background:var(--surface);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));position:relative;z-index:8}
+.bari{display:flex;align-items:center;gap:6px}
+.vp-desktop .bari{max-width:1240px;margin:0 auto;padding:0 max(16px,min(48px,4vw));gap:8px}
+.ib{height:44px;min-width:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:7px;color:var(--ink-2);padding:0 10px;font-size:14px;white-space:nowrap}
+.ib:hover{background:var(--sunk);color:var(--ink)}
+.ib.del:hover{color:var(--danger);background:var(--danger-soft)}
+.pri{min-width:0;height:44px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:0 18px;flex:1;white-space:nowrap}
+.pri:hover{filter:brightness(1.07)}
+.pri.clean{background:var(--sunk);color:var(--mute);font-weight:500}
+.sec{height:44px;border-radius:10px;border:1px solid var(--line-2);font-weight:500;padding:0 16px;flex:1;white-space:nowrap;color:var(--ink)}
+.sec:hover{border-color:var(--ink-2)}
+.vp-desktop .bari .pri,.vp-desktop .bari .sec{flex:0 0 auto;min-width:200px}
+.vp-desktop .bari .sp{flex:1}
+kbd{font:500 10.5px var(--f-mono);color:var(--faint);border:1px solid var(--line-2);border-radius:3px;padding:0 4px;line-height:15px}
+.pri kbd{color:inherit;opacity:.7;border-color:currentColor}
+.vp-phone kbd{display:none}
+.stseg{display:flex;border:1px solid var(--line-2);border-radius:10px;height:44px;overflow:hidden;flex:none}
+.stseg button{padding:0 9px;font-size:13.5px;color:var(--mute)}
+.stseg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.dirty::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* popovers + menus */
+.pop{position:absolute;z-index:30;right:12px;bottom:70px;min-width:230px;background:var(--surface);border:1px solid var(--line-2);border-radius:12px;box-shadow:var(--shadow);padding:6px}
+.vp-desktop .pop{right:max(16px,calc((100% - 1240px)/2 + 48px))}
+.pop button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border-radius:8px;font-size:14px;text-align:left;color:var(--ink)}
+.pop button:hover{background:var(--sunk)}
+.pop button .sp{flex:1}
+.pop button.danger{color:var(--danger)}
+.pop .q{padding:10px 10px 4px;font-size:14px}
+.pop .q small{display:block;color:var(--mute);font-size:12.5px;padding-top:2px}
+.pop .two{display:flex;gap:6px;padding:8px 4px 4px}
+.pop .two button{justify-content:center;border:1px solid var(--line-2)}
+.pop .two button.danger{background:var(--danger);color:var(--surface);border-color:var(--danger)}
+.menu{position:absolute;z-index:36;min-width:170px;max-width:min(300px,calc(100% - 24px));max-height:320px;overflow-y:auto;background:var(--surface);border:1px solid var(--line-2);border-radius:11px;box-shadow:var(--shadow);padding:5px}
+.menu.up{transform:translateY(-100%)}
+.menu .mh{font:600 10px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:8px 10px 4px}
+.mi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;border-radius:7px;font-size:14px;color:var(--ink-2)}
+.mi:hover{background:var(--sunk);color:var(--ink)}
+.mi .ck{width:14px;display:grid;place-items:center;color:var(--accent);flex:none}
+.mi[aria-checked="true"]{color:var(--ink);font-weight:500}
+.toast{position:absolute;left:50%;bottom:84px;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);font-size:13.5px;padding:9px 14px;border-radius:9px;opacity:0;transition:.2s;z-index:40;white-space:nowrap;pointer-events:none;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- sheet (animates only on first open) ---------- */
+.sheetwrap{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.sheet{position:relative;background:var(--surface);border-radius:16px 16px 0 0;max-height:86%;display:flex;flex-direction:column}
+.vp-desktop .sheetwrap{flex-direction:row;justify-content:flex-end}
+.vp-desktop .sheet{width:min(460px,100%);max-height:none;height:100%;border-radius:0;border-left:1px solid var(--line-2)}
+.sheetwrap.anim .scrim{animation:fade .18s}
+.sheetwrap.anim .sheet{animation:up .22s cubic-bezier(.2,.8,.2,1)}
+.vp-desktop .sheetwrap.anim .sheet{animation:side .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(30px);opacity:.4}}
+@keyframes side{from{transform:translateX(30px);opacity:.4}}
+@keyframes fade{from{opacity:0}}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line-2);margin:8px auto 0}
+.vp-desktop .grab{display:none}
+.sh{display:flex;align-items:center;gap:10px;padding:12px 20px 6px}
+.sh h3{margin:0;font:600 17px var(--f-hw);letter-spacing:-.01em}
+.sh .sp{flex:1}
+.shq{display:flex;align-items:center;gap:8px;padding:6px 20px 12px;border-bottom:1px solid var(--line)}
+.shq .in{font-size:15px;flex:1}
+.spin svg{animation:rot .7s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.shb{overflow-y:auto;padding:4px 20px 24px;flex:1;min-height:0}
+.shfoot{display:flex;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--line)}
+.prv{margin-top:14px;border:1px solid var(--line-2);border-radius:10px;padding:0 12px;overflow:hidden}
+.prv .cd:last-child,.prv .none:last-child{border-bottom:0}
+.prv .cd.asm{margin:6px 0 2px}
+.prvh{display:flex;align-items:center;gap:8px;font:600 12.5px var(--f-mono);color:var(--ink);background:var(--sunk);margin:0 -12px;padding:6px 12px;min-height:34px;border-bottom:1px solid var(--line-2)}
+.prvh .n{color:var(--faint);font-variant-numeric:tabular-nums}
+.prvh .sp{flex:1}
+.prvh .c{color:var(--faint);font-weight:400;white-space:nowrap}
+.pqb{font:11.5px var(--f-ui);color:var(--mute);display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:5px;max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pqb:hover{color:var(--accent);background:var(--accent-soft)}
+.pqb.over{color:var(--accent);font-family:var(--f-mono)}
+.pqrow{display:flex;align-items:center;gap:6px;padding:2px 0 6px}
+.pqrow .in{font:13.5px var(--f-mono);padding:4px 0}
+.pqrow .ib{height:30px;min-width:30px;padding:0 6px;font-size:12px}
+.cd{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.cd .v{flex:1;min-width:0}
+.cd .v b{font-weight:500;font-size:15px;overflow-wrap:anywhere}
+.cd .v b.ipa{font:400 18px var(--f-ipa)}
+.cd .v small{display:block;font:11.5px var(--f-mono);color:var(--mute);overflow-wrap:anywhere}
+.cd .lg{font:500 11px var(--f-mono);color:var(--mute);text-transform:uppercase;width:20px;flex:none}
+.pm{display:inline-block;vertical-align:2px;margin-left:7px;font:500 9.5px/15px var(--f-mono);padding:0 5px;border-radius:3px;background:var(--accent-soft);color:var(--accent)}
+.use{height:30px;padding:0 12px;border-radius:7px;border:1px solid var(--line-2);font-size:13px;font-weight:500;flex:none}
+.use:hover{border-color:var(--accent);color:var(--accent)}
+.use.done{border-color:transparent;color:var(--ok)}
+.cd.asm{background:var(--sunk);margin:6px -10px 2px;padding:9px 10px;border-radius:8px;border:0}
+.pl{width:32px;height:32px;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;flex:none;color:var(--ink)}
+.pl:hover{border-color:var(--ink)}
+.pl svg.i{width:12px;height:12px;fill:currentColor;stroke:none}
+.mt{border-collapse:collapse;font-size:13.5px;margin:2px 0 4px}
+.mt th{font:400 11.5px var(--f-ui);color:var(--mute);text-align:left;padding:2px 14px 2px 0;white-space:nowrap;vertical-align:top}
+.mt td{padding:2px 0;color:var(--ink);font-weight:500}
+.cd.inf{align-items:flex-start}
+.cd.inf .use{margin-top:4px}
+.none{font-size:13px;color:var(--faint);padding:6px 0 8px;border-bottom:1px solid var(--line)}
+.ext{display:flex;flex-direction:column;padding-top:22px}
+.ext .t{font:600 10px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding-bottom:4px}
+.ext a{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);text-decoration:none;padding:6px 0}
+.ext a:hover{color:var(--accent)}
+.ext a .sp{flex:1}
+.ext a svg.i{width:14px;height:14px}
+.shf{font-size:12px;color:var(--faint);padding-top:18px}
+.shf button{color:var(--mute);text-decoration:underline;text-underline-offset:2px}
+
+/* similar / merge */
+.sim{padding:14px 0;border-bottom:1px solid var(--line)}
+.simt{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.simt b{font:600 19px var(--f-hw);letter-spacing:-.01em}
+.simt small{color:var(--mute);font-size:12.5px}
+.sima{display:flex;gap:14px;padding-top:6px}
+.dir{display:flex;border:1px solid var(--line-2);border-radius:9px;overflow:hidden;margin-top:12px}
+.dir button{flex:1;padding:8px 8px;font-size:13px;color:var(--mute);line-height:1.25}
+.dir button+button{border-left:1px solid var(--line-2)}
+.dir button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.dirnote{font-size:12.5px;color:var(--mute);padding:8px 0 4px}
+.dirnote b{color:var(--ink);font-weight:600}
+.takes{display:flex;flex-direction:column;padding-top:4px}
+.take{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line);min-height:44px}
+.take .k{width:96px;flex:none;font:600 10px var(--f-ui);letter-spacing:.09em;text-transform:uppercase;color:var(--mute)}
+.take .v{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.take .v.ipa{font-family:var(--f-ipa);font-size:16px}
+.take.dis{opacity:.45}
+.take.dis .v{cursor:default}
+.tg{width:34px;height:20px;border-radius:10px;background:var(--line-2);position:relative;flex:none;transition:background .15s}
+.tg::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);transition:left .15s}
+.tg[aria-pressed="true"]{background:var(--accent)}
+.tg[aria-pressed="true"]::after{left:16px}
+.mergebtn{margin-top:12px;width:100%;flex:none}
+
+/* ---------- list pages ---------- */
+.ph{display:flex;align-items:baseline;gap:12px;padding:24px 0 14px;flex-wrap:wrap}
+.ph h1{margin:0;font:600 30px var(--f-hw);letter-spacing:-.02em}
+.vp-desktop .ph h1{font-size:40px}
+.ph .n{font:13px var(--f-mono);color:var(--mute)}
+.ph .sp{flex:1}
+.btn-s{height:36px;border-radius:8px;border:1px solid var(--line-2);padding:0 14px;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.btn-s:hover{border-color:var(--ink-2)}
+.btn-p{height:36px;border-radius:8px;background:var(--accent);color:var(--accent-ink);padding:0 14px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.srch{display:flex;align-items:center;gap:10px}
+.srch .box{flex:1;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line-2);color:var(--mute);min-width:0}
+.srch .box:focus-within{border-color:var(--accent)}
+.srch .in{border:0}
+.fbtn{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ink-2);height:34px;padding:0 4px;white-space:nowrap}
+.fbtn b,.fbx b{font:500 10px/16px var(--f-mono);background:var(--accent);color:var(--accent-ink);border-radius:8px;min-width:16px;text-align:center;padding:0 4px}
+.fbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:14px 0 0}
+.fbx{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid var(--line-2);border-radius:8px;font-size:13px;color:var(--ink-2);white-space:nowrap}
+.fbx:hover{border-color:var(--ink-2)}
+.fbx.on{border-color:var(--ink);color:var(--ink)}
+.fbx svg.i{width:12px;height:12px;color:var(--mute)}
+.fbar .sp{flex:1}
+.achips{display:flex;flex-wrap:wrap;gap:6px;padding-top:12px;align-items:center}
+.ac{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 6px 3px 10px}
+.ac svg.i{width:12px;height:12px}
+.clr{font-size:12.5px;color:var(--mute);text-decoration:underline;text-underline-offset:2px;margin-left:4px}
+.lmeta{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);padding-top:12px}
+.lmeta .sp{flex:1}
+.sortb{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-2)}
+.sortb svg.i{width:12px;height:12px}
+.fsec{padding:14px 0 4px}
+.fsec .lb{font:600 10.5px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);display:block;padding-bottom:6px}
+.fc{font-size:13px;color:var(--ink-2);border:1px solid var(--line-2);border-radius:999px;padding:4px 11px}
+.fc[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.nlist{margin-top:10px;border-top:1px solid var(--line)}
+.nrow{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
+.nrow:hover .nhw{color:var(--accent)}
+.ntop{display:flex;align-items:center;gap:10px}
+.nhw{font:600 17.5px var(--f-hw);letter-spacing:-.01em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ngl{display:flex;align-items:center;gap:9px;color:var(--faint)}
+.ngl svg.i{width:14px;height:14px}
+.ngl .off{opacity:.35}
+.nsub{font-size:13px;color:var(--mute);padding-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sdot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--faint);display:inline-block}
+.sdot.ready{background:var(--ok);border-color:var(--ok)}
+.pager{display:flex;align-items:center;justify-content:center;gap:16px;padding:18px 0 28px;font:13px var(--f-mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.pager button{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;color:var(--ink-2);font-size:18px}
+.pager button:hover{background:var(--sunk)}
+.pager .pg{color:var(--ink);font-weight:500}
+.nores{padding:28px 0;color:var(--mute);font-size:14px}
+.tbl{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+.tbl th{font:600 10.5px var(--f-ui);letter-spacing:.09em;text-transform:uppercase;color:var(--faint);text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line-2)}
+.tbl td{padding:11px 12px 11px 0;border-bottom:1px solid var(--line);color:var(--ink-2);white-space:nowrap}
+.tbl td:first-child{font:600 16px var(--f-hw);color:var(--ink);letter-spacing:-.01em;white-space:normal}
+.tbl tr{cursor:pointer}
+.tbl tbody tr:hover td:first-child{color:var(--accent)}
+.tbl .num{font-family:var(--f-mono);font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.cbar{display:inline-block;width:44px;height:3px;background:var(--line);border-radius:2px;vertical-align:middle;position:relative;overflow:hidden}
+.cbar i{position:absolute;inset:0 auto 0 0;background:var(--ink-2)}
+.tblw{overflow-x:auto}
+
+/* settings */
+.sets{display:flex;flex-direction:column;max-width:720px;padding-bottom:40px}
+.sg2{padding:22px 0 8px;border-top:1px solid var(--line)}
+.sg2:first-child{border-top:0}
+.sg2 h2{margin:0 0 6px;font:600 16px var(--f-hw);letter-spacing:-.01em;color:var(--ink)}
+.sg2 .hint{font-size:13px;color:var(--mute);margin:0 0 8px}
+.si{display:flex;align-items:center;gap:8px 16px;padding:12px 0;flex-wrap:wrap}
+.si .t{flex:1 1 200px;font-size:14.5px}
+.si .t small{display:block;color:var(--mute);font-size:12.5px}
+.seg{display:flex;border:1px solid var(--line-2);border-radius:8px;overflow:hidden}
+.seg button{padding:6px 12px;font-size:13px;color:var(--mute)}
+.seg button+button{border-left:1px solid var(--line-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.stepper{display:flex;align-items:center;border:1px solid var(--line-2);border-radius:8px;overflow:hidden}
+.stepper button{width:32px;height:30px;color:var(--ink-2);font-size:16px}
+.stepper button:hover{background:var(--sunk)}
+.stepper span{min-width:30px;text-align:center;font:14px var(--f-mono);font-variant-numeric:tabular-nums}
+.txt-in{width:120px;border:0;border-bottom:1px solid var(--line-2);background:transparent;font:14px var(--f-mono);padding:4px 2px;color:var(--ink)}
+.pk{padding:10px 0 6px}
+.pk .kh{display:flex;align-items:baseline;gap:8px;font:600 10.5px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding-bottom:6px}
+.pk .kh small{font:400 12px var(--f-ui);letter-spacing:0;text-transform:none;color:var(--faint)}
+.plist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.plist li{display:flex;align-items:center;gap:10px;height:42px;border-bottom:1px solid var(--line);background:var(--bg)}
+.plist li.drag{background:var(--surface);box-shadow:var(--shadow);position:relative;z-index:2;border-radius:6px}
+.plist .h{width:30px;height:40px;display:grid;place-items:center;color:var(--faint);cursor:grab;touch-action:none}
+.plist .o{font:12px var(--f-mono);color:var(--faint);width:14px;font-variant-numeric:tabular-nums}
+.plist .nm{flex:1;font:14px var(--f-mono)}
+.plist li.off .nm{color:var(--faint);text-decoration:line-through}
+.plist .lk{font:10.5px var(--f-mono);color:var(--faint)}
+
+/* grammar pages */
+.glist{border-top:1px solid var(--line)}
+.grow2{display:flex;align-items:baseline;gap:12px;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line)}
+.grow2 b{font:600 17px var(--f-hw);letter-spacing:-.01em;flex:1}
+.grow2:hover b{color:var(--accent)}
+.grow2 small{font:12.5px var(--f-mono);color:var(--mute);white-space:nowrap}
+.gdet{max-width:720px;padding-bottom:40px;display:flex;flex-direction:column;gap:22px}
+.gdet .ttl{font:600 30px var(--f-hw);letter-spacing:-.02em;border:0;border-bottom:1px solid transparent;background:transparent;width:100%;padding:4px 0;outline:none;color:var(--ink)}
+.gdet .ttl:focus{border-color:var(--accent)}
+.gdet .ttl{resize:none;overflow:hidden;line-height:1.15}
+.vp-phone .gdet .ttl{font-size:25px}
+.back{display:inline-flex;align-items:center;gap:4px;color:var(--mute);font-size:13.5px;padding-top:18px}
+.back:hover{color:var(--ink)}
+.linked{display:flex;flex-wrap:wrap;gap:6px}
+
+/* ---------- app shell (replaces the mockup's device frame) ---------- */
+html,body{margin:0;overflow:hidden}
+body{background:var(--bg)}
+.device{position:relative;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;width:100%;height:100vh;height:100dvh}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;min-height:0}
+.wrap{padding:0 20px}
+.vp-desktop .wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,min(48px,4vw))}
+.scroll{overscroll-behavior:contain}
+.vp-phone .bar{padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
+.wrap{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.tabs{padding:0 6px!important}
+a.wm{color:inherit;text-decoration:none}
+a.add,a.btn-p,a.btn-s,a.chip,a.lnk,a.back,a.grow2{text-decoration:none}
+a.add{color:var(--accent)}a.btn-s,a.chip,a.lnk,a.grow2{color:inherit}a.lnk{color:var(--ink-2)}a.back{color:var(--mute)}
+.nav a{padding:6px 6px;border-radius:6px;color:var(--mute);font-size:13.5px;white-space:nowrap;text-decoration:none}
+.nav a[aria-current="page"]{color:var(--ink);font-weight:500}
+.nav a:hover{color:var(--ink)}
+button:disabled{cursor:default}
+.use:disabled{opacity:.5}
+
+/* menus: a divider and action rows below a list of choices */
+.menu .sep{height:1px;background:var(--line);margin:5px 4px}
+.mi.act{color:var(--accent)}
+
+/* loading + empty states */
+.skel{height:14px;margin:12px 0;border-radius:4px;background:linear-gradient(90deg,var(--sunk),var(--line),var(--sunk));background-size:200% 100%;animation:sk 1.1s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+.err{font-size:13px;color:var(--danger);padding:6px 0 8px;border-bottom:1px solid var(--line)}
+.done-state{padding:56px 0 40px;text-align:left;max-width:520px}
+.done-state h2{margin:0 0 6px;font:600 26px var(--f-hw);letter-spacing:-.02em}
+.done-state p{margin:0 0 16px;color:var(--mute);font-size:14px}
+.loading{padding:40px 0;color:var(--faint);font-size:14px}
+
+/* the IPA token a candidate belongs to, and an unresolved one */
+.cd .tok{font:11px var(--f-mono);color:var(--faint);margin-left:6px}
+.shq .in[readonly]{color:var(--mute)}
+
+/* merge: why a direction is unavailable */
+.dir button:disabled{color:var(--faint);cursor:not-allowed;background:var(--sunk)}
+.dirwhy{font-size:12.5px;color:var(--warn);padding:6px 0 0}
+
+/* reuse a recording already stored on another note (stabbur-triage-queues D9) */
+.reuse{padding-top:18px}
+.reuse .t{font:600 10px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding-bottom:4px;display:block}
+.reuse .srch{padding-bottom:4px}
+
+/* queue editor sheet */
+.qname{font-size:16px}
+.fsec .in{font-size:15px}
+
+/* grammar detail: a failed delete explains itself */
+.ghint{font-size:12.5px;color:var(--mute)}
+
+/* ---------------------------------------------- stabbur-editor-fixes -- */
+
+/* D6: similar notes were being missed — a filled accent badge, not an
+   outline chip. Only ever rendered when there is at least one match. */
+.simbadge{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:600;
+  background:var(--accent);color:var(--accent-ink);white-space:nowrap}
+.simbadge:hover{filter:brightness(1.08)}
+.simbadge svg.i{color:var(--accent-ink);width:14px;height:14px}
+.meta .chip.simbadge{margin-left:auto}
+.simline .simbadge{flex:none}
+
+/* D4: the translations sheet is grouped by language, each group carrying
+   its own provider order. */
+/* The translations sheet is one box per provider; the languages that
+   provider answers for are named in its header (operator, 2026-11-23). */
+.lgs{display:inline-flex;gap:4px}
+.lgs .lg{font:600 9.5px/15px var(--f-mono);text-transform:uppercase;letter-spacing:.04em;color:var(--mute);background:var(--sunk);border-radius:3px;padding:0 4px}
+
+/* D5: dropping an audio file onto the editor. Above the sheets (z-index 20)
+   and the bar (8) — a drag can start anywhere. */
+.dropz{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb, var(--bg) 82%, transparent);backdrop-filter:blur(2px);pointer-events:none}
+.dropzi{display:flex;flex-direction:column;align-items:center;gap:8px;padding:26px 34px;border-radius:16px;
+  border:2px dashed var(--accent);background:var(--surface);box-shadow:var(--shadow);text-align:center}
+.dropzi svg.i{color:var(--accent);width:28px;height:28px}
+.dropzi b{font-size:15px}
+.dropzi small{font-size:12.5px;color:var(--mute)}
+
+/* D7: Force prefill states its consequence inside the tray item. */
+.pop button small{display:block;font-size:11.5px;color:var(--mute);font-weight:400;padding-top:2px}
+.pop button{flex-wrap:wrap}
+
+/* stabbur-prefill-and-settings-fixes: inline per-section / per-list save
+   status on the Settings page (design D4), replacing the toast per save. */
+.savest{font:400 11px var(--f-mono);letter-spacing:0;text-transform:none;color:var(--mute);margin-left:auto;transition:opacity .3s;white-space:nowrap}
+.savest.ok{color:var(--ok)}
+.savest.bad{color:var(--danger)}
+.savest:empty{opacity:0}
+.sg2 h2{display:flex;align-items:baseline;gap:10px}
+.plist li.drag{cursor:grabbing}
+.plist .h:active{cursor:grabbing}
+.stepper button:disabled{color:var(--faint);background:none;cursor:not-allowed}
+.si .t small em{font-style:normal;color:var(--warn)}
+/* D6: the per-provider sentence count, inside the query row it shares with
+   the per-provider query. Ad hoc, for one note, never stored. */
+.pqrow .stepper{flex:none;border-radius:7px}
+.pqrow .stepper button{width:26px;height:28px;font-size:14px}
+.pqrow .stepper span{min-width:22px;font-size:13px}
+.pqrow .stepper.over{border-color:var(--accent)}
+.pqrow .stepper.over span{color:var(--accent)}
+.pqb .cnt{font-family:var(--f-mono)}
+
+/* --------------------------------------------------- stabbur-duplicates -- */
+/* Copied verbatim from openspec/changes/stabbur-duplicates/mockups/
+   stabbur-duplicates.html (the mockup is normative, design.md). */
+:root{--warn-soft:#fbf2e2;--warn-line:#ecd3a6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--warn-soft:#2a2113;--warn-line:#5a4521}}
+:root[data-theme="dark"]{--warn-soft:#2a2113;--warn-line:#5a4521}
+
+/* 1. identical-note banner */
+.dupwrap{position:relative;margin-top:14px}
+.dupban{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 14px 11px 11px;border-radius:12px;background:var(--warn-soft);border:1px solid var(--warn-line);color:var(--ink)}
+.dupban:hover{border-color:var(--warn)}
+.dupban .ico{width:34px;height:34px;border-radius:9px;background:var(--warn);color:var(--surface);display:grid;place-items:center;flex:none}
+.dupban .ico svg.i{width:19px;height:19px;stroke-width:1.9}
+.dupban .t{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;overflow:hidden}
+.dupban .lbl{font:600 13px var(--f-ui);color:var(--warn);white-space:nowrap;flex:none}
+.dupban .nm{font:600 17px var(--f-hw);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.dupban .plus{flex:none;font:500 11.5px/18px var(--f-mono);padding:0 6px;border-radius:9px;background:var(--warn);color:var(--surface)}
+.dupban .cta{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--ink-2);flex:none}
+.dupban .cta svg.i{width:14px;height:14px;transition:transform .15s}
+.dupban[aria-expanded="true"] .cta svg.i{transform:rotate(180deg)}
+.vp-desktop .dupban{padding:13px 18px 13px 13px}
+.vp-desktop .dupban .nm{font-size:20px}
+.vp-desktop .dupban .lbl{font-size:14px}
+.vp-phone .dupban .cta span{display:none}
+.vp-desktop .dupwrap{margin-top:22px}
+.duppop{position:absolute;top:calc(100% + 8px);left:0;width:min(580px,100%);z-index:25;background:var(--surface);border:1px solid var(--line-2);border-radius:12px;box-shadow:var(--shadow);padding:4px 6px 6px}
+.dm{padding:12px 10px}
+.dm+.dm{border-top:1px solid var(--line)}
+.dmt{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.dmt b{font:600 19px var(--f-hw);letter-spacing:-.01em}
+.dmt small{color:var(--mute);font-size:12.5px}
+.dmr{display:flex;align-items:flex-start;gap:7px;font-size:13px;color:var(--ink-2);padding-top:6px}
+.dmr svg.i{width:14px;height:14px;color:var(--warn);margin-top:2px}
+.dmr q{quotes:"“" "”" "‘" "’";font-weight:600;color:var(--ink)}
+.dma{display:flex;gap:16px;padding-top:4px}
+.dmf{font-size:12px;color:var(--faint);padding:8px 10px 6px;border-top:1px solid var(--line)}
+
+/* 2. duplicates page */
+.dhint{font-size:13px;color:var(--mute);margin:-4px 0 6px;max-width:70ch}
+.dsec{display:flex;align-items:baseline;gap:8px;padding:22px 0 10px;font:600 10.5px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.dsec .c{font:400 12px var(--f-mono);letter-spacing:0;color:var(--faint);text-transform:none}
+.dg{border:1px solid var(--line-2);border-radius:12px;background:var(--surface);margin-bottom:12px;overflow:hidden}
+.dgh{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;flex-wrap:wrap}
+.dgh .key{font:600 21px var(--f-hw);letter-spacing:-.02em}
+.dgh .ty{font:400 11px var(--f-mono);color:var(--mute);border:1px solid var(--line-2);border-radius:4px;padding:0 5px;line-height:17px}
+.dgh .cnt{font-size:12.5px;color:var(--mute)}
+.dgh .sp{flex:1}
+.dgh .btn-s svg.i{width:15px;height:15px;color:var(--accent)}
+.dg .tbl{margin:0}
+.dg .tblw{padding:0 16px 4px}
+.dg .tbl th{padding-top:4px}
+.dg .tbl tr:last-child td{border-bottom:0}
+.dg .tbl td.ipa{font:16px var(--f-ipa);color:var(--ink-2)}
+.dg .tbl td.tr{white-space:normal;max-width:260px}
+.dg .tbl td.op{text-align:right;padding-right:0}
+.dg .tbl .lnk{padding:0}
+.drow{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-top:1px solid var(--line)}
+.drow .v{flex:1;min-width:0}
+.drow .l1{display:flex;align-items:center;gap:8px;min-width:0}
+.drow .l1 b{font:600 16.5px var(--f-hw);letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow .l1 .st{font-size:12px;flex:none}
+.drow .l1 .ngl{margin-left:auto}
+.drow .l2{font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-top:1px}
+.drow .l2 .ipa{font-family:var(--f-ipa);font-size:14px;color:var(--ink-2)}
+.drow .ob{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;color:var(--mute);flex:none}
+.drow .ob:hover{background:var(--sunk);color:var(--accent)}
+
+/* 3. merge sheet: steps + refill */
+.mstep{display:flex;align-items:center;gap:8px;padding:20px 0 4px;font:600 10.5px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.mstep .n{width:18px;height:18px;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;font:500 10px var(--f-mono);letter-spacing:0;color:var(--ink-2)}
+.mstep.warn .n{background:var(--warn);border-color:var(--warn);color:var(--surface)}
+.dir button small{display:block;font-size:11px;opacity:.75}
+.rfwhy{font-size:13.5px;color:var(--ink-2);line-height:1.5;padding:4px 0 10px}
+.rfwhy b{color:var(--ink);font-weight:600}
+.rfhint{font-size:12px;color:var(--faint);padding:6px 0 2px}
+.rfl{max-height:260px;overflow-y:auto;margin-top:6px}
+.cd.rf{cursor:pointer}
+.cd.rf.sel{background:var(--accent-soft);margin:0 -10px;padding:9px 10px;border-radius:8px;border-bottom-color:transparent}
+.cd.rf .ad{color:var(--faint)}
+.cd.rf .ad.off{opacity:.35}
+.cd.rf .ad svg.i{width:15px;height:15px}
+.rfsum{margin-top:12px;border:1px solid var(--line-2);border-radius:10px;padding:4px 12px}
+.rfsum div{display:flex;gap:9px;align-items:flex-start;padding:8px 0;font-size:13.5px;color:var(--ink-2);line-height:1.45}
+.rfsum div+div{border-top:1px solid var(--line)}
+.rfsum svg.i{width:15px;height:15px;margin-top:2px;color:var(--mute)}
+.rfsum b{color:var(--ink);font-weight:600}
+.rfempty{padding:14px 0 6px;border-bottom:1px dashed var(--line-2)}
+.rfempty b{display:block;font-size:14px;font-weight:500;color:var(--ink-2)}
+.rfempty small{display:block;font-size:12.5px;color:var(--mute);padding-top:3px;line-height:1.45}
+.shfoot .why{font-size:12px;color:var(--mute);padding-bottom:8px}
+.shfoot.col{flex-direction:column;gap:0}
+.shfoot .pri{flex:none;width:100%}
+.pri:disabled{background:var(--sunk);color:var(--faint);filter:none}
+.cfw{position:absolute;inset:0;z-index:6;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px}
+.vp-desktop .sheet .cfw{border-radius:0}
+.cf{background:var(--surface);border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--shadow);width:100%;max-width:400px;padding:16px 16px 12px}
+.cf h4{margin:0 0 4px;font:600 17px var(--f-hw);letter-spacing:-.01em}
+.cf ol{margin:8px 0 12px;padding-left:20px;font-size:13.5px;color:var(--ink-2);line-height:1.5}
+.cf ol li{padding:4px 0}
+.cf ol b{color:var(--ink);font-weight:600}
+.cf .two{display:flex;gap:8px}
+.cf .two button{flex:1;height:40px;border-radius:9px;border:1px solid var(--line-2);font-size:14px;font-weight:500}
+.cf .two .go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+
+/* 4. phone tabs: a "link a rule" entry when the Grammar tab is absent */
+.rulelink{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:14px;font-size:13px;color:var(--mute)}
+.rulelink .add{padding:0}
+
+/* app-only glue: the phone open link is an <a>; the similar accordion's
+   reason line for a disabled refill commit. */
+a.ob{text-decoration:none}
+.sim .mwhy{font-size:12px;color:var(--mute);padding-top:10px}
+
+
+/* ===== stabbur-examples-types: new app CSS proposed by this mockup ===== */
+:root{
+  --ty-exp:#6b46c1;--ty-exp-bg:#f1ecfb;--ty-ex:#1b7a64;--ty-ex-bg:#e5f3ef;
+  --ty-quo:#95600f;--ty-quo-bg:#f8efe0;--ty-sen:#3a5a85;--ty-sen-bg:#e7eef7;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --ty-exp:#c7b3f7;--ty-exp-bg:#29223f;--ty-ex:#74d1b6;--ty-ex-bg:#142e28;
+  --ty-quo:#e6b66c;--ty-quo-bg:#32271a;--ty-sen:#a9c2e6;--ty-sen-bg:#1b2533}}
+:root[data-theme="dark"]{
+  --ty-exp:#c7b3f7;--ty-exp-bg:#29223f;--ty-ex:#74d1b6;--ty-ex-bg:#142e28;
+  --ty-quo:#e6b66c;--ty-quo-bg:#32271a;--ty-sen:#a9c2e6;--ty-sen-bg:#1b2533}
+
+/* type badge, pos chip — one small label group under the sentence */
+.tgs{display:inline-flex;gap:3px;margin-right:7px;vertical-align:1px}
+.tgs .ty,.tgs .pm{margin:0;font:500 9px/13px var(--f-mono);padding:0 4px;border-radius:3px;vertical-align:0}
+.cd .v small.sub{display:block;font:12.5px/1.35 var(--f-ui);color:var(--mute);padding-top:2px}
+.tyi{display:inline-grid;place-items:center;width:16px;height:16px;margin-right:6px;vertical-align:-2px}
+.tyi svg.i{width:14px;height:14px;stroke-width:1.8}
+.tyi.expression{color:var(--ty-exp)}.tyi.example{color:var(--ty-ex)}.tyi.quotation{color:var(--ty-quo)}.tyi.sentence{color:var(--ty-sen)}
+.cd .v .pm{font:500 9px/13px var(--f-mono);padding:0 4px;margin-left:6px;vertical-align:2px}
+.cd .v small.sub.s2{color:var(--faint);padding-top:0}
+.chip .tyi{margin-right:0;width:14px;height:14px}
+.chip .tyi svg.i{width:13px;height:13px}
+.si .t .tyl .tyi{margin:0}
+.xb{height:30px;width:30px;border-radius:7px;border:1px solid var(--line-2);display:grid;place-items:center;flex:none;color:var(--accent)}
+.xb:hover{border-color:var(--accent);background:var(--accent-soft)}
+.xb.made{color:var(--ok);border-color:transparent}
+.xb svg.i{width:15px;height:15px}
+.ty{display:inline-block;vertical-align:2px;margin-right:7px;font:500 9.5px/15px var(--f-mono);padding:0 5px;border-radius:3px;letter-spacing:.02em}
+.ty.expression{color:var(--ty-exp);background:var(--ty-exp-bg)}
+.ty.example{color:var(--ty-ex);background:var(--ty-ex-bg)}
+.ty.quotation{color:var(--ty-quo);background:var(--ty-quo-bg)}
+.ty.sentence{color:var(--ty-sen);background:var(--ty-sen-bg)}
+.pm.off{background:var(--sunk);color:var(--mute)}
+.cd.xr{align-items:flex-start}
+.cd.xr .use{margin-top:1px}
+.cd .v small .k{color:var(--faint);margin-right:6px}
+/* expression actions: disclosure + new note */
+.xa{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;padding-top:4px}
+.xa .lnk{font-size:12.5px;padding:2px 0}
+.xa .lnk svg.i{width:13px;height:13px}
+.xa .dis svg.i{transition:transform .15s}
+.xa .dis[aria-expanded="true"] svg.i{transform:rotate(180deg)}
+.xa .nx{color:var(--accent)}
+.xa .made{color:var(--ok)}
+.xex{margin:6px 0 2px;padding:0 0 0 10px;border-left:2px solid var(--ty-exp-bg);list-style:none}
+.xex li{font-size:13.5px;color:var(--ink-2);padding:3px 0;line-height:1.4}
+/* type filter chips */
+.tf{display:flex;flex-wrap:wrap;gap:6px;padding:10px 20px 10px;border-bottom:1px solid var(--line);align-items:center}
+.tf .chip{cursor:pointer}
+.tf .chip b{font:400 11px var(--f-mono);color:var(--faint)}
+.tf .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tf .chip[aria-pressed="true"] b{color:inherit;opacity:.7}
+/* new-expression-note dialog (reuses .cfw/.cf) */
+.cf.nx{max-width:420px;max-height:calc(100% - 24px);overflow-y:auto}
+.cf .fl{min-height:22px;margin-top:10px}
+.cf .in{font-size:16px}
+.cf .tyrow{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.cf .sense{font-size:12.5px;color:var(--mute);background:var(--sunk);border-radius:8px;padding:8px 10px;margin-top:12px;line-height:1.45}
+.cf .sense .k{font:500 10px var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin-right:6px}
+.cf .keep{font-size:12px;color:var(--faint);padding:10px 0 12px}
+.cf .ex .in{font-size:15px}
+/* toast with an action */
+.toast.act{pointer-events:auto;white-space:normal;max-width:calc(100% - 32px);display:flex;align-items:center;gap:10px}
+.toast.act button{color:var(--bg);font-weight:600;text-decoration:underline;text-underline-offset:2px;flex:none}
+/* editor: per-line provenance */
+.row .exv{flex:1;min-width:0;display:flex;flex-direction:column;padding-bottom:6px}
+.row .exv .prov{align-self:flex-start;margin-top:-2px}
+/* settings: per-type rows */
+.si .ctl{display:flex;align-items:center;gap:10px}
+.si .ctl .stl{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.si.off .t{color:var(--mute)}
+.si .t .tyl{display:inline-flex;align-items:center;gap:8px}
+.si .t .tyl .ty{margin:0;vertical-align:0}
+.sg2 .expl{font-size:13px;color:var(--ink-2);background:var(--sunk);border-radius:8px;padding:10px 12px;line-height:1.5;margin-top:6px}
+.sg2 .expl b{font-weight:600;color:var(--ink)}
+
+/* ===== mockup chrome (NOT part of the app) ===== */
+html.vp-phone body{background:var(--chrome)}
+html.vp-phone .device{width:390px;max-width:100%;height:min(844px,calc(100dvh - 32px));margin:16px auto;border-radius:28px;border:1px solid var(--line-2);box-shadow:var(--shadow)}
+@media (max-width:440px){html.vp-phone .device{width:100%;height:100dvh;margin:0;border-radius:0;border:0;box-shadow:none}}
+.mksw{position:fixed;right:12px;bottom:12px;z-index:1000;font:12px/1.4 "IBM Plex Mono",ui-monospace,monospace;color:#f3f3f3;color-scheme:dark}
+@media (max-width:440px){.mksw{bottom:84px;right:8px}}
+.mksw .pill{display:flex;align-items:center;gap:7px;background:#1a1a1a;border:1.5px dashed #ffcc33;border-radius:999px;padding:6px 12px;color:#ffcc33;font-weight:500;box-shadow:0 6px 24px rgba(0,0,0,.35);margin-left:auto}
+.mksw .pnl{width:min(320px,calc(100vw - 24px));background:#1a1a1a;border:1.5px dashed #ffcc33;border-radius:12px;padding:10px;box-shadow:0 10px 40px rgba(0,0,0,.45);margin-bottom:8px}
+.mksw .hd{display:flex;align-items:center;gap:8px;color:#ffcc33;font-weight:500;padding-bottom:8px}
+.mksw .hd span{flex:1}
+.mksw .hd button{color:#aaa;font-size:15px;padding:0 4px}
+.mksw select{width:100%;background:#262626;color:#f3f3f3;border:1px solid #444;border-radius:7px;padding:6px;font:12px "IBM Plex Mono",monospace}
+.mksw .rw{display:flex;gap:6px;margin-top:8px}
+.mksw .sg3{display:flex;flex:1;border:1px solid #444;border-radius:7px;overflow:hidden}
+.mksw .sg3 button{flex:1;padding:5px 4px;color:#bbb;font:12px "IBM Plex Mono",monospace}
+.mksw .sg3 button[aria-pressed="true"]{background:#ffcc33;color:#1a1a1a}
+.mksw .nv{border:1px solid #444;border-radius:7px;padding:5px 9px;color:#ddd}
+.mksw .ds{color:#ddd;font-size:11.5px;padding-top:8px;line-height:1.45}
+.mksw .ds b{color:#ffcc33;font-weight:500}
+.mkann{display:inline-block;font:500 10.5px/1.3 "IBM Plex Mono",monospace;color:#ffcc33;background:#1a1a1a;border:1px dashed #ffcc33;border-radius:5px;padding:2px 6px}
+</style>
+</head>
+<body>
+<div class="device" id="app"></div>
+<div class="mksw" id="mksw"></div>
+<script>
+'use strict';
+(() => {
+const app = document.getElementById('app');
+const sw = document.getElementById('mksw');
+
+/* ---------- icons (ui.js set) ---------- */
+const P = {
+  spark: '<path d="M12 3.5l1.6 4.9 4.9 1.6-4.9 1.6L12 16.5l-1.6-4.9L5.5 10l4.9-1.6z"/><path d="M18.5 15.5l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6z"/>',
+  more: '<circle cx="5.5" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="18.5" cy="12" r="1.1"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  rerun: '<path d="M19.5 12a7.5 7.5 0 11-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
+  back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
+  dup: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 00-1-1h-9a1 1 0 00-1 1v9a1 1 0 001 1h3"/>',
+  up: '<path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9"/><path d="M4.5 15v4.5h15V15"/>',
+  clip: '<rect x="6" y="5" width="12" height="15.5" rx="1.5"/><path d="M9.5 5V3.5h5V5"/><path d="M9 11h6M9 14.5h4"/>',
+  ext: '<path d="M10 5H5.5v13.5H19V14"/><path d="M13.5 4.5h6v6M19.5 4.5l-8 8"/>',
+  snd: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  caret: '<path d="M7 10l5 5 5-5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  pen: '<path d="M15 5l4 4L8.5 19.5H4.5v-4z"/>',
+  t_expression: '<path d="M4.5 6h15v9.5h-8.5l-4.5 3.5v-3.5h-2z"/>',
+  t_example: '<path d="M5 7.5h14M5 12h14M5 16.5h9"/>',
+  t_quotation: '<path d="M4.5 5.5h5.5a2 2 0 012 2v12a2 2 0 00-2-2H4.5zM19.5 5.5H14a2 2 0 00-2 2v12a2 2 0 012-2h5.5z"/>',
+  t_sentence: '<ellipse cx="12" cy="6.5" rx="6.5" ry="2.5"/><path d="M5.5 6.5v11c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-11M5.5 12c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5"/>',
+  drag: '<circle cx="9" cy="7" r=".9"/><circle cx="15" cy="7" r=".9"/><circle cx="9" cy="12" r=".9"/><circle cx="15" cy="12" r=".9"/><circle cx="9" cy="17" r=".9"/><circle cx="15" cy="17" r=".9"/>',
+};
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const exKey = (t) => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase().replace(/[.!?…]+$/, '');
+
+/* ---------- smia /examples answers (real data from the sources) ---------- */
+const PROVIDERS = ['ordbokene', 'kaikki', 'lexin', 'tatoeba', 'leipzig'];
+const TYPES = [['expression', 'Expressions', 'expression', 'expressions'], ['example', 'Examples', 'example', 'examples'], ['quotation', 'Quotations', 'quotation', 'quotations'], ['sentence', 'Sentences', 'sentence', 'sentences']];
+const TYPE_SRC = { expression: 'ordbokene · lexin · leipzig', example: 'ordbokene · kaikki · lexin', quotation: 'kaikki', sentence: 'tatoeba · leipzig' };
+const c = (type, example, o = {}) => ({ type, example, ...o });
+const POSAB = { substantiv: 'subst', adjektiv: 'adj', verb: 'verb', adverb: 'adv', preposisjon: 'prep', konjunksjon: 'konj' };
+const tyi = (t) => `<span class="tyi ${t}" title="${t}" aria-label="${t}">${ic(`t_${t}`)}</span>`;
+const ANSWERS = {
+  ordbokene: [
+    c('expression', 'Gå stille i dørene.', { translation: 'tread softly; keep a low profile', sense: 'fare varsomt fram; tie', pos: 'adjektiv', expression_examples: ['Han gikk stille i dørene etter skandalen.'] }),
+    c('expression', 'Stille vann har dypest grunn.', { sense: 'den som sier lite, kan ofte være den mest dyptenkte' }),
+    c('expression', 'I det stille.', { sense: 'i all hemmelighet' }),
+    c('example', 'Det er et stille og fredelig sted.', { sense: 'uten bråk og uro', pos: 'adjektiv' }),
+    c('example', 'Jeg prøvde å gå stille i trappa.', { sense: 'uten bråk og uro', pos: 'adverb' }),
+    c('example', 'Et stille hav.', { sense: 'som er i ro; som ikke beveger seg', pos: 'adjektiv' }),
+    c('example', 'Tablettene stilte de verste smertene.', { sense: 'stanse, stagge', pos: 'verb' }),
+  ],
+  kaikki: [
+    c('example', 'Det var helt stille i rommet.', { translation: 'It was completely quiet in the room.', sense: 'quiet, silent', pos: 'adjektiv' }),
+    c('quotation', 'Fjorden lå blikk stille.', { translation: 'The fjord lay dead calm.', pos: 'adjektiv' }),
+    c('example', 'Stille sulten.', { translation: "to satisfy one's hunger", sense: 'to satisfy, still', pos: 'verb' }),
+  ],
+  lexin: [
+    c('expression', 'Holde stille om noe.', { sense: 'ikke avsløre noe', pos: 'adjektiv' }),
+    c('expression', 'Ti stille!', { sense: 'vær stille!', pos: 'adjektiv' }),
+    c('example', 'Sitte stille.', { sense: 'som ikke snakker eller gir lyd fra seg, taus; rolig, fredelig', pos: 'adjektiv' }),
+    c('example', 'Fabrikken stod fullstendig stille etter ulykken.', { sense: 'uten bevegelse, helt i ro', pos: 'adjektiv' }),
+    c('example', 'Stille krav.', { sense: 'framføre, rette', pos: 'verb' }),
+  ],
+  tatoeba: [
+    c('sentence', 'Hun er en stille kvinne.', { translation: 'She is a quiet woman.' }),
+    c('sentence', 'Vær stille mens vi spiser.', { translation: "Be quiet while we're eating." }),
+    c('sentence', 'Kan jeg stille et par spørsmål?', { translation: 'May I ask a couple of questions? / May I ask a few questions?' }),
+  ],
+  leipzig: [
+    c('expression', 'Stille opp.', { expression_examples: ['Dermed kunne han stille opp i borgermestervalget i Moskva i begynnelsen av september.', 'Grunnloven tillater bare «konstruktive mistillitsforslag», og da må man stille opp med alternativ regjering og regjeringsprogram.'] }),
+    c('expression', 'Stille seg.'),
+    c('sentence', 'Det å stille krav til innvandrere er å vise dem respekt.', { source: 'news_2013' }),
+    c('sentence', 'En stille strøm av mennesker går til og fra det som var hjemmene deres.', { source: 'news_2013' }),
+  ],
+};
+const ALL = PROVIDERS.flatMap((p) => ANSWERS[p].map((x, i) => ({ ...x, p, i, id: `${p}:${i}` })));
+const byId = (id) => ALL.find((x) => x.id === id);
+
+const SHAPES = { adjektiv: [['positiv', 'hankjønn / hunkjønn'], ['nøytrum', 'intetkjønn'], ['flertall', 'flertall / bestemt'], ['komparativ', 'komparativ'], ['superlativ', 'superlativ']] };
+const STILLE = { text: 'stille', type: 'word', status: 'draft', pos: 'adjektiv', lemma: 'stille', infl: { positiv: 'stille', nøytrum: 'stille', flertall: 'stille', komparativ: 'stillere', superlativ: 'stillest' }, ipa: 'ˈstɪlːə', tr: [{ lang: 'en', text: 'quiet' }, { lang: 'en', text: 'silent' }], ex: [], audio: true, dur: 0.64 };
+
+/* ---------- screens ---------- */
+const SCREENS = [
+  ['Examples sheet', [
+    ['s-sheet', 'Sheet · all types', '<b>Examples sheet</b> for “stille” (adjektiv). Each row: a small type icon (💬 expression · ≡ example · 📖 quotation · ◎ corpus sentence) before the sentence, the abbreviated pos (highlighted when it matches the note), then the English translation and, below it, the sense. The first row, “Gå stille i dørene.”, shows both — its English is added for layout only (ordbokene has none).'],
+    ['s-filter', 'Sheet · Expressions filter', '<b>Type chips</b> narrow every box to one type; a box with none says so. Every expression row, from any provider, has the compact <b>+</b> button = New expression note. An expression’s own examples appear only in that popup.'],
+  ]],
+  ['New expression note', [
+    ['n-confirm', 'Confirm · with examples', '<b>New expression note</b> from ordbokene’s “Gå stille i dørene.”: text lowercased without the final dot, type expression; Translations prefilled — the candidate’s English → en, its (Norwegian) sense → nb; Examples prefilled from expression_examples. All editable. Create → toast + the row’s + becomes ✓. “stille” itself is not changed.'],
+    ['n-empty', 'Confirm · provider had none', 'lexin’s “Ti stille!” has no expression_examples: the Examples list starts empty, with its empty-state line.'],
+    ['n-done', 'After Create', 'Toast “Created expression note … · Open”; the row now links to the new note. The current note is unchanged.'],
+  ]],
+  ['Settings', [
+    ['set-ex', 'Settings → Examples', '<b>Examples section redesigned</b>: (1) which providers’ expressions Prefill puts on top — all of them; (2) how many other examples Prefill takes from each provider (0 = none). Changes update the explanation and the Prefill result on the next screen.'],
+  ]],
+  ['Note editor', [
+    ['e-prefill', 'Editor after Prefill', '<b>Prefill</b> with the Settings above: all expressions of ordbokene, lexin, tatoeba first, then 2 from ordbokene, 1 each from kaikki, lexin, tatoeba. Each line carries a small provenance tag. Prefill again from the bar; the ✦ on Examples opens the sheet.'],
+  ]],
+];
+const FLAT = SCREENS.flatMap(([, l]) => l);
+const NAV = [['triage', 'Triage'], ['notes', 'Notes'], ['dups', 'Duplicates'], ['grammar', 'Grammar'], ['settings', 'Settings']];
+
+// Prefill settings (operator, 2026-12-02): expressions from the chosen
+// providers always go first, all of them; then N other examples per provider.
+const XPROV = PROVIDERS.filter((p) => p !== 'kaikki'); // kaikki has no expressions
+const SET = { xp: { ordbokene: true, lexin: true, tatoeba: true, leipzig: false }, n: { ordbokene: 2, kaikki: 1, lexin: 1, tatoeba: 1, leipzig: 0 }, sheet: 5, st: '' };
+const S = { screen: 's-sheet', vp: matchMedia('(min-width: 960px)').matches ? 'desktop' : 'phone', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', page: 'editor', tab: 'meaning', sheet: null, swOpen: matchMedia('(min-width: 700px)').matches, toast: null };
+let E = null;
+
+function openEditor() { E = { f: JSON.parse(JSON.stringify(STILLE)), prov: [], made: {}, savedStatus: 'draft' }; S.page = 'editor'; S.sheet = null; }
+function examplesSheet(o = {}) { return { kind: 'examples', filter: 'all', open: {}, nx: null, ...o }; }
+function nxDialog(id) {
+  const x = byId(id);
+  const tr = [];
+  if (x.translation) tr.push({ lang: 'en', text: x.translation });
+  if (x.sense) tr.push({ lang: 'nb', text: x.sense });
+  return { id, text: x.example.trim().replace(/[.!]$/, '').toLowerCase(), ex: (x.expression_examples || []).slice(), tr };
+}
+function go(screen) {
+  S.screen = screen; S.toast = null;
+  openEditor();
+  if (screen === 's-sheet') S.sheet = examplesSheet();
+  else if (screen === 's-filter') S.sheet = examplesSheet({ filter: 'expression', open: { 'leipzig:0': true } });
+  else if (screen === 'n-confirm') { S.sheet = examplesSheet(); S.sheet.nx = nxDialog('ordbokene:0'); }
+  else if (screen === 'n-empty') { S.sheet = examplesSheet({ filter: 'expression' }); S.sheet.nx = nxDialog('lexin:1'); }
+  else if (screen === 'n-done') { S.sheet = examplesSheet(); E.made['ordbokene:0'] = 'gå stille i dørene'; S.toast = { text: 'Created expression note “gå stille i dørene”', act: true }; }
+  else if (screen === 'set-ex') { S.page = 'settings'; }
+  else if (screen === 'e-prefill') { S.tab = 'meaning'; prefill(); }
+  render(true);
+}
+
+/* ---------- prefill: the walk the explanation describes ---------- */
+// Per enabled type, walk the Examples provider order taking that provider's
+// next row of the type, round by round, until N; then drops what the note has.
+// (This round-robin reading is what yields the expected 4 lines.)
+function prefill() {
+  const seen = new Set(E.f.ex.map(exKey));
+  const add = [];
+  const take = (x) => { const k = exKey(x.example); if (seen.has(k)) return; seen.add(k); add.push(x); };
+  // 1. every expression of every provider switched on for expressions, provider order
+  PROVIDERS.forEach((p) => { if (SET.xp[p]) ALL.filter((x) => x.p === p && x.type === 'expression').forEach(take); });
+  // 2. then the first N non-expression rows of each provider, provider order
+  PROVIDERS.forEach((p) => { ALL.filter((x) => x.p === p && x.type !== 'expression').slice(0, SET.n[p] || 0).forEach(take); });
+  add.forEach((x) => { E.f.ex.push(x.example); E.prov.push(`${x.p} · ${x.type}`); });
+  return add.length;
+}
+
+/* ---------- editor (as ui.js secWord / secSound / secMeaning) ---------- */
+function fakeWave(seed, a = 0.08, b = 0.92) {
+  const nB = 64; const W = 640; const H = 56; let bars = '';
+  for (let i = 0; i < nB; i += 1) {
+    const fr = (i + 0.5) / nB;
+    const env = Math.sin(Math.PI * Math.min(1, Math.max(0, (fr - 0.06) / 0.88)));
+    const p = Math.max(0.05, env * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.7 + seed))));
+    const h = Math.max(3, (0.06 + 0.94 * p) * (H - 8));
+    bars += `<rect x="${(i * (W / nB) + 2).toFixed(1)}" y="${((H - h) / 2).toFixed(1)}" width="5" height="${h.toFixed(1)}" rx="2" fill="${fr >= a && fr <= b ? 'var(--accent)' : 'var(--wave)'}"/>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}<rect x="${a * W - 1}" y="0" width="2" height="${H}" fill="var(--accent)"/><rect x="${b * W - 1}" y="0" width="2" height="${H}" fill="var(--accent)"/></svg>`;
+}
+const sgb = (kind, cnt = 0) => `<button class="sg" data-act="${kind === 'examples' ? 'sheet' : 'toast'}" data-v="Suggestion panel (unchanged, not part of this mockup)" aria-label="Suggest">${ic('spark')}${cnt ? `<b>${cnt}</b>` : ''}</button>`;
+const lab = (t, kind, cnt, extra = '') => `<div class="fl"><label>${t}</label>${extra}<span class="grow"></span>${kind ? sgb(kind, cnt) : ''}</div>`;
+function secWord() {
+  const f = E.f; const shape = SHAPES[f.pos];
+  return `<div class="f">${lab('Part of speech', 'pos', 2)}<button class="selbtn" data-act="toast" data-v="Part-of-speech menu (unchanged)"><span>${esc(f.pos)}</span>${ic('caret')}</button></div>
+    <div class="f">${lab('Lemma')}<input class="in" value="${esc(f.lemma)}" placeholder="dictionary form"></div>
+    <div class="f">${lab('Inflections', 'inflections', 1)}<div class="para">${shape.map(([k, l]) => `<div class="f"><span class="k">${esc(l)}</span><input class="in" aria-label="${esc(l)}" value="${esc(f.infl[k] || '')}"></div>`).join('')}</div></div>`;
+}
+function secSound() {
+  const f = E.f;
+  return `<div class="f">${lab('Audio', 'audio', 3)}<div class="player"><button class="play" data-act="toast" data-v="▶ playing (mockup)" aria-label="Play selection">${ic('play')}</button><div class="wv">${fakeWave(6)}</div></div>
+    <div class="arange"><span>26–589 ms</span><span>of ${f.dur.toFixed(2)} s</span><span>· stored</span></div>
+    <div class="aacts"><button class="lnk">${ic('clip')} Use URL from clipboard</button><button class="lnk">${ic('up')} Upload file</button></div></div>
+    <div class="f">${lab('Pronunciation · IPA', 'ipa', 2)}<input class="in ipa" value="${esc(f.ipa)}" spellcheck="false"></div>`;
+}
+function secMeaning() {
+  const f = E.f;
+  return `<div class="f">${lab('Translations', 'translations', 4)}
+    <div class="rows">${f.tr.map((t) => `<div class="row"><button class="lang">${esc(t.lang)}</button><input class="in" value="${esc(t.text)}"><button class="x" aria-label="Remove">${ic('x')}</button></div>`).join('')}</div>
+    <button class="add">+ Add translation</button></div>
+  <div class="f ex">${lab('Examples', 'examples', ALL.length)}
+    <div class="rows">${f.ex.map((e, i) => `<div class="row"><div class="exv"><textarea class="in" rows="1" data-f="ex" data-i="${i}" aria-label="Example ${i + 1}">${esc(e)}</textarea>${E.prov[i] ? `<span class="prov" title="added by ${esc(E.prov[i])}">${esc(E.prov[i])}</span>` : ''}</div><button class="x" data-act="exdel" data-i="${i}" aria-label="Remove example">${ic('x')}</button></div>`).join('') || '<div class="empty">No examples</div>'}</div>
+    <button class="add" data-act="exadd">+ Add example</button></div>
+  <div class="rulelink">No grammar rule <span class="grow" style="flex:1"></span><button class="add" data-act="toast" data-v="Rule picker (unchanged)">+ Link a rule</button></div>`;
+}
+function groups(f) {
+  return { word: [3, 3], sound: [2, 2], meaning: [[f.tr.length > 0, f.ex.length > 0].filter(Boolean).length, 2] };
+}
+function mkr(k) { const [d, t] = groups(E.f)[k]; return d === t ? '<span class="mk full" title="complete"></span>' : `<span class="mk" title="missing something">${d}/${t}</span>`; }
+function editor() {
+  const desk = S.vp === 'desktop'; const f = E.f;
+  const meta = `<span class="st ${f.status}">${f.status}</span><span class="dot"></span>${esc(f.pos)}`;
+  const hwIn = `<textarea class="hw" rows="1" placeholder="Norwegian text" spellcheck="false">${esc(f.text)}</textarea>${sgb('stt')}`;
+  const tpill = `<button class="tpill" data-act="toast" data-v="Type menu (unchanged)">${esc(f.type)} ${ic('caret')}</button>`;
+  if (!desk) {
+    const tabs = [['word', 'Word'], ['sound', 'Sound'], ['meaning', 'Meaning']];
+    const body = { word: secWord, sound: secSound, meaning: secMeaning }[S.tab]();
+    return `<div class="wrap"><div class="eh"><div class="meta">${tpill}${meta}</div><div class="hwrow">${hwIn}</div></div></div>
+      <div class="tabs wrap" role="tablist" style="grid-template-columns:repeat(3,1fr)">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${S.tab === k}" data-act="tab" data-v="${k}">${l}<span>${mkr(k)}</span></button>`).join('')}</div>
+      <div class="wrap"><div class="pane" role="tabpanel">${body}</div></div>`;
+  }
+  return `<div class="wrap"><div class="dmeta"><div class="meta">${meta}</div><div class="simline"><span style="color:var(--faint)">No similar notes</span></div></div>
+    <div class="hwrow">${hwIn}${tpill}</div>
+    <div class="zones">
+      <section class="zone"><div class="zh">Word <span>${mkr('word')}</span></div>${secWord()}</section>
+      <section class="zone"><div class="zh">Sound <span>${mkr('sound')}</span></div>${secSound()}</section>
+      <section class="zone"><div class="zh">Meaning <span>${mkr('meaning')}</span></div>${secMeaning()}</section>
+    </div>
+    <div class="gline"><span class="zh">Grammar <span><span class="mk opt" title="optional"></span></span></span><span class="opt-tag">optional</span><button class="selbtn none" data-act="toast" data-v="Rule picker (unchanged)"><span>No rule linked</span>${ic('caret')}</button></div></div>`;
+}
+function bar() {
+  const d = S.vp === 'desktop';
+  const dirty = E.dirty;
+  return `<div class="bar"><div class="bari">
+    <button class="ib" data-act="toast" data-v="Back to notes (unchanged)" aria-label="Back to notes">${ic('back')}${d ? 'Notes' : ''}</button>
+    <div class="stseg" role="group" aria-label="Status"><button aria-pressed="true">Draft</button><button aria-pressed="false">Ready</button></div>
+    ${d ? `<button class="ib">${ic('dup')}Duplicate</button><span class="sp"></span>` : ''}
+    <button class="ib" aria-label="More actions">${ic('more')}</button>
+    <button class="pfb" data-act="prefill" aria-label="Prefill" title="Prefill: fill every empty field from the first provider">${ic('spark')}${d ? 'Prefill' : ''}</button>
+    <button class="pri ${dirty ? '' : 'clean'}" data-act="save">${dirty ? '<span class="dirty"></span>Save' : 'Saved'}</button></div></div>`;
+}
+
+/* ---------- examples sheet (as ui.js suggestSheet / provBox / candRow) ---------- */
+const onNote = (x) => E.f.ex.some((t) => exKey(t) === exKey(x.example));
+function candRow(x) {
+  const sh = S.sheet;
+  const u = onNote(x);
+  const pm = x.pos ? `<span class="pm ${x.pos === E.f.pos ? '' : 'off'}" title="${x.pos === E.f.pos ? `matches ${esc(E.f.pos)}` : esc(x.pos)}">${esc(POSAB[x.pos] || x.pos)}</span>` : '';
+  const sub = `${x.translation ? `<small class="sub">${esc(x.translation)}</small>` : ''}${x.sense ? `<small class="sub s2">${esc(x.sense)}</small>` : ''}`;
+  let nb = '';
+  if (x.type === 'expression') {
+    const made = E.made[x.id];
+    nb = made
+      ? `<button class="xb made" data-act="toast" data-v="Opens the note “${esc(made)}” (mockup)" title="Expression note created — open" aria-label="Open the created expression note">${ic('check')}</button>`
+      : `<button class="xb" data-act="nx" data-v="${x.id}" title="New expression note" aria-label="New expression note">${ic('plus')}</button>`;
+  }
+  const btn = `<button class="use ${u ? 'done' : ''}" data-act="use" data-v="${x.id}" ${u ? 'disabled' : ''}>${u ? 'On note' : 'Use'}</button>`;
+  return `<div class="cd xr"><div class="v"><b>${tyi(x.type)}${esc(x.example)}</b>${pm}${sub}</div>${nb}${btn}</div>`;
+}
+function provBox(p, pi) {
+  const sh = S.sheet;
+  const all = ALL.filter((x) => x.p === p);
+  const list = sh.filter === 'all' ? all : all.filter((x) => x.type === sh.filter);
+  const tl = TYPES.find(([t]) => t === sh.filter);
+  const count = sh.filter === 'all' ? `${all.length} result${all.length === 1 ? '' : 's'}` : `${list.length} of ${all.length}`;
+  let body = `<div class="prv"><div class="prvh"><span class="n">${pi + 1}</span>${esc(p)}
+    <button class="pqb" data-act="toast" data-v="Per-provider query and count (unchanged)" title="Query and count for ${esc(p)} only">${ic('pen', 's')} query</button>
+    <span class="sp"></span><span class="c">${count}</span></div>`;
+  if (!list.length) body += `<div class="none">No ${esc(tl[3])} from ${esc(p)}</div>`;
+  list.forEach((x) => { body += candRow(x); });
+  return `${body}</div>`;
+}
+function nxCard() {
+  const d = S.sheet.nx; const x = byId(d.id);
+  return `<div class="cfw"><div class="cf nx" role="dialog" aria-label="New expression note">
+    <h4>New expression note</h4>
+    <div class="tyrow">from ${esc(x.p)} · type <span class="tpill" style="height:22px">expression</span></div>
+    <div class="fl"><label for="nx_t">Text</label></div>
+    <input class="in" id="nx_t" data-f="nxt" value="${esc(d.text)}" spellcheck="false">
+    <div class="f"><div class="fl"><label>Translations</label></div>
+      <div class="rows">${d.tr.map((t, i) => `<div class="row"><button class="lang">${esc(t.lang)}</button><input class="in" data-f="nxr" data-i="${i}" value="${esc(t.text)}"><button class="x" data-act="nxrdel" data-i="${i}" aria-label="Remove translation">${ic('x')}</button></div>`).join('') || '<div class="empty">No translation from the provider</div>'}</div></div>
+    <div class="f ex"><div class="fl"><label>Examples</label></div>
+      <div class="rows">${d.ex.map((e, i) => `<div class="row"><textarea class="in" rows="1" data-f="nxe" data-i="${i}" aria-label="Example ${i + 1}">${esc(e)}</textarea><button class="x" data-act="nxdel" data-i="${i}" aria-label="Remove example">${ic('x')}</button></div>`).join('') || `<div class="empty">${esc(x.p)} gave no examples for this expression</div>`}</div>
+      <button class="add" data-act="nxadd">+ Add example</button></div>
+    <div class="keep">“${esc(E.f.text)}” is not changed.</div>
+    <div class="two"><button data-act="nxno">Cancel</button><button class="go" data-act="nxyes" ${d.text.trim() ? '' : 'disabled'}>Create note</button></div>
+  </div></div>`;
+}
+function suggestSheet() {
+  const sh = S.sheet;
+  const cnt = (t) => (t === 'all' ? ALL.length : ALL.filter((x) => x.type === t).length);
+  const chips = [['all', 'All'], ...TYPES.map(([t, l]) => [t, l])].map(([t, l]) => `<button class="chip" data-act="tf" data-v="${t}" aria-pressed="${sh.filter === t}">${t === 'all' ? '' : tyi(t)}${l} <b>${cnt(t)}</b></button>`).join('');
+  let body = '';
+  PROVIDERS.forEach((p, i) => { body += provBox(p, i); });
+  body += `<div class="shf">Order follows Settings · <button data-act="go" data-v="set-ex">Provider order</button> · each asked for ${SET.sheet} (<button data-act="go" data-v="set-ex">Examples</button>) · a per-provider count lasts until the note closes</div>`;
+  return `<div class="sheetwrap ${sh.anim ? 'anim' : ''}"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-label="Examples suggestions">
+    <div class="grab"></div><div class="sh"><h3>Examples</h3><span class="sp"></span><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>
+    <div class="shq"><input class="in" id="shq" value="stille" aria-label="Shared query" spellcheck="false"><button class="ib" data-act="toast" data-v="Run all providers again (unchanged)" aria-label="Run all providers again">${ic('rerun')}</button></div>
+    <div class="tf" role="group" aria-label="Filter by type">${chips}<span class="mkann">mockup: proposal, operator to accept/reject</span></div>
+    <div class="shb">${body}</div>${sh.nx ? nxCard() : ''}</div></div>`;
+}
+
+/* ---------- settings (as ui.js settingsPage) ---------- */
+function settingsPage() {
+  const step = (key, cur, min = 1) => `<div class="stepper"><button data-act="step" data-k="${key}" data-v="-1" aria-label="Fewer" ${cur <= min ? `disabled title="at least ${min}"` : ''}>−</button><span>${cur}</span><button data-act="step" data-k="${key}" data-v="1" aria-label="More" ${cur >= 10 ? 'disabled title="at most 10"' : ''}>+</button></div>`;
+  const savest = `<span class="savest ${SET.st === 'Saved' ? 'ok' : ''}" aria-live="polite">${esc(SET.st)}</span>`;
+  const xRows = XPROV.map((p) => `<div class="si ${SET.xp[p] ? '' : 'off'}"><div class="t"><span class="tyl">${tyi('expression')}${p}</span></div><div class="ctl"><button class="tg" data-act="xpon" data-k="${p}" aria-pressed="${!!SET.xp[p]}" aria-label="Expressions from ${p}"></button></div></div>`).join('');
+  const nRows = PROVIDERS.map((p) => `<div class="si ${SET.n[p] ? '' : 'off'}"><div class="t">${p}<small>${p === 'kaikki' ? 'examples, quotations' : p === 'tatoeba' || p === 'leipzig' ? 'corpus sentences' : 'examples'}</small></div><div class="ctl"><span class="stl">Prefill takes</span>${step(p, SET.n[p], 0)}</div></div>`).join('');
+  const xOn = XPROV.filter((p) => SET.xp[p]);
+  const nOn = PROVIDERS.filter((p) => SET.n[p]).map((p) => `<b>${SET.n[p]}</b> from ${p}`);
+  const custom = '#c2185b';
+  return `<div class="wrap"><div class="ph"><h1>Settings</h1></div><div class="sets">
+    <section class="sg2"><h2>Appearance <span class="savest"></span></h2>
+      <div class="si"><div class="t">Theme<small>Auto follows the device</small></div><div class="seg">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-act="theme" data-v="${v}" aria-pressed="${S.theme === v}">${l}</button>`).join('')}</div></div>
+      <div class="si"><div class="t">Value colour<small>the colour of everything you type</small></div><div class="swr">${[['blue', '#0b5cff'], ['teal', '#00897b'], ['violet', '#7c3aed'], ['orange', '#d9480f']].map(([k, col]) => `<button class="sw" aria-pressed="${k === 'blue'}" aria-label="${k}" title="${k}" style="--c:${col}"></button>`).join('')}<label class="sw swc" title="Custom" aria-pressed="false" style="--c:${custom}"><input type="color" value="${custom}" aria-label="Custom value colour"></label></div></div></section>
+    <section class="sg2"><h2>Provider order</h2><p class="hint">Drag to reorder. The first enabled provider prefills; suggestion sheets list them in this order.</p>
+      <div class="pk"><div class="kh">Examples<span class="savest"></span></div><ul class="plist" data-kind="examples">${PROVIDERS.map((p, i) => `<li data-p="${p}"><span class="h" tabindex="0" role="button" aria-label="Move ${p}">${ic('drag')}</span><span class="o">${i + 1}</span><span class="nm">${p}</span><button class="tg" aria-pressed="true" aria-label="Enable ${p}"></button></li>`).join('')}</ul></div>
+      <p class="hint" style="margin-top:8px"><span class="mkann">mockup: the other kinds’ lists are unchanged and omitted here</span></p></section>
+    <section class="sg2"><h2>Examples ${savest}</h2>
+      <p class="hint">Expressions — Prefill puts <b>every</b> expression from these providers on top</p>
+      ${xRows}
+      <p class="hint" style="margin-top:14px">Other examples — how many Prefill takes from each provider, below the expressions</p>
+      ${nRows}
+      <div class="si"><div class="t">Sentences in the suggestion sheet<small>asked from every enabled provider when the sheet opens</small></div>${step('sheet', SET.sheet)}</div>
+      <div class="expl">Prefill adds, in the Examples provider order: all expressions from ${xOn.length ? `<b>${xOn.join(', ')}</b>` : '<b>no provider</b>'}; then ${nOn.length ? nOn.join(', ') : '<b>nothing else</b>'} — skipping examples the note already has.</div></section>
+  </div></div>`;
+}
+
+/* ---------- render ---------- */
+function render(top) {
+  const de = document.documentElement;
+  de.classList.toggle('vp-phone', S.vp === 'phone'); de.classList.toggle('vp-desktop', S.vp === 'desktop');
+  if (S.theme === 'auto') de.removeAttribute('data-theme'); else de.setAttribute('data-theme', S.theme);
+  const sc = app.querySelector('.scroll'); const y = !top && sc ? sc.scrollTop : 0;
+  const shb = app.querySelector('.shb'); const sy = shb && !top ? shb.scrollTop : 0;
+  const ae = document.activeElement; const refocus = ae && ae.dataset && ae.dataset.f ? [ae.dataset.f, ae.dataset.i, ae.selectionStart] : null;
+  const navAt = S.page === 'settings' ? 'settings' : 'notes';
+  const topbar = `<div class="wrap"><div class="top"><a class="wm" href="#" data-act="toast" data-v="Home (unchanged)">stabbur<i>.</i></a><nav class="nav">${NAV.map(([k, l]) => `<a href="#" data-act="nav" data-v="${k}" ${navAt === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav></div></div>`;
+  const main = S.page === 'settings' ? settingsPage() : editor();
+  const t = S.toast;
+  const toastHtml = t && t.act ? `<div class="toast act on" role="status"><span>${esc(t.text)}</span><button data-act="toast" data-v="Opens the new note (mockup)">Open</button></div>` : `<div class="toast ${t ? 'on' : ''}">${esc(t ? t.text : '')}</div>`;
+  app.innerHTML = `<div class="scroll">${topbar}${main}</div>${S.page === 'editor' ? bar() : ''}${S.sheet && S.page === 'editor' ? suggestSheet() : ''}${toastHtml}`;
+  if (S.sheet) S.sheet.anim = false;
+  app.querySelector('.scroll').scrollTop = y;
+  const nb = app.querySelector('.shb'); if (nb) nb.scrollTop = sy;
+  app.querySelectorAll('textarea.in').forEach((x) => { x.style.height = 'auto'; x.style.height = `${x.scrollHeight}px`; });
+  if (refocus) {
+    const el = app.querySelector(`[data-f="${refocus[0]}"]${refocus[1] !== undefined ? `[data-i="${refocus[1]}"]` : ''}`);
+    if (el) { el.focus(); try { el.setSelectionRange(refocus[2], refocus[2]); } catch (e) { /* */ } }
+  }
+  renderSwitcher();
+}
+let tt;
+function toast(text, act) { S.toast = { text, act }; render(); clearTimeout(tt); tt = setTimeout(() => { S.toast = null; render(); }, act ? 4200 : 2200); }
+let st1; let st2;
+function saved() {
+  SET.st = 'Saving…'; render();
+  clearTimeout(st1); clearTimeout(st2);
+  st1 = setTimeout(() => { SET.st = 'Saved'; render(); }, 450);
+  st2 = setTimeout(() => { SET.st = ''; render(); }, 2200);
+}
+
+app.addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-act]'); if (!t) return;
+  const a = t.dataset.act; const v = t.dataset.v; const sh = S.sheet;
+  if (t.tagName === 'A') ev.preventDefault();
+  if (a === 'toast') return toast(v);
+  if (a === 'nav') {
+    if (v === 'settings') { S.screen = 'set-ex'; S.page = 'settings'; S.sheet = null; return render(true); }
+    if (v === 'notes') return go('e-prefill');
+    return toast(`${v[0].toUpperCase()}${v.slice(1)} — unchanged, not part of this mockup`);
+  }
+  if (a === 'go') return go(v);
+  if (a === 'tab') { S.tab = v; return render(true); }
+  if (a === 'sheet') { S.sheet = examplesSheet({ anim: true }); return render(); }
+  if (a === 'close') { S.sheet = null; return render(); }
+  if (a === 'tf') { sh.filter = v; return render(); }
+  if (a === 'dis') { sh.open[v] = !sh.open[v]; return render(); }
+  if (a === 'use') { const x = byId(v); E.f.ex.push(x.example); E.prov.push(`${x.p} · ${x.type}`); E.dirty = true; return render(); }
+  if (a === 'nx') { sh.nx = nxDialog(v); return render(); }
+  if (a === 'nxno') { sh.nx = null; return render(); }
+  if (a === 'nxdel') { sh.nx.ex.splice(+t.dataset.i, 1); return render(); }
+  if (a === 'nxrdel') { sh.nx.tr.splice(+t.dataset.i, 1); return render(); }
+  if (a === 'nxadd') { sh.nx.ex.push(''); render(); const ins = app.querySelectorAll('[data-f="nxe"]'); if (ins.length) ins[ins.length - 1].focus(); return undefined; }
+  if (a === 'nxyes') { const text = sh.nx.text.trim(); E.made[sh.nx.id] = text; sh.nx = null; return toast(`Created expression note “${text}”`, true); }
+  if (a === 'exdel') { E.f.ex.splice(+t.dataset.i, 1); E.prov.splice(+t.dataset.i, 1); E.dirty = true; return render(); }
+  if (a === 'exadd') { E.f.ex.push(''); E.prov.push(''); E.dirty = true; return render(); }
+  if (a === 'prefill') { const n = prefill(); if (n) E.dirty = true; return toast(n ? `Prefill: ${n} example${n === 1 ? '' : 's'} added` : 'Prefill: nothing new to add'); }
+  if (a === 'save') { if (!E.dirty) return undefined; E.dirty = false; return toast('Saved'); }
+  if (a === 'theme') { S.theme = v; return render(); }
+  if (a === 'xpon') { const k = t.dataset.k; SET.xp[k] = !SET.xp[k]; return saved(); }
+  if (a === 'step') {
+    const k = t.dataset.k; const d = +v;
+    if (k === 'sheet') SET.sheet = Math.max(1, Math.min(10, SET.sheet + d));
+    else SET.n[k] = Math.max(0, Math.min(10, SET.n[k] + d));
+    return saved();
+  }
+  return undefined;
+});
+app.addEventListener('input', (ev) => {
+  const t = ev.target; const sh = S.sheet;
+  if (t.dataset.f === 'nxt' && sh && sh.nx) { sh.nx.text = t.value; const b = app.querySelector('[data-act="nxyes"]'); if (b) b.disabled = !t.value.trim(); }
+  if (t.dataset.f === 'nxr' && sh && sh.nx) sh.nx.tr[+t.dataset.i].text = t.value;
+  if (t.dataset.f === 'nxe' && sh && sh.nx) { sh.nx.ex[+t.dataset.i] = t.value; t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }
+  if (t.dataset.f === 'ex') { E.f.ex[+t.dataset.i] = t.value; E.dirty = true; t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }
+});
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && S.sheet) { if (S.sheet.nx) S.sheet.nx = null; else S.sheet = null; render(); } });
+
+/* ---------- mockup switcher ---------- */
+function renderSwitcher() {
+  const cur = FLAT.find((x) => x[0] === S.screen);
+  if (!S.swOpen) { sw.innerHTML = '<button class="pill" data-sw="open">◧ mockup</button>'; return; }
+  sw.innerHTML = `<div class="pnl"><div class="hd"><span>MOCKUP CHROME</span><button data-sw="close" aria-label="Collapse">✕</button></div>
+    <select data-sw="screen" aria-label="Screen">${SCREENS.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([k, tt2]) => `<option value="${k}" ${k === S.screen ? 'selected' : ''}>${esc(tt2)}</option>`).join('')}</optgroup>`).join('')}</select>
+    <div class="rw"><button class="nv" data-sw="prev" aria-label="Previous screen">‹</button><button class="nv" data-sw="next" aria-label="Next screen">›</button>
+      <div class="sg3"><button data-sw="vp" data-v="desktop" aria-pressed="${S.vp === 'desktop'}">Desktop</button><button data-sw="vp" data-v="phone" aria-pressed="${S.vp === 'phone'}">Phone</button></div></div>
+    <div class="rw"><div class="sg3"><button data-sw="th" data-v="light" aria-pressed="${S.theme === 'light'}">Light</button><button data-sw="th" data-v="dark" aria-pressed="${S.theme === 'dark'}">Dark</button></div></div>
+    <div class="ds">${cur ? cur[2] : ''}</div></div>`;
+}
+sw.addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-sw]'); if (!t) return;
+  const k = t.dataset.sw;
+  if (k === 'open') { S.swOpen = true; return renderSwitcher(); }
+  if (k === 'close') { S.swOpen = false; return renderSwitcher(); }
+  if (k === 'prev' || k === 'next') { const i = FLAT.findIndex((x) => x[0] === S.screen); return go(FLAT[(i + (k === 'next' ? 1 : FLAT.length - 1)) % FLAT.length][0]); }
+  if (k === 'vp') { S.vp = t.dataset.v; return render(true); }
+  if (k === 'th') { S.theme = t.dataset.v; return render(); }
+  return undefined;
+});
+sw.addEventListener('change', (ev) => { if (ev.target.dataset.sw === 'screen') go(ev.target.value); });
+
+go(S.screen);
+})();
+</script>
+</body>
+</html>

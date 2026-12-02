@@ -11,7 +11,7 @@ Every candidate SHALL carry `type`, one of `expression` (a fixed expression or i
 
 `translation`, `pos`, `sense`, `type` and `expression_examples` are **display-only** metadata: `translation` is the source's own translation of the example where it has one; `pos` follows `candidate-contract`; `sense` is the meaning the example illustrates where the provider attaches examples to a definition, and SHALL contain no unresolved placeholder character; `expression_examples` lists, on an `expression` candidate, that expression's own examples. `source` SHALL name the sub-source a candidate came from. Every optional field SHALL be omitted by a provider that has nothing meaningful to report, rather than filled with a placeholder.
 
-`limit` SHALL default to 3 and SHALL be clamped to the range 1–10. It is part of the request's identifying input, so requests differing only in `limit` are distinct cache resources.
+`limit` SHALL default to 3 and SHALL be clamped to the range 1–10. It bounds the number of candidates whose `type` is not `expression`; `expression` candidates SHALL be returned in full, up to 10 per response, in addition to them. It is part of the request's identifying input, so requests differing only in `limit` are distinct cache resources.
 
 A provider with no examples for the requested text SHALL return `{provider, candidates: []}` rather than an error.
 
@@ -33,7 +33,11 @@ A provider with no examples for the requested text SHALL return `{provider, cand
 
 #### Scenario: Explicit limit
 - **WHEN** `POST /examples` is called with `limit: 10`
-- **THEN** at most 10 candidates are returned
+- **THEN** at most 10 non-expression candidates are returned, plus at most 10 expressions
+
+#### Scenario: Expressions do not consume the limit
+- **WHEN** `provider=ordbokene` is called for `stille` with `limit: 3`
+- **THEN** every expression (at most 10) and up to 3 other candidates are returned
 
 #### Scenario: Limit is clamped
 - **WHEN** `POST /examples` is called with a `limit` below 1 or above 10

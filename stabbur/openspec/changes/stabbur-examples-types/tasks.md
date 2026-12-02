@@ -1,0 +1,33 @@
+# Tasks
+
+## 1. Settings model
+
+- [ ] 1.1 Alembic migration: drop `examples_count`, `examples_max_providers`; add expression-provider set + per-provider counts with 0–10 bounds (design S5, Migration Plan)
+- [ ] 1.2 `settings_store.py`: defaults (S5), sheet-count default = max(5, largest count), per-provider count ≤ sheet count validation (S6)
+
+## 2. Lookup
+
+- [ ] 2.1 Examples requests send `limit` = sheet count and the note's canonical `pos`; read `example` instead of `text` (S7)
+
+## 3. Examples sheet (mockup 1-1)
+
+- [ ] 3.1 Row: type icon, sentence, abbreviated pos (match accent), translation line, sense line; no labels, no source, no expression examples (S1)
+- [ ] 3.2 Type filter chips with icons and counts; empty-box line (S2)
+- [ ] 3.3 Compact + on expression rows; dialog; Create → new draft expression note, toast with Open, ✓ on the row (S3)
+
+## 4. Prefill
+
+- [ ] 4.1 Expressions of switched-on providers first, then per-provider counts, de-duplicated, appended; Force replaces (S4)
+
+## 5. Settings page (mockup 1-1)
+
+- [ ] 5.1 Expressions switches, per-provider steppers, sheet count, restating line; remove the two old controls (S5, S6)
+
+## 6. Docs
+
+- [ ] 6.1 Amend `stabbur/CLAUDE.md` "Part of speech orders candidates": `/examples` now sends `pos` and smia orders (smia-provider-unification X3)
+
+## 7. Verification
+
+- [ ] 7.1 Tests for settings validation, migration, prefill walk
+- [ ] 7.2 Verify acceptance.md A01–A22 in the browser against the mockup, desktop + phone, light + dark

@@ -14,6 +14,7 @@
 - [ ] 2.1 Rename candidate `text` → `example` at the response boundary for all five providers; normaliser + dedup on `example`
 - [ ] 2.2 Pass-through of display-only `translation`/`pos`/`sense`/`type`/`expression_examples` where a provider has them
 - [ ] 2.3 `type` required on every candidate from the shared vocabulary (expression/example/quotation/sentence); no `best` on `/examples`
+- [ ] 2.5 `limit` counts non-expression candidates only; expressions returned in full, capped at 10 (design E5)
 - [ ] 2.4 Invalidate pre-change `/examples` lookup-cache rows (purge or key version); note the one-time step for OPERATOR-CHECKLIST
 
 ## 3. /examples — kaikki
@@ -57,4 +58,4 @@
 ## 4. Verification
 
 - [ ] 4.1 Unit tests for repair rules, tiers and hint invariance
-- [ ] 4.2 Verify acceptance.md C01–C04, E01–E02, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01 against the rebuilt dev stack
+- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01 against the rebuilt dev stack
