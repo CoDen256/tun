@@ -210,3 +210,12 @@ and a request naming it SHALL be rejected as an unknown provider.
 #### Scenario: Catalogue without ipadict
 - **WHEN** `GET /providers` is called
 - **THEN** the `ipa` list contains neither `ipadict` nor `wikipron`
+
+### Requirement: ordbokene is not an /ipa provider
+`/ipa` SHALL NOT offer an `ordbokene` provider. ordbokene SHALL remain available for
+`/examples`.
+
+#### Scenario: Catalogue
+- **WHEN** `GET /providers` is called
+- **THEN** the `ipa` list does not contain `ordbokene`
+- **AND** the `examples` list still does

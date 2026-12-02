@@ -504,6 +504,16 @@ Removed: the provider registration, `import_ipadict`, the `ipa_dict_entry` table
 tests and `providers/open-dict/nb.txt`. **Kept for now:** `providers/open-dict/mp3/`.
 Its 829 audio files are used by nothing today and are raised in the `/tts` round.
 
+#### P9 — ordbokene is dropped from /ipa (operator, 2026-12-02)
+Bokmålsordboka fills `pronunciation` only where the spelling misleads: loanwords and
+irregular stress (`sjanˊger`, `resturanˊg`, `sjeniˊ`). It is a Norwegian respelling,
+not IPA. `ˊ` follows the stressed syllable, and `( )` marks optional letters. It has
+no tone, and it is empty for regular and inflected words (`garasje`, `lyset`).
+
+Converting it would need a grapheme-to-phoneme engine (excluded by D70). NST already
+carries real IPA for those loanwords. Only the `/ipa` registration goes; ordbokene
+remains an `/examples` provider.
+
 ### /ipa risks
 - **The grouped shape is ~6× larger.** Negligible: hundreds of bytes.
 - **Near-identical groups:** east matches standard in about 96% of rows. How stabbur

@@ -268,3 +268,9 @@ be imported first: `nb_uttale_tillegg.zip` plus the local `nb_uttale_leksika.zip
 
 - **P10:** `POST /ipa {text:"abroddene", provider:"kaikki"}`. `groups.standard`
   contains `aˈbrɔdːənə`, and that string contains no `'` or `"`.
+
+## /ipa — ordbokene removed (P9)
+
+- **R01:** In `GET /providers`, `ipa` does not contain `ordbokene`, and `examples`
+  does. `POST /ipa {text:"sjanger", provider:"ordbokene"}` is rejected as an unknown
+  provider.

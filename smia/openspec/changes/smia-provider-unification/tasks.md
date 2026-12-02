@@ -58,7 +58,7 @@
 ## 4. Verification
 
 - [ ] 4.1 Unit tests for repair rules, tiers and hint invariance
-- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01, P01–P09, N01–N08, KI01–KI08, W01–W02, D01–D02, P10 against the rebuilt dev stack
+- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01, P01–P09, N01–N08, KI01–KI08, W01–W02, D01–D02, P10, R01 against the rebuilt dev stack
 
 ## 5. /ipa — type-wide contract
 
@@ -100,3 +100,7 @@
 
 - [ ] 10.1 Remove the `ipadict` adapter, `scripts/import_ipadict.py`, its bootstrap entry, its tests (`test_ipa_adapters.py` cases; `test_ipa_multiword.py` fixtures that used it), the `ipa_dict_entry` model, and `providers/open-dict/nb.txt`; add a migration dropping the table. Keep `providers/open-dict/mp3/` (P8)
 - [ ] 10.2 Remove ipadict from `backup/entrypoint.sh` and `docs/06-smia.md`; annotate D70's `/ipa` list (ipadict removed)
+
+## 11. /ipa — ordbokene removal
+
+- [ ] 11.1 Remove ordbokene's `/ipa` registration and its `/ipa` tests; keep the `/examples` adapter; update `docs/06-smia.md` and annotate D70's `/ipa` list (P9)
