@@ -2,12 +2,12 @@
 
 ## Purpose
 
-The conventions every smia lookup kind shares about its candidates: part of speech carried as structured data, an optional part-of-speech hint that only orders, and smia naming its own best pick — so callers never parse, map or guess.
+The conventions every smia lookup kind shares about its candidates: part of speech carried as structured data, an optional part-of-speech hint that only orders, and smia ordering them so the first candidate is the one to take — so callers never parse, map or guess.
 
 ## ADDED Requirements
 
 ### Requirement: Part of speech is a structured canonical field
-A candidate that a provider can attribute to a part of speech SHALL carry `pos` with one of `substantiv`, `adjektiv`, `verb`, `adverb`, `preposisjon`, `konjunksjon`. A candidate whose part of speech is unknown, or falls outside these six values, SHALL omit `pos`. No candidate SHALL encode part of speech only inside another string field.
+A candidate that a provider can attribute to a part of speech SHALL carry `pos` with one of `substantiv`, `adjektiv`, `verb`, `adverb`, `preposisjon`, `konjunksjon`, or, in a kind that merges identical answers serving several parts of speech (`/ipa`), a list of these values. A candidate whose part of speech is unknown, or falls outside these six values, SHALL omit `pos`. No candidate SHALL encode part of speech only inside another string field.
 
 #### Scenario: English source tag mapped
 - **WHEN** a provider's source marks an entry `noun`
@@ -28,13 +28,13 @@ Kinds that adopt this contract SHALL accept an optional `pos` request field hold
 - **WHEN** a request carries `pos` outside the six canonical values
 - **THEN** the request is rejected with a client error
 
-### Requirement: smia flags its best pick
-Each response of a kind that adopts the best pick SHALL mark at most one candidate with `best: true` — the candidate smia would choose for the caller under the kind's rules. A response with at least one candidate SHALL mark exactly one unless the kind's rules say no candidate is suitable. No other candidate SHALL carry a `best` field set to true. `/examples` does NOT adopt the best pick: its candidates never carry `best`, because the caller picks per example type.
+### Requirement: Order is the only priority; no candidate is flagged best
+Candidates SHALL be returned in smia's priority order, and a caller that takes one value SHALL take the first suitable candidate. No candidate SHALL carry a `best` field.
 
-#### Scenario: Best pick present
-- **WHEN** a lookup of a kind that adopts the best pick returns one or more candidates
-- **THEN** exactly one of them carries `best: true`
+#### Scenario: No best flag
+- **WHEN** any kind returns candidates
+- **THEN** none carries a `best` field
 
-#### Scenario: Examples carry no best pick
-- **WHEN** `POST /examples` returns candidates from any provider
-- **THEN** no candidate carries a `best` field
+#### Scenario: A list of parts of speech
+- **WHEN** `/ipa` merges one transcription that serves a verb and a noun
+- **THEN** that candidate carries `pos: ["verb", "substantiv"]`

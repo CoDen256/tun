@@ -14,7 +14,7 @@ candidate" even when it is the wrong part of speech. Every provider quirk is
 solved again in the client. The operator wants stabbur to be a pure UI client
 of smia: **smia owns provider knowledge** — cleaning, unifying the shape per
 type, carrying part of speech as data, ordering by an optional PoS hint, and
-naming its own best pick.
+ordering candidates so the first one is the one to take.
 
 ## What Changes
 
@@ -26,9 +26,9 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
 - Requests MAY carry an optional `pos` hint. It **orders, never filters**:
   the same candidates come back with or without it. This amends
   `smia/CLAUDE.md`'s "ordering is the caller's" rule; "never a filter" stands.
-- Each response flags **smia's best pick** (`best: true` on at most one
+- ~~Each response flags **smia's best pick** (`best: true` on at most one
   candidate), so the caller takes it instead of guessing — except
-  `/examples`, where stabbur picks the first N per example type.
+  `/examples`, where stabbur picks the first N per example type.~~ *Amended 2026-12-02: order-only, no `best` on any kind; the caller takes the first suitable candidate.*
 
 `/examples` (decided 2026-12-01):
 
@@ -68,7 +68,7 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
   `variety` string are removed.
 - `/ipa` accepts an optional `pos` hint. Each candidate carries a `pos` list in
   stabbur's Norwegian vocabulary. Inside a group, candidates are ordered with
-  PoS-matching ones first. `/ipa` does **not** adopt the best pick (second exception to X1): order is priority.
+  PoS-matching ones first. Order is priority (no `best`; X1 amended to order-only for every kind).
 - Multi-word input is assembled **in smia**, separately per group, following the
   operator's parentheses convention (outside: dictionary stress; inside: unstressed,
   rendered in parentheses).
@@ -88,7 +88,7 @@ Other kinds (`/translations`, `/tts`, `/inflections`): *still to be walked.*
 
 ### New Capabilities
 - `candidate-contract`: the cross-kind candidate conventions — canonical
-  `pos`, the ordering-only `pos` hint, and the best-pick flag.
+  `pos`, the ordering-only `pos` hint, and order as the only priority (no best flag).
 
 ### Modified Capabilities
 - `examples-api`: field rename, display-only metadata, kaikki ranking,
@@ -107,7 +107,7 @@ Other kinds (`/translations`, `/tts`, `/inflections`): *still to be walked.*
   from any provider, gets a "new expression note" button (operator,
   2026-12-02) creating a separate expression note with text = the
   expression and examples = its `expression_examples` (empty when the
-  provider has none); Prefill takes `best` for kinds that adopt it (not `/examples`, not `/ipa`).
+  provider has none); Prefill takes the first suitable candidate of each kind (no `best`, X1 amended).
 - hover-translate: unaffected (does not call `/examples`).
 
 /ipa impact:

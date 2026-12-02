@@ -20,12 +20,12 @@ display-only field.
 
 ## Decisions — cross-type (operator, 2026-12-01)
 
-- **X1 — Unified shape + best pick.** Chosen over "shape only" (stabbur keeps
+- **X1 — Unified shape + best pick.** ***Amended 2026-12-02 (operator, IPA walk): order-only. No kind carries `best`; smia's order is the priority and the caller takes the first suitable candidate. The best-pick half below is superseded; the unified shape stands.*** Chosen over "shape only" (stabbur keeps
   guessing) and "smia runs all of Prefill" (reverses D70, smia would need the
   operator's provider order). `best: true` on at most one candidate; stabbur's
   Prefill takes the best candidate of each provider it walks. **Exception:
   `/examples` carries no `best`** (E4) — stabbur picks per type there.
-- **X2 — Structured `pos`, Norwegian canonical vocabulary.** Replaces the
+- **X2 — Structured `pos`, Norwegian canonical vocabulary.** *(Amended 2026-12-02: `/ipa` carries a list, because one merged transcription can serve several parts of speech.)* Replaces the
   `[noun] phrase` tag stabbur regex-parses. Source PoS outside the six
   canonical values (kaikki `name`, `pron`, `det`, `num`, `intj`, `prefix`,
   `suffix`, `phrase`…) yields no `pos` on output — but such an entry still
@@ -366,9 +366,8 @@ Order inside a group, by these keys:
 4. region-wide before place-tagged
 5. the provider's own order
 
-**`/ipa` does not adopt the best pick** (operator, 2026-12-02: "no best needed,
-the order is what defines the priority"). It is the second exception to X1 after
-`/examples`. The caller takes `[0]` of the group it prefers. Alternative
+**No `best` flag** (operator, 2026-12-02: "no best needed, the order is what
+defines the priority"). This led to amending X1 to order-only for every kind. The caller takes `[0]` of the group it prefers. Alternative
 pronunciations are plain extra candidates, with no flag.
 
 #### P3 — Phrase assembly lives in smia, per group

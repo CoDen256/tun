@@ -6,7 +6,7 @@
 
 - [ ] 1.1 Canonical PoS mapping helper (source tags → six Norwegian values, else absent) shared by all kinds
 - [ ] 1.2 Optional `pos` request field: validated against the six values, part of cache identity, rejected otherwise
-- [ ] 1.3 `best: true` marking at the response boundary per kind's rule (not for `/examples`)
+- [ ] 1.3 ~~`best: true` marking~~ — dropped (X1 amended to order-only): assert no kind emits `best`
 - [ ] 1.4 Amend `smia/CLAUDE.md`'s "Part of speech is an ordering signal" section: ordering moves into smia, never-a-filter stays
 
 ## 2. /examples shape

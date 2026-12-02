@@ -9,8 +9,8 @@ change's code first (on 2026-12-01 the running dev image predated
 
 ## Cross-type contract (X1–X3)
 
-- **C01** For every `/examples` provider, no candidate carries a `best`
-  field. *(The best-pick criteria for the other kinds are added when they are
+- **C01** For every provider of every kind, no candidate carries a `best`
+  field (X1 amended to order-only, 2026-12-02). *(Originally: for every `/examples` provider; best-pick criteria for the other kinds were to be added when they are
   walked.)*
 - **C02** `POST /examples {text:"få", provider:"kaikki", limit:10, pos:"adjektiv"}`
   and the same with `pos:"verb"`: the two sets of `example` values are equal.
