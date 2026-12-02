@@ -33,7 +33,15 @@
 - [ ] 3b.5 Sub-articles at any depth → one `expression` candidate with `expression_examples` (O5)
 - [ ] 3b.6 Ordering: expressions first, then tiers 1/2/5/6 (O6)
 
+## 3c. /examples — lexin
+
+- [ ] 3c.1 Entry filter: headword (normalised) equals query or query in `mor` forms; drop phrasal verbs/compounds (design L1)
+- [ ] 3c.2 `kat` → canonical `pos` (L2)
+- [ ] 3c.3 `eks` → `example` candidates with `def` as sense (L3)
+- [ ] 3c.4 `idi` → `expression` candidates, final balanced parenthesis as sense (L4)
+- [ ] 3c.5 Ordering as ordbokene (L5)
+
 ## 4. Verification
 
 - [ ] 4.1 Unit tests for repair rules, tiers and hint invariance
-- [ ] 4.2 Verify acceptance.md C01–C04, E01–E02, K01–K10, O01–O09 against the rebuilt dev stack
+- [ ] 4.2 Verify acceptance.md C01–C04, E01–E02, K01–K10, O01–O09, L01–L07 against the rebuilt dev stack

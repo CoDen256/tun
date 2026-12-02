@@ -85,3 +85,24 @@ All with `provider:"ordbokene"`, `text:"stille"`, `limit:10` unless stated.
   (ordbokene resolved the inflected form to `mann`).
 - **O09** With `pos:"adjektiv"`: candidates from VERB articles carry
   `pos:"verb"`; candidates from the ADJ article carry `pos:"adjektiv"`.
+
+## Examples — lexin (L1–L6)
+
+All with `provider:"lexin"`, `text:"stille"`, `limit:10` unless stated.
+
+- **L01** No candidate's `example` is `Stille opp i en konkurranse.`,
+  `Stille opp for vennene sine.`, `Stille inn radioen.`, `Stille ut
+  malerier.` or `Framstille en atombombe.`.
+- **L02** `text:"stille opp"`: `Stille opp i en konkurranse.` is a candidate
+  with `pos:"verb"`, `type:"example"`.
+- **L03** A candidate has `type:"expression"`, `example` `Holde stille om
+  noe.`, `sense` `ikke avsløre noe`; another has `example` `Ti stille!`,
+  `sense` `vær stille!`. No `expression` `example` ends with `)`.
+- **L04** With `pos:"adjektiv"`: no `type:"example"` precedes a
+  `type:"expression"`; among examples, every `pos:"adjektiv"` one precedes
+  every `pos:"verb"` one.
+- **L05** With `pos:"verb"`: `Stille krav.` is present with `pos:"verb"` and
+  `sense` `framføre, rette`.
+- **L06** `text:"stilte"`: non-empty, all candidates come from `stille`
+  entries (resolved through `mor`).
+- **L07** No lexin candidate carries `translation`.

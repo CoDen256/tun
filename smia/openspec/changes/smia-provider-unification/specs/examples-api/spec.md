@@ -97,6 +97,39 @@ A provider with no examples for the requested text SHALL return `{provider, cand
 - **WHEN** `provider=kaikki` is used for any word
 - **THEN** no candidate's `example` contains `http` or `ISBN`
 
+### Requirement: lexin examples provider
+`/examples` SHALL be backed additionally by `lexin`, a dictionary provider: a live call against LEXIN's findwords API (lexin.oslomet.no). Only entries whose headword — with `~` removed and parenthesised parts dropped — equals the queried word, or that list the queried word among their inflected forms, SHALL contribute; entries LEXIN returns because their headword merely contains the query (phrasal verbs, compounds) SHALL be left out. Each example SHALL be a candidate `{example, type: "example", sense?, pos?}`, `sense` being that entry's definition. Each idiom SHALL be a candidate with `type: "expression"`, `example` = the idiom without its final parenthesised meaning, and `sense` = that meaning. No candidate SHALL carry a translation. Only `lang=nb` is supported; any other `lang` SHALL return no candidates.
+
+A lookup LEXIN refuses (an error body in an otherwise successful HTTP response) SHALL be a provider failure, never an empty `candidates` array.
+
+#### Scenario: Examples carry the entry's definition as sense
+- **WHEN** `provider=lexin` is used for `avlyse`
+- **THEN** a candidate has `example` `Konserten ble avlyst.` and `sense` `innstille, stanse, stoppe, skrinlegge`
+
+#### Scenario: Source order is preserved
+- **WHEN** `provider=lexin` returns examples from several entries
+- **THEN** within each ranking tier the candidates appear in LEXIN's response order
+
+#### Scenario: Upstream refusal is a failure
+- **WHEN** LEXIN answers with `{"err": "Access denied", "error_exist": true}`
+- **THEN** the lookup fails as a provider error and is not cached as an empty answer
+
+#### Scenario: Phrasal verbs and compounds are left out
+- **WHEN** `provider=lexin` is used for `stille` with `limit: 10`
+- **THEN** no candidate comes from the `stille opp`, `stille inn`, `stille ut` or `fram~stille` entries — e.g. none is `Stille ut malerier.` or `Framstille en atombombe.`
+
+#### Scenario: Idiom becomes an expression
+- **WHEN** `provider=lexin` is used for `stille` with `limit: 10`
+- **THEN** a candidate has `type: "expression"`, `example` `Holde stille om noe.` and `sense` `ikke avsløre noe`
+
+#### Scenario: Entry PoS is carried
+- **WHEN** `provider=lexin` is used for `stille` with `pos: "verb"` and `limit: 10`
+- **THEN** `Stille krav.` is a candidate with `pos: "verb"`
+
+#### Scenario: Expressions first, then examples by tier
+- **WHEN** `provider=lexin` is used for `stille` with `pos: "adjektiv"` and `limit: 10`
+- **THEN** no `type: "example"` candidate precedes a `type: "expression"` candidate, and among examples every `pos: "adjektiv"` candidate precedes every other `pos`
+
 ## ADDED Requirements
 
 ### Requirement: kaikki searches its own lists and its full example text

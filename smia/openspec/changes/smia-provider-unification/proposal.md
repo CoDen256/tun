@@ -48,7 +48,10 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
   and linked lemmas resolved; `brukt som adverb:`-style notes become the
   examples' `pos`; fixed expressions (sub-articles) become `expression`
   candidates carrying their own examples, ranked before all examples.
-- lexin, tatoeba, leipzig: *still to be walked.*
+- **lexin**: only entries whose headword is the queried word (phrasal verbs
+  and compounds dropped); entry PoS; idioms become `expression` candidates
+  with their parenthesised meaning as sense; expressions first.
+- tatoeba, leipzig: *still to be walked.*
 
 Other kinds (`/ipa`, `/translations`, `/tts`, `/inflections`): *still to be walked.*
 
