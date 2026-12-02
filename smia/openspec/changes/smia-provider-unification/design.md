@@ -168,6 +168,46 @@ often a raw `$`, a usage note as sense, no PoS, sub-articles never walked.
 - **O7 — Ignored.** `etymology`, `attest`, `relation`/`rhetoric`/`grammar`
   items. No translation (monolingual dictionary).
 
+### lexin (locked 2026-12-02)
+
+Live LEXIN findwords (`selectLang=bokmål`): flat rows `{id, sub_id, type,
+text}`, grouped by `id` into entries; field prefixes `E-`/`N-` are the same
+field, `N-` filling an empty `E-`. `stille` returns 10 entries: two `stille`
+adjectives, three `stille` verbs (`kom` `pol-1..3`), the phrasal verbs
+`stille opp`, `stille opp (for)`, `stille inn`, `stille ut`
+(`verb_no_partisipp`), and the compound `fram~stille`. Today smia returns
+`{text, sense}` per `eks` from every entry, no PoS, idioms ignored.
+
+- **L1 — Entry filter (reverses the examples-api rule "entries LEXIN returns
+  because they merely contain the query SHALL NOT be filtered out").** An
+  entry contributes only if its headword — `~` removed, parenthesised parts
+  dropped (`stille opp (for)` → `stille opp`), compared after
+  `query_variants` — equals the query, or the query is one of the entry's
+  `mor` forms (`stilte` → the `stille` verbs). Phrasal verbs and compounds
+  are therefore dropped for `stille` and found when queried themselves.
+  Operator: "stille opp is a different verb". ordbokene sub-articles are
+  unaffected — the dictionary files them under the lemma (O5).
+- **L2 — PoS.** `kat`: `verb`/`verb_no_partisipp` → verb, `substantiv`,
+  `adjektiv`, `adverb`, `preposisjon` 1:1, `konjunksjon`/`subjunksjon` →
+  konjunksjon; others → none (wrong PoS under a hint, X2). The `grm` note
+  `brukes også som adverb` is ignored: entry-level, it does not say which
+  examples are adverbial.
+- **L3 — Examples.** Each `eks` → `type: example`, `sense` = the entry's
+  `def` (N- over empty E-), `pos` = the entry's.
+- **L4 — Idioms.** Each `idi` → `type: expression`; `example` = the text
+  before the **final** balanced parenthesised group, `sense` = that group's
+  content (`stille seg (tvilende) (være (tvilende))` → `Stille seg
+  (tvilende).` / `være (tvilende)`; `ti stille! (vær stille!)` → `Ti stille!`
+  / `vær stille!`); no trailing group → no `sense`. `pos` = the entry's. No
+  `expression_examples` (LEXIN has none per idiom).
+- **L5 — Order.** As O6: expressions first (hint-matching entries first,
+  otherwise LEXIN order), then examples by tiers 1/2/5/6, exact form by
+  word-boundary match.
+- **L6 — Not used.** `sms`, `utt`, `kom`, `alt`, `grm` (and `mor` beyond L1
+  matching). No translation: the English dictionary would need a second call
+  paired by entry id, unverified — operator declined; kaikki supplies
+  translated examples.
+
 ## Risks / Trade-offs
 
 - [Lemma resolution over-expands, e.g. D137's `fort`/`for`] → own-list
