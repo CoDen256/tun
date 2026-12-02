@@ -40,9 +40,18 @@ display-only field.
 
 - **E1 — `text` → `example`** for every `/examples` provider (operator
   naming). The normaliser and dedup operate on `example`.
-- **E2 — Display-only metadata.** `translation?`, `pos?`, `sense?`, `type`,
-  `expression_examples?`. stabbur stores only `example`. Fields a provider
-  cannot fill are omitted, never placeholders.
+- **E2 — Display-only metadata.** ~~`translation?`~~ `translations?`, `pos?`,
+  `sense?`, `type`, `expression_examples?`, `audio?`. stabbur stores only
+  `example`. Fields a provider cannot fill are omitted, never placeholders.
+  *Amended 2026-12-02 (operator, dict.cc walk): the single English
+  `translation` string becomes `translations: {en?, de?}` for every provider
+  — dict.cc brings both languages and stabbur stores translations per
+  language, so a mixed string would force stabbur to guess. Same-sense texts
+  within one language are joined with `/` (no spaces), the separator
+  `/translations` already uses. kaikki and tatoeba fill only `en`. stabbur
+  displays the languages as one `/`-joined line (en first). `audio: true`
+  (dictcc_api only, DC6) marks a human Norwegian recording reachable through
+  `/tts`.*
 - **E3 — One type vocabulary for every examples provider** (operator,
   2026-12-02). Every candidate carries exactly one `type`:
 
@@ -55,6 +64,8 @@ display-only field.
 
   A separate `usage` type was considered and rejected: a PoS-switch example
   is `type: example` with its own `pos`.
+
+  *Added 2026-12-02:* `dictcc_api` (DC1–DC8) emits only `expression`.
 - **E4 — No `best` on `/examples`.** stabbur picks the first N of each type
   in smia's order, walking providers in the operator's order, with per-type
   on/off and count in its settings (stabbur change, mockup pending). smia's
@@ -116,9 +127,10 @@ Today smia returns only `text`, exact headword match only (`mannen` → `[]`).
   that, was, with, would, will, shall, have, has, this, what`…) exceeds its
   count of Norwegian ones. Words ambiguous between the languages (`to`, `i`,
   `a`, `for`, `in`, `on`, `man`) are not counted. Only K4 is heuristic.
-- **K5 — Output.** `{example, translation?, pos?, sense?, type: example |
+- **K5 — Output.** `{example, translations?, pos?, sense?, type: example |
   quotation}`; `sense` = the sense's English gloss(es) joined `; ` (display
-  only, operator chose to show it); `translation` = kaikki's English.
+  only, operator chose to show it); `translations.en` = kaikki's English
+  (E2 amended).
 - ~~K6 — Best pick = first candidate~~ — **withdrawn 2026-12-02 by E4**.
 
 ### ordbokene (locked 2026-12-02)
@@ -228,8 +240,9 @@ for the same sentence ids (checked 2026-12-02): `nob-eng_links` +
 authors/dates only.
 
 - **T1 — Translation.** Import the nob→eng links and the linked English
-  sentences; `translation` = every linked English version joined ` / ` in
-  link order (`You're right. / You are right.`).
+  sentences; `translations.en` = every linked English version joined `/` in
+  link order (`You're right./You are right.`). *(Amended 2026-12-02 with E2:
+  was a ` / `-joined `translation`.)*
 - **T2 — Type.** Tag `idiom` or `proverb` → `type: expression` (no `sense`);
   everything else `type: sentence`.
 - **T3 — Tags otherwise ignored**, including `@needs native check` (operator:
@@ -283,6 +296,69 @@ the sentence without a full stop evades the existing two-sentence check.
 - **Z4 — Order.** Expressions (Z3), then sentences (Z1).
 - **Not used.** `sources`/`inv_so`, `words`, `co_s`, `inv_w`.
 
+### dict.cc — `dictcc_api` (locked 2026-12-02, operator addition)
+
+A sixth `/examples` provider, the operator's own addition to the package:
+dict.cc's multi-word entries for the queried word, as expressions. Same
+`app_translations.php` call as the `dictcc_api` translations/tts adapters
+(one dataset, several query paths). Raw data checked live for `stille`,
+`hus`, `gå`, `rett` on 2026-12-02.
+
+**What dict.cc offers.** The app response has no "2 Words: others" heading;
+each entry carries `sort_num` = word count × 10 + section code (`2` others —
+`entry_type` `''`, `adj` or `adv`; `4` verbs; `6` nouns), which is exactly
+how the website groups "N Words: verbs/nouns/others". 1-word entries
+(`12`/`14`/`16`) are the headword itself. `stille`: 36 multi-word entries
+across DENO + ENNO (≈28 distinct Norwegian phrases), 24 with a human
+Norwegian recording (`ajax_get_audiorecordings`, `lid81`). English exists
+only via ENNO, German only via DENO; many verb phrases are DE-only. dict.cc
+does not resolve inflection (`stilte`, `stiller` → 0 entries). Brackets in
+the Norwegian field: labels (`[idiom]` 33×, `[uform.]` 24×, `[fig.]` 12×,
+`[vulg.]`, `[uvanl.]`, `[uttrykk]`, `[også fig.]`, `[best. f.]`), Norwegian
+meaning glosses (`[mislykkes]`, `[dø]`, `[for å bli henrettet]`,
+`[komme fra]`) and gender marks (`{n}`, `{m}`).
+
+- **DC1 — Source.** Resolve the query to its lemma(s) through Ordbank (as
+  kaikki K1; `stilte` → `stille`), then query dict.cc with `dir=2` on DENO
+  and ENNO (`_LANG_SELF_LOOKUP_PAIRS["nb"]`). Keep entries with
+  `sort_num ≥ 20` (two or more words); drop the 1-word headword entries.
+  `lang` other than `nb` → no candidates.
+- **DC2 — Type.** Every candidate is `type: expression` (operator). No
+  `expression_examples` (dict.cc has none).
+- **DC3 — PoS.** From `entry_type`: `verb` → verb, `noun` → substantiv,
+  `adj` → adjektiv, `adv` → adverb; empty ("others") → no `pos`; a
+  multi-value type (`adj adv`) takes its first value.
+- **DC4 — Example and sense.** `example` = the Norwegian field with every
+  `[…]` and `{…}` removed and whitespace collapsed; `å` and slash
+  alternatives (`lufta / luften`) stay; then the shared sentence normaliser.
+  Bracketed **Norwegian meaning glosses** become `sense`, joined `; `.
+  **Labels** (dict.cc's register/usage abbreviations: `idiom`, `uform.`,
+  `fig.`, `også fig.`, `vulg.`, `uvanl.`, `uttrykk`, grammar notes such as
+  `best. f.`) and gender marks are dropped (operator: glosses → sense,
+  labels dropped). The label list is taken from dict.cc's abbreviation list
+  — **builder's judgment** (tier-2) for its exact contents; anything in
+  brackets not on it is a gloss.
+- **DC5 — Merge and translations.** Entries whose cleaned `example` is
+  identical (across both pairs and across entries) are one candidate.
+  `translations.en` = the ENNO English texts, `translations.de` = the DENO
+  German texts, each joined `/` in dict.cc order, duplicates removed (E2).
+  Glosses of merged entries are unioned into `sense`; `pos` is the first
+  entry's.
+- **DC6 — Audio flag.** `audio: true` when any merged entry has a human
+  Norwegian recording, read from one batched `ajax_get_audiorecordings` call
+  per pair — no audio is downloaded during `/examples` (operator: flag on
+  the row, recordings fetched only when the note is created). stabbur gets
+  the recordings with `POST /tts {text: <the expression as dict.cc wrote
+  it, e.g. "å stille om">, provider: "dictcc_api"}`; **constraint carried
+  into the TTS walk:** `/tts dictcc_api` returns the recordings of entries
+  whose Norwegian phrase equals the requested text before any others (DC08).
+- **DC7 — Order.** With a `pos` hint, candidates of that PoS first (never
+  filtering); then fewer words first (`sort_num`), then dict.cc's own order,
+  DENO before ENNO. `limit` does not bound them (E5); the expression cap of
+  10 applies.
+- **DC8 — Not used.** `vt_usage`, `subj_ids` (subject areas), the
+  inflection tables, the 1-word entries.
+
 ### Inflected queries across all five providers (operator question, 2026-12-02)
 
 After this change every examples provider answers an inflected query:
@@ -291,9 +367,17 @@ inflection itself (verified `stilte`, `mannen`, `menn`); lexin's search
 resolves it too (verified `stilte`→`stille`, `mannen`/`menn`→`mann`,
 `huset`→`hus`/`huse`, `bøker`→`bok`) and L1 filters its noise (compounds,
 entries only mentioning the form); tatoeba and leipzig via Ordbank
-expansion, exact form ranked first (T5, Z1).
+expansion, exact form ranked first (T5, Z1); dictcc_api via Ordbank lemma
+resolution before calling dict.cc (DC1 — dict.cc itself matches no
+inflected form).
 
 ## Risks / Trade-offs
+
+- [dictcc_api /examples is a live, undocumented API (bot detection, schema
+  drift)] → same exposure as the existing translations/tts adapters; one
+  `app_translations` call per pair plus one recordings call, no audio
+  download; lookup-cache absorbs repeats. A failing pair is skipped as in
+  `/tts`; both failing raises.
 
 - [Lemma resolution over-expands, e.g. D137's `fort`/`for`] → own-list
   lookup uses the same Ordbank grouping already accepted for corpus search;

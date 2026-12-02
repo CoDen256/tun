@@ -62,6 +62,18 @@ There SHALL be one candidate per lemma × part of speech × gender class, where 
 - **WHEN** any provider is asked for `text: "kastet"`
 - **THEN** no candidate has `lemma: "kastet"`, and the verb candidate's lemma is `kaste`
 
+## REMOVED Requirements
+
+### Requirement: Provider set
+**Reason**: Replaced by Requirement: Provider set is ordbank and kaikki — `dictcc_api` is removed from `/inflections` (design IF1), and the kaikki rules change (IF7).
+**Migration**: Callers naming `dictcc_api` for `/inflections` receive the unknown-provider error; stabbur drops it from its inflections provider list.
+
+### Requirement: Citation-form input resolves against every inflections provider
+**Reason**: Subsumed by Requirement: Text signals part of speech and gender, which also uses the article and `å` as ranking signals and renames `word` to `text`.
+**Migration**: None for the caller beyond the field rename.
+
+## ADDED Requirements
+
 ### Requirement: Text signals part of speech and gender
 The provider SHALL derive part of speech and gender from the text: anything in parentheses is ignored; a leading `å` signals `verb`; a leading `en`, `ei` or `et` signals `substantiv` and that gender class; a trailing particle or `seg` signals `verb`. A multi-word headword the provider holds SHALL be used as is; otherwise a particle verb SHALL be inflected on its head verb and the particle SHALL be carried, after the verb form, through every slot.
 
@@ -87,18 +99,6 @@ Candidates SHALL be ordered by these keys, most significant first: part of speec
 #### Scenario: Article reorders
 - **WHEN** `provider=ordbank` is asked for `text: "et ting"`
 - **THEN** the first candidate carries `article: "et"`
-
-## REMOVED Requirements
-
-### Requirement: Provider set
-**Reason**: Replaced by Requirement: Provider set is ordbank and kaikki — `dictcc_api` is removed from `/inflections` (design IF1), and the kaikki rules change (IF7).
-**Migration**: Callers naming `dictcc_api` for `/inflections` receive the unknown-provider error; stabbur drops it from its inflections provider list.
-
-### Requirement: Citation-form input resolves against every inflections provider
-**Reason**: Subsumed by Requirement: Text signals part of speech and gender, which also uses the article and `å` as ranking signals and renames `word` to `text`.
-**Migration**: None for the caller beyond the field rename.
-
-## ADDED Requirements
 
 ### Requirement: Provider set is ordbank and kaikki
 `/inflections` SHALL be backed by exactly `ordbank` and `kaikki`. kaikki SHALL map `participle,present` to `presens_partisipp` and never into `presens`; SHALL fill `flertall` with plural forms only and `superlativ` with the indefinite superlative only; SHALL give a noun without a recorded single gender (`f or m`) the article `en/ei`; and SHALL resolve a "form of" entry (an imperative, an alternative form, a feminine form) to the candidate of the lemma it names rather than returning it as its own lemma.

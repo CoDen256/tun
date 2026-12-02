@@ -21,12 +21,15 @@ change's code first (on 2026-12-01 the running dev image predated
 
 ## Examples — shape (E1, E2)
 
-- **E01** For each of `kaikki`, `ordbokene`, `lexin`, `tatoeba`, `leipzig`
-  (leipzig only if imported in dev), a word returning ≥1 candidate: every
-  candidate has `example` and none has `text`.
+- **E01** For each of `kaikki`, `ordbokene`, `lexin`, `tatoeba`, `leipzig`,
+  `dictcc_api` (leipzig only if imported in dev), a word returning ≥1
+  candidate: every candidate has `example` and none has `text`; no candidate
+  of any provider carries a field named `translation` (singular) — only
+  `translations` (E2 amended, 2026-12-02).
 - **E02** Same lookups as E01: every candidate has `type` ∈
   {`expression`, `example`, `quotation`, `sentence`}; kaikki candidates are
-  only `example`/`quotation`, ordbokene only `expression`/`example`.
+  only `example`/`quotation`, ordbokene only `expression`/`example`,
+  dictcc_api only `expression`.
 
 - **E03** `{provider:"ordbokene", text:"stille", limit:3}`: at least 3
   non-expression candidates are returned in addition to every expression
@@ -45,20 +48,20 @@ change's code first (on 2026-12-01 the running dev image predated
   a non-quotation candidate.
 - **K04** `{text:"buss", limit:10}`: one candidate has `example`
   `Jeg gråter heller i en Mercedes enn på bussen, for å si det sånn.` and a
-  `translation` beginning `I'd rather cry in a Mercedes`; no candidate's
+  `translations.en` beginning `I'd rather cry in a Mercedes`; no candidate's
   `example` contains `Hærland` or begins `I'd`.
 - **K05** `{text:"få", limit:10}` (and `angre`): no candidate's `example`
   begins with `Pray,` or `The best is good enough` / `Therefore, repent`; the
   Norwegian `Be, så skal dere få.`-sentence appears with its English as
-  `translation` (limit permitting — use `pos:"verb"`).
+  `translations.en` (limit permitting — use `pos:"verb"`).
 - **K06** `{text:"kamel", limit:10}`: a candidate has `example`
-  `Enpuklet kamel.` and `translation` `dromedary`.
+  `Enpuklet kamel.` and `translations.en` `dromedary`.
 - **K07** `{text:"bar"}` and `{text:"ottoman"}`, `limit:10`: no candidate's
   `example` contains `http` or `ISBN`.
 - **K08** `{text:"mannen", limit:10}`: non-empty; at least one candidate is
   an example kaikki files under `mann` (carries `pos:"substantiv"`).
 - **K09** `{text:"mann", limit:10, pos:"substantiv"}`: the candidate
-  `Gå ned med mann og mus.` carries `translation` `Be lost with all hands`,
+  `Gå ned med mann og mus.` carries `translations.en` `Be lost with all hands`,
   `sense` `A human being, person`, `pos` `substantiv`, `type` `example`.
 - **K10** Full-text: the builder picks a word with no kaikki entry of its own
   that occurs in another entry's example text (recorded in DECISIONS-MADE);
@@ -110,17 +113,17 @@ All with `provider:"lexin"`, `text:"stille"`, `limit:10` unless stated.
   `sense` `framføre, rette`.
 - **L06** `text:"stilte"`: non-empty, all candidates come from `stille`
   entries (resolved through `mor`).
-- **L07** No lexin candidate carries `translation`.
+- **L07** No lexin candidate carries `translations`.
 
 ## Examples — tatoeba (T1–T5)
 
 Requires the tatoeba import re-run with links, English sentences and tags.
 
 - **T01** `{provider:"tatoeba", text:"rett", limit:10}`: `Du har rett.` is a
-  candidate with `translation` `You're right. / You are right.`, `type`
+  candidate with `translations` `{en: "You're right./You are right."}`, `type`
   `sentence`, `source` `tatoeba`, no `pos`.
 - **T02** `{text:"stille", limit:10}`: `Hun er en stille kvinne.` (if
-  returned) has `translation` `She is a quiet woman.`; every candidate has
+  returned) has `translations.en` `She is a quiet woman.`; every candidate has
   `type` `sentence` or `expression` and no `pos`.
 - **T03** `{text:"stille", limit:10}`: no `sentence` candidate lacking the
   whole word `stille` precedes one containing it.
@@ -130,7 +133,7 @@ Requires the tatoeba import re-run with links, English sentences and tags.
 - **T05** `{text:"stille", limit:10}` with `pos:"verb"` and with
   `pos:"adjektiv"`: identical responses.
 - **T06** A sentence with no English link (builder picks one, recorded)
-  comes back without `translation`.
+  comes back without `translations`.
 
 ## Examples — leipzig (Z1–Z4)
 
@@ -151,13 +154,48 @@ Requires leipzig imported in dev (at least one 1M archive, or the official
   one inflected-form sentence is returned if fewer than 10 exact hits exist
   (builder verifies the data allows this, else picks a word that does).
 - **Z05** Every sentence candidate has `source` ∈ {`web_2020`, `news_2013`,
-  `wikipedia_2014`}, no `pos`, no `translation`.
+  `wikipedia_2014`}, no `pos`, no `translations`.
 - **Z06** `{provider:"tatoeba", text:"mann", limit:10}`: same ordering
   property as Z04 (today `Mannen …` sentences come first).
 
+## Examples — dictcc_api (DC1–DC8)
+
+Live against dict.cc (DENO + ENNO); no import needed.
+
+- **DC01** `{provider:"dictcc_api", text:"stille", limit:10}`: non-empty;
+  every candidate has `type:"expression"`; no candidate's `example` is a
+  single word (`Stille.`), i.e. dict.cc's 1-word entries are absent.
+- **DC02** Same lookup: the candidate `Ti nå stille!` (normaliser may only
+  touch capitalisation/final punctuation) carries `translations` equal to
+  `{en:"Shut up!", de:"Schweig!/Sei still!"}` (de in dict.cc's order), and
+  appears once.
+- **DC03** Same lookup: `Sitt stille!` has no `pos`; the candidate for
+  `å stille et spørsmål` has `pos:"verb"`; `stille som en mus` has
+  `pos:"adverb"`.
+- **DC04** Same lookup: no candidate's `example` contains `[`, `]`, `{` or
+  `}`; the candidate for `å stille noen opp mot veggen` carries `sense`
+  `for å bli henrettet`; the candidate for `å gå stille i dørene` has no
+  `sense` (its only bracket is the label `[idiom]`) — no candidate's `sense`
+  contains `idiom`, `uform.`, `fig.` or `vulg.`.
+- **DC05** Same lookup: the candidate for `å stille om` has `audio:true`;
+  the candidate for `å gå stille i dørene` has no `audio` (no Norwegian
+  recording on 2026-12-02 — builder re-checks the live data and records a
+  substitute pair if it changed).
+- **DC06** `{text:"stille", limit:10, pos:"verb"}`: every `pos:"verb"`
+  candidate precedes every other; the same request without `pos` returns
+  the same set of `example` values; without `pos`, no 3-word phrase
+  precedes a 2-word one (dict.cc word-count order).
+- **DC07** `{text:"stilte", limit:10}`: returns the same set of `example`
+  values as `{text:"stille", limit:10}` (lemma resolution through Ordbank;
+  dict.cc itself returns nothing for `stilte`).
+- **DC08** `POST /tts {text:"å stille om", provider:"dictcc_api"}`: the
+  first candidate's `context` names exactly `å stille om` (not
+  `å stille om til noe`) — the audio a DC05 row promises is reachable as
+  the first `/tts` candidate.
+
 ## Examples — inflected queries, every provider
 
-- **I01** For each of `kaikki`, `ordbokene`, `lexin`, `tatoeba`, `leipzig`:
+- **I01** For each of `kaikki`, `ordbokene`, `lexin`, `tatoeba`, `leipzig`, `dictcc_api`:
   `{text:"mannen", limit:5}` returns ≥1 candidate.
 
 

@@ -39,8 +39,9 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
 
 - **BREAKING** the candidate field `text` is renamed `example`, for all five
   providers. Only stabbur's enrichment panel consumes `/examples`.
-- Candidates gain display-only `translation?`, `pos?`, `sense?`,
-  `expression_examples?` and a required `type` from one shared vocabulary —
+- Candidates gain display-only `translations?` (`{en?, de?}`, same-sense
+  texts joined `/` — amended 2026-12-02 from a single English `translation`),
+  `pos?`, `sense?`, `expression_examples?`, `audio?` and a required `type` from one shared vocabulary —
   `expression` · `example` · `quotation` · `sentence` (stabbur stores only
   `example`). This reverses the examples-api rule "candidates carry no
   translation".
@@ -63,7 +64,14 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
   adjacent-word collocations become up to 5 `expression` candidates (`stille
   opp`, `stille seg`…) with corpus sentences as their examples; exact form
   first, other inflections ranked lower.
-- Every examples provider answers an inflected query (kaikki newly).
+- **dictcc_api** (new `/examples` provider, operator addition 2026-12-02):
+  dict.cc's multi-word entries ("N Words: verbs/nouns/others") as
+  `expression` candidates — PoS from the entry type (others → none),
+  bracket glosses → sense, labels dropped, `translations {en, de}` from
+  ENNO/DENO, `audio: true` when a human Norwegian recording exists (fetched
+  through `/tts` only when a note is created).
+- Every examples provider answers an inflected query (kaikki and dictcc_api
+  newly).
 
 `/ipa` (decided 2026-12-01/02; type-wide + nst, other providers still to be walked):
 

@@ -3,13 +3,13 @@
 ## MODIFIED Requirements
 
 ### Requirement: Example lookup returns a short ranked candidate list
-`POST /examples` SHALL accept `{text, lang, provider, limit?, pos?}` (`lang` defaults to `nb`; only Norwegian Bokmål is supported; `pos` per the `candidate-contract` hint) and return `{provider, candidates: [{example, type, translation?, pos?, sense?, source?, expression_examples?}]}`, following the `lookup-cache` contract and calling only the named provider.
+`POST /examples` SHALL accept `{text, lang, provider, limit?, pos?}` (`lang` defaults to `nb`; only Norwegian Bokmål is supported; `pos` per the `candidate-contract` hint) and return `{provider, candidates: [{example, type, translations?, pos?, sense?, source?, expression_examples?, audio?}]}`, following the `lookup-cache` contract and calling only the named provider.
 
 Each candidate's `example` SHALL be Norwegian example text from the source, **normalised as a sentence** as described in "Example text is returned as a well-formed sentence". No candidate SHALL carry a field named `text`.
 
 Every candidate SHALL carry `type`, one of `expression` (a fixed expression or idiom; `example` is the expression itself and `sense` its meaning), `example` (a short lexicographer's example, including the word used as another part of speech, which then carries that `pos`), `quotation` (a citation from literature or press) or `sentence` (a sentence found in a text corpus). Candidates SHALL NOT carry `best` (see `candidate-contract`).
 
-`translation`, `pos`, `sense`, `type` and `expression_examples` are **display-only** metadata: `translation` is the source's own translation of the example where it has one; `pos` follows `candidate-contract`; `sense` is the meaning the example illustrates where the provider attaches examples to a definition, and SHALL contain no unresolved placeholder character; `expression_examples` lists, on an `expression` candidate, that expression's own examples. `source` SHALL name the sub-source a candidate came from. Every optional field SHALL be omitted by a provider that has nothing meaningful to report, rather than filled with a placeholder.
+`translations`, `pos`, `sense`, `type`, `expression_examples` and `audio` are **display-only** metadata: `translations` is an object keyed by language (`en`, `de`) holding the source's own translation(s) of the example where it has them, several same-sense texts in one language joined with `/`, a language the source lacks omitted; `audio: true` marks an expression of which the provider holds a human Norwegian recording, fetchable through `/tts` with the same provider and the expression text; `pos` follows `candidate-contract`; `sense` is the meaning the example illustrates where the provider attaches examples to a definition, and SHALL contain no unresolved placeholder character; `expression_examples` lists, on an `expression` candidate, that expression's own examples. `source` SHALL name the sub-source a candidate came from. Every optional field SHALL be omitted by a provider that has nothing meaningful to report, rather than filled with a placeholder.
 
 `limit` SHALL default to 3 and SHALL be clamped to the range 1–10. It bounds the number of candidates whose `type` is not `expression`; `expression` candidates SHALL be returned in full, up to 10 per response, in addition to them. It is part of the request's identifying input, so requests differing only in `limit` are distinct cache resources.
 
@@ -25,11 +25,11 @@ A provider with no examples for the requested text SHALL return `{provider, cand
 
 #### Scenario: Candidates carry no translation
 - **WHEN** a provider's source holds no translation of an example
-- **THEN** the candidate has no `translation` field (superseded rule: a translation the source does hold is now passed through, see next scenario)
+- **THEN** the candidate has no `translations` field, and no candidate carries a field named `translation` (superseded rule: a translation the source does hold is now passed through, see next scenario)
 
 #### Scenario: Source translation is passed through
 - **WHEN** a provider's source holds an English translation of an example
-- **THEN** the candidate carries it as `translation`
+- **THEN** the candidate carries it as `translations.en`
 
 #### Scenario: Explicit limit
 - **WHEN** `POST /examples` is called with `limit: 10`
@@ -87,22 +87,22 @@ A provider with no examples for the requested text SHALL return `{provider, cand
 
 #### Scenario: kaikki translations are discarded
 - **WHEN** a kaikki example carries a translation field
-- **THEN** the candidate's `example` contains only the Norwegian text, and the translation is carried separately as display-only `translation` (it is no longer dropped from the candidate — smia-provider-unification E2)
+- **THEN** the candidate's `example` contains only the Norwegian text, and the translation is carried separately as display-only `translations.en` (it is no longer dropped from the candidate — smia-provider-unification E2)
 
 #### Scenario: kaikki swapped fields are repaired
 - **WHEN** `provider=kaikki` is used for `buss`
-- **THEN** a candidate has `example` `Jeg gråter heller i en Mercedes enn på bussen, for å si det sånn.` and `translation` starting `I'd rather cry in a Mercedes`, and no candidate's `example` is English
+- **THEN** a candidate has `example` `Jeg gråter heller i en Mercedes enn på bussen, for å si det sånn.` and `translations.en` starting `I'd rather cry in a Mercedes`, and no candidate's `example` is English
 
 #### Scenario: kaikki inline translation is split
 - **WHEN** `provider=kaikki` is used for `kamel`
-- **THEN** a candidate has `example` `Enpuklet kamel.` and `translation` `dromedary`
+- **THEN** a candidate has `example` `Enpuklet kamel.` and `translations.en` `dromedary`
 
 #### Scenario: kaikki citations are excluded
 - **WHEN** `provider=kaikki` is used for any word
 - **THEN** no candidate's `example` contains `http` or `ISBN`
 
 ### Requirement: lexin examples provider
-`/examples` SHALL be backed additionally by `lexin`, a dictionary provider: a live call against LEXIN's findwords API (lexin.oslomet.no). Only entries whose headword — with `~` removed and parenthesised parts dropped — equals the queried word, or that list the queried word among their inflected forms, SHALL contribute; entries LEXIN returns because their headword merely contains the query (phrasal verbs, compounds) SHALL be left out. Each example SHALL be a candidate `{example, type: "example", sense?, pos?}`, `sense` being that entry's definition. Each idiom SHALL be a candidate with `type: "expression"`, `example` = the idiom without its final parenthesised meaning, and `sense` = that meaning. No candidate SHALL carry a translation. Only `lang=nb` is supported; any other `lang` SHALL return no candidates.
+`/examples` SHALL be backed additionally by `lexin`, a dictionary provider: a live call against LEXIN's findwords API (lexin.oslomet.no). Only entries whose headword — with `~` removed and parenthesised parts dropped — equals the queried word, or that list the queried word among their inflected forms, SHALL contribute; entries LEXIN returns because their headword merely contains the query (phrasal verbs, compounds) SHALL be left out. Each example SHALL be a candidate `{example, type: "example", sense?, pos?}`, `sense` being that entry's definition. Each idiom SHALL be a candidate with `type: "expression"`, `example` = the idiom without its final parenthesised meaning, and `sense` = that meaning. No candidate SHALL carry `translations`. Only `lang=nb` is supported; any other `lang` SHALL return no candidates.
 
 A lookup LEXIN refuses (an error body in an otherwise successful HTTP response) SHALL be a provider failure, never an empty `candidates` array.
 
@@ -179,7 +179,7 @@ Dictionary providers SHALL NOT apply this ranking: they order by type, part of s
 ## ADDED Requirements
 
 ### Requirement: kaikki searches its own lists and its full example text
-`kaikki` SHALL return (a) the examples kaikki files under the entries of the queried word's lemma(s) — the query resolved through Ordbank's lemma grouping and kaikki's own inflected forms — and (b) any other kaikki example whose text contains any Ordbank form of the queried word. An example found by both SHALL appear once, as (a). Examples from (a) SHALL carry the entry's `pos` (per `candidate-contract`), the sense's English gloss(es) as `sense`, kaikki's English as `translation`, and kaikki's `type`; examples from (b) SHALL carry no `pos` and no `sense`.
+`kaikki` SHALL return (a) the examples kaikki files under the entries of the queried word's lemma(s) — the query resolved through Ordbank's lemma grouping and kaikki's own inflected forms — and (b) any other kaikki example whose text contains any Ordbank form of the queried word. An example found by both SHALL appear once, as (a). Examples from (a) SHALL carry the entry's `pos` (per `candidate-contract`), the sense's English gloss(es) as `sense`, kaikki's English as `translations.en`, and kaikki's `type`; examples from (b) SHALL carry no `pos` and no `sense`.
 
 #### Scenario: Inflected query reaches the lemma's examples
 - **WHEN** `provider=kaikki` is used for `mannen`
@@ -239,11 +239,11 @@ Each fixed expression the article lists (sub-article), at any depth, SHALL yield
 - **THEN** among `type: "example"` candidates, every `pos: "adjektiv"` candidate precedes every candidate with another `pos`
 
 ### Requirement: tatoeba returns typed sentences with their English translations
-`tatoeba` candidates SHALL carry `source: "tatoeba"` and no `pos`. A sentence Tatoeba tags `idiom` or `proverb` SHALL have `type: "expression"` with no `sense`; every other sentence SHALL have `type: "sentence"`. Where Tatoeba links English translations to a sentence, `translation` SHALL be all of them joined with ` / `; otherwise it is omitted. Other community tags SHALL have no effect.
+`tatoeba` candidates SHALL carry `source: "tatoeba"` and no `pos`. A sentence Tatoeba tags `idiom` or `proverb` SHALL have `type: "expression"` with no `sense`; every other sentence SHALL have `type: "sentence"`. Where Tatoeba links English translations to a sentence, `translations.en` SHALL be all of them joined with `/`; otherwise `translations` is omitted. Other community tags SHALL have no effect.
 
 #### Scenario: All linked translations joined
 - **WHEN** `provider=tatoeba` is used for `rett` with `limit: 10`
-- **THEN** the candidate `Du har rett.` has `translation` `You're right. / You are right.` (in Tatoeba's link order)
+- **THEN** the candidate `Du har rett.` has `translations` `{en: "You're right./You are right."}` (in Tatoeba's link order)
 
 #### Scenario: Sentences are typed
 - **WHEN** `provider=tatoeba` is used for `stille`
@@ -257,7 +257,7 @@ Each fixed expression the article lists (sub-article), at any depth, SHALL yield
 - **THEN** no `type: "sentence"` candidate lacking the whole word `stille` precedes one containing it
 
 ### Requirement: leipzig returns corpus sentences and collocation expressions
-`leipzig` sentence candidates SHALL have `type: "sentence"`, `source` naming the corpus, and no `pos` or `translation`. Lines containing a photo caption marker (`Foto:`, `Illustrasjon:`, `Arkivfoto:`), `Kopier lenkeadresse`, a byline `Av <Name> <Name>` not at the sentence start, a leading date-and-time stamp, or listed web boilerplate SHALL be excluded.
+`leipzig` sentence candidates SHALL have `type: "sentence"`, `source` naming the corpus, and no `pos` or `translations`. Lines containing a photo caption marker (`Foto:`, `Illustrasjon:`, `Arkivfoto:`), `Kopier lenkeadresse`, a byline `Av <Name> <Name>` not at the sentence start, a leading date-and-time stamp, or listed web boilerplate SHALL be excluded.
 
 `leipzig` SHALL also return up to five `type: "expression"` candidates built from the corpora's adjacent-word collocation statistics: pairs in which one word is any inflected form of the queried word and the partner is not punctuation, the infinitive marker, a conjunction, an article or determiner, a subject pronoun or an auxiliary. Each has `example` = the pair in corpus order, no `sense`, and `expression_examples` = up to three corpus sentences containing that pair.
 
@@ -275,3 +275,26 @@ Each fixed expression the article lists (sub-article), at any depth, SHALL yield
 #### Scenario: Inflections still match, ranked lower
 - **WHEN** `provider=leipzig` (or `tatoeba`) is used for `mann` with `limit: 10`
 - **THEN** sentences containing `mannen` or `menn` may be returned, but none precedes a sentence containing the whole word `mann`
+
+### Requirement: dictcc_api returns dict.cc's multi-word entries as expressions
+`/examples` SHALL be backed additionally by `dictcc_api`: the queried word resolved to its lemma(s) through Ordbank, then dict.cc's DE↔NO and EN↔NO entries for it that consist of two or more words (dict.cc's "N Words" sections); its one-word headword entries SHALL NOT contribute. Every candidate SHALL have `type: "expression"` and no `expression_examples`. `example` SHALL be the Norwegian phrase with every bracketed `[…]` and braced `{…}` annotation removed. A bracketed Norwegian meaning gloss SHALL become `sense` (several joined `; `); dict.cc's register and usage labels (such as `idiom`, `uform.`, `fig.`, `vulg.`) and gender marks SHALL be dropped. `pos` SHALL follow dict.cc's entry type (`verb`, `noun` → `substantiv`, `adj` → `adjektiv`, `adv` → `adverb`) and SHALL be omitted for its untyped "others" entries. Entries with an identical cleaned phrase SHALL be one candidate, whose `translations.en` holds the EN↔NO English texts and `translations.de` the DE↔NO German texts, each joined `/`. `audio: true` SHALL be set when one of its entries has a human Norwegian recording; no audio SHALL be downloaded by `/examples`. Candidates SHALL be ordered by the `pos` hint (matching first, never filtering), then fewer words first, then dict.cc's order. Only `lang=nb` is supported.
+
+#### Scenario: Multi-word entries only, all expressions
+- **WHEN** `provider=dictcc_api` is used for `stille` with `limit: 10`
+- **THEN** every candidate has `type: "expression"`, none is the single word `stille`, and `Ti nå stille!` carries `translations` `{en: "Shut up!", de: "Schweig!/Sei still!"}`
+
+#### Scenario: Glosses kept, labels dropped
+- **WHEN** `provider=dictcc_api` is used for `stille`
+- **THEN** no `example` contains `[` or `{`, the candidate for `å stille noen opp mot veggen` has `sense` `for å bli henrettet`, and no `sense` contains `idiom`
+
+#### Scenario: Others carry no PoS
+- **WHEN** `provider=dictcc_api` is used for `stille`
+- **THEN** `Sitt stille!` has no `pos` and the candidate for `å stille et spørsmål` has `pos: "verb"`
+
+#### Scenario: Audio is flagged, not fetched
+- **WHEN** `provider=dictcc_api` is used for `stille`
+- **THEN** the candidate for `å stille om` has `audio: true` and carries no audio bytes or hashes
+
+#### Scenario: Inflected query
+- **WHEN** `provider=dictcc_api` is used for `stilte`
+- **THEN** the same candidates as for `stille` are returned

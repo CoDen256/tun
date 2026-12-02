@@ -12,7 +12,7 @@
 ## 2. /examples shape
 
 - [ ] 2.1 Rename candidate `text` → `example` at the response boundary for all five providers; normaliser + dedup on `example`
-- [ ] 2.2 Pass-through of display-only `translation`/`pos`/`sense`/`type`/`expression_examples` where a provider has them
+- [ ] 2.2 Pass-through of display-only `translations {en?, de?}`/`pos`/`sense`/`type`/`expression_examples`/`audio` where a provider has them; no field named `translation` (E2 amended)
 - [ ] 2.3 `type` required on every candidate from the shared vocabulary (expression/example/quotation/sentence); no `best` on `/examples`
 - [ ] 2.5 `limit` counts non-expression candidates only; expressions returned in full, capped at 10 (design E5)
 - [ ] 2.4 Invalidate pre-change `/examples` lookup-cache rows (purge or key version); note the one-time step for OPERATOR-CHECKLIST
@@ -45,7 +45,7 @@
 ## 3d. /examples — tatoeba
 
 - [ ] 3d.1 Import nob→eng links, the linked English sentences and the `idiom`/`proverb` tags alongside `nob_sentences` (design T1/T2)
-- [ ] 3d.2 `translation` = all linked English joined ` / `; `type` expression/sentence (T1/T2)
+- [ ] 3d.2 `translations.en` = all linked English joined `/`; `type` expression/sentence (T1/T2, amended)
 - [ ] 3d.3 Order: expressions, then exact-form before other-form, then corpus ranking (T5)
 
 ## 3e. /examples — leipzig
@@ -55,10 +55,20 @@
 - [ ] 3e.3 Import `co_n` from the three archives; collocation filter + top-5 `expression` candidates with `expression_examples` (Z3); record cut-offs as tier-2
 - [ ] 3e.4 Order expressions, then sentences (Z4)
 
+## 3f. /examples — dictcc_api (design DC1–DC8)
+
+- [ ] 3f.1 Register `dictcc_api` for `/examples` (same module as the translations/tts adapters); Ordbank lemma resolution, then DENO + ENNO `dir=2`, keep `sort_num ≥ 20` (DC1)
+- [ ] 3f.2 Bracket cleaning: labels dropped (list from dict.cc's abbreviations, tier-2), glosses → `sense`, `{…}` dropped (DC4)
+- [ ] 3f.3 Merge on cleaned phrase; `translations.en`/`.de` joined `/`; `entry_type` → `pos` (DC3, DC5)
+- [ ] 3f.4 `audio: true` from one batched `ajax_get_audiorecordings` call per pair, `lid81` only; no audio download (DC6)
+- [ ] 3f.5 Order: hint PoS first, then word count, then dict.cc order (DC7)
+- [ ] 3f.6 `/tts dictcc_api`: recordings of entries whose phrase equals the requested text come first (DC6 constraint; shared with the TTS walk)
+- [ ] 3f.7 Update `docs/06-smia.md` (`/examples` provider list) and annotate D70's `/examples` list in `docs/07-decisions.md` (dictcc_api added), never deleting the row
+
 ## 4. Verification
 
 - [ ] 4.1 Unit tests for repair rules, tiers and hint invariance
-- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01, P01–P09, N01–N08, KI01–KI08, W01–W02, D01–D02, P10, R01–R03, P11, IF01–IF16 against the rebuilt dev stack
+- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, DC01–DC08, I01, P01–P09, N01–N08, KI01–KI08, W01–W02, D01–D02, P10, R01–R03, P11, IF01–IF16 against the rebuilt dev stack
 
 ## 5. /ipa — type-wide contract
 

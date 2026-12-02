@@ -135,6 +135,7 @@ this will:automatically read sentence by sentence of the whole chapter, just as 
 - *smia provider data…* (so far):
   - smia: merging leipzig collocation scores across the three corpora, and their min count/significance cut-off;
   - smia: how pre-change `/examples` cache rows are invalidated (purge or key version);
+  - smia: the exact dict.cc label list (DC4: labels dropped, everything else in brackets is a gloss → sense);
   - stabbur: the storage shape of the expression-provider set and per-provider counts.
 
   Everything visible in the stabbur Examples sheet/Settings is fixed by `stabbur/openspec/changes/stabbur-examples-types/mockups/stabbur-examples-types.html` (v3), to be implemented **1-1** (its floating switcher/phone frame are mockup chrome only).
