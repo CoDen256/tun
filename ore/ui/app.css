@@ -661,6 +661,7 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
   .reveal .next .kbd { display: none; }
   .miniplay { display: inline-flex; }
   .sum-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 14px; }
+  .sum-hero > div { justify-self: stretch; }
   .sum-acts .btn { flex: 1 1 100%; }
   .miss-row { grid-template-columns: 22px minmax(0, 1fr); }
   .miss-row .pl { grid-column: 2; }

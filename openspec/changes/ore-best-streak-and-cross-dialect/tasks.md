@@ -6,7 +6,7 @@
 
 ## 2. Best streak (UI)
 - [x] 2.1 `ui/app.js`: the same cell value and pair fraction; pair cells show the streak that never drops; Done list and ✓ use best ≥ 3.
-- [ ] 2.2 Check server and UI percentages agree to the unit (the existing parity check).
+- [x] 2.2 Check server and UI percentages agree to the unit (the existing parity check).
 
 ## 3. Cross-dialect trials
 - [x] 3.1 Read how mixed Match currently picks A/B/X takes (`takeFor`, `mixedCells`, `mastery.mixed_round`).
@@ -18,4 +18,4 @@
 - [x] 4.1 `.sum-hero` `minmax(0, 1fr)`, shrinkable `.sum-bar` boxes, numbers hidden above 20 items.
 
 ## 5. Verification
-- [ ] 5.1 Each criterion in `acceptance.md`, in a browser, incl. a 390 px viewport.
+- [x] 5.1 Each criterion in `acceptance.md`, in a browser, incl. a 390 px viewport.
