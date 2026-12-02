@@ -197,3 +197,11 @@ and a request naming it SHALL be rejected as an unknown provider.
 #### Scenario: Catalogue without wikipron
 - **WHEN** `GET /providers` is called
 - **THEN** the `ipa` list does not contain `wikipron`
+
+### Requirement: ipadict is not an /ipa provider
+`/ipa` SHALL NOT offer an `ipadict` provider. The provider catalogue SHALL NOT list it,
+and a request naming it SHALL be rejected as an unknown provider.
+
+#### Scenario: Catalogue without ipadict
+- **WHEN** `GET /providers` is called
+- **THEN** the `ipa` list contains neither `ipadict` nor `wikipron`

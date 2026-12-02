@@ -165,7 +165,7 @@ be imported first: `nb_uttale_tillegg.zip` plus the local `nb_uttale_leksika.zip
 
 ## /ipa — type-wide (P1–P4)
 
-- **P01:** `POST /ipa {text:"hus", provider:"ipadict"}`.
+- **P01:** `POST /ipa {text:"hus", provider:"kaikki"}`.
   - The response has a `groups` object with exactly the keys `standard, east,
     southwest, west, central, north`, in that order.
   - `standard` is non-empty and the other five are `[]`.
@@ -256,3 +256,10 @@ be imported first: `nb_uttale_tillegg.zip` plus the local `nb_uttale_leksika.zip
   contain `wikipron`.
 - **W02:** `POST /ipa {text:"hus", provider:"wikipron"}` is rejected as an unknown
   provider: a 4xx, with the available list not naming wikipron.
+
+## /ipa — ipadict removed (P8)
+
+- **D01:** `GET /providers`: the `ipa` list contains neither `ipadict` nor
+  `wikipron`. `POST /ipa {text:"hus", provider:"ipadict"}` is rejected as an unknown
+  provider.
+- **D02:** `providers/open-dict/mp3/` still exists, with 829 files.

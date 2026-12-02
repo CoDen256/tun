@@ -485,6 +485,21 @@ are removed. The `deu_`/`eng_` files in `providers/wikipron/` were never used by
 `/ipa`. Whether they are deleted is left to the builder (tier 2); the default is to
 keep them, untouched.
 
+#### P8 — ipadict is dropped completely (operator, 2026-12-02)
+ipa-dict/nb (`providers/open-dict/nb.txt`, 10,171 lines) has:
+- phonemic transcriptions with `ˈ` only: no tone anywhere, no stress on monosyllables;
+- no PoS and no dialect;
+- 199 phrases whose word boundaries are mostly collapsed (`ˈbeːnuːənʊmnuːə`);
+- known errors (`begegnen` is German, `appelere` is misspelt, wrong stress in
+  `bidra` and `besøke noen`).
+
+8,876 of its words (87%) are in NST. The 1,290 it alone holds are mostly
+comparatives, superlatives and compounds.
+
+Removed: the provider registration, `import_ipadict`, the `ipa_dict_entry` table, its
+tests and `providers/open-dict/nb.txt`. **Kept for now:** `providers/open-dict/mp3/`.
+Its 829 audio files are used by nothing today and are raised in the `/tts` round.
+
 ### /ipa risks
 - **The grouped shape is ~6× larger.** Negligible: hundreds of bytes.
 - **Near-identical groups:** east matches standard in about 96% of rows. How stabbur
