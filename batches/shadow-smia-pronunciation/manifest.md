@@ -14,7 +14,7 @@ Batch opened 2026-11-24 from three triaged packages.
 
 | package | status |
 |---|---|
-| smia provider data, PoS ownership & responses | designing — `smia/openspec/changes/smia-provider-unification` (captured so far: cross-type contract, /examples shape + type vocabulary, kaikki, ordbokene, lexin and tatoeba examples; walking provider by provider) |
+| smia provider data, PoS ownership & responses | designing — `smia/openspec/changes/smia-provider-unification` (captured so far: cross-type contract, /examples shape + type vocabulary, all five /examples providers (kaikki, ordbokene, lexin, tatoeba, leipzig); next: stabbur examples UI + mockup, then IPA, translations, TTS, PoS provider by provider) |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur small fixes | archived — `stabbur/openspec/changes/archive/2026-12-01-stabbur-small-fixes` (pytest-verified only, no browser check by operator direction; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | stabbur ui | archived — `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |

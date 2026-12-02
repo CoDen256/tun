@@ -47,7 +47,14 @@
 - [ ] 3d.2 `translation` = all linked English joined ` / `; `type` expression/sentence (T1/T2)
 - [ ] 3d.3 Order: expressions, then exact-form before other-form, then corpus ranking (T5)
 
+## 3e. /examples — leipzig
+
+- [ ] 3e.1 Rejection rules for captions, bylines, share text, date stamps, boilerplate (design Z2)
+- [ ] 3e.2 Exact-form-first ordering for both corpus providers (Z1)
+- [ ] 3e.3 Import `co_n` from the three archives; collocation filter + top-5 `expression` candidates with `expression_examples` (Z3); record cut-offs as tier-2
+- [ ] 3e.4 Order expressions, then sentences (Z4)
+
 ## 4. Verification
 
 - [ ] 4.1 Unit tests for repair rules, tiers and hint invariance
-- [ ] 4.2 Verify acceptance.md C01–C04, E01–E02, K01–K10, O01–O09, L01–L07, T01–T06 against the rebuilt dev stack
+- [ ] 4.2 Verify acceptance.md C01–C04, E01–E02, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, I01 against the rebuilt dev stack

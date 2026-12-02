@@ -54,7 +54,11 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
 - **tatoeba**: imports Tatoeba's English links (75% coverage, all versions
   joined ` / `) and `idiom`/`proverb` tags (→ `expression`); expressions
   first, then exact-form sentences.
-- leipzig: *still to be walked.*
+- **leipzig**: caption/byline/boilerplate junk rejected; the corpora's
+  adjacent-word collocations become up to 5 `expression` candidates (`stille
+  opp`, `stille seg`…) with corpus sentences as their examples; exact form
+  first, other inflections ranked lower.
+- Every examples provider answers an inflected query (kaikki newly).
 
 Other kinds (`/ipa`, `/translations`, `/tts`, `/inflections`): *still to be walked.*
 
@@ -75,7 +79,9 @@ Other kinds (`/ipa`, `/translations`, `/tts`, `/inflections`): *still to be walk
 - stabbur (separate change, to be captured once the Examples type is fully
   walked, with a mockup): reads `example`, sends the note's `pos`, shows the
   display-only fields; examples Prefill picks the first N per type with
-  per-type on/off + count in settings; an expression row gets a "new note
-  from expression" button (text = expression, examples =
-  `expression_examples`); Prefill takes `best` for the other kinds.
+  per-type on/off + count in settings; **every** `type: expression` row,
+  from any provider, gets a "new expression note" button (operator,
+  2026-12-02) creating a separate expression note with text = the
+  expression and examples = its `expression_examples` (empty when the
+  provider has none); Prefill takes `best` for the other kinds.
 - hover-translate: unaffected (does not call `/examples`).

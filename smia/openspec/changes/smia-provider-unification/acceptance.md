@@ -126,3 +126,31 @@ Requires the tatoeba import re-run with links, English sentences and tags.
   `pos:"adjektiv"`: identical responses.
 - **T06** A sentence with no English link (builder picks one, recorded)
   comes back without `translation`.
+
+## Examples — leipzig (Z1–Z4)
+
+Requires leipzig imported in dev (at least one 1M archive, or the official
+10K samples; builder records which) with `co_n`.
+
+- **Z01** `{provider:"leipzig", text:"stille", limit:10}`: ≥1 candidate has
+  `type:"expression"`; `Stille opp.` is one (if present in the imported
+  data), with `expression_examples` of 1–3 sentences each containing
+  `stille opp`; no expression is `Å stille.`, `Har stille.` or ends in
+  punctuation-only partner. At most 5 expressions.
+- **Z02** Same lookup: no `type:"sentence"` precedes a `type:"expression"`.
+- **Z03** Same lookup: no candidate's `example` contains `Foto:`,
+  `Illustrasjon:`, `Kopier lenkeadresse`, or matches `^\d{1,2} \w+ \d{4}
+  \d{1,2}:\d{2}`.
+- **Z04** `{text:"mann", limit:10}`: no sentence containing only `mannen`/
+  `menn`/`mennene` precedes one containing the whole word `mann`; at least
+  one inflected-form sentence is returned if fewer than 10 exact hits exist
+  (builder verifies the data allows this, else picks a word that does).
+- **Z05** Every sentence candidate has `source` ∈ {`web_2020`, `news_2013`,
+  `wikipedia_2014`}, no `pos`, no `translation`.
+- **Z06** `{provider:"tatoeba", text:"mann", limit:10}`: same ordering
+  property as Z04 (today `Mannen …` sentences come first).
+
+## Examples — inflected queries, every provider
+
+- **I01** For each of `kaikki`, `ordbokene`, `lexin`, `tatoeba`, `leipzig`:
+  `{text:"mannen", limit:5}` returns ≥1 candidate.

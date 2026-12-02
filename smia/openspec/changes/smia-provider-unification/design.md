@@ -234,6 +234,57 @@ authors/dates only.
   return source order" is amended now: dictionary providers keep source order
   *within a tier* (K2/O6/L5).
 
+### leipzig (locked 2026-12-02)
+
+Three 1M archives (`web_2020`, `news_2013`, `wikipedia_2014`); only
+`*-sentences.txt` is imported today; 0 rows in dev. The official 10K samples
+(same format) were inspected 2026-12-02. Each archive also ships `sources` +
+`inv_so` (URL + date per sentence), `words` (frequencies), `co_n` (adjacent
+collocations with significance), `co_s` (sentence co-occurrence), `inv_w`.
+No translation, PoS or audio. Junk per 10K: news `Foto:`/`Illustrasjon:`
+captions 514 (5%), bylines `Av X Y` 90, `Kopier lenkeadresse` 42,
+`dd month yyyy hh:mm` prefixes 18, boilerplate 67; headline/caption glued to
+the sentence without a full stop evades the existing two-sentence check.
+
+- **Z1 — Sentences.** `type: sentence`, `source` = corpus name (operator: no
+  URL/date), no `pos`, no `translation`. Inflections match through Ordbank
+  expansion (unchanged, confirmed live via tatoeba on the same code path:
+  `mann` → `mannen`, `menn`); order is **exact queried form first**, other
+  inflections after (operator: "match the different inflections, but rank
+  them lower"), then the existing length/quality ranking + hash tie-break.
+- **Z2 — New rejection rules** (applied to both corpus providers' leipzig
+  rows; the builder may apply them to tatoeba too, harmlessly): text
+  containing `Foto:`, `Illustrasjon:`, `Arkivfoto:`, `Kopier lenkeadresse`;
+  a byline `Av <Capitalised> <Capitalised>` not at the sentence start; a
+  leading `dd month yyyy hh:mm` stamp; boilerplate words `cookies`, `klikk
+  her`, `les mer`, `logg inn`, `handlekurv`.
+- **Z3 — Collocations as expressions** (operator choice over "boost
+  sentences" and "not used"). Import `co_n` from all three corpora. Pairs are
+  adjacent words, either order, where one is **any Ordbank form** of the
+  query and the partner is not punctuation, `å`, `og`/`at`/`som`, an
+  article/determiner (`en et ei den det de`), a subject pronoun, or an
+  auxiliary (`er var har ble`) — particles, prepositions, `seg` and content
+  words stay (`stille opp`, `stille seg`, `stille med`, `stille spørsmål`,
+  `krav om`, `krav til` survive; `å stille`, `har krav`, `krav .` do not).
+  Each kept pair → `type: expression`, `example` = the pair in corpus order,
+  no `sense`, `expression_examples` = up to 3 corpus sentences containing
+  that exact pair (corpus-ranked). At most **5** per lookup: pairs with the
+  exact queried form first, then by significance. Merging scores across the
+  three corpora and the min count/significance cut-off are **builder's
+  judgment** (tier-2).
+- **Z4 — Order.** Expressions (Z3), then sentences (Z1).
+- **Not used.** `sources`/`inv_so`, `words`, `co_s`, `inv_w`.
+
+### Inflected queries across all five providers (operator question, 2026-12-02)
+
+After this change every examples provider answers an inflected query:
+kaikki via lemma resolution + full-text (K1, new); ordbokene's API resolves
+inflection itself (verified `stilte`, `mannen`, `menn`); lexin's search
+resolves it too (verified `stilte`→`stille`, `mannen`/`menn`→`mann`,
+`huset`→`hus`/`huse`, `bøker`→`bok`) and L1 filters its noise (compounds,
+entries only mentioning the form); tatoeba and leipzig via Ordbank
+expansion, exact form ranked first (T5, Z1).
+
 ## Risks / Trade-offs
 
 - [Lemma resolution over-expands, e.g. D137's `fort`/`for`] → own-list

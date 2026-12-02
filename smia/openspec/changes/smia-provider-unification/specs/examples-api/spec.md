@@ -251,3 +251,23 @@ Each fixed expression the article lists (sub-article), at any depth, SHALL yield
 #### Scenario: Exact form first
 - **WHEN** `provider=tatoeba` is used for `stille` with `limit: 10`
 - **THEN** no `type: "sentence"` candidate lacking the whole word `stille` precedes one containing it
+
+### Requirement: leipzig returns corpus sentences and collocation expressions
+`leipzig` sentence candidates SHALL have `type: "sentence"`, `source` naming the corpus, and no `pos` or `translation`. Lines containing a photo caption marker (`Foto:`, `Illustrasjon:`, `Arkivfoto:`), `Kopier lenkeadresse`, a byline `Av <Name> <Name>` not at the sentence start, a leading date-and-time stamp, or listed web boilerplate SHALL be excluded.
+
+`leipzig` SHALL also return up to five `type: "expression"` candidates built from the corpora's adjacent-word collocation statistics: pairs in which one word is any inflected form of the queried word and the partner is not punctuation, the infinitive marker, a conjunction, an article or determiner, a subject pronoun or an auxiliary. Each has `example` = the pair in corpus order, no `sense`, and `expression_examples` = up to three corpus sentences containing that pair.
+
+#### Scenario: Collocation expression
+- **WHEN** `provider=leipzig` is used for `stille` with `limit: 10`
+- **THEN** a candidate has `type: "expression"` and `example` `Stille opp.` with a non-empty `expression_examples`, and no expression's `example` is `Å stille.`
+
+#### Scenario: Caption and byline junk excluded
+- **WHEN** `provider=leipzig` is used for `stille` with `limit: 10`
+- **THEN** no candidate's `example` contains `Foto:`, `Kopier lenkeadresse` or begins with `Av ` followed by two capitalised names
+
+### Requirement: Corpus providers rank the exact queried form above other inflections
+`tatoeba` and `leipzig` SHALL return every `expression` before every `sentence`, and among sentences SHALL place every sentence containing the queried form exactly (whole word, case-insensitive) before any sentence matched only through another inflected form; the corpus ranking applies within each group. Among `leipzig` expressions, pairs containing the exact queried form SHALL precede pairs with another form.
+
+#### Scenario: Inflections still match, ranked lower
+- **WHEN** `provider=leipzig` (or `tatoeba`) is used for `mann` with `limit: 10`
+- **THEN** sentences containing `mannen` or `menn` may be returned, but none precedes a sentence containing the whole word `mann`
