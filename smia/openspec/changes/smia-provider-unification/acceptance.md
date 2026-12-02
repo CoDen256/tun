@@ -263,3 +263,8 @@ be imported first: `nb_uttale_tillegg.zip` plus the local `nb_uttale_leksika.zip
   `wikipron`. `POST /ipa {text:"hus", provider:"ipadict"}` is rejected as an unknown
   provider.
 - **D02:** `providers/open-dict/mp3/` still exists, with 829 files.
+
+## /ipa — tone unknown (P4)
+
+- **P10:** `POST /ipa {text:"abroddene", provider:"kaikki"}`. `groups.standard`
+  contains `aˈbrɔdːənə`, and that string contains no `'` or `"`.

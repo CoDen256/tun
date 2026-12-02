@@ -93,9 +93,14 @@ No word SHALL ever be filled from another group or another provider.
 ### Requirement: IPA notation is unified across providers
 Every candidate's `ipa` SHALL use:
 - `'` for toneme 1 and `"` for toneme 2, before the stressed syllable;
+- `ˈ` before a stressed syllable whose toneme the provider does not give;
 - `ˌ` for secondary stress;
 - no `/…/` or `[…]` delimiters;
 - no syllable dots.
+
+#### Scenario: Stress without tone
+- **WHEN** kaikki answers `abroddene`, whose source marks stress but no tone
+- **THEN** the candidate is `aˈbrɔdːənə`, containing `ˈ` and neither `'` nor `"`
 
 #### Scenario: No delimiters or dots
 - **WHEN** any provider answers any word

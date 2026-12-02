@@ -406,8 +406,12 @@ the provider holds the whole expression. The operator accepted this.
 - `'` = toneme 1 and `"` = toneme 2, placed before the stressed syllable. `ˌ` =
   secondary stress.
 - No `/…/` or `[…]` delimiters. No syllable dots: the operator doesn't need them.
-- **Deferred:** what a provider that knows stress but not tone (ipadict, wikipron)
-  emits. This is settled with those providers.
+- **`ˈ` = stressed, tone unknown** (operator, 2026-12-02, option (a)). A provider
+  that marks stress without tone keeps `ˈ`, so the notation has three primary marks:
+  `'`, `"` and `ˈ`. It never asserts a tone the source didn't give. This affects
+  kaikki: 8,316 of its 15,591 strings have `ˈ` and no tone. Rejected options: mapping
+  to `'` (wrong for every tone-2 word) and dropping the mark (loses the stress
+  position).
 
 #### P5 — nst completeness
 1. **PoS and morphology** are stored per row (they decide the toneme of homographs,
