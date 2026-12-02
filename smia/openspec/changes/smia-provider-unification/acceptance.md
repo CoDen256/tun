@@ -9,9 +9,9 @@ change's code first (on 2026-12-01 the running dev image predated
 
 ## Cross-type contract (X1–X3)
 
-- **C01** For every `/examples` provider, a lookup that returns ≥1 candidate
-  has exactly one candidate with `best: true`; no other candidate has
-  `best: true`.
+- **C01** For every `/examples` provider, no candidate carries a `best`
+  field. *(The best-pick criteria for the other kinds are added when they are
+  walked.)*
 - **C02** `POST /examples {text:"få", provider:"kaikki", limit:10, pos:"adjektiv"}`
   and the same with `pos:"verb"`: the two sets of `example` values are equal.
 - **C03** `pos:"noun"` (not canonical) → HTTP 4xx.
@@ -23,6 +23,9 @@ change's code first (on 2026-12-01 the running dev image predated
 - **E01** For each of `kaikki`, `ordbokene`, `lexin`, `tatoeba`, `leipzig`
   (leipzig only if imported in dev), a word returning ≥1 candidate: every
   candidate has `example` and none has `text`.
+- **E02** Same lookups as E01: every candidate has `type` ∈
+  {`expression`, `example`, `quotation`, `sentence`}; kaikki candidates are
+  only `example`/`quotation`, ordbokene only `expression`/`example`.
 
 ## Examples — kaikki (K1–K6)
 
@@ -55,5 +58,30 @@ change's code first (on 2026-12-01 the running dev image predated
 - **K10** Full-text: the builder picks a word with no kaikki entry of its own
   that occurs in another entry's example text (recorded in DECISIONS-MADE);
   the lookup returns that sentence, without `pos` and without `sense`.
-- **K11** `{text:"få", pos:"adjektiv", limit:10}`: the `best:true` candidate
-  is the first one.
+- ~~K11~~ withdrawn (no `best` on `/examples`, E4).
+
+## Examples — ordbokene (O1–O7)
+
+All with `provider:"ordbokene"`, `text:"stille"`, `limit:10` unless stated.
+
+- **O01** No candidate's `sense` contains `$`, and none contains `brukt som`.
+- **O02** With `pos:"verb"`: a candidate `Tablettene stilte de verste
+  smertene.` has `sense` `stanse, stagge`.
+- **O03** With `pos:"adverb"`: `Jeg prøvde å gå stille i trappa.` (or another
+  example from the ADJ article's `brukt som adverb:` block) is present with
+  `pos:"adverb"`, `type:"example"`.
+- **O04** At least one candidate has `type:"expression"`; `Gå stille i
+  dørene.` is one, with `sense` containing `fare varsomt fram` and an
+  `expression_examples` array (≥1 entry); that array's sentences do not also
+  appear as separate candidates.
+- **O05** No `type:"example"` candidate precedes a `type:"expression"` one.
+- **O06** With `pos:"adjektiv"`: among `type:"example"` candidates, every
+  `pos:"adjektiv"` one precedes every other `pos`; an adjective example such
+  as `Et stille hav.` or `Det er et stille og fredelig sted.` appears (today
+  only VERB-article examples fit in 10).
+- **O07** With `pos:"verb"`: `Jeg stiller som kandidat ved valget.` appears
+  with a single space between `stiller` and `som`.
+- **O08** `text:"mannen"`: non-empty, candidates carry `pos:"substantiv"`
+  (ordbokene resolved the inflected form to `mann`).
+- **O09** With `pos:"adjektiv"`: candidates from VERB articles carry
+  `pos:"verb"`; candidates from the ADJ article carry `pos:"adjektiv"`.

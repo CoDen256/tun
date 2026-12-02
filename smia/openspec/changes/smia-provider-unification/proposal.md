@@ -27,21 +27,28 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
   the same candidates come back with or without it. This amends
   `smia/CLAUDE.md`'s "ordering is the caller's" rule; "never a filter" stands.
 - Each response flags **smia's best pick** (`best: true` on at most one
-  candidate), so the caller takes it instead of guessing.
+  candidate), so the caller takes it instead of guessing — except
+  `/examples`, where stabbur picks the first N per example type.
 
 `/examples` (decided 2026-12-01):
 
 - **BREAKING** the candidate field `text` is renamed `example`, for all five
   providers. Only stabbur's enrichment panel consumes `/examples`.
-- Candidates gain display-only `translation?`, `pos?`, `sense?`, `type?`
-  (stabbur stores only `example`). This reverses the examples-api rule
-  "candidates carry no translation".
+- Candidates gain display-only `translation?`, `pos?`, `sense?`,
+  `expression_examples?` and a required `type` from one shared vocabulary —
+  `expression` · `example` · `quotation` · `sentence` (stabbur stores only
+  `example`). This reverses the examples-api rule "candidates carry no
+  translation".
 - **kaikki**: own-list examples resolved through the queried word's lemma(s),
   plus a new full-text search over all kaikki example texts; 6-tier PoS/form
   ranking with quotations after tier 6; source-data repair (swapped
   English/Norwegian fields, inline `—` translations) and junk removal
   (citations/URLs, English text).
-- ordbokene, lexin, tatoeba, leipzig: *still to be walked.*
+- **ordbokene**: article PoS on every candidate; senses with placeholders
+  and linked lemmas resolved; `brukt som adverb:`-style notes become the
+  examples' `pos`; fixed expressions (sub-articles) become `expression`
+  candidates carrying their own examples, ranked before all examples.
+- lexin, tatoeba, leipzig: *still to be walked.*
 
 Other kinds (`/ipa`, `/translations`, `/tts`, `/inflections`): *still to be walked.*
 
@@ -61,5 +68,8 @@ Other kinds (`/ipa`, `/translations`, `/tts`, `/inflections`): *still to be walk
   index over kaikki example texts; the response normaliser now works on `example`.
 - stabbur (separate change, to be captured once the Examples type is fully
   walked, with a mockup): reads `example`, sends the note's `pos`, shows the
-  display-only fields, Prefill takes `best`.
+  display-only fields; examples Prefill picks the first N per type with
+  per-type on/off + count in settings; an expression row gets a "new note
+  from expression" button (text = expression, examples =
+  `expression_examples`); Prefill takes `best` for the other kinds.
 - hover-translate: unaffected (does not call `/examples`).

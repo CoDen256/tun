@@ -29,8 +29,12 @@ Kinds that adopt this contract SHALL accept an optional `pos` request field hold
 - **THEN** the request is rejected with a client error
 
 ### Requirement: smia flags its best pick
-Each response SHALL mark at most one candidate with `best: true` — the candidate smia would choose for the caller under the kind's rules. A response with at least one candidate SHALL mark exactly one unless the kind's rules say no candidate is suitable. No other candidate SHALL carry a `best` field set to true.
+Each response of a kind that adopts the best pick SHALL mark at most one candidate with `best: true` — the candidate smia would choose for the caller under the kind's rules. A response with at least one candidate SHALL mark exactly one unless the kind's rules say no candidate is suitable. No other candidate SHALL carry a `best` field set to true. `/examples` does NOT adopt the best pick: its candidates never carry `best`, because the caller picks per example type.
 
 #### Scenario: Best pick present
-- **WHEN** a lookup returns one or more candidates
+- **WHEN** a lookup of a kind that adopts the best pick returns one or more candidates
 - **THEN** exactly one of them carries `best: true`
+
+#### Scenario: Examples carry no best pick
+- **WHEN** `POST /examples` returns candidates from any provider
+- **THEN** no candidate carries a `best` field

@@ -3,11 +3,13 @@
 ## MODIFIED Requirements
 
 ### Requirement: Example lookup returns a short ranked candidate list
-`POST /examples` SHALL accept `{text, lang, provider, limit?, pos?}` (`lang` defaults to `nb`; only Norwegian Bokmål is supported; `pos` per the `candidate-contract` hint) and return `{provider, candidates: [{example, translation?, pos?, sense?, type?, source?, best?}]}`, following the `lookup-cache` contract and calling only the named provider.
+`POST /examples` SHALL accept `{text, lang, provider, limit?, pos?}` (`lang` defaults to `nb`; only Norwegian Bokmål is supported; `pos` per the `candidate-contract` hint) and return `{provider, candidates: [{example, type, translation?, pos?, sense?, source?, expression_examples?}]}`, following the `lookup-cache` contract and calling only the named provider.
 
 Each candidate's `example` SHALL be Norwegian example text from the source, **normalised as a sentence** as described in "Example text is returned as a well-formed sentence". No candidate SHALL carry a field named `text`.
 
-`translation`, `pos`, `sense` and `type` are **display-only** metadata: `translation` is the source's own translation of the example where it has one; `pos` follows `candidate-contract`; `sense` is the meaning the example illustrates where the provider attaches examples to a definition; `type` is `example` or `quotation` where the source distinguishes them. `source` SHALL name the sub-source a candidate came from. Every one of these fields SHALL be omitted by a provider that has nothing meaningful to report, rather than filled with a placeholder.
+Every candidate SHALL carry `type`, one of `expression` (a fixed expression or idiom; `example` is the expression itself and `sense` its meaning), `example` (a short lexicographer's example, including the word used as another part of speech, which then carries that `pos`), `quotation` (a citation from literature or press) or `sentence` (a sentence found in a text corpus). Candidates SHALL NOT carry `best` (see `candidate-contract`).
+
+`translation`, `pos`, `sense`, `type` and `expression_examples` are **display-only** metadata: `translation` is the source's own translation of the example where it has one; `pos` follows `candidate-contract`; `sense` is the meaning the example illustrates where the provider attaches examples to a definition, and SHALL contain no unresolved placeholder character; `expression_examples` lists, on an `expression` candidate, that expression's own examples. `source` SHALL name the sub-source a candidate came from. Every optional field SHALL be omitted by a provider that has nothing meaningful to report, rather than filled with a placeholder.
 
 `limit` SHALL default to 3 and SHALL be clamped to the range 1–10. It is part of the request's identifying input, so requests differing only in `limit` are distinct cache resources.
 
@@ -16,6 +18,14 @@ A provider with no examples for the requested text SHALL return `{provider, cand
 #### Scenario: A word with examples
 - **WHEN** `POST /examples` is called with `{text: "kalv", lang: "nb"}` and a provider that has examples for it
 - **THEN** the response contains at most 3 candidates, each with Norwegian `example` and no `text` field
+
+#### Scenario: Every candidate is typed
+- **WHEN** any provider returns candidates
+- **THEN** each carries `type` with one of `expression`, `example`, `quotation`, `sentence`, and none carries `best`
+
+#### Scenario: Candidates carry no translation
+- **WHEN** a provider's source holds no translation of an example
+- **THEN** the candidate has no `translation` field (superseded rule: a translation the source does hold is now passed through, see next scenario)
 
 #### Scenario: Source translation is passed through
 - **WHEN** a provider's source holds an English translation of an example
@@ -101,11 +111,11 @@ A provider with no examples for the requested text SHALL return `{provider, cand
 - **THEN** that example is returned for the word, without `pos`
 
 ### Requirement: kaikki ranks by part of speech, form and example type
-`kaikki` SHALL order candidates, when a `pos` hint is given, as: (1) own-list, matching PoS, containing the exact queried form; (2) own-list, matching PoS, other form; (3) full-text, exact form; (4) full-text, other form; (5) own-list, different PoS, exact form; (6) own-list, different PoS, other form; then (7) every `type: quotation`, ordered among themselves by the same tiers 1–6. An own-list entry whose source PoS is outside the canonical six counts as a different PoS. Without a hint, the order SHALL be own-list exact form, own-list other form, full-text exact form, full-text other form, then quotations. Within a tier, source order SHALL be kept. "Exact form" means the example contains the queried surface form as a whole word, case-insensitively, after a leading `å` or article is stripped. `best: true` SHALL mark the first candidate.
+`kaikki` SHALL order candidates, when a `pos` hint is given, as: (1) own-list, matching PoS, containing the exact queried form; (2) own-list, matching PoS, other form; (3) full-text, exact form; (4) full-text, other form; (5) own-list, different PoS, exact form; (6) own-list, different PoS, other form; then (7) every `type: quotation`, ordered among themselves by the same tiers 1–6. An own-list entry whose source PoS is outside the canonical six counts as a different PoS. Without a hint, the order SHALL be own-list exact form, own-list other form, full-text exact form, full-text other form, then quotations. Within a tier, source order SHALL be kept. "Exact form" means the example contains the queried surface form as a whole word, case-insensitively, after a leading `å` or article is stripped. kaikki candidates carry `type: quotation` for the source's quotations and `type: example` for every other example, including untyped ones.
 
 #### Scenario: Matching PoS first
 - **WHEN** `provider=kaikki` is used for `få` with `pos: "adjektiv"` and `limit: 10`
-- **THEN** every candidate with `pos: "adjektiv"` precedes every candidate with `pos: "verb"`, and the first candidate carries `best: true`
+- **THEN** every candidate with `pos: "adjektiv"` precedes every candidate with `pos: "verb"`
 
 #### Scenario: Quotations last
 - **WHEN** `provider=kaikki` is used for `sol` with `limit: 10`
@@ -114,3 +124,37 @@ A provider with no examples for the requested text SHALL return `{provider, cand
 #### Scenario: Hint never filters
 - **WHEN** `provider=kaikki` is used for `få` with `limit: 10`, once with `pos: "adjektiv"` and once with `pos: "verb"`
 - **THEN** both responses contain the same set of `example` values
+
+### Requirement: ordbokene carries part of speech, resolved senses and fixed expressions
+`ordbokene` SHALL attribute each candidate the canonical `pos` of the article it comes from (`VERB` verb, `NOUN` substantiv, `ADJ` adjektiv, `ADV` adverb, `PREP` preposisjon, `CCONJ`/`SCONJ` konjunksjon; otherwise no `pos`). A candidate's `sense` SHALL be all explanations of its definition joined with `; `, with every placeholder resolved — a reference to another article by that article's lemma, an abbreviation entity by its expansion — and whitespace collapsed; an explanation that cannot be resolved SHALL be left out of `sense` rather than emitted as a placeholder.
+
+An explanation that marks the word as used as another part of speech (`brukt som adverb:`, `brukt som substantiv:`, `brukt som adjektiv:`, or the same with the part of speech given as an abbreviation entity) SHALL NOT appear in `sense`; the examples under it SHALL carry that part of speech as `pos` and `type: example`. Other notes ending in a colon SHALL be kept in `sense` without the colon.
+
+Each fixed expression the article lists (sub-article), at any depth, SHALL yield exactly one candidate with `type: expression`, `example` = the expression, `sense` = its explanations, `pos` = the parent article's, and `expression_examples` = the expression's own examples (possibly empty); those examples SHALL NOT be returned as separate candidates.
+
+#### Scenario: PoS from the article
+- **WHEN** `provider=ordbokene` is used for `stille` with `limit: 10` and `pos: "adjektiv"`
+- **THEN** candidates from the ADJ article carry `pos: "adjektiv"` and candidates from the VERB articles carry `pos: "verb"`
+
+#### Scenario: Linked lemma resolved in sense
+- **WHEN** `provider=ordbokene` is used for `stille` with `pos: "verb"` and `limit: 10`
+- **THEN** the candidate `Tablettene stilte de verste smertene.` has `sense` `stanse, stagge`, and no candidate's `sense` contains `$`
+
+#### Scenario: Used-as-adverb examples
+- **WHEN** `provider=ordbokene` is used for `stille` with `pos: "adverb"` and `limit: 10`
+- **THEN** `Jeg prøvde å gå stille i trappa.` is a candidate with `pos: "adverb"` and `type: "example"`, and no candidate's `sense` contains `brukt som`
+
+#### Scenario: Fixed expression as a candidate
+- **WHEN** `provider=ordbokene` is used for `stille` with `limit: 10`
+- **THEN** a candidate has `type: "expression"`, `example` `Gå stille i dørene.`, a `sense` containing `fare varsomt fram`, and an `expression_examples` list
+
+### Requirement: ordbokene orders expressions first, then examples by tier
+`ordbokene` SHALL return every `expression` candidate before every `example` candidate. Expressions SHALL be ordered with those from articles matching the `pos` hint first, otherwise in dictionary order. Examples SHALL be ordered by the kaikki tiers that can apply — matching PoS with exact form, matching PoS with another form, other PoS with exact form, other PoS with another form — where the exact form is the inflected form the source fills into the example; without a hint, exact-form examples precede the rest. Within a tier, dictionary order SHALL be kept.
+
+#### Scenario: Expressions lead
+- **WHEN** `provider=ordbokene` is used for `stille` with `limit: 10`
+- **THEN** no `type: "example"` candidate precedes a `type: "expression"` candidate
+
+#### Scenario: Matching PoS examples before others
+- **WHEN** `provider=ordbokene` is used for `stille` with `pos: "adjektiv"` and `limit: 10`
+- **THEN** among `type: "example"` candidates, every `pos: "adjektiv"` candidate precedes every candidate with another `pos`

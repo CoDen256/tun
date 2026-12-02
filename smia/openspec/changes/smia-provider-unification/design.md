@@ -23,7 +23,8 @@ display-only field.
 - **X1 — Unified shape + best pick.** Chosen over "shape only" (stabbur keeps
   guessing) and "smia runs all of Prefill" (reverses D70, smia would need the
   operator's provider order). `best: true` on at most one candidate; stabbur's
-  Prefill takes the best candidate of each provider it walks.
+  Prefill takes the best candidate of each provider it walks. **Exception:
+  `/examples` carries no `best`** (E4) — stabbur picks per type there.
 - **X2 — Structured `pos`, Norwegian canonical vocabulary.** Replaces the
   `[noun] phrase` tag stabbur regex-parses. Source PoS outside the six
   canonical values (kaikki `name`, `pron`, `det`, `num`, `intj`, `prefix`,
@@ -39,9 +40,25 @@ display-only field.
 
 - **E1 — `text` → `example`** for every `/examples` provider (operator
   naming). The normaliser and dedup operate on `example`.
-- **E2 — Display-only metadata.** `translation?`, `pos?`, `sense?`, `type?`
-  (`example` | `quotation`). stabbur stores only `example`. Fields a provider
+- **E2 — Display-only metadata.** `translation?`, `pos?`, `sense?`, `type`,
+  `expression_examples?`. stabbur stores only `example`. Fields a provider
   cannot fill are omitted, never placeholders.
+- **E3 — One type vocabulary for every examples provider** (operator,
+  2026-12-02). Every candidate carries exactly one `type`:
+
+  | type | meaning | kaikki | ordbokene | lexin | tatoeba / leipzig |
+  |---|---|---|---|---|---|
+  | `expression` | fixed expression / idiom; `sense` = its meaning | — | sub-articles | `idi` *(to be walked)* | — |
+  | `example` | short lexicographer example, incl. the word used as another PoS (`brukt som adverb:` → `pos: adverb`) | `type: example` + untyped | definition examples | `eks` *(to be walked)* | — |
+  | `quotation` | citation from literature/press | `type: quotation` | — | — | — |
+  | `sentence` | real corpus sentence | — | — | — | every hit *(to be walked)* |
+
+  A separate `usage` type was considered and rejected: a PoS-switch example
+  is `type: example` with its own `pos`.
+- **E4 — No `best` on `/examples`.** stabbur picks the first N of each type
+  in smia's order, walking providers in the operator's order, with per-type
+  on/off and count in its settings (stabbur change, mockup pending). smia's
+  job is ranking *within* each type.
 
 ### kaikki (locked 2026-12-01)
 
@@ -75,7 +92,8 @@ Today smia returns only `text`, exact headword match only (`mannen` → `[]`).
 
   Without a hint, PoS is ignored: own-list form-match, own-list other form,
   full-text form-match, full-text other form, then quotations. Within a tier,
-  source order. Untyped examples (`type` absent) rank as examples.
+  source order. Untyped source examples rank, and are emitted, as
+  `type: example`.
 - **K3 — Source repair (exact rules).**
   - *Swapped fields* (18): no `translation`, `ref` present and not starting
     with a year/`c.`, and `ref` ends in `(Source)` → `example` = `ref` with
@@ -90,12 +108,65 @@ Today smia returns only `text`, exact headword match only (`mannen` → `[]`).
   that, was, with, would, will, shall, have, has, this, what`…) exceeds its
   count of Norwegian ones. Words ambiguous between the languages (`to`, `i`,
   `a`, `for`, `in`, `on`, `man`) are not counted. Only K4 is heuristic.
-- **K5 — Output.** `{example, translation?, pos?, sense?, type}`; `sense` =
-  the sense's English gloss(es) joined `; ` (display only, operator chose to
-  show it); `translation` = kaikki's English.
-- **K6 — Best pick** = the first candidate after ranking, unless it is a
-  tier-7 quotation *and* a non-quotation exists (cannot happen given K2's
-  order) — i.e. simply `candidates[0]` when non-empty.
+- **K5 — Output.** `{example, translation?, pos?, sense?, type: example |
+  quotation}`; `sense` = the sense's English gloss(es) joined `; ` (display
+  only, operator chose to show it); `translation` = kaikki's English.
+- ~~K6 — Best pick = first candidate~~ — **withdrawn 2026-12-02 by E4**.
+
+### ordbokene (locked 2026-12-02)
+
+Live ord.uib.no: `/api/articles?w=<q>&dict=bm|nn` returns ids of every article
+whose lemma **or any inflected form** matches (ordbokene resolves inflection
+itself: `stilte` → both `stille` verbs, `mannen`/`menn` → `mann`); each
+article is `/bm/article/<id>.json`. Measured on 105 articles (`stille` and ~50
+common adjectives/adverbs). Today smia returns `{text, sense}` with `sense`
+often a raw `$`, a usage note as sense, no PoS, sub-articles never walked.
+
+- **O1 — PoS per article.** `lemmas[].paradigm_info[].tags[0]`: `VERB`→verb,
+  `NOUN`→substantiv, `ADJ`→adjektiv, `ADV`→adverb, `PREP`→preposisjon,
+  `CCONJ`/`SCONJ`→konjunksjon; anything else → no `pos` (ranks as wrong PoS
+  under a hint, X2).
+- **O2 — Sense.** `sense` = **all** explanations of the definition the example
+  sits in, joined `; `, whitespace collapsed. `$` placeholders in an
+  explanation are resolved from its `items[]`: `article_ref` → the linked
+  lemma's text (a *linked lemma* is ordbokene's "see that word" reference —
+  `"$, $"` with refs to `stanse`, `stagge` → `stanse, stagge`); `entity` →
+  its expansion (`adv` → adverb, `s_subst` → substantiv, others by a small
+  table, unknown → the id). An explanation that is only `$` with no
+  resolvable item is dropped rather than emitted as `$`.
+- **O3 — PoS-switch notes.** An explanation ending in `:` that names a part
+  of speech — `brukt som adverb:`, `brukt som substantiv:`, `brukt som
+  adjektiv:`, `brukt som $:` / `brukt $:` with an `entity` item resolving to a
+  PoS — is **not** sense text: the examples of that definition (and its
+  nested definitions) get that `pos`, `type: example`, and `sense` = the
+  enclosing definition's sense. Found on 105 articles: `brukt som adverb:` 31,
+  `brukt som $:` 18, `brukt $:` 9, `brukt som substantiv:` 2. Other `…:` notes
+  (`brukt i tiltale:`, `om gradvis opphør av noe:`) stay in `sense`, colon
+  dropped.
+- **O4 — Examples.** `example.quote.content` with `$` filled in order from
+  `quote.items[].text`; mismatch in count → skipped (unchanged rule). The
+  items' texts are the **exact inflected form** used, so form match (K2) is
+  read from them, not guessed; an example with no items (form written out)
+  falls back to K2's word-boundary match. Whitespace collapsed before the
+  sentence normaliser.
+- **O5 — Expressions.** Each `sub_article` (walked from any depth) yields
+  **one** candidate: `example` = the sub-article's lemma (`gå stille i
+  dørene` → normalised `Gå stille i dørene.`), `sense` = its explanations per
+  O2, `pos` = the parent article's, `type: expression`, and display-only
+  `expression_examples: [string]` = the sub-article's own examples (O4,
+  normalised), possibly empty. Those examples are **not** separate
+  candidates. stabbur uses `expression_examples` to prefill a new note
+  (operator: "create a note from the given expression … text = expression,
+  example = examples of that expression").
+- **O6 — Order.** (1) every `expression`: articles whose PoS matches the hint
+  first, otherwise article/dictionary order; then (2) every `example` by
+  K2's tiers 1, 2, 5, 6 (tiers 3/4 cannot occur — every ordbokene example has
+  an article PoS; there are no quotations). Without a hint: expressions, then
+  examples with exact-form match, then the rest. Within a tier, dictionary
+  order. Operator: "expressions are much more valuable than
+  examples/quotations".
+- **O7 — Ignored.** `etymology`, `attest`, `relation`/`rhetoric`/`grammar`
+  items. No translation (monolingual dictionary).
 
 ## Risks / Trade-offs
 
@@ -110,7 +181,10 @@ Today smia returns only `text`, exact headword match only (`mannen` → `[]`).
 
 ## Migration Plan
 
-No data migration: the lookup cache stores raw provider payloads and every
-shaping step runs at the response boundary (as `examples-sentence-normalisation`
-D2 established). The kaikki full-text index is derived from the dump by the
-existing import path.
+No stabbur data migration. **The `/examples` lookup-cache rows written before
+this change must not be served**: their payloads lack `type`/`pos` and the new
+ranking (kaikki and ordbokene shaping now happens in the adapters, not only at
+the response boundary). The builder invalidates them (tier-2 choice: purge
+`kind='examples'` rows in a migration, or version the cache key) and records
+the one-time step in OPERATOR-CHECKLIST. The kaikki full-text index is derived
+from the dump by the existing import path.
