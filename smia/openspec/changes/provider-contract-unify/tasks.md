@@ -23,3 +23,10 @@ in `acceptance.md`.
 - [ ] 2.4 Dedupe entries by dict.cc `id` across query variants (T6)
 - [ ] 2.5 Tests from the captured raw payloads (`fyr`, `stille`, `bok`,
       `rense`, `lys`) as fixtures
+
+## 3. /translations · dictcc_static
+
+- [ ] 3.1 Extract `dictcc_api`'s term/grouping/ordering logic into one
+      shared parser; feed it the static rows (ST1), dump order for usage (ST2)
+- [ ] 3.2 Word-class mapping incl. `adj adv` → both, participles → adjektiv (ST3)
+- [ ] 3.3 Subject tags into `context` only (ST4); tests for `fyr`, `rett`

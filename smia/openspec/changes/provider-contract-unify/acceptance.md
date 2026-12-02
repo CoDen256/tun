@@ -57,3 +57,26 @@ pre-change cached payload cannot answer.
     applied after the cache read).
 13. Any `/translations` response from `google`, `bing` or `lexin` for
     `stille` has `pick:true` on its first candidate.
+
+## Item — /translations · dictcc_static (locked 2026-12-02)
+
+Local data only — no network needed.
+
+14. `{text:"fyr", from:"nb", to:"de", provider:"dictcc_static", pos:"substantiv"}`:
+    the `substantiv`/`m` candidates are exactly the four texts
+    `Typ/Kerl [mann]`, `Feuer [brann]`, `Bursche [ung mann]`,
+    `Feuerzeug [fyrtøy]` (any order consistent with the dump), each
+    `pick:true`; a `Leuchtturm` candidate with `gender:"n"` has no `pick`;
+    no `text` contains `{`, `[ugs.]` or `uform.`.
+15. `{text:"et fyr", from:"nb", to:"en", provider:"dictcc_static"}`: the
+    first candidate is `lighthouse`, `gender:"n"`, `pick:true`, and its
+    `context` contains `naut.`; `guy` follows without `pick`.
+16. `{text:"rett", from:"nb", to:"en", provider:"dictcc_static", pos:"adjektiv"}`:
+    the first candidate has `pos:"adjektiv"` and text `right/straight`;
+    a `dish` candidate (`substantiv`, `m`) follows, its `context`
+    containing `gastr.`.
+17. Pick any `adj adv` row from `providers/dict/no-en.txt` (e.g. `grep -P
+    "\tadj adv\t" no-en.txt | head -1`) and query its Norwegian word with
+    `pos:"adverb"`: the first candidate has `pos:"adverb"` and contains
+    that row's target word; the same query with `pos:"adjektiv"` puts an
+    `adjektiv` candidate containing it first.

@@ -61,10 +61,21 @@ For `provider=dictcc_api`, candidates SHALL be ordered: those matching the `pos`
 - **WHEN** `dictcc_api` is asked for `et fyr` (nb→en)
 - **THEN** the first candidate's text is `lighthouse`, with `gender: "n"` and `pick: true`
 
+### Requirement: dictcc_static follows the dictcc_api rules
+`provider=dictcc_static` SHALL apply the same exact-match, gender, (pos, gender, sense) grouping, text, context, hint-ordering and `pick` rules as `dictcc_api`, with dump order standing in for `vt_usage`. Its word-class column SHALL map `adj past-p`, `adj pres-p` and `past-p` to `adjektiv`, and SHALL make an `adj adv` row contribute to both an `adjektiv` and an `adverb` candidate. Subject tags SHALL appear only in `context`. This replaces the `(pos, tags)` grouping key.
+
+#### Scenario: Static matches the API's shape
+- **WHEN** `dictcc_static` is asked for `fyr` (nb→de) with `pos: "substantiv"`
+- **THEN** it returns separate `substantiv`/`m` candidates `Typ/Kerl [mann]`, `Feuer [brann]`, `Bursche [ung mann]`, `Feuerzeug [fyrtøy]` (in dump order) and a `Leuchtturm` `n` candidate, and no text contains `{` or `[ugs.]`
+
+#### Scenario: Gender, not a subject tag, separates the senses
+- **WHEN** `dictcc_static` is asked for `et fyr` (nb→en)
+- **THEN** the first candidate is `lighthouse` with `gender: "n"`, and `naut.` appears only in its `context`
+
 ## MODIFIED Requirements
 
 ### Requirement: Citation-form input resolves against the dict.cc translation providers
-`POST /translations` SHALL resolve Norwegian text supplied in citation form — an indefinite article plus noun (`en kalv`, `ei bok`, `et hus`) or the infinitive marker plus verb (`å komme`) — against the `dictcc_api` and `dictcc_static` providers, not only the bare lemma. Both SHALL apply the `norwegian-input` capability's query-variant rules and merge the results. `dictcc_api` SHALL deduplicate entries by dict.cc entry `id` before grouping by `(pos, gender)`; `dictcc_static` keeps its `(pos, tags)` grouping key. The article stripped from a noun query SHALL NOT be discarded by `dictcc_api`: it is the gender hint used for ordering.
+`POST /translations` SHALL resolve Norwegian text supplied in citation form — an indefinite article plus noun (`en kalv`, `ei bok`, `et hus`) or the infinitive marker plus verb (`å komme`) — against the `dictcc_api` and `dictcc_static` providers, not only the bare lemma. Both SHALL apply the `norwegian-input` capability's query-variant rules and merge the results. `dictcc_api` SHALL deduplicate entries by dict.cc entry `id` before grouping by `(pos, gender)`; `dictcc_static` groups the same way. The article stripped from a noun query SHALL NOT be discarded by `dictcc_api`: it is the gender hint used for ordering.
 
 This requirement applies where Norwegian is the **source** language of the pair. The live machine-translation providers (`google`, `bing`, `deepl`) are unaffected: they translate arbitrary text rather than matching a dictionary headword, so an article-bearing phrase already translates correctly and query preparation would change their input without benefit.
 

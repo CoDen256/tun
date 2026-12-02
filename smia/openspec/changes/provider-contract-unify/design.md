@@ -158,8 +158,35 @@ nothing.
 hover-translate (external, D154) keeps working: `text` and `context`
 remain; `pos`/`gender`/`sense`/`pick` are additive.
 
+### dictcc_static (locked 2026-12-02)
+
+The local import of dict.cc's `no-en.txt` / `no-de.txt` dumps: the same
+term format as `dictcc_api` (`fyr {m} [uform.] [mann]`, `Typ {m} [ugs.]`),
+plus a word-class column and a subject-tag column (`[naut.]`, `[gastr.]`,
+`[T] [zool.]`), but **no usage score**. Today it groups by
+`(word class, subject tags)`, so `fyr` NO→EN splits into guy/lighthouse
+only because one row carries `[naut.]`, and NO→DE returns one blob
+`Feuer {n} [auch fig.]/Feuerzeug {n}/Kerl {m}/Typ {m} [ugs.] […]/Bursche {m}`.
+
+**ST1 — one shared parser.** `dictcc_static` applies `dictcc_api`'s rules
+T1–T6 through the **same code** (term parsing, exact match, gender,
+(pos, gender, sense) grouping, register list, target notes to `context`,
+`pos`/`gender` hints, `pick` on the top group). Only the row source differs.
+
+**ST2 — order without usage.** Where `dictcc_api` orders by `vt_usage`,
+`dictcc_static` uses dump order (import `id`).
+
+**ST3 — word-class column.** `noun`/`verb`/`adj`/`adv`/`prep`/`conj`/
+`pron` map via D2. `adj past-p` and `adj pres-p` (and bare `past-p`) count
+as `adjektiv`. `adj adv` rows count for **both** an `adjektiv` and an
+`adverb` candidate (so a `pos: adverb` hint finds them). Empty word class
+is a phrase/sentence — T1 drops those anyway.
+
+**ST4 — subject tags** (`[naut.]`, `[gastr.]`, `[T] [zool.]`) go into
+`context`, never the text and never a grouping key.
+
 ## Not yet designed
 
-The remaining `/translations` providers (`dictcc_static`, `google`, `bing`,
+The remaining `/translations` providers (`google`, `bing`,
 `deepl`, `lexin`), then `/ipa`, `/tts`, `/examples`, `/inflections` — each
 appended above as it is locked in.
