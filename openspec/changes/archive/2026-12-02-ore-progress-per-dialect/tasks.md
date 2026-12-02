@@ -21,4 +21,4 @@
 - [x] 4.5 Mixed round badge and the summary's "Done" card.
 
 ## 5. Verification
-- [ ] 5.1 Every criterion in `acceptance.md`, observed in a browser.
+- [x] 5.1 Every criterion in `acceptance.md`, observed in a browser.
