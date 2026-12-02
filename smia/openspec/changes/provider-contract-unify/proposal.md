@@ -53,17 +53,16 @@ Confirmed live against dict.cc's raw `app_translations.php` during design:
   - an optional `pos` request field (stabbur's canonical Norwegian
     vocabulary) that **orders** candidates — never filters;
   - a structured `pos` field on every candidate, in the same vocabulary;
-  - a `best` flag on exactly one candidate per non-empty response —
-    smia's pick for that provider.
+  - a `pick` flag on the candidates stabbur's Prefill stores — for
+    `/translations`, every candidate in the top (pos, gender) group.
 - **`/translations` · `dictcc_api`**:
   - **exact match only** — an entry survives only if its Norwegian side,
     stripped of `{…}`, `[…]` and the `å ` marker, equals the query
     stripped of its article/marker; everything else is dropped;
   - noun gender read from the entry and from the query's article
     (`en` → m, `ei` → f, `et` → n; `{m/f}` matches both `en` and `ei`);
-  - **one candidate per (PoS, gender)**, its text grouping words by
-    Norwegian sense label, sense labels kept, target-side notes moved out
-    of the text;
+  - **one candidate per (PoS, gender, sense label)**, the label kept in
+    the text (`Typ/Kerl [mann]`), target-side notes moved out of it;
   - ordering: PoS hint → gender → usage.
 
 ## Supersedes / amends
@@ -76,7 +75,7 @@ Confirmed live against dict.cc's raw `app_translations.php` during design:
   narrowed for `dictcc_api`: entries that do not match the query exactly
   are dropped (operator direction).
 - `translate-api` grouping key for `dictcc_api` changes from
-  `(entry_type, source_phrase)` to `(pos, gender)`.
+  `(entry_type, source_phrase)` to `(pos, gender, sense)`.
 
 D70 (caller names exactly one provider, no fallback/fan-out) is untouched:
 every rule here is per provider.
@@ -85,7 +84,7 @@ every rule here is per provider.
 
 - `smia/adapters/dictcc_api.py` (translation adapter), `smia/app.py`
   (`/translations` request field), `smia/norwegian.py` (article → gender).
-- The `/translations` response shape gains `pos`, `gender`, `best`.
+- The `/translations` response shape gains `pos`, `gender`, `sense`, `pick`.
   Callers: stabbur (updated by `smia-pure-client`) and hover-translate
   (external, D154 — reads `text`/`context`, which remain; new fields are
   additive).

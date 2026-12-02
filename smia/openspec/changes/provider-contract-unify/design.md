@@ -12,9 +12,9 @@ locked in; a type/provider with no section here is not yet designed.
 Operator choice among three splits ("unified shape only" / "plus a smia
 best pick" / "smia does all of Prefill"): **unified shape plus a smia best
 pick.** Every kind returns one normalised shape for all its providers;
-smia orders candidates and marks exactly one `best: true` per non-empty
-response. stabbur still walks the operator's provider order (D70 — no
-fan-out in smia), but per provider it takes the `best` candidate verbatim,
+smia orders candidates and flags with `pick: true` the ones stabbur takes
+(D4). stabbur still walks the operator's provider order (D70 — no
+fan-out in smia), but per provider it takes the `pick`-flagged candidates verbatim,
 with no parsing, splitting or re-ordering.
 
 "smia does all of Prefill" was rejected: it would reverse D70 and make
@@ -47,11 +47,22 @@ This rewrites `smia/CLAUDE.md`'s section "Part of speech is an ordering
 signal, never a filter": "never a filter" stands; "the ordering is the
 caller's" and "neither accepts a `pos` parameter" are reversed.
 
-### D4 — `best`
+### D4 — `pick`: smia flags what stabbur takes
 
-Exactly one candidate in a non-empty response carries `best: true`: the
-first after ordering. Ordering is the provider's rule (below). An empty
-response has no `best`.
+*(Revised 2026-12-02 after the translations-sheet mockup: originally one
+`best` candidate, shown with a "best" label. The operator wants every
+sense as its own stored translation and no visible label.)*
+
+Candidates flagged `pick: true` are exactly what stabbur's Prefill stores,
+each as its own value, in response order. The rule for which candidates
+are flagged is the kind's/provider's (below); at least the first candidate
+of a non-empty response is always flagged. An empty response flags
+nothing. stabbur shows no "best" label — the flag drives Prefill only.
+
+For `/translations` the flagged set is **every candidate in the top
+group**: all candidates sharing the first candidate's `pos` and (for
+nouns) `gender`. "Pick the top-rated suggestion matching pos/gender, but
+if there are more matches, add them all."
 
 ## /translations
 
@@ -84,47 +95,56 @@ multiword entry by the same rule (`stille ut` → `å stille ut`).
 article gives a gender hint: `en` → matches `m` and `m/f`; `ei` → matches
 `f` and `m/f`; `et` → matches `n`. No article → no gender hint.
 
-**T3 — one candidate per (pos, gender).** All surviving entries with the
-same mapped PoS and (for nouns) gender become one candidate, with
-`pos` and, for nouns, `gender` (`m`/`f`/`n`/`m/f`).
+**T3 — one candidate per (pos, gender, sense).** *(Revised 2026-12-02:
+first locked as one candidate per (pos, gender) with senses joined by
+` · `; the operator then asked for each sense as a separate row and a
+separate stored translation.)* All surviving entries with the same mapped
+PoS, (for nouns) gender, and Norwegian sense label (the `[…]` groups of
+`term2`, joined with `, ` when several) become one candidate, carrying
+`pos`, for nouns `gender` (`m`/`f`/`n`/`m/f`), and `sense` when labelled.
 
-**T4 — candidate text, grouped by sense.** Inside a candidate, target words
-are grouped by their Norwegian sense label (the `[…]` groups of `term2`,
-joined with `, ` when several); words sharing a label are joined with `/`
-and the label follows in brackets; groups are joined with ` · `. A group
-with no label has no bracket. Target-side `{gender}` and `[notes]` are
+**T4 — candidate text.** The candidate's target words are joined with `/`;
+when the candidate has a sense label it follows in brackets and **is part
+of the stored text** (operator: "store with label") — `Typ/Kerl [mann]`.
+An unlabelled candidate has no bracket — `quiet/still/silent`. Target-side `{gender}` and `[notes]` are
 stripped from the words and listed in `context`. **Register labels are not
 sense labels**: smia keeps a short list of dict.cc's register/grammar
 abbreviations (`uform.`, `ubøy.`, `også fig.`, `fig.`, `formell`,
 `sjelden`, `uvanl.`, `pej.`, … — the builder completes it from observed
 payloads) and moves them from the label into `context` (operator choice
-over "every bracket is a label"). Worked example (`fyr`,
-NO→DE, gender m):
+over "every bracket is a label"). Worked example (`fyr`, NO→DE) — four
+`substantiv`/`m` candidates and one `n`:
 
 ```
-Typ/Kerl [mann] · Feuer [brann] · Bursche [ung mann] · Feuerzeug [fyrtøy]
+Typ/Kerl [mann]        substantiv m   usage 29   pick
+Feuer [brann]          substantiv m   usage 23   pick
+Bursche [ung mann]     substantiv m   usage 12   pick
+Feuerzeug [fyrtøy]     substantiv m   usage 3    pick
+Leuchtturm             substantiv n   usage 16
 ```
 
-(Operator chose "group by sense, clean" over keeping target notes in the
-text and over a flat per-word list; and "merge, keep sense labels" over
-dropping labels or splitting one candidate per sense.)
+(History: the operator first chose "merge, keep sense labels" and "group by
+sense, clean" — one ` · `-joined candidate — then, seeing the mockup,
+asked for each sense to be its own row and its own stored translation.
+Target notes stay out of the text either way.)
 
-**T5 — order.** Words within a group, and groups within a candidate, by
-`vt_usage` descending (a group ranks by its highest word), then `sort_num`,
-then dict.cc's order. Candidates: those whose `pos` equals the hint first;
-then (nouns) those whose gender matches the article hint; then by their
-highest `vt_usage`; then dict.cc's order. The first is `best` (D4).
+**T5 — order.** Words within a candidate by `vt_usage` descending, then
+`sort_num`, then dict.cc's order. Candidates: those whose `pos` equals the
+hint first; then (nouns) those whose gender matches the article hint;
+then by their highest `vt_usage`; then dict.cc's order. Every candidate
+sharing the first one's `pos` and `gender` is flagged `pick` (D4).
 
 Worked examples (expected, from the raw payloads captured in design):
 
-| query | hint | best (NO→EN) | rest |
+| query | hint | picked (NO→EN, stored as separate rows) | rest |
 |---|---|---|---|
 | `en fyr` | — | `guy` (substantiv, m) | `lighthouse` (n) |
 | `et fyr` | — | `lighthouse` (substantiv, n) | `guy` (m) |
 | `stille` | adjektiv | `quiet/still/silent` | `to ask [et spørsmål]` (verb) |
 | `stille` | verb | `to ask [et spørsmål]` | `quiet/still/silent` |
 | `rense` | — | `to clean/to purify` (verb) | — (`rense opp` dropped) |
-| `lys` | substantiv | `light` (n) | `bright · fair [om farge]` (adjektiv) |
+| `lys` | adjektiv | `bright`, `fair [om farge]` | `light` (substantiv, n) |
+| `fyr` (NO→DE) | substantiv | `Typ/Kerl [mann]`, `Feuer [brann]`, `Bursche [ung mann]`, `Feuerzeug [fyrtøy]` | `Leuchtturm` (n) |
 
 **T6 — query variants.** `query_variants` still produces the lookups
 (`å rense` → `å rense`, `rense`); entries are deduplicated by dict.cc `id`
@@ -132,7 +152,7 @@ before grouping, so a variant that returns the same entry twice adds
 nothing.
 
 hover-translate (external, D154) keeps working: `text` and `context`
-remain; `pos`/`gender`/`best` are additive.
+remain; `pos`/`gender`/`sense`/`pick` are additive.
 
 ## Not yet designed
 

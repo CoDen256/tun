@@ -11,12 +11,16 @@
 - **WHEN** the same lookup is made without `pos`
 - **THEN** the response contains the same set of candidates, in the provider's own order
 
-### Requirement: Exactly one best candidate
-Every non-empty `/translations` response SHALL mark exactly one candidate with `best: true` — the first candidate after ordering. No other candidate SHALL carry `best`. An empty response SHALL contain no `best` candidate.
+### Requirement: Candidates stabbur takes are flagged pick
+Every non-empty `/translations` response SHALL flag with `pick: true` the candidates a caller's automatic fill should store, each as its own value; the first candidate SHALL always be flagged. For `/translations` the flagged set SHALL be every candidate whose `pos` and `gender` equal the first candidate's (absent equals absent). An empty response SHALL flag nothing.
 
-#### Scenario: Best is first
-- **WHEN** any provider returns one or more candidates
-- **THEN** exactly one candidate has `best: true` and it is the first in the array
+#### Scenario: Several senses of the top group are all flagged
+- **WHEN** `dictcc_api` is asked for `fyr` (nb→de) with `pos: "substantiv"`
+- **THEN** the four `substantiv`/`m` candidates carry `pick: true` and the `n` candidate does not
+
+#### Scenario: Single-candidate provider
+- **WHEN** a provider returns exactly one candidate
+- **THEN** that candidate carries `pick: true`
 
 ### Requirement: dictcc_api returns only exact headword matches
 For `provider=dictcc_api`, an entry SHALL contribute to the response only when its source-language side, with every `{…}` and `[…]` group, a leading `å `, surrounding whitespace and letter case removed, equals the query with a leading `en`/`ei`/`et`/`å` and case removed. Entries that are sentences, phrases or compounds containing the query SHALL be dropped. This narrows "Nothing a provider returns is discarded" for this provider only.
@@ -29,29 +33,29 @@ For `provider=dictcc_api`, an entry SHALL contribute to the response only when i
 - **WHEN** `dictcc_api` is asked for `stille ut` (nb→en)
 - **THEN** a candidate whose text is `to feature` is returned
 
-### Requirement: dictcc_api groups by part of speech and gender
-For `provider=dictcc_api`, all surviving entries with the same part of speech and (for nouns) the same gender SHALL form one candidate carrying `pos` and, for nouns, `gender` (`m`, `f`, `n` or `m/f`, read from the entry's `{…}` group). Within a candidate, target words sharing the same Norwegian sense label SHALL be joined with `/` followed by the label in brackets; label groups SHALL be joined with ` · `; a group with no label SHALL have no bracket. Register/grammar abbreviations (`uform.`, `ubøy.`, `også fig.` and the like) SHALL NOT count as sense labels. Target-side `{gender}` and `[…]` notes and the register abbreviations SHALL be removed from `text` and carried in `context`. Words and groups SHALL be ordered by dict.cc's `vt_usage` descending.
+### Requirement: dictcc_api returns one candidate per part of speech, gender and sense
+For `provider=dictcc_api`, all surviving entries with the same part of speech, (for nouns) the same gender, and the same Norwegian sense label SHALL form one candidate carrying `pos`, for nouns `gender` (`m`, `f`, `n` or `m/f`, read from the entry's `{…}` group), and `sense` when labelled. A candidate's `text` SHALL be its target words joined with `/`, followed — when it has a sense label — by a space and the label in brackets. Register/grammar abbreviations (`uform.`, `ubøy.`, `også fig.` and the like) SHALL NOT count as sense labels. Target-side `{gender}` and `[…]` notes and the register abbreviations SHALL be removed from `text` and carried in `context`. Words within a candidate SHALL be ordered by dict.cc's `vt_usage` descending.
 
 This replaces the `(entry_type, source_phrase)` grouping key for `dictcc_api`.
 
-#### Scenario: Same-PoS adjective senses merge, usage-ordered
+#### Scenario: Unlabelled same-PoS senses merge, usage-ordered
 - **WHEN** `dictcc_api` is asked for `stille` (nb→en)
 - **THEN** one candidate has `pos: "adjektiv"` and text `quiet/still/silent`
 
-#### Scenario: Senses grouped with labels kept
+#### Scenario: Labelled senses are separate candidates
 - **WHEN** `dictcc_api` is asked for `fyr` (nb→de)
-- **THEN** the `substantiv`/`m` candidate's text is `Typ/Kerl [mann] · Feuer [brann] · Bursche [ung mann] · Feuerzeug [fyrtøy]`, and no `{` or `[ugs.]` appears in it
+- **THEN** the `substantiv`/`m` candidates' texts are, in order, `Typ/Kerl [mann]`, `Feuer [brann]`, `Bursche [ung mann]`, `Feuerzeug [fyrtøy]`, and no `{` or `[ugs.]` appears in any text
 
 ### Requirement: dictcc_api orders by part of speech, then gender from the article
 For `provider=dictcc_api`, candidates SHALL be ordered: those matching the `pos` hint first; then nouns whose gender matches the query's article (`en` → `m` or `m/f`; `ei` → `f` or `m/f`; `et` → `n`); then by the candidate's highest `vt_usage`; then dict.cc's order.
 
 #### Scenario: Masculine article
 - **WHEN** `dictcc_api` is asked for `en fyr` (nb→en)
-- **THEN** the best candidate's text is `guy`, with `gender: "m"`, and a `lighthouse` candidate follows
+- **THEN** the first candidate's text is `guy`, with `gender: "m"` and `pick: true`, and a `lighthouse` candidate without `pick` follows
 
 #### Scenario: Neuter article
 - **WHEN** `dictcc_api` is asked for `et fyr` (nb→en)
-- **THEN** the best candidate's text is `lighthouse`, with `gender: "n"`
+- **THEN** the first candidate's text is `lighthouse`, with `gender: "n"` and `pick: true`
 
 ## MODIFIED Requirements
 
