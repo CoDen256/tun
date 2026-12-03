@@ -29,7 +29,10 @@ from catalogue import DIALECTS
 from mastery import DONE_RUN, MODE_ORDER, _pattern_class, available, counted_modes, streak
 
 LIMIT = 10
-TYPE_ROTATION = ["v", "c", "wa", "st", "cl", "in"]
+TYPE_ROTATION = ["v", "c", "wa", "st", "cl"]
+"""Intonation ("in", the LAC question→answer focus trials, e.g. "Går Jens i
+skogen?") is deliberately NOT on the path (operator, 2026-12-03); it stays
+playable from its own exercise page."""
 
 
 def _ordered_modes(kind: str) -> list[str]:

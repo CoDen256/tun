@@ -346,6 +346,12 @@ def test_path_has_ten_steps_matches_first_across_types(cat):
     assert all(s["mode"] == "axb" and s["level"] == 1 for s in steps[:3])
 
 
+def test_intonation_is_not_on_the_path(cat):
+    for d in ("Oslo", "all"):
+        full = P.path_payload(cat, {}, d, None, limit=10_000)["steps"]
+        assert full and all(cat.by_id[s["ex"]]["k"] != "in" for s in full)
+
+
 def test_path_is_deterministic(cat):
     assert _list(cat) == _list(cat)
 
