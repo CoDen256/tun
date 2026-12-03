@@ -80,3 +80,30 @@ Local data only — no network needed.
     `pos:"adverb"`: the first candidate has `pos:"adverb"` and contains
     that row's target word; the same query with `pos:"adjektiv"` puts an
     `adjektiv` candidate containing it first.
+
+## Item — /translations · lexin (locked 2026-12-03)
+
+Live LEXIN; `forceRefresh: true` on first call.
+
+18. `{text:"en fyr", from:"nb", to:"nb", provider:"lexin"}`: the first two
+    candidates are `en mann, en kar` and `flamme, ild; et brennende materiale`,
+    both `pos:"substantiv"`, `gender:"m"`; `en mann, en kar` has `uformelt`
+    in its `context`; the third is `et lysende tårn som skal vise vei for
+    trafikken (til sjøs)` with `gender:"n"`. No other candidate exists (no
+    `brann`, `fyre`, `fyrstikk`, `ildsfarlig`, `antenne`, `påtent`
+    definition).
+19. Same with `text:"et fyr"`: the first candidate is the `et lysende tårn …`
+    definition, `gender:"n"`.
+20. `{text:"stille", from:"nb", to:"nb", provider:"lexin", pos:"adjektiv"}`:
+    the first two candidates are `uten bevegelse, helt i ro` and `som ikke
+    snakker eller gir lyd fra seg, taus; rolig, fredelig`, both
+    `pos:"adjektiv"`; then three `pos:"verb"` candidates; none is a
+    definition of `framstille`, `stille opp`, `stille inn` or `stille ut`.
+    No candidate's `pos` is `verb_no_partisipp`.
+21. `{text:"stille ut", from:"nb", to:"nb", provider:"lexin"}`: exactly one
+    candidate, `vise for publikum`, `pos:"verb"`.
+22. `{text:"ei bok", from:"nb", to:"nb", provider:"lexin"}`: the first
+    candidate has `gender:"m/f"`.
+23. `{text:"fyr", from:"nb", to:"en", provider:"lexin"}` returns the
+    unsupported-pair error (HTTP 4xx, same shape as other unsupported pairs),
+    and `GET /providers` still lists `lexin` under `translations`.

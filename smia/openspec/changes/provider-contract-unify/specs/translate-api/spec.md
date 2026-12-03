@@ -68,6 +68,21 @@ For `provider=dictcc_api`, candidates SHALL be ordered: those matching the `pos`
 - **WHEN** `dictcc_static` is asked for `et fyr` (nb→en)
 - **THEN** the first candidate is `lighthouse` with `gender: "n"`, and `naut.` appears only in its `context`
 
+### Requirement: lexin answers only Norwegian definitions, exact headword, with pos and gender
+`provider=lexin` SHALL support only the `nb→nb` pair; `nb→en` SHALL be rejected as an unsupported pair. An entry SHALL contribute only when its headword equals the query with a leading article or infinitive marker and case removed. Each definition SHALL be one candidate carrying `pos` (LEXIN's word class mapped to the shared vocabulary, `verb_no_partisipp` → `verb`) and, for nouns, `gender` derived from the entry's inflection line (leading `en` → `m`, `ei` → `f`, `ei (en)` → `m/f`, `et` → `n`; otherwise the definite singular ending). The register note (e.g. `uformelt`) SHALL be carried in `context`. Candidates SHALL be ordered by contiguous (pos, gender) groups: hint match, then gender match, then LEXIN's order.
+
+#### Scenario: Fuzzy headwords are dropped
+- **WHEN** `lexin` is asked for `fyr` (nb→nb)
+- **THEN** no candidate's text is a definition of `brann`, `fyre`, `fyrstikk` or `ildsfarlig`
+
+#### Scenario: Gender from the inflection line
+- **WHEN** `lexin` is asked for `et fyr` (nb→nb)
+- **THEN** the first candidate is the lighthouse definition with `gender: "n"`
+
+#### Scenario: English pair removed
+- **WHEN** `lexin` is asked for `fyr` (nb→en)
+- **THEN** the response is the unsupported-pair error
+
 ## MODIFIED Requirements
 
 ### Requirement: Citation-form input resolves against the dict.cc translation providers

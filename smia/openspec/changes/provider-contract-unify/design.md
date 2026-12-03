@@ -186,6 +186,47 @@ is a phrase/sentence — T1 drops those anyway.
 **ST4 — subject tags** (`[naut.]`, `[gastr.]`, `[T] [zool.]`) go into
 `context`, never the text and never a grouping key.
 
+### lexin (locked 2026-12-03)
+
+Raw `findwords` rows `{id, type, text}`, `type` = `<dict>-<field>`
+(`N-`/`E-` the two Bokmål editions, `B-` the English learners'
+dictionary); fields `lem`, `kat`, `def`, `kom` (register: `uformelt`),
+`eks`, `idi`, `mor` (inflection line), `utt`, `sms`, `grm`.
+
+Found in design: the **`engelsk` dictionary is not a translation of the
+Norwegian one** — it is an English monolingual dictionary searched by the
+query string: `fyr` → `FYI`, `rense` → `tense/rent/rehearse/…`, `lys` →
+`dark/gloomy` (their definitions say "as opposed to ^lys^"). No request
+flag (`includeEngLang=1`, `lang=engelsk`) links the two. And `nb→nb`
+returns fuzzy hits for other headwords whose definitions mention the query
+(`fyr` → `brann`, `fyrstikk`, `ildsfarlig`, …; `stille` → `framstille`,
+`stille opp`, `stille ut`, …). LEXIN takes no PoS parameter.
+
+**LX1 — the `nb→en` pair is removed.** `lexin` answers `/translations`
+only for `nb→nb` (Norwegian definitions). Any other pair is the existing
+unsupported-pair error.
+
+**LX2 — exact headword only.** An entry survives only when its `lem`
+equals the query with a leading `en`/`ei`/`et`/`å` and case removed.
+
+**LX3 — one candidate per definition**: `text` = the definition,
+`pos` = `kat` mapped via D2 (`verb_no_partisipp` → `verb`; `N-kat` used
+when `E-kat` is empty), `gender` for nouns from `mor`: leading `en` → `m`,
+`ei` → `f`, `ei (en)`/`en (ei)` → `m/f`, `et` → `n`; with no article, the
+definite singular ending (`-et` → `n`, `-a` → `f`, `-en` → `m`). Register
+(`kom`, e.g. `uformelt`) goes to `context`.
+
+**LX4 — order.** (pos, gender) groups contiguous (D4): pos hint, then
+gender hint (`gender` field or the query's article), then LEXIN's
+response order; within a group, LEXIN's order.
+
+| query | leading group | rest |
+|---|---|---|
+| `en fyr` | `en mann, en kar` · `flamme, ild; et brennende materiale` (m) | `et lysende tårn …` (n) |
+| `et fyr` | `et lysende tårn som skal vise vei …` (n) | the two m senses |
+| `stille` + adjektiv | `uten bevegelse, helt i ro` · `som ikke snakker …, taus; rolig, fredelig` | three verb senses |
+| `stille ut` | `vise for publikum` (verb) | — |
+
 ## Not yet designed
 
 The remaining `/translations` providers (`google`, `bing`,

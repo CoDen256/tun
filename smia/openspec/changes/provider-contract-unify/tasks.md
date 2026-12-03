@@ -30,3 +30,11 @@ in `acceptance.md`.
       shared parser; feed it the static rows (ST1), dump order for usage (ST2)
 - [ ] 3.2 Word-class mapping incl. `adj adv` → both, participles → adjektiv (ST3)
 - [ ] 3.3 Subject tags into `context` only (ST4); tests for `fyr`, `rett`
+
+## 4. /translations · lexin
+
+- [ ] 4.1 Remove the `nb→en` pair (LX1); update `docs/06-smia.md`
+- [ ] 4.2 Exact headword filter; one candidate per definition; pos map incl.
+      `verb_no_partisipp`; gender from `mor`; register to context (LX2–LX3)
+- [ ] 4.3 Group-contiguous ordering with pos/gender hints (LX4); tests from
+      `fixtures/lexin_raw/`
