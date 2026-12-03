@@ -7,14 +7,14 @@ locked in; a type/provider with no section here is not yet designed.
 
 ## Cross-type contract
 
-### D1 — smia owns normalisation, PoS and the pick; stabbur is a pure client
+### D1 — smia owns normalisation, PoS and the order; stabbur is a pure client
 
 Operator choice among three splits ("unified shape only" / "plus a smia
 best pick" / "smia does all of Prefill"): **unified shape plus a smia best
 pick.** Every kind returns one normalised shape for all its providers;
-smia orders candidates and flags with `pick: true` the ones stabbur takes
+smia orders candidates so that the order alone says what stabbur takes
 (D4). stabbur still walks the operator's provider order (D70 — no
-fan-out in smia), but per provider it takes the `pick`-flagged candidates verbatim,
+fan-out in smia), but per provider it takes the leading group (D4) verbatim,
 with no parsing, splitting or re-ordering.
 
 "smia does all of Prefill" was rejected: it would reverse D70 and make
@@ -47,22 +47,20 @@ This rewrites `smia/CLAUDE.md`'s section "Part of speech is an ordering
 signal, never a filter": "never a filter" stands; "the ordering is the
 caller's" and "neither accepts a `pos` parameter" are reversed.
 
-### D4 — `pick`: smia flags what stabbur takes
+### D4 — the order is the pick (no flag)
 
-*(Revised 2026-12-02 after the translations-sheet mockup: originally one
-`best` candidate, shown with a "best" label. The operator wants every
-sense as its own stored translation and no visible label.)*
+*(Revised twice on 2026-12-02/03. First: one `best` candidate shown with a
+label. Then: a `pick: true` flag on every candidate of the top group.
+Finally the operator: "there should be no pick, it's already understood
+from the order of the responses".)*
 
-Candidates flagged `pick: true` are exactly what stabbur's Prefill stores,
-each as its own value, in response order. The rule for which candidates
-are flagged is the kind's/provider's (below); at least the first candidate
-of a non-empty response is always flagged. An empty response flags
-nothing. stabbur shows no "best" label — the flag drives Prefill only.
-
-For `/translations` the flagged set is **every candidate in the top
-group**: all candidates sharing the first candidate's `pos` and (for
-nouns) `gender`. "Pick the top-rated suggestion matching pos/gender, but
-if there are more matches, add them all."
+No candidate carries a `best` or `pick` field. Instead smia guarantees that
+candidates of one **(pos, gender)** group are **contiguous**, groups ordered
+by the provider's rule (hint matches first). stabbur's Prefill takes the
+**leading group**: the first candidate and every following candidate with
+the same `pos` and `gender` (absent equals absent), stopping at the first
+that differs. "Pick the top-rated suggestion matching pos/gender, but if
+there are more matches, add them all."
 
 ## /translations
 
@@ -120,10 +118,10 @@ over "every bracket is a label"). Worked example (`fyr`, NO→DE) — four
 `substantiv`/`m` candidates and one `n`:
 
 ```
-Typ/Kerl [mann]        substantiv m   usage 29   pick
-Feuer [brann]          substantiv m   usage 23   pick
-Bursche [ung mann]     substantiv m   usage 12   pick
-Feuerzeug [fyrtøy]     substantiv m   usage 3    pick
+Typ/Kerl [mann]        substantiv m   usage 29   ┐
+Feuer [brann]          substantiv m   usage 23   │ leading group:
+Bursche [ung mann]     substantiv m   usage 12   │ Prefill adds all four
+Feuerzeug [fyrtøy]     substantiv m   usage 3    ┘
 Leuchtturm             substantiv n   usage 16
 ```
 
@@ -133,14 +131,17 @@ asked for each sense to be its own row and its own stored translation.
 Target notes stay out of the text either way.)
 
 **T5 — order.** Words within a candidate by `vt_usage` descending, then
-`sort_num`, then dict.cc's order. Candidates: those whose `pos` equals the
-hint first; then (nouns) those whose gender matches the article hint;
-then by their highest `vt_usage`; then dict.cc's order. Every candidate
-sharing the first one's `pos` and `gender` is flagged `pick` (D4).
+`sort_num`, then dict.cc's order. Candidates are ordered **by group** —
+a group is all candidates sharing (pos, gender), kept contiguous (D4):
+groups whose `pos` equals the hint first; then (nouns) groups whose gender
+matches the gender hint; then by the group's highest `vt_usage`; then
+dict.cc's order. Within a group, candidates by their highest `vt_usage`.
+Without a hint, `fyr` NO→DE is therefore Typ/Kerl, Feuer, Bursche,
+Feuerzeug (the m group, top usage 29) before Leuchtturm (n, 16).
 
 Worked examples (expected, from the raw payloads captured in design):
 
-| query | hint | picked (NO→EN, stored as separate rows) | rest |
+| query | hint | leading group (NO→EN, Prefill stores each as a row) | rest |
 |---|---|---|---|
 | `en fyr` | — | `guy` (substantiv, m) | `lighthouse` (n) |
 | `et fyr` | — | `lighthouse` (substantiv, n) | `guy` (m) |
@@ -156,7 +157,7 @@ before grouping, so a variant that returns the same entry twice adds
 nothing.
 
 hover-translate (external, D154) keeps working: `text` and `context`
-remain; `pos`/`gender`/`sense`/`pick` are additive.
+remain; `pos`/`gender`/`sense` are additive.
 
 ### dictcc_static (locked 2026-12-02)
 
@@ -171,7 +172,7 @@ only because one row carries `[naut.]`, and NO→DE returns one blob
 **ST1 — one shared parser.** `dictcc_static` applies `dictcc_api`'s rules
 T1–T6 through the **same code** (term parsing, exact match, gender,
 (pos, gender, sense) grouping, register list, target notes to `context`,
-`pos`/`gender` hints, `pick` on the top group). Only the row source differs.
+`pos`/`gender` hints, contiguous groups). Only the row source differs.
 
 **ST2 — order without usage.** Where `dictcc_api` orders by `vt_usage`,
 `dictcc_static` uses dump order (import `id`).

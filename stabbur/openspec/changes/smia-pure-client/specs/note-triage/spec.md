@@ -30,7 +30,7 @@ re-order them. For translations, a `substantiv` note SHALL also send its
 gender (from its inflections' article: `en` → `m`, `ei` → `f`, `et` → `n`,
 `en/ei` → `m/f`), and the translations step SHALL wait for inflections as
 well when that article is not yet known. For translations, the value taken
-from the answering provider SHALL be **every candidate it flags `pick`**,
+from the answering provider SHALL be **its leading group** — the first candidate and every immediately following candidate with the same part of speech and gender —
 each appended as its own translation row for that language in the
 service's order, skipping any whose text is already on the note for that
 language. Candidates SHALL NOT be filtered by stabbur on the basis of part
@@ -54,7 +54,7 @@ extends to a prefilled value.
 
 #### Scenario: Every picked sense is prefilled
 - **GIVEN** a `substantiv` note `fyr` whose inflections article is `en`, with German as a target language
-- **AND** the first German provider flags four masculine candidates `pick` and returns a neuter one unflagged
+- **AND** the first German provider returns four masculine candidates followed by a neuter one
 - **WHEN** prefill runs
 - **THEN** four German translation rows are added, one per flagged candidate, in the service's order
 - **AND** the neuter candidate is not added but is still present in the suggestion panel

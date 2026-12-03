@@ -32,7 +32,7 @@ Implements `mockups/translations-sheet.html` 1-1:
   `subst · m/f`); the badge is highlighted when it equals the note's PoS
   (the existing `.pm` match style), outlined otherwise;
 - `context` muted beneath the text;
-- **no "best"/star marker** — `pick` is not shown;
+- **no "best"/star marker**;
 - one **Use** per row: appends `{lang, text}` as a new translation row
   (existing behaviour: never extends a row); a row whose text is already
   on the note for that language shows as used.
@@ -41,7 +41,10 @@ Implements `mockups/translations-sheet.html` 1-1:
 
 Per target language, walking that language's provider order (unchanged),
 the first provider that answers with candidates supplies **every candidate
-flagged `pick: true`**, appended in smia's order, each as its own row;
+in smia's leading group** — the first candidate and every immediately
+following one with the same `pos` and `gender` (smia keeps groups
+contiguous, provider-contract-unify D4) — appended in smia's order, each
+as its own row;
 a candidate whose text is already on the note for that language is
 skipped. Force prefill replaces that language's rows with the picked set
 (existing "replace only once a replacement is in hand" rule kept).

@@ -11,7 +11,7 @@ each kind is designed. Acceptance criteria are in `acceptance.md`.
 - [ ] 1.2 Sheet rows: one per smia candidate, unsplit, PoS badge with
       gender, context muted, no best marker — `mockups/translations-sheet.html`
       1-1 (S2)
-- [ ] 1.3 Prefill appends every `pick` candidate per language, skipping
+- [ ] 1.3 Prefill appends smia's leading (pos, gender) group per language, skipping
       duplicates; Force replaces with the picked set (S3)
 - [ ] 1.4 Remove `splitAlternatives` / `contextPosTag` / `POS_TAG_ALIASES` /
       `normalizePosTag` / translations `orderByPos` (S4)

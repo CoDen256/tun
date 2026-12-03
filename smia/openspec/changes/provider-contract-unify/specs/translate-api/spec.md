@@ -11,16 +11,12 @@
 - **WHEN** the same lookup is made without `pos`
 - **THEN** the response contains the same set of candidates, in the provider's own order
 
-### Requirement: Candidates stabbur takes are flagged pick
-Every non-empty `/translations` response SHALL flag with `pick: true` the candidates a caller's automatic fill should store, each as its own value; the first candidate SHALL always be flagged. For `/translations` the flagged set SHALL be every candidate whose `pos` and `gender` equal the first candidate's (absent equals absent). An empty response SHALL flag nothing.
+### Requirement: Candidates of one part-of-speech and gender group are contiguous
+Every `/translations` response SHALL order candidates so that all candidates sharing the same `pos` and `gender` (absent equals absent) are adjacent, the groups ordered by the provider's ordering rule. No candidate SHALL carry a `best` or `pick` field: the leading group — the first candidate and every immediately following candidate with the same `pos` and `gender` — is what an automatic fill takes.
 
-#### Scenario: Several senses of the top group are all flagged
-- **WHEN** `dictcc_api` is asked for `fyr` (nb→de) with `pos: "substantiv"`
-- **THEN** the four `substantiv`/`m` candidates carry `pick: true` and the `n` candidate does not
-
-#### Scenario: Single-candidate provider
-- **WHEN** a provider returns exactly one candidate
-- **THEN** that candidate carries `pick: true`
+#### Scenario: Leading group without a hint
+- **WHEN** `dictcc_api` is asked for `fyr` (nb→de) without `pos` or `gender`
+- **THEN** the four `substantiv`/`m` candidates come first and adjacent, followed by the `n` candidate, and no candidate has a `pick` or `best` key
 
 ### Requirement: dictcc_api returns only exact headword matches
 For `provider=dictcc_api`, an entry SHALL contribute to the response only when its source-language side, with every `{…}` and `[…]` group, a leading `å `, surrounding whitespace and letter case removed, equals the query with a leading `en`/`ei`/`et`/`å` and case removed. Entries that are sentences, phrases or compounds containing the query SHALL be dropped. This narrows "Nothing a provider returns is discarded" for this provider only.
@@ -51,7 +47,7 @@ For `provider=dictcc_api`, candidates SHALL be ordered: those matching the `pos`
 
 #### Scenario: Masculine article
 - **WHEN** `dictcc_api` is asked for `en fyr` (nb→en)
-- **THEN** the first candidate's text is `guy`, with `gender: "m"` and `pick: true`, and a `lighthouse` candidate without `pick` follows
+- **THEN** the first candidate's text is `guy`, with `gender: "m"`, and a `lighthouse` candidate with `gender: "n"` follows
 
 #### Scenario: Explicit gender field
 - **WHEN** `dictcc_api` is asked for `fyr` (nb→en) with `gender: "n"`
@@ -59,10 +55,10 @@ For `provider=dictcc_api`, candidates SHALL be ordered: those matching the `pos`
 
 #### Scenario: Neuter article
 - **WHEN** `dictcc_api` is asked for `et fyr` (nb→en)
-- **THEN** the first candidate's text is `lighthouse`, with `gender: "n"` and `pick: true`
+- **THEN** the first candidate's text is `lighthouse`, with `gender: "n"`
 
 ### Requirement: dictcc_static follows the dictcc_api rules
-`provider=dictcc_static` SHALL apply the same exact-match, gender, (pos, gender, sense) grouping, text, context, hint-ordering and `pick` rules as `dictcc_api`, with dump order standing in for `vt_usage`. Its word-class column SHALL map `adj past-p`, `adj pres-p` and `past-p` to `adjektiv`, and SHALL make an `adj adv` row contribute to both an `adjektiv` and an `adverb` candidate. Subject tags SHALL appear only in `context`. This replaces the `(pos, tags)` grouping key.
+`provider=dictcc_static` SHALL apply the same exact-match, gender, (pos, gender, sense) grouping, text, context, hint-ordering and group-contiguity rules as `dictcc_api`, with dump order standing in for `vt_usage`. Its word-class column SHALL map `adj past-p`, `adj pres-p` and `past-p` to `adjektiv`, and SHALL make an `adj adv` row contribute to both an `adjektiv` and an `adverb` candidate. Subject tags SHALL appear only in `context`. This replaces the `(pos, tags)` grouping key.
 
 #### Scenario: Static matches the API's shape
 - **WHEN** `dictcc_static` is asked for `fyr` (nb→de) with `pos: "substantiv"`

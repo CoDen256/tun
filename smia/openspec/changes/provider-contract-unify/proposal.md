@@ -29,7 +29,8 @@ tag out of `context`, maps English tags to Norwegian, orders by PoS and
 guesses a first pick. Every provider quirk therefore lives in the client.
 The operator's direction (design session 2026-12-01/02): **smia returns
 one unified shape per type, carries PoS as a structured field, orders by a
-caller-supplied PoS hint, and flags its own best pick per provider**, so
+caller-supplied PoS hint, and orders so that its leading (pos, gender)
+group is what the caller takes**, so
 stabbur becomes a pure UI client that takes the flagged candidate.
 
 Confirmed live against dict.cc's raw `app_translations.php` during design:
@@ -53,8 +54,8 @@ Confirmed live against dict.cc's raw `app_translations.php` during design:
   - an optional `pos` request field (stabbur's canonical Norwegian
     vocabulary) that **orders** candidates — never filters;
   - a structured `pos` field on every candidate, in the same vocabulary;
-  - a `pick` flag on the candidates stabbur's Prefill stores — for
-    `/translations`, every candidate in the top (pos, gender) group.
+  - candidates of one (pos, gender) group always contiguous, so the
+    leading group is what stabbur's Prefill stores — no flag.
 - **`/translations` · `dictcc_api`**:
   - **exact match only** — an entry survives only if its Norwegian side,
     stripped of `{…}`, `[…]` and the `å ` marker, equals the query
@@ -84,7 +85,7 @@ every rule here is per provider.
 
 - `smia/adapters/dictcc_api.py` (translation adapter), `smia/app.py`
   (`/translations` request field), `smia/norwegian.py` (article → gender).
-- The `/translations` response shape gains `pos`, `gender`, `sense`, `pick`.
+- The `/translations` response shape gains `pos`, `gender`, `sense`.
   Callers: stabbur (updated by `smia-pure-client`) and hover-translate
   (external, D154 — reads `text`/`context`, which remain; new fields are
   additive).

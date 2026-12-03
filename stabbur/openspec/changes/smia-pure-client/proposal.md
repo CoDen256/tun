@@ -22,8 +22,8 @@ Backlog items this change serves, verbatim:
 stabbur's `ui.js` compensates for raw provider data: `splitAlternatives`
 splits every `/`, `contextPosTag` + `POS_TAG_ALIASES` regex-parse an
 English `[noun]` tag out of `context`, `orderByPos` re-orders, and Prefill
-takes the first row. smia now does all of that per provider and flags the
-candidates to take (`pick`), so stabbur drops the compensating code and
+takes the first row. smia now does all of that per provider and orders the
+candidates so that its leading group is what to take, so stabbur drops the compensating code and
 shows smia's candidates as they are.
 
 ## What changes — translations (locked 2026-12-02)
@@ -36,7 +36,7 @@ shows smia's candidates as they are.
   it (`subst · m`), and `context` muted beneath. No "best" label.
 - **Use** appends the candidate's full text (sense label included) as a
   new translation row.
-- **Prefill** appends, per target language, **every `pick` candidate** of
+- **Prefill** appends, per target language, **smia's leading (pos, gender) group** of
   the first answering provider, each as its own translation row, skipping
   any already on the note.
 - Removed: `splitAlternatives` for translations, `contextPosTag`,
@@ -55,7 +55,7 @@ note toggle, width toggle and phone frame are mockup chrome only).
   provider, language tags, and "Use always adds a row" stand.
 - `note-triage` "Empty fields are prefilled from the operator's primary
   providers": for translations, stabbur no longer orders by PoS itself and
-  no longer takes a single value — it takes every `pick` candidate.
+  no longer takes a single value — it takes smia's leading (pos, gender) group.
 
 ## Impact
 

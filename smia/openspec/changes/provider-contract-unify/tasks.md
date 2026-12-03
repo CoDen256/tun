@@ -8,11 +8,11 @@ in `acceptance.md`.
 - [ ] 1.1 Shared PoS vocabulary + per-provider mapping helper (design D2);
       `pos` request field accepted on `/translations` (D3), applied after
       the cache read
-- [ ] 1.2 `pick` flag on the top (pos, gender) group of every non-empty
-      `/translations` response, all providers (D4)
+- [ ] 1.2 Group-contiguous ordering on every `/translations` provider (D4);
+      no `best`/`pick` field
 - [ ] 1.3 Rewrite `smia/CLAUDE.md` "Part of speech is an ordering signal,
       never a filter" to match D3; update `docs/06-smia.md`'s
-      `/translations` shape (pos, gender, sense, pick)
+      `/translations` shape (pos, gender, sense)
 
 ## 2. /translations · dictcc_api
 
