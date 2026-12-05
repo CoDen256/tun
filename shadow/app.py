@@ -348,7 +348,7 @@ def youtube_extract():
     except subprocess.TimeoutExpired:
         return jsonify({'error': 'Timed out fetching video info'}), 504
     if probe.returncode != 0:
-        return jsonify({'error': 'Could not fetch video info: ' + (probe.stderr or '').strip()[:300]}), 400
+        return jsonify({'error': 'Could not fetch video info: ' + (probe.stderr or '').strip()[-1500:]}), 400
     try:
         info = json.loads(probe.stdout)
     except json.JSONDecodeError:
@@ -376,7 +376,7 @@ def youtube_extract():
     except subprocess.TimeoutExpired:
         return jsonify({'error': 'Timed out downloading/extracting audio'}), 504
     if dl.returncode != 0:
-        return jsonify({'error': 'Download failed: ' + (dl.stderr or '').strip()[:300]}), 502
+        return jsonify({'error': 'Download failed: ' + (dl.stderr or '').strip()[-1500:]}), 502
 
     wav_path = os.path.join(tmp_dir, 'audio.wav')
     if not os.path.exists(wav_path):
