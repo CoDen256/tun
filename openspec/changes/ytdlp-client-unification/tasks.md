@@ -1,0 +1,102 @@
+## 1. Shared client module
+
+- [x] 1.1 Create `libs/pyservice/ytdlp.py`: one function covering both the
+      full-video and `--download-sections` clip shapes (optional `section`
+      param), with `--extractor-args youtube:player_client=android,web_embedded`
+      always applied.
+- [x] 1.2 Port the cookies-file handling from
+      `stabbur/routes/enrich.py:160-181` into the shared module verbatim,
+      including the `isfile`-not-`exists` guard and the per-request
+      writable copy.
+- [x] 1.3 Port tail-truncated stderr surfacing (`[-1500:]`, not `[:300]`)
+      from `stabbur/routes/enrich.py:191-199` into the shared module.
+- [x] 1.4 Unit-test the shared module directly (mocking `subprocess.run`) for
+      both shapes, cookies-present/missing/directory, and the stderr-tail
+      behavior. (`stabbur/tests/test_ytdlp_client.py`, 9/9 passing.)
+
+## 2. Switch stabbur to the shared client (low-risk first caller)
+
+- [x] 2.1 Replace `_capture_youtube_clip`'s own `subprocess.run` with a call
+      into `libs/pyservice/ytdlp.py`.
+- [x] 2.2 Run stabbur's existing `test_enrich.py` filmot tests
+      (`test_filmot_capture_invokes_yt_dlp_for_a_window_around_the_timecode`,
+      `test_filmot_capture_passes_cookies_file_when_configured`,
+      `test_filmot_capture_ignores_cookies_env_when_file_missing`) and
+      confirm unchanged behavior. (Updated to patch `pyservice.ytdlp.subprocess`
+      instead of `routes.enrich.subprocess`, since the subprocess call moved —
+      same assertions, same outcomes. 37/37 passing including the new module's
+      own tests.)
+- [x] 2.3 Manually verify a real filmot URL+timecode capture still works
+      end-to-end through the real route (not a bare CLI call). Verified
+      against this sandbox's stabbur-backend directly (internal bearer
+      token, bypassing the gateway's separate Basic-auth layer which has an
+      unrelated credential mismatch here) — real yt-dlp clip capture
+      returned a valid blob sha256, HTTP 200.
+
+## 3. Bring shadow up to the same hardening
+
+- [x] 3.1 Add the `deno` install block to `shadow/Dockerfile` (copy
+      stabbur's `DENO_INSTALL=/usr/local` + install-script approach
+      verbatim). Also added `curl`/`unzip` to shadow's apt install (stabbur
+      already had them; shadow didn't, and deno's installer needs both).
+- [x] 3.2 Change `shadow/requirements.txt`'s `yt-dlp==...` pin to a floor
+      (`>=`). (Already done by the operator mid-session: `yt-dlp>=2026.11.23`.)
+- [x] 3.3 Replace `shadow/app.py`'s two `subprocess.run` call sites in
+      `youtube_extract` (the probe and the download) with calls into
+      `libs/pyservice/ytdlp.py`. Added `shadow/tests/test_youtube_extract.py`
+      (6 tests, mocking `pyservice.ytdlp` directly) — all passing in the
+      rebuilt sandbox image, deno confirmed present (`deno 2.9.8`).
+- [ ] 3.4 **BLOCKED — needs the operator.** Rebuild `shadow-backend` and
+      redeploy to the real server at `coden256.dev` (not this sandbox's local
+      replica — confirmed earlier this session that sandbox is a different
+      host with no access path to the real one), then re-run the originally-
+      failing URL (`https://www.youtube.com/watch?v=10bBBOBuoGI`) through the
+      real `/shadow/api/v1/youtube-extract` route.
+
+## 4. Shared cookies file + upload endpoint
+
+- [x] 4.1 Decide the shared host path for the cookies file and mount it
+      into both `shadow-backend` and `stabbur-backend`.
+      **Corrected mid-implementation, confirmed live**: a single-FILE bind
+      mount (the original `stabbur/cookies.txt` convention) makes that
+      exact inode "busy" from inside the container — `os.replace` onto it
+      fails with `EBUSY`, reproduced against a real container, not a
+      hypothetical. Switched to mounting a DIRECTORY,
+      `stabbur/ytdlp-cookies/`, with `cookies.txt` as a regular file
+      inside it (`.gitignore` updated accordingly); shadow mounts the same
+      host directory read-only. This also retires the old
+      "Docker-creates-a-directory-at-a-missing-path" footgun entirely,
+      since a directory is now the correct shape to find there.
+- [x] 4.2 Point `YTDLP_COOKIES_FILE` at the same path (now
+      `/app/ytdlp-cookies/cookies.txt`) for both services.
+- [x] 4.3 Add `POST /api/enrich/manual-link/youtube-cookies` to
+      `stabbur/routes/enrich.py`: operator-plane auth (existing check, no
+      new mechanism), minimal body validation (non-empty, looks like a
+      cookie-jar), atomic replace (`tmp` + `os.replace`). Verified live
+      end-to-end post-correction: upload → `HTTP 200`, both stabbur and
+      shadow read back the identical content through their respective
+      mounts, no leftover `.tmp` file.
+- [ ] 4.4 **Paused — needs the operator.** Open question from design.md:
+      keep a one-generation backup (`cookies.txt.bak`) before replacing, or
+      not. Current implementation does NOT keep one (simplest version, no
+      unilateral decision made per design.md's own flag).
+- [x] 4.5 Tests: valid upload replaces the file atomically (including the
+      now-common case of the file not existing yet inside an existing
+      mounted directory); unauthenticated upload is rejected and leaves
+      the file untouched; malformed/empty body is rejected and leaves the
+      file untouched. `stabbur/tests/test_enrich.py`, 5 new tests, 42/42
+      passing overall (one pre-existing filmot test needed
+      `monkeypatch.delenv("YTDLP_COOKIES_FILE")` added — it had relied on
+      that var being coincidentally unset, which stopped being safe once a
+      real file could exist there).
+
+## 5. Verification
+
+- [ ] 5.1 Re-run shadow's originally-failing URL end-to-end against the
+      real production host after all of the above lands.
+- [x] 5.2 Re-run stabbur's filmot path end-to-end against a real
+      filmot-found URL+timecode. Verified against this sandbox (real
+      `yt-dlp` invocation through the refactored route, valid blob sha256
+      returned) — real production verification is part of 3.4/5.1.
+- [x] 5.3 Confirm `bin/check-standards.sh` passes. Ran it twice (before and
+      after the mount-shape correction) — all checks still green.

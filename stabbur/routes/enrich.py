@@ -11,14 +11,13 @@ from __future__ import annotations
 
 import ipaddress
 import os
-import shutil
 import socket
-import subprocess
 import tempfile
 from urllib.parse import parse_qs, urlparse
 
 import requests
 from flask import Response, jsonify, request
+from pyservice import ytdlp
 
 import blob_storage
 import smia_client
@@ -35,6 +34,26 @@ ENRICHABLE_KINDS = ("ipa", "translations", "inflections", "tts", "examples")
 
 class UnsafeUrlError(Exception):
     """A pasted URL failed the minimal safety check below — never fetched."""
+
+
+def _looks_like_cookie_jar(body: str) -> bool:
+    """Minimal sanity check before replacing the shared cookies file both
+    shadow and stabbur read — not a full parse, just enough to reject an
+    obviously-wrong upload (empty body, HTML error page, JSON, ...) rather
+    than silently corrupting the extraction path for both services at once.
+    Accepts the standard Netscape-jar header, or at least one well-formed
+    tab-separated cookie line (domain, include-subdomains flag, path,
+    secure flag, expiry, name, value — 7 fields)."""
+    if not body.strip():
+        return False
+    if "# Netscape HTTP Cookie File" in body:
+        return True
+    for line in body.splitlines():
+        if line.startswith("#") or not line.strip():
+            continue
+        if len(line.split("\t")) == 7:
+            return True
+    return False
 
 
 def _validate_fetch_url(url: str) -> None:
@@ -110,98 +129,34 @@ def _capture_direct_audio(url: str) -> tuple[str | None, tuple[dict, int] | None
 
 
 def _capture_youtube_clip(url: str, timecode: int) -> tuple[str | None, tuple[dict, int] | None]:
-    """Downloads a ~4-second window around `timecode` via yt-dlp and stores
-    it as a stabbur blob. Returns `(sha256, None)` on success or
-    `(None, (body, status))` on failure — shared by the filmot alias and the
-    generic link-shaped endpoint (origin-scoped-triage-belt design D7)."""
+    """Downloads a ~4-second window around `timecode` via yt-dlp (through the
+    shared `pyservice.ytdlp` client — ytdlp-client-unification) and stores it
+    as a stabbur blob. Returns `(sha256, None)` on success or `(None, (body,
+    status))` on failure — shared by the filmot alias and the generic
+    link-shaped endpoint (origin-scoped-triage-belt design D7)."""
     start = max(0, timecode - 2)
     end = timecode + 2
+    # A server-side IP calling YouTube directly (no logged-in browser
+    # session) is routinely flagged with "Sign in to confirm you're not a
+    # bot" — yt-dlp's own documented fix is a cookies file exported from an
+    # authenticated browser session (ytdlp-client-unification's
+    # youtube-cookie-sync companion change keeps this fresh). Optional: a
+    # capture with none configured just proceeds without --cookies.
+    cookies_file = os.environ.get("YTDLP_COOKIES_FILE")
     with tempfile.TemporaryDirectory() as tmp_dir:
-        out_template = os.path.join(tmp_dir, "clip.%(ext)s")
-        cmd = [
-            "yt-dlp",
-            "--no-playlist",
-            # Audio-only, not yt-dlp's default video+audio selection —
-            # we only ever want the sound, so this skips ever needing a
-            # video format at all (discovered live: the default
-            # selection's merge requirement failed with "Requested
-            # format is not available" in a case where an audio-only
-            # stream was actually fine on its own).
-            "-f", "bestaudio/best",
-            # Pin extraction to player clients whose signed URLs
-            # actually work via ffmpeg's own plain HTTP GET (what
-            # --download-sections hands the URL to) — discovered live
-            # that yt-dlp's unrestricted client rotation can surface a
-            # format from a client (e.g. "visionos") whose URL 403s under
-            # ffmpeg even though yt-dlp itself resolved it successfully.
-            # android/web_embedded were the two that worked reliably
-            # across repeated tests; this is the kind of pin that can
-            # need revisiting as YouTube's own client support shifts
-            # (same already-accepted maintenance risk as the yt-dlp
-            # version itself, design.md).
-            "--extractor-args", "youtube:player_client=android,web_embedded",
-            "--download-sections", f"*{start}-{end}",
-            # Cut on exact section boundaries rather than the nearest
-            # keyframe — yt-dlp's own recommendation for
-            # --download-sections, otherwise a short window can silently
-            # grab the wrong (much larger) span.
-            "--force-keyframes-at-cuts",
-            "-x", "--audio-format", "mp3",
-            "-o", out_template,
-        ]
-        # A server-side IP calling YouTube directly (no logged-in
-        # browser session) is routinely flagged with "Sign in to confirm
-        # you're not a bot" regardless of JS-runtime support — yt-dlp's
-        # own documented fix is a cookies file exported from an
-        # authenticated browser session. Optional: most captures won't
-        # need it until/unless YouTube starts flagging this deployment's
-        # IP, at which point setting this env var (no code change) is
-        # the fix, not touching this route again.
-        cookies_file = os.environ.get("YTDLP_COOKIES_FILE")
-        # `isfile`, not `exists`: compose bind-mounts ./cookies.txt here, and
-        # when that path does not exist on the host (it is gitignored, so it
-        # never does in a fresh clone) Docker CREATES A DIRECTORY at it. With
-        # `exists` the directory passed this check and `shutil.copyfile` below
-        # raised IsADirectoryError, taking down the whole manual-link audio
-        # capture rather than just proceeding without cookies. Found 2026-11-13
-        # with a real directory sitting at stabbur/cookies.txt from an earlier
-        # `docker compose up`. A directory now means "no cookies configured",
-        # which is exactly what it represents.
-        if cookies_file and os.path.isfile(cookies_file):
-            # yt-dlp doesn't just read this file, it writes updated
-            # cookies back to it after the session — discovered live as
-            # a crash (`OSError: Read-only file system`) against a
-            # read-only-mounted cookies file. Working off a per-request
-            # copy means --cookies always points at something writable
-            # regardless of how the configured file is mounted, and a
-            # given request can never corrupt the operator's original
-            # exported cookies file.
-            cookies_copy = os.path.join(tmp_dir, "cookies.txt")
-            shutil.copyfile(cookies_file, cookies_copy)
-            cmd += ["--cookies", cookies_copy]
-        cmd.append(url)
         try:
-            subprocess.run(
-                cmd,
-                check=True,
-                capture_output=True,
-                text=True,
+            result = ytdlp.extract_audio(
+                url,
+                out_dir=tmp_dir,
+                audio_format="mp3",
+                section=f"*{start}-{end}",
+                cookies_file=cookies_file,
                 timeout=120,
             )
-        except subprocess.CalledProcessError as exc:
-            # The bare exit status alone ("returned non-zero exit status
-            # 1") is useless for diagnosing a live failure (expired
-            # signature, YouTube bot-check, a genuinely bad URL, ...) —
-            # surface yt-dlp's own stderr, which names the real cause.
-            detail = (exc.stderr or exc.stdout or "").strip()
-            return None, ({"error": f"yt-dlp failed: {detail[-1500:] or exc}"}, 502)
-        except subprocess.TimeoutExpired as exc:
-            return None, ({"error": f"yt-dlp timed out: {exc}"}, 502)
+        except ytdlp.YtdlpError as exc:
+            return None, ({"error": f"yt-dlp failed: {exc}"}, 502)
 
-        clip_path = os.path.join(tmp_dir, "clip.mp3")
-        if not os.path.exists(clip_path):
-            return None, ({"error": "yt-dlp did not produce an audio clip"}, 502)
-        with open(clip_path, "rb") as f:
+        with open(result.path, "rb") as f:
             clip_bytes = f.read()
 
     return blob_storage.store(clip_bytes), None
@@ -347,6 +302,39 @@ def register_enrich_routes(app):
         if error:
             return jsonify(error[0]), error[1]
         return jsonify({"sha256": sha256}), 200
+
+    @app.route("/api/enrich/manual-link/youtube-cookies", methods=["POST"])
+    def post_enrich_manual_link_youtube_cookies():
+        """Replaces the yt-dlp cookies file both this service and shadow
+        read via YTDLP_COOKIES_FILE (ytdlp-client-unification D3) — the
+        write side of hover-translate's youtube-cookie-sync companion
+        change, which reads the operator's own YouTube session cookies out
+        of the browser and POSTs them here instead of an SSH/scp round
+        trip. Auth is the existing operator-plane check (before_request,
+        same as every other route in this file) — no new mechanism.
+
+        Body: raw Netscape cookie-jar text. Written via a tmp-file-then-
+        rename so a concurrent yt-dlp invocation (either service, mid-
+        request) never observes a partial file. This ONLY works because
+        YTDLP_COOKIES_FILE points at a regular file INSIDE a mounted
+        DIRECTORY (compose.yaml's `ytdlp-cookies/` mount), not at a
+        single-file bind mount — confirmed live that bind-mounting one
+        file directly makes that exact inode "busy" from inside the
+        container, so `os.replace` onto it fails with EBUSY. A directory
+        mount doesn't have that problem for a regular file inside it."""
+        body = request.get_data(as_text=True) or ""
+        if not _looks_like_cookie_jar(body):
+            return jsonify({"error": "body does not look like a Netscape-format cookie jar"}), 400
+
+        cookies_file = os.environ.get("YTDLP_COOKIES_FILE")
+        if not cookies_file:
+            return jsonify({"error": "YTDLP_COOKIES_FILE is not configured on this service"}), 500
+
+        tmp_path = cookies_file + ".tmp"
+        with open(tmp_path, "w") as f:
+            f.write(body)
+        os.replace(tmp_path, cookies_file)
+        return jsonify({"ok": True}), 200
 
     @app.route("/api/enrich/manual-link", methods=["POST"])
     def post_enrich_manual_link():

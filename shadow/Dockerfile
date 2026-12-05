@@ -28,7 +28,20 @@ WORKDIR /app
 # the deploy-granularity half of the split (design.md's row C).
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
+    curl \
+    unzip \
     && rm -rf /var/lib/apt/lists/*
+
+# yt-dlp (youtube-extract, ytdlp-client-unification) needs a JS runtime to
+# solve YouTube's player challenges — recent yt-dlp defaults to deno and
+# warns ("No supported JavaScript runtime could be found") without one,
+# which in practice correlates with YouTube's "Sign in to confirm you're
+# not a bot" extraction failures (confirmed live against this exact image).
+# Same install as stabbur's Dockerfile, verbatim — via deno's own install
+# script (no apt package) into a fixed path already on PATH for the app
+# user below.
+ENV DENO_INSTALL=/usr/local
+RUN curl -fsSL https://deno.land/install.sh | sh
 
 COPY shadow/requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \

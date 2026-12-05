@@ -73,10 +73,19 @@ services:
       # named volume below. Used by exactly one project, so it is typed here
       # and nowhere else (D151); audio.py's default matches for a native run.
       SHADOW_AUDIO_DIR: /data/audio
+      # ytdlp-client-unification: same cookies directory stabbur already
+      # reads and writes, mounted read-only here — shadow never writes it
+      # (stabbur alone owns the write endpoint, so there's exactly one
+      # place a bad upload can break). Optional; a missing file means "no
+      # cookies configured", same as stabbur. See stabbur/compose.yaml for
+      # how to populate it and why this is a directory mount, not a
+      # single-file one (atomic replace needs it).
+      YTDLP_COOKIES_FILE: /app/ytdlp-cookies/cookies.txt
     volumes:
       # Read-only shared code. One relative import must resolve both in the
       # repo and in the container.
       - ../libs:/libs:ro
+      - ../stabbur/ytdlp-cookies:/app/ytdlp-cookies:ro
       # THE AUDIO VOLUME. This comment used to read "The ONLY mount, and it
       # is read-only shared code. No audio volume, deliberately
       # (zone-isolation task 3.4): shadow stores no audio at all". That was

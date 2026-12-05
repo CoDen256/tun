@@ -312,21 +312,36 @@ def test_forvo_capture_rejects_non_http_scheme(client, monkeypatch):
 
 
 def test_filmot_capture_invokes_yt_dlp_for_a_window_around_the_timecode(client, monkeypatch):
-    import routes.enrich as enrich_module
+    # ytdlp-client-unification: the actual subprocess call now lives in the
+    # shared pyservice.ytdlp module, not in routes.enrich — patch it there.
+    from pyservice import ytdlp as ytdlp_module
+
+    # Deterministic "no cookies configured", regardless of whatever this
+    # service's real YTDLP_COOKIES_FILE happens to resolve to right now —
+    # it used to be coincidentally unset; it no longer safely is, now that
+    # the cookie-sync endpoint can populate a real file there.
+    monkeypatch.delenv("YTDLP_COOKIES_FILE", raising=False)
 
     seen = {}
 
-    def fake_run(cmd, check, capture_output, text, timeout):
+    def fake_run(cmd, capture_output, text, timeout):
         seen["cmd"] = cmd
-        # Emulate yt-dlp's output: write the expected clip file.
+
+        class Result:
+            returncode = 0
+            stderr = ""
+            stdout = ""
+
+        # Emulate yt-dlp's output: write the expected audio file.
         out_index = cmd.index("-o")
         out_template = cmd[out_index + 1]
-        clip_path = out_template.replace("%(ext)s", "mp3")
+        audio_format = cmd[cmd.index("--audio-format") + 1]
+        clip_path = out_template.replace("%(ext)s", audio_format)
         with open(clip_path, "wb") as f:
             f.write(b"fake trimmed youtube audio")
-        return None
+        return Result()
 
-    monkeypatch.setattr(enrich_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(ytdlp_module.subprocess, "run", fake_run)
     resp = client.post(
         "/api/enrich/manual-link/filmot",
         json={"url": "https://www.youtube.com/watch?v=abc123&t=100s"},
@@ -341,7 +356,7 @@ def test_filmot_capture_invokes_yt_dlp_for_a_window_around_the_timecode(client, 
 
 
 def test_filmot_capture_passes_cookies_file_when_configured(client, monkeypatch, tmp_path):
-    import routes.enrich as enrich_module
+    from pyservice import ytdlp as ytdlp_module
 
     cookies_file = tmp_path / "cookies.txt"
     cookies_file.write_text("# Netscape HTTP Cookie File\n")
@@ -349,7 +364,7 @@ def test_filmot_capture_passes_cookies_file_when_configured(client, monkeypatch,
 
     seen = {}
 
-    def fake_run(cmd, check, capture_output, text, timeout):
+    def fake_run(cmd, capture_output, text, timeout):
         seen["cmd"] = cmd
         cookies_index = cmd.index("--cookies")
         cookies_arg = cmd[cookies_index + 1]
@@ -365,9 +380,15 @@ def test_filmot_capture_passes_cookies_file_when_configured(client, monkeypatch,
         out_template = cmd[out_index + 1]
         with open(out_template.replace("%(ext)s", "mp3"), "wb") as f:
             f.write(b"clip with cookies")
-        return None
 
-    monkeypatch.setattr(enrich_module.subprocess, "run", fake_run)
+        class Result:
+            returncode = 0
+            stderr = ""
+            stdout = ""
+
+        return Result()
+
+    monkeypatch.setattr(ytdlp_module.subprocess, "run", fake_run)
     resp = client.post(
         "/api/enrich/manual-link/filmot",
         json={"url": "https://www.youtube.com/watch?v=abc123&t=100s"},
@@ -378,20 +399,26 @@ def test_filmot_capture_passes_cookies_file_when_configured(client, monkeypatch,
 
 
 def test_filmot_capture_ignores_cookies_env_when_file_missing(client, monkeypatch, tmp_path):
-    import routes.enrich as enrich_module
+    from pyservice import ytdlp as ytdlp_module
 
     monkeypatch.setenv("YTDLP_COOKIES_FILE", str(tmp_path / "does-not-exist.txt"))
     seen = {}
 
-    def fake_run(cmd, check, capture_output, text, timeout):
+    def fake_run(cmd, capture_output, text, timeout):
         seen["cmd"] = cmd
         out_index = cmd.index("-o")
         out_template = cmd[out_index + 1]
         with open(out_template.replace("%(ext)s", "mp3"), "wb") as f:
             f.write(b"clip without cookies")
-        return None
 
-    monkeypatch.setattr(enrich_module.subprocess, "run", fake_run)
+        class Result:
+            returncode = 0
+            stderr = ""
+            stdout = ""
+
+        return Result()
+
+    monkeypatch.setattr(ytdlp_module.subprocess, "run", fake_run)
     resp = client.post(
         "/api/enrich/manual-link/filmot",
         json={"url": "https://www.youtube.com/watch?v=abc123&t=100s"},
@@ -402,10 +429,10 @@ def test_filmot_capture_ignores_cookies_env_when_file_missing(client, monkeypatc
 
 
 def test_filmot_capture_requires_a_timecode(client, monkeypatch):
-    import routes.enrich as enrich_module
+    from pyservice import ytdlp as ytdlp_module
 
     called = []
-    monkeypatch.setattr(enrich_module.subprocess, "run", lambda *a, **k: called.append(1))
+    monkeypatch.setattr(ytdlp_module.subprocess, "run", lambda *a, **k: called.append(1))
     resp = client.post(
         "/api/enrich/manual-link/filmot", json={"url": "https://www.youtube.com/watch?v=abc123"}, headers=AUTH
     )
@@ -414,15 +441,104 @@ def test_filmot_capture_requires_a_timecode(client, monkeypatch):
 
 
 def test_filmot_capture_rejects_unsafe_url(client, monkeypatch):
-    import routes.enrich as enrich_module
+    from pyservice import ytdlp as ytdlp_module
 
     called = []
-    monkeypatch.setattr(enrich_module.subprocess, "run", lambda *a, **k: called.append(1))
+    monkeypatch.setattr(ytdlp_module.subprocess, "run", lambda *a, **k: called.append(1))
     resp = client.post(
         "/api/enrich/manual-link/filmot", json={"url": "http://localhost:8080/?t=10"}, headers=AUTH
     )
     assert resp.status_code == 400
     assert called == []
+
+
+# ── ytdlp-client-unification: youtube-cookies upload ───────────────────
+
+
+def test_youtube_cookies_upload_replaces_the_file(client, monkeypatch, tmp_path):
+    cookies_file = tmp_path / "cookies.txt"
+    cookies_file.write_text("# Netscape HTTP Cookie File\nold content\n")
+    monkeypatch.setenv("YTDLP_COOKIES_FILE", str(cookies_file))
+
+    new_body = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tNAME\tvalue\n"
+    resp = client.post(
+        "/api/enrich/manual-link/youtube-cookies",
+        data=new_body,
+        content_type="text/plain",
+        headers=AUTH,
+    )
+    assert resp.status_code == 200
+    assert cookies_file.read_text() == new_body
+    # No leftover tmp file.
+    assert not (tmp_path / "cookies.txt.tmp").exists()
+
+
+def test_youtube_cookies_upload_requires_auth(client, monkeypatch, tmp_path):
+    cookies_file = tmp_path / "cookies.txt"
+    cookies_file.write_text("original\n")
+    monkeypatch.setenv("YTDLP_COOKIES_FILE", str(cookies_file))
+
+    resp = client.post(
+        "/api/enrich/manual-link/youtube-cookies",
+        data="# Netscape HTTP Cookie File\n",
+        content_type="text/plain",
+    )
+    assert resp.status_code == 401
+    assert cookies_file.read_text() == "original\n"
+
+
+def test_youtube_cookies_upload_rejects_malformed_body(client, monkeypatch, tmp_path):
+    cookies_file = tmp_path / "cookies.txt"
+    cookies_file.write_text("original\n")
+    monkeypatch.setenv("YTDLP_COOKIES_FILE", str(cookies_file))
+
+    resp = client.post(
+        "/api/enrich/manual-link/youtube-cookies",
+        data="<html>not a cookie jar</html>",
+        content_type="text/plain",
+        headers=AUTH,
+    )
+    assert resp.status_code == 400
+    assert cookies_file.read_text() == "original\n"
+
+
+def test_youtube_cookies_upload_creates_the_file_on_first_sync(client, monkeypatch, tmp_path):
+    """YTDLP_COOKIES_FILE points at a regular file INSIDE a mounted
+    DIRECTORY (compose.yaml's `ytdlp-cookies/` mount, ytdlp-client-
+    unification) — the file itself legitimately doesn't exist until the
+    first sync. Confirmed live against a real container that this is the
+    scenario a single-file bind mount could NOT support (os.replace onto a
+    bind-mounted file fails with EBUSY) and a directory mount can."""
+    cookies_dir = tmp_path / "ytdlp-cookies"
+    cookies_dir.mkdir()
+    cookies_file = cookies_dir / "cookies.txt"
+    monkeypatch.setenv("YTDLP_COOKIES_FILE", str(cookies_file))
+
+    new_body = "# Netscape HTTP Cookie File\n"
+    resp = client.post(
+        "/api/enrich/manual-link/youtube-cookies",
+        data=new_body,
+        content_type="text/plain",
+        headers=AUTH,
+    )
+    assert resp.status_code == 200
+    assert cookies_file.read_text() == new_body
+    assert not (cookies_dir / "cookies.txt.tmp").exists()
+
+
+def test_youtube_cookies_upload_rejects_empty_body(client, monkeypatch, tmp_path):
+    cookies_file = tmp_path / "cookies.txt"
+    cookies_file.write_text("original\n")
+    monkeypatch.setenv("YTDLP_COOKIES_FILE", str(cookies_file))
+
+    resp = client.post(
+        "/api/enrich/manual-link/youtube-cookies",
+        data="",
+        content_type="text/plain",
+        headers=AUTH,
+    )
+    assert resp.status_code == 400
+    assert cookies_file.read_text() == "original\n"
 
 
 def test_examples_candidates_keep_their_provenance_and_context(client, monkeypatch):

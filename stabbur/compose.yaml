@@ -53,17 +53,26 @@ services:
       # address is derived from that service name, so it is no longer an
       # environment value anyone has to keep in sync.
       SMIA_BASE_URL: http://smia-backend:5055
-      # manual-link-audio-capture: optional, only read if the file at this
-      # path actually exists inside the container (routes/enrich.py checks
-      # os.path.exists before adding --cookies) — fine to leave unset/absent
-      # until YouTube starts flagging this deployment's IP with "Sign in to
-      # confirm you're not a bot". To use it: export cookies.txt from an
-      # authenticated YouTube session in your browser (Netscape format —
-      # e.g. the "Get cookies.txt" extension) and save it as
-      # stabbur/cookies.txt next to this compose file (gitignored, never
-      # commit it — it's live session credentials). The bind mount below
-      # resolves relative to this file, i.e. stabbur/cookies.txt.
-      YTDLP_COOKIES_FILE: /app/cookies.txt
+      # manual-link-audio-capture, now shared with shadow
+      # (ytdlp-client-unification): optional, only read if the file at this
+      # path actually exists inside the container (libs/pyservice/ytdlp.py
+      # checks os.path.isfile before adding --cookies) — fine to leave
+      # unset/absent until YouTube starts flagging this deployment's IP
+      # with "Sign in to confirm you're not a bot". To use it: export
+      # cookies.txt from an authenticated YouTube session in your browser
+      # (Netscape format — e.g. the "Get cookies.txt" extension) and save it
+      # as stabbur/ytdlp-cookies/cookies.txt (gitignored, never commit it —
+      # it's live session credentials), or sync it via the new
+      # POST /api/enrich/manual-link/youtube-cookies route (the
+      # hover-translate companion change's youtube-cookie-sync feature).
+      # Points INSIDE the mounted directory below, not at the mount point
+      # itself — confirmed live that bind-mounting a single FILE makes
+      # that exact path "busy" from inside the container, so the sync
+      # route's atomic tmp-then-rename replace fails with EBUSY; a
+      # directory mount with a regular file inside it doesn't have that
+      # problem. shadow mounts the SAME host directory (its own
+      # compose.yaml), so one sync here covers both services.
+      YTDLP_COOKIES_FILE: /app/ytdlp-cookies/cookies.txt
       # Python's answer to jsservice's /libs mount. ESM resolves
       # `../../../libs/...` relative to the importing FILE; Python has no
       # equivalent, so the shared code goes on the import path instead. /libs
@@ -77,7 +86,15 @@ services:
       - stabbur-blobs:/app/blobs
       # Read-only: a service may import the shared bootstrap, never edit it.
       - ../libs:/libs:ro
-      - ./cookies.txt:/app/cookies.txt:ro
+      # Read-WRITE as of ytdlp-client-unification: the new
+      # POST /api/enrich/manual-link/youtube-cookies route writes the
+      # cookies.txt FILE inside this mounted directory (atomically — tmp
+      # file + os.replace, never a partial write a concurrent yt-dlp read
+      # could observe). It was a read-only single-FILE mount before this
+      # change, when the only writer was the operator's own `scp` — that
+      # shape doesn't support atomic replace from inside the container
+      # (see the YTDLP_COOKIES_FILE comment above), hence the directory.
+      - ./ytdlp-cookies:/app/ytdlp-cookies
     healthcheck:
       # Serving is not ready (zone-isolation). The old probe fetched /ui,
       # which is read off disk and never touches Postgres — it proved the

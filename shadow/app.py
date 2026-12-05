@@ -61,7 +61,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import tempfile
 from urllib.parse import urlsplit
 
@@ -76,6 +75,7 @@ from flask import (
     send_from_directory,
 )
 from flask_cors import CORS
+from pyservice import ytdlp
 from pyservice.auth import register_auth
 from pyservice.icon import register_icon
 from pyservice.prefix import forwarded_prefix, render_page, safe_page_path
@@ -340,19 +340,16 @@ def youtube_extract():
     if not re.match(r'^https?://', url):
         return jsonify({'error': 'a valid http(s) URL is required'}), 400
 
+    # ytdlp-client-unification: both the probe and the download now go
+    # through the shared client (libs/pyservice/ytdlp.py) so the player-
+    # client pin, cookies handling and full stderr surfacing stabbur already
+    # earned apply here too, instead of this route's own, unhardened
+    # subprocess calls.
+    cookies_file = os.environ.get('YTDLP_COOKIES_FILE')
     try:
-        probe = subprocess.run(
-            ['yt-dlp', '-j', '--no-playlist', url],
-            capture_output=True, text=True, timeout=30,
-        )
-    except subprocess.TimeoutExpired:
-        return jsonify({'error': 'Timed out fetching video info'}), 504
-    if probe.returncode != 0:
-        return jsonify({'error': 'Could not fetch video info: ' + (probe.stderr or '').strip()[-1500:]}), 400
-    try:
-        info = json.loads(probe.stdout)
-    except json.JSONDecodeError:
-        return jsonify({'error': 'Could not parse video info'}), 502
+        info = ytdlp.probe(url, timeout=30.0)
+    except ytdlp.YtdlpError as exc:
+        return jsonify({'error': f'Could not fetch video info: {exc}'}), 400
     duration = info.get('duration')
     if duration and duration > YOUTUBE_MAX_DURATION_SEC:
         return jsonify({
@@ -367,21 +364,15 @@ def youtube_extract():
         shutil.rmtree(tmp_dir, ignore_errors=True)
         return response
 
-    out_template = os.path.join(tmp_dir, 'audio.%(ext)s')
     try:
-        dl = subprocess.run(
-            ['yt-dlp', '--no-playlist', '-f', 'bestaudio', '-x', '--audio-format', 'wav', '-o', out_template, url],
-            capture_output=True, text=True, timeout=600,
+        result = ytdlp.extract_audio(
+            url, out_dir=tmp_dir, audio_format='wav',
+            cookies_file=cookies_file, timeout=600.0,
         )
-    except subprocess.TimeoutExpired:
-        return jsonify({'error': 'Timed out downloading/extracting audio'}), 504
-    if dl.returncode != 0:
-        return jsonify({'error': 'Download failed: ' + (dl.stderr or '').strip()[-1500:]}), 502
+    except ytdlp.YtdlpError as exc:
+        return jsonify({'error': f'Download failed: {exc}'}), 502
 
-    wav_path = os.path.join(tmp_dir, 'audio.wav')
-    if not os.path.exists(wav_path):
-        return jsonify({'error': 'Extraction did not produce an audio file'}), 502
-    return send_file(wav_path, mimetype='audio/wav', as_attachment=False)
+    return send_file(result.path, mimetype='audio/wav', as_attachment=False)
 
 
 # ══════════════════════════════════════════════════════════════════════════════

@@ -5,9 +5,17 @@ __pycache__/
 node_modules/
 /blobs/
 .pytest_cache/
-# yt-dlp cookies file (manual-link-audio-capture) — session credentials
-# exported from an authenticated browser, never committed.
-/cookies.txt
+# yt-dlp cookies file (manual-link-audio-capture, ytdlp-client-unification)
+# — session credentials exported from an authenticated browser, never
+# committed. A DIRECTORY, not a bare file (as of ytdlp-client-unification):
+# Docker bind-mounting a single FILE makes that exact inode "busy" from
+# inside the container, so the cookie-sync endpoint's tmp-file-then-rename
+# atomic replace gets EOSError 16 (device busy) — confirmed live. Mounting
+# a directory and keeping cookies.txt as a regular file INSIDE it sidesteps
+# that entirely (the rename happens within a normal, non-mount-point
+# directory) and also removes the old "Docker creates a directory at a
+# missing host path" footgun, since a directory is what we want there now.
+/ytdlp-cookies/
 # Bulk-import source material (bulk-import-anki-csv) — ~450MB of .apkg
 # archives, third-party CSV exports, and the local candidate store.
 # All reproducible from their origins; never committed.
