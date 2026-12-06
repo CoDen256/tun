@@ -266,6 +266,48 @@ def test_nb_nb_groups_are_contiguous(serve_raw):
     assert not any("framstille" in c["text"] for c in candidates)
 
 
+def test_the_article_in_the_query_is_never_searched_for(monkeypatch):
+    """D2b: the article is a HINT smia strips itself. LEXIN's search is
+    literal, so sending `et fyr` made LEXIN itself answer with one entry
+    of three and `ei bok` with none — the hint FILTERED, which X3 forbids.
+    Both kinds that call LEXIN search the base form."""
+    body = json.loads((RAW / "fyr_bokmål.json").read_text())
+    calls = []
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        calls.append(params)
+        return _Resp(body)
+
+    monkeypatch.setattr(_lexin.requests, "get", fake_get)
+
+    _translate("nb", "nb", "et fyr")
+    _translate("nb", "nb", "å stille")
+    LexinExamplesAdapter().lookup({"query": "ei bok", "lang": "nb"})
+    assert [c["searchWord"] for c in calls] == ["fyr", "stille", "bok"]
+
+
+def test_the_article_orders_the_senses_and_never_drops_one(serve_raw):
+    """LX4/X3 and acceptance 19: `et fyr` leads with the neuter sense and
+    still returns all three, rather than returning only the neuter one."""
+    from gender import gender_matches
+    from ordering import order_candidates
+
+    serve_raw("fyr_bokmål.json")
+    plain = _translate("nb", "nb", "fyr")["candidates"]
+    masc = _translate("nb", "nb", "en fyr")["candidates"]
+    neuter = _translate("nb", "nb", "et fyr")["candidates"]
+    assert len(plain) == len(masc) == len(neuter) == 3
+
+    ordered = order_candidates(neuter, [], "et")
+    assert len(ordered) == 3
+    assert ordered[0]["gender"] == ["et"]
+    assert {c["text"] for c in ordered} == {c["text"] for c in plain}
+
+    # An `en/ei` noun is taken by EITHER article, in both directions.
+    assert gender_matches("en", ["en/ei"]) and gender_matches("ei", ["en/ei"])
+    assert gender_matches("en/ei", ["en"]) and gender_matches("en/ei", ["ei"])
+
+
 def test_verb_no_partisipp_maps_onto_verb(serve_raw):
     serve_raw("stille_bokmål.json")
     for candidate in _translate("nb", "nb", "stille")["candidates"]:

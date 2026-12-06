@@ -56,8 +56,14 @@ class LexinTranslateAdapter:
             raise UnsupportedPairError(f"lexin does not support the {pair} pair")
 
         query = input_dict["query"]
-        wanted = normalise_phrase(parse_query(query).base)
-        entries = find(query, select_lang)
+        # The article (and `å`) is a HINT, never part of what is searched
+        # for: smia "reads and strips it itself" (D2b/T2). LEXIN's search
+        # is literal, so passing `et fyr` through made the provider itself
+        # answer with one entry instead of three, and `ei bok` with none —
+        # the hint FILTERED, which X3 forbids ("orders, never filters").
+        base = parse_query(query).base or query
+        wanted = normalise_phrase(base)
+        entries = find(base, select_lang)
 
         candidates: list[dict] = []
         for entry in entries:

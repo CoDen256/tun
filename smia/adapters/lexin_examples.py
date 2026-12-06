@@ -76,7 +76,10 @@ class LexinExamplesAdapter:
         other: list[dict] = []
         seen: set[tuple] = set()
 
-        for entry in find(query, "bokmål"):
+        # The base form, never the caller's text: a leading article or `å`
+        # is a hint smia strips itself (D2b), and LEXIN's search is literal
+        # — `ei bok` searched verbatim answers about `lese` and `side`.
+        for entry in find(base, "bokmål"):
             # L1 — the entry must BE the queried word, not merely mention it.
             if normalise_phrase(entry.headword) != wanted and base.casefold() not in inflected_forms(entry):
                 continue

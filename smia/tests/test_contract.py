@@ -27,6 +27,21 @@ def test_the_vocabulary_is_the_thirteen_values():
     )
 
 
+def test_the_either_article_class_pairs_with_both_articles():
+    """`en/ei` is ONE class a noun belongs to, not a third article: a noun
+    marked `en/ei` is taken by `en` and by `ei`, and a hint of `en/ei`
+    (a query written `en/ei bok`) is satisfied by either. Both directions,
+    because `lexin`'s `bok` is `["en/ei"]` while the query says `ei`."""
+    assert gender_matches("en", ["en/ei"])
+    assert gender_matches("ei", ["en/ei"])
+    assert gender_matches("en/ei", ["en"])
+    assert gender_matches("en/ei", ["ei"])
+    assert gender_matches("en/ei", ["en/ei"])
+    # `et` is its own class in both directions.
+    assert not gender_matches("et", ["en/ei"])
+    assert not gender_matches("en/ei", ["et"])
+
+
 @pytest.mark.parametrize(
     "tag,expected",
     [
