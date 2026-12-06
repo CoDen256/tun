@@ -68,7 +68,7 @@
 ## 4. Verification
 
 - [x] 4.1 Unit tests for repair rules, tiers and hint invariance
-- [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, DC01–DC08, I01, P01–P09, N01–N08, KI01–KI08, W01–W02, D01–D02, P10, R01–R03, P11, IF01–IF16 against the rebuilt dev stack
+- [~] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, DC01–DC08, I01, P01–P09, N01–N08, KI01–KI08, W01–W02, D01–D02, P10, R01–R03, P11, IF01–IF16 against the rebuilt dev stack
 
 ## 5. /ipa — type-wide contract
 
@@ -139,6 +139,6 @@
 - [x] 15.4 kaikki: fix presens/participle, flertall, superlativ mapping; `f or m` → `en/ei`; redirect form-of entries; drop prefix/suffix/symbol/character entries; map or drop the tiny leftover classes (IF7, IF8)
 - [x] 15.5 Particle carry through every slot when a particle verb is inflected on its head verb
 - [x] 15.6 Remove the `dictcc_api` `/inflections` registration, its parser (`_parse_inflection_blocks`, `_split_article`) and its tests; keep the translations/tts adapters; update `docs/06-smia.md` and annotate D70's `/inflections` list in `docs/07-decisions.md` (dict.cc removed), never deleting the row
-- [ ] 15.7 smia UI's `/inflections` view renders `detected` and the new verb keys
+- [x] 15.7 smia UI's `/inflections` view renders `detected` and the new verb keys — the try-it panel renders the raw JSON for every kind, so `detected` and the participle slots appear as soon as the response carries them; only the prefilled example body needed updating
 - [x] 15.8 Unit tests: ladder with/without hint (identical sets), particle carry, kaikki redirect and mapping fixes
 

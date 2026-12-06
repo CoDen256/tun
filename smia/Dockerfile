@@ -21,7 +21,8 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 COPY smia/app.py smia/cache.py smia/registry.py \
      smia/audio_cache.py smia/health.py smia/norwegian.py \
-     smia/example_text.py ./
+     smia/example_text.py smia/pos.py smia/gender.py \
+     smia/ordering.py smia/ipa_notation.py smia/ipa_dialects.py ./
 COPY smia/db/ ./db/
 COPY smia/adapters/ ./adapters/
 COPY smia/routes/ ./routes/
