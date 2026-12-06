@@ -27,6 +27,35 @@ in the project README.**
   required top-level `provider` field on every response.
 
 
+## Part of speech is an ordering signal, never a filter
+
+*(Rewritten by `provider-contract-unify` D3 / `smia-provider-unification`
+X3, 2026-12-06. "Never a filter" stands. "The ordering is the caller's"
+and "neither accepts a `pos` parameter" are **reversed**: the ordering
+moved from stabbur into smia, and every kind accepts the hint.)*
+
+Every kind accepts an optional `pos` in the one canonical vocabulary, and
+every kind returns **every** candidate the provider gave, with or without
+it. The hint changes the ORDER and nothing else: candidate counts are
+identical either way, and no candidate is ever withheld on account of its
+part of speech.
+
+Three things make that safe to rely on:
+
+- The hint is applied **after the cache read**. The cached payload is the
+  provider's own answer in the provider's own order, so a different hint
+  never re-hits the provider and is never part of a request's cache
+  identity.
+- `pos` is **data on the candidate**, a list of canonical values
+  (`smia/pos.py`), not a `[tag]` prefix parsed out of a string. The
+  `[noun] phrase` convention stabbur used to regex-parse is gone;
+  `context` is human-readable text only.
+- A gender hint is the **article inside `query`**, never a request field
+  of its own, and a candidate reports gender as an article too.
+
+Do not "improve" this into a filter, and do not move the ordering back
+into the caller.
+
 ## OpenSpec / Opsx Workflow Rules
 
 - **Post-Operation Commit:** Always create a Git commit after running any `opsx` operation.
@@ -34,27 +63,3 @@ in the project README.**
   - **UI / Visual Checks:** What key elements or changes to look for in the user interface (high-level, not overly detailed).
   - **Data / Storage Verification:** Where to poke around outside of the codebase (e.g., database tables, local storage, API endpoints, logs).
   - **Testing & Checkout:** Key terminal commands to run and specific UI flows/interactions to manually test.
-## Part of speech is an ordering signal, never a filter (dictcc-parsing-fixes)
-
-`/translations` and `/tts` return **every** candidate the provider gave.
-Neither accepts a `pos` parameter, and neither withholds a candidate on the
-basis of part of speech. The operator's diagnosis was that the right
-candidate was already in the response and simply was not first — so the
-ordering is the **caller's** (stabbur's), done client-side on the
-`context` string each candidate carries.
-
-dict.cc candidates carry `context` as `[type] phrase` — a leading
-bracketed part-of-speech tag. `/tts` candidates gained it so the caller can
-order audio the same way it orders translations; it is built by the one
-`_entry_context` helper. `pygmalion` sets `context` only on a fuzzy
-(tier-2/3) match, to the stored word it matched verbatim (`ei avis`) —
-never on an exact hit (tts-candidate-matching). Other providers set no
-`context`, and callers must treat it as optional everywhere.
-
-The two kinds differ in exactly one way, deliberately: a `/tts` context
-names **what is read aloud in that recording**, so the phrase is dict.cc's
-verbatim (`[verb] å stille krav`), while `/translations` keeps its
-established stripped form (`[verb] stille krav`). Same helper, one
-`verbatim` flag.
-
-Do not "improve" this into a filter or a request parameter.

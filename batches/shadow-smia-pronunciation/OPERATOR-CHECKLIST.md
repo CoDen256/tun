@@ -278,3 +278,52 @@ session established, recorded here so they are not re-derived later.
    on an adjective note attaches the recording; `stille` yields one audio
    candidate per real recording, not duplicates; and the Audio sheet for
    `rett` opens fast (one download instead of twenty).
+
+## smia provider data, PoS ownership & responses — smia half (2026-12-06)
+
+**Deploy order matters.** smia's request vocabulary is BREAKING and the old
+names are rejected, not aliased: deploy smia together with its stabbur and
+hover-translate halves, never before them.
+
+One-time steps on the VPS, after pulling and rebuilding `smia-backend`:
+
+1. `docker compose exec smia-backend alembic upgrade head` — five
+   migrations: `a9c4e7b21d08` (drops `wikipron_entry` and `ipa_dict_entry`),
+   `c2f8a1d93b47` (nst `pos`/`feats`/`source`), `d5b19f3c0a26` (kaikki
+   `form_of`/`senses`), `e1a6c84f2b73` (`dictcc_recording`), `f7c4b02e5d19`
+   (`kaikki_example`), `a3e8d71c9f26` (corpus `translation`/`tags` +
+   `corpus_collocation`). The first one **drops two tables** — both were
+   re-importable from tracked files and both providers are gone.
+2. **Re-run the NST import**: `docker compose exec smia-backend python -m
+   scripts.import_nst providers/nbno/nb_uttale_tillegg.zip
+   providers/nbno/nb_uttale_leksika.zip` (the zip is already on the VPS and
+   stays out of git). It now imports `newwords_2022.csv`, the `.pron`
+   alternatives and the five SPOKEN dialect lexica only, with consonant
+   length derived. Expect ≈1.0M `nst_lexicon` and ≈4.1M `nst_dialect` rows.
+3. **Re-run the kaikki import, then its derived examples**:
+   `python -m scripts.import_kaikki providers/kaikii/nb.jsonl` then
+   `python -m scripts.import_kaikki_examples` (≈9.4k rows). The first fills
+   the new `form_of`/`senses` columns; the second is what makes `/examples`
+   answer an inflected query.
+4. **Re-run the tatoeba import** so it picks up the two new committed
+   sidecar files: `python -m scripts.import_tatoeba
+   providers/tatoeba/nob_sentences.tsv.bz2`.
+5. **Import the Leipzig collocations**: `python -m
+   scripts.import_leipzig_collocations providers/leipzig/*.tar.gz`
+   (≈1.14M rows). Only needed if the Leipzig archives are on the VPS.
+6. No cache purge is needed: the request-field rename changes every
+   request's `input_hash`, so pre-change `lookup_cache` rows are
+   unreachable under the new names.
+
+Live checks on `/smia/`:
+
+- `GET /providers`: `/ipa` lists exactly `kaikki`, `nst`; `/inflections`
+  exactly `kaikki`, `ordbank`; `/examples` now includes `dictcc_api`; every
+  provider still reports a non-zero count where it had one, `nst` included.
+- Try-it on `/smia/`: `/ipa {query:"hus", lang:"nb", pos:"substantiv"}`
+  answers a flat `candidates` list with `dialect` on each and NO `groups`.
+- `/tts {query:"rett", lang:"nb", provider:"dictcc_api"}` returns ONE
+  candidate (it used to download twenty) and it carries all three of
+  `substantiv`, `adverb`, `adjektiv` in `pos`.
+- `/examples {query:"mannen", lang:"nb", provider:"kaikki"}` is no longer
+  empty.

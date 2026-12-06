@@ -22,17 +22,50 @@ one provider per call** — no chain, no fallback, no fan-out (D-S1). `provider`
 is required whenever a kind has 2+ providers configured, optional (defaulted)
 when it has exactly one.
 
+> **Updated by `provider-contract-unify` + `smia-provider-unification`
+> (2026-12-06), BREAKING:** every kind now shares one request vocabulary
+> (`query`, and `lang_from`/`lang_to` on `/translations`); no kind accepts a
+> `gender` field; every candidate carries `pos` as a list of the thirteen
+> canonical values; gender is display-only and spelled as an article; and
+> `/ipa` answers one flat candidate list. The old names are **rejected**, not
+> aliased.
+
+### The cross-kind contract
+
+- **One request vocabulary.** The identifying field is `query` on every kind.
+  `/translations` names its languages `lang_from`/`lang_to`. Every other kind
+  takes a single `lang`. `text`, `word`, `from` and `to` are gone.
+- **`pos` orders, never filters.** Every kind accepts an optional `pos` (one
+  of the thirteen values, or a list of them). The same candidates come back
+  with or without it; only the order changes. It is applied **after the cache
+  read**, so it is never part of a request's cache identity and a different
+  hint never re-hits the provider.
+- **No `gender` request field.** A gender hint is the **article inside
+  `query`** (`en fyr`, `ei bok`, `et lys`), which smia reads and strips.
+- **`pos` is a list** on every candidate of every kind — a list even when it
+  holds one value — and is omitted entirely (never `[]`) when the provider
+  attributes none. The thirteen values: `substantiv`, `verb`, `adjektiv`,
+  `adverb`, `preposisjon`, `konjunksjon`, `subjunksjon`, `pronomen`,
+  `determinativ`, `interjeksjon`, `egennavn`, `tallord`, `uttrykk`.
+- **Gender is an article** — `en`, `ei`, `et`, `en/ei` — and display-only.
+  `m`/`f`/`n`/`m/f` appears in no response.
+- **The order is the pick.** No candidate carries `best` or `pick`. On
+  `/translations` the candidates of one `(pos, gender)` group are contiguous
+  and the caller takes the leading group; on `/tts` and `/ipa` the caller
+  takes the first candidate.
+
 | Endpoint | In | Out | Providers (no particular order — caller's choice) |
 |---|---|---|---|
-| `POST /inflections` | `{word, lang, provider}` | `{provider, candidates: [{lemma, pos, paradigm}]}` | `ordbank` (Norsk Ordbank, local Postgres import, primary), `kaikki` (kaikki.org/Wiktionary `forms[]`, secondary) |
-| `POST /ipa` | `{text, lang, provider}` | discriminated on `mode` (`ipa-multiword`): `{provider, mode: "phrase", candidates: [{ipa, variety?}]}` for a single word or a provider's own whole-phrase entry; `{provider, mode: "per_word", tokens: [{text, candidates}], joined?}` on a phrase miss — `joined` only when every token resolved to exactly one candidate | `nst` (NST NOFABET lexicon, dialect-aware), `kaikki` (`sounds[].ipa`), `ordbokene` (ordbokene.no API), `ipadict` (ipa-dict/nb), `wikipron`, `lexin` |
-| `POST /tts` | `{text, lang, provider}` | `{provider, candidates: [{sha256, ...metadata}]}` | live at various points: `pygmalion` (local human recordings, `voice` = dialect; matches exact first, then — only on a miss — a normalized key ignoring case, punctuation, a leading `å`/`en`/`ei`/`et`/`ein`/`eit` and ` + ` compound joins, then the same with trailing particles dropped; a fuzzy candidate carries `context` = the stored word verbatim, tts-candidate-matching), `kaikki`, `dictcc_api` (human recordings only, one candidate per recording, fetched by recording id; `voice` = the speaker's dict.cc user name, `context` = `[type] phrase`), `forvo`; `elevenlabs`/`filmot` need their own API key — check `GET /providers` for what's actually configured right now, this list drifts |
-| `POST /stt` | audio body (multipart) + `{provider}` (always required, even with one configured) | `{provider, text}` | `hf_whisper` (Hugging Face Inference, whisper; cloud-only, self-hosted whisper dropped as too heavy), `elevenlabs` |
-| `POST /translations` | `{text, from, to, provider}` | `{provider, candidates: [{text, context?}]}` — a candidate list like every other kind, confirmed live (D118); this doc previously said a single `{provider, text}`, which was wrong | `google`/`bing` (ported from hover-translate's `TranslatorFactory`), `deepl`, `dictcc_api`/`dictcc_static`, `lexin`; check `GET /providers` for what's live right now |
-| `POST /examples` | `{text, lang, provider, limit?}` (`lang` only `nb`; `limit` defaults 3, clamped 1-10, part of the cache key) | `{provider, candidates: [{text, source?, sense?}]}` — no translation field, ever (D137); each `text` is **normalised as a sentence at the response boundary** (first letter upper-cased, terminal `.` added unless it already ends in `.`/`!`/`?`/`…`, duplicates-after-normalisation collapsed) — the cache keeps the provider's raw text, so cached entries normalise on read with no purge | `ordbokene` (live, sense-attached), `kaikki` (`senses[].examples[]`, filtered of morphology fragments), `tatoeba` (18,898 local sentences), `leipzig` (one provider spanning three local sub-corpora — `web_2020`/`news_2013`/`wikipedia_2014` — tagged per-candidate by `source`, same "one provider, several varieties" pattern as `nst`'s dialects), `lexin` |
-| `GET /providers` | — | full catalog, all kinds, plus a `counts` map (kind -> {provider: row count}) for providers backed by a local imported table — live/API/manual-link providers have no entry in `counts` | — |
+| `POST /inflections` | `{query, lang, provider, pos?}` | `{provider, detected: {pos, lemma}, candidates: [{lemma, pos, gender?, paradigm}]}` — ranked by the PoS/gender/lemma ladder; the first candidate is the one to take. One candidate per lemma × PoS × gender class (`en`+`ei` merge, `et` apart); spelling variants joined `/` in the slot, the et/en-form first; `lemma` is the base form (`en/ei bok`, `et hus`, `ta på`) | `ordbank` (Norsk Ordbank, local import, primary), `kaikki` (kaikki.org/Wiktionary `forms[]`, secondary). **dict.cc was dropped from this kind** |
+| `POST /ipa` | `{query, lang, provider, pos?}` | `{provider, query, candidates: [{ipa, dialect, notation, pos?, place?, partial?, tokens?}]}` — ONE flat list, in the fixed dialect order `standard, east, southwest, west, central, north`; a dialect with no transcription contributes no candidate and dialects are never merged. Inside a dialect: the `pos` hint, then phonetic before phonemic, then main before alternative, then region-wide before place-tagged. `notation` is `phonemic`/`phonetic`. A phrase is assembled in smia, per dialect, with a `tokens` breakdown; a gap is rendered `…` and the candidate flagged `partial` | `nst` (NST NOFABET lexicon + the five spoken dialect lexica), `kaikki` (`sounds[]`). `ordbokene`, `lexin`, `ipadict` and `wikipron` are **no longer `/ipa` providers** |
+| `POST /ipa/normalize` | `{ipa}` | `{ipa}` — the same notation normaliser the adapters run, for migrating stored IPA. No provider, no cache | — |
+| `POST /tts` | `{query, lang, provider, pos?}` | `{provider, candidates: [{sha256, source, voice?, context?, pos?, gender?, sense?}]}` — `source` is `"human"` on every candidate. `query` is reduced to its base form (parentheses ignored, a leading `å`/article removed, a trailing particle kept); an inflected form is **never** resolved to its lemma | `pygmalion` (local human recordings, `voice` = dialect, fuzzy tiers unchanged), `kaikki` (one candidate per distinct recording url), `dictcc_api` (exact headword only, identity = dict.cc's recording id, one candidate per recording carrying every PoS it reads for), `forvo`/`filmot` (manual links, `{candidates: [], url}`) |
+| `POST /stt` | audio body (multipart) + `{provider}` (always required, even with one configured) | `{provider, text}` | `hf_whisper` (Hugging Face Inference, whisper; cloud-only), `elevenlabs` |
+| `POST /translations` | `{query, lang_from, lang_to, provider, pos?}` | `{provider, candidates: [{text, pos?, gender?, sense?, context?}]}` — `(pos, gender)` groups contiguous | `google`/`bing`/`deepl` (one candidate each, no pos/gender/sense, `context` = the engine's name), `dictcc_api`/`dictcc_static` (exact headword only, one candidate per (pos, gender, sense), the sense label part of the text), `lexin` (**`nb→nb` only** — its "engelsk" dictionary is a separate English monolingual one, not a translation) |
+| `POST /examples` | `{query, lang, provider, limit?, pos?}` (`lang` only `nb`; `limit` defaults 3, clamped 1-10, part of the cache key) | `{provider, candidates: [{example, type, pos?, sense?, translations?, expression_examples?, audio?, source?}]}` — the field is `example`, not `text`. `type` is one of `expression` · `example` · `quotation` · `sentence`; **`limit` counts non-expression candidates only** and expressions come back in full (capped at 10). Every `example` is normalised as a sentence at the response boundary | `ordbokene` (live; sub-articles become `expression` candidates carrying their own examples), `kaikki` (own list via lemma resolution **plus** a full-text search over every kaikki example), `lexin` (the queried headword only; `idi` → expressions), `tatoeba` (English links + `idiom`/`proverb` tags), `leipzig` (three sub-corpora + `co_n` collocations as expressions), `dictcc_api` (multi-word entries as expressions, `audio: true` where a recording exists) |
+| `GET /providers` | — | full catalog, all kinds, plus a `counts` map (kind -> {provider: row count}) for providers backed by a local imported table | — |
 | `GET /health` | — | per-provider last-success/last-failure/quota (informational only — never changes routing) | — |
-| `GET /` | — | provider health, cache hit rate, manual try-it (bypasses cache). ***Was `GET /ui`*** — the UI moved to the prefix root with `unified-auth` 5.1/5.5 (assets under `/static/`), superseding D46's `/ui` convention; `/ui` is 404 now | — |
+| `GET /` | — | provider health, cache hit rate, manual try-it (bypasses cache) | — |
 
 The response always records **which provider answered**, because quality
 varies a lot — this is now a required top-level `provider` field on every

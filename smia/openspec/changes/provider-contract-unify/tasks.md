@@ -17,7 +17,7 @@ in `acceptance.md`.
 - [x] 1.4 Remove the `gender` request field from every kind; read the
       gender hint from the article in `query`, and report a candidate's
       gender as an article (D2b)
-- [ ] 1.5 Rewrite `smia/CLAUDE.md` "Part of speech is an ordering signal,
+- [x] 1.5 Rewrite `smia/CLAUDE.md` "Part of speech is an ordering signal,
       never a filter" to match D3; update `docs/06-smia.md`'s shapes for
       every kind (request vocabulary, pos lists, article gender, flat
       `/ipa` candidates)

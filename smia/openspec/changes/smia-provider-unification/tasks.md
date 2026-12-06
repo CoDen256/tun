@@ -6,8 +6,8 @@
 
 - [x] 1.1 Canonical PoS mapping helper (source tags → the thirteen Norwegian values, else absent) shared by all kinds — `smia/pos.py`
 - [x] 1.2 Optional `pos` request field: validated against the thirteen values, rejected otherwise; **not** part of the cache identity (D3 as amended 2026-12-06 — applied after the cache read)
-- [ ] 1.3 ~~`best: true` marking~~ — dropped (X1 amended to order-only): assert no kind emits `best`
-- [ ] 1.4 Amend `smia/CLAUDE.md`'s "Part of speech is an ordering signal" section: ordering moves into smia, never-a-filter stays
+- [x] 1.3 ~~`best: true` marking~~ — dropped (X1 amended to order-only): assert no kind emits `best`
+- [x] 1.4 Amend `smia/CLAUDE.md`'s "Part of speech is an ordering signal" section: ordering moves into smia, never-a-filter stays
 
 ## 2. /examples shape
 
@@ -63,7 +63,7 @@
 - [x] 3f.4 `audio: true` from one batched `ajax_get_audiorecordings` call per pair, `lid81` only; no audio download (DC6)
 - [x] 3f.5 Order: hint PoS first, then word count, then dict.cc order (DC7)
 - [x] 3f.6 `/tts dictcc_api`: recordings of entries whose phrase equals the requested text come first (DC6 constraint; shared with the TTS walk)
-- [ ] 3f.7 Update `docs/06-smia.md` (`/examples` provider list) and annotate D70's `/examples` list in `docs/07-decisions.md` (dictcc_api added), never deleting the row
+- [x] 3f.7 Update `docs/06-smia.md` (`/examples` provider list) and annotate D70's `/examples` list in `docs/07-decisions.md` (dictcc_api added), never deleting the row
 
 ## 4. Verification
 
@@ -77,7 +77,7 @@
 - [x] 5.3 Dialect mapping table (design P1): tags/places → group, `place`, `note`
 - [x] 5.4 Phrase assembly per group (design P3): phrase-first, per-word pick, unstressed leading å/en/ei/et, the parentheses rule, partial `…` candidates; remove `mode` / `tokens` / `joined` per-word responses
 - [x] 5.5 Notation normaliser shared by all adapters: `'` and `"` tonemes, `ˌ`, no delimiters, no dots
-- [ ] 5.6 (shared with X3) Update `smia/CLAUDE.md`'s "PoS is an ordering signal" section: smia now orders by the caller's hint; never-a-filter stays
+- [x] 5.6 (shared with X3) Update `smia/CLAUDE.md`'s "PoS is an ordering signal" section: smia now orders by the caller's hint; never-a-filter stays
 - [x] 5.7 Bump the smia UI's `/ipa` view to render the grouped response
 
 ## 6. /ipa — nst
@@ -91,7 +91,7 @@
 
 ## 7. /ipa — operator checklist entries
 
-- [ ] 7.1 OPERATOR-CHECKLIST: re-run `import_nst` on the VPS (it reads the existing `nb_uttale_leksika.zip`), then confirm `nst` shows a non-zero record count on `/smia/`
+- [x] 7.1 OPERATOR-CHECKLIST: re-run `import_nst` on the VPS (it reads the existing `nb_uttale_leksika.zip`), then confirm `nst` shows a non-zero record count on `/smia/`
 
 ## 8. /ipa — kaikki
 
@@ -104,12 +104,12 @@
 ## 9. /ipa — wikipron removal
 
 - [x] 9.1 Remove the `wikipron` /ipa adapter, `scripts/import_wikipron.py`, its bootstrap entry, its tests, and the `wikipron_entry` model; add an alembic migration dropping the table (P7)
-- [ ] 9.2 Remove wikipron from `backup/entrypoint.sh`'s table list and from `docs/06-smia.md`; annotate D70's `/ipa` provider list in `docs/07-decisions.md` (wikipron removed, smia-provider-unification), never deleting the row
+- [x] 9.2 Remove wikipron from `backup/entrypoint.sh`'s table list and from `docs/06-smia.md`; annotate D70's `/ipa` provider list in `docs/07-decisions.md` (wikipron removed, smia-provider-unification), never deleting the row
 
 ## 10. /ipa — ipadict removal
 
 - [x] 10.1 Remove the `ipadict` adapter, `scripts/import_ipadict.py`, its bootstrap entry, its tests (`test_ipa_adapters.py` cases; `test_ipa_multiword.py` fixtures that used it), the `ipa_dict_entry` model, and `providers/open-dict/nb.txt`; add a migration dropping the table. Keep `providers/open-dict/mp3/` (P8)
-- [ ] 10.2 Remove ipadict from `backup/entrypoint.sh` and `docs/06-smia.md`; annotate D70's `/ipa` list (ipadict removed)
+- [x] 10.2 Remove ipadict from `backup/entrypoint.sh` and `docs/06-smia.md`; annotate D70's `/ipa` list (ipadict removed)
 
 ## 11. /ipa — ordbokene removal
 
