@@ -955,7 +955,7 @@ function renderItem() {
     dock = `<div class="opts">${it.pair.map((w, k) => `<button class="opt" data-ans="${k ? 'B' : 'A'}"><span class="kbd">${k + 1}</span>${esc(w)}</button>`).join('')}</div>`;
   } else if (m === 'write') {
     stage = listen();
-    dock = `<form class="typed" id="wform" autocomplete="off" style="margin:0 auto"><input id="win" spellcheck="false" autocapitalize="off" placeholder="…" enterkeyhint="done"><span class="kbd">↵</span></form><div class="letters">${['æ','ø','å'].map(l => `<button data-letter="${l}">${l}</button>`).join('')}</div>`;
+    dock = `<form class="typed" id="wform" autocomplete="off" style="margin:0 auto"><input id="win" spellcheck="false" autocapitalize="off" placeholder="…" enterkeyhint="done"><span class="kbd">↵</span></form><div class="letters">${['æ','ø','å','é','ô'].map(l => `<button data-letter="${l}">${l}</button>`).join('')}</div>`;
   } else if (m === 'tone') {
     const st = D.poolEx.k === 'st';
     stage = listen();
