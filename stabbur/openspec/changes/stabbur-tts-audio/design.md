@@ -25,7 +25,8 @@ stabbur strips nothing itself — smia reduces to the base form (X1).
   candidate carries neither.
 - badge: built from the candidate's `pos` **list** with stabbur's `POSAB`
   abbreviations joined ` / ` (`adv / adj / subst`), with the candidate's
-  `gender` — an article — appended whenever any of its readings is a noun
+  `gender` — a list of articles, joined ` / ` for display — appended
+  whenever any of its readings is a noun
   (`adv / adj / subst · en`, `subst · ei`, `subst · en/ei`). The operator
   chose the badge over attaching the article to the headline, so the phrase
   the voice reads stays exactly what was read. Highlighted in the existing `.pm` style

@@ -386,9 +386,13 @@ candidate:
   descending `vt_usage` of the entry that carries it (`rett` →
   `[substantiv, adverb, adjektiv]`); an entry with `entry_type: ''` adds
   nothing;
-- `gender` = the article(s) of the contributing noun entries (`rett` →
-  `en`; joined ` / ` if they disagree); absent when no contributing entry
-  is a noun;
+- `gender` = the article(s) of the contributing noun entries, **as a list**
+  (`rett` → `["en"]`); absent when no contributing entry is a noun.
+  *(Amended 2026-12-06 after review: this bullet first said "joined ` / `
+  if they disagree", which contradicted X3's "a list likewise" two
+  sections above and produced values like `"en / et"` that are outside
+  the article vocabulary — so no article hint could ever match them and
+  DT5's gender tiebreak silently never fired. A list, like `pos`.)*
 - `sense` = the contributing entries' Norwegian sense labels joined
   ` / ` (`rett` → `riktig / direkte / domstol`); absent when none is
   labelled.

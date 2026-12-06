@@ -144,7 +144,7 @@ Live dict.cc; `forceRefresh: true` on the first call of each.
 31. `{query:"rett", lang:"nb", provider:"dictcc_api"}` returns **exactly
     one** candidate. It has `source:"human"`, `voice:"mtbboy1993"`,
     `context:"rett"`, `pos` containing all three of `substantiv`,
-    `adverb` and `adjektiv`, `gender:"en"`, and a `sense` string holding
+    `adverb` and `adjektiv`, `gender:["en"]`, and a `sense` string holding
     `riktig`, `direkte` and `domstol` joined with ` / `.
 32. No candidate of that response has a `context` of `rett og slett`,
     `å ha rett`, `rett vinkel`, `rett fram`, `rett frem`,
@@ -203,9 +203,10 @@ Live dict.cc; `forceRefresh: true` on the first call of each.
     `/examples`, `/inflections`, `/ipa`, `/tts` — including when it holds
     one value, and is absent (never `[]`) where the provider attributes
     none.
-48. Every reported gender, on every kind, is one of `en`, `ei`, `et`,
-    `en/ei`; the strings `"m"`, `"f"`, `"n"`, `"m/f"` appear in no
-    response body.
+48. Every reported gender, on every kind, is a **list** whose every element
+    is one of `en`, `ei`, `et`, `en/ei`; the strings `"m"`, `"f"`, `"n"`,
+    `"m/f"` appear in no response body, and no response holds a pre-joined
+    gender string such as `"en / et"`.
 49. `/inflections` responses carry `detected: {pos, lemma}` with **no**
     `gender` key, and a noun's `detected.lemma` carries its article
     (`en bil`).

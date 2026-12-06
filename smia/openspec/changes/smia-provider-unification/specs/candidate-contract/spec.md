@@ -35,11 +35,15 @@ A candidate SHALL carry `pos` as a **list** of the canonical values `substantiv`
 - **THEN** the candidate omits `pos`, rather than carrying the provider's own string
 
 ### Requirement: Gender is display-only, spelled as an article
-A candidate describing a Norwegian noun MAY carry `gender` as the **article** — `en`, `ei`, `et`, or `en/ei` when the noun takes either. It is display-only: callers show it, and SHALL NOT group, filter or re-order on it. smia MAY order on gender internally. No kind SHALL report gender as `m`/`f`/`n`.
+A candidate describing a Norwegian noun MAY carry `gender` as a **list of articles**, each element one of `en`, `ei`, `et`, or `en/ei` when a single entry takes either — the same list shape `pos` uses, for the same reason (one answer can serve several entries, and a caller must not branch on the shape). A single-gender candidate carries a one-element list; a candidate whose contributing entries disagree carries one element each. It is display-only: callers show it, joining with ` / ` for display, and SHALL NOT group, filter or re-order on it. smia MAY order on gender internally. No kind SHALL report gender as `m`/`f`/`n`, and no kind SHALL report it as a pre-joined string.
 
 #### Scenario: One gender vocabulary
 - **WHEN** any candidate reports a gender
-- **THEN** its value is one of `en`, `ei`, `et`, `en/ei`
+- **THEN** it is a list, and every element is one of `en`, `ei`, `et`, `en/ei`
+
+#### Scenario: Disagreeing entries are elements, not a joined string
+- **WHEN** one recording is filed under both a masculine and a neuter entry of the same word
+- **THEN** its `gender` is `["en", "et"]`, and no field holds the string `en / et`
 
 #### Scenario: Shown with the part of speech
 - **WHEN** a caller renders a noun candidate's part-of-speech badge
