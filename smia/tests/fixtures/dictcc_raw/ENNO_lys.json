@@ -1,0 +1,18 @@
+{
+"translations": [
+	{ "id":384067, "term1":"bright", "term2":"lys", "entry_type":"adj", "subj_ids":"", "vt_usage":2, "sort_num":12 },
+	{ "id":1505110, "term1":"fair [pale]", "term2":"lys [om farge]", "entry_type":"adj", "subj_ids":"", "vt_usage":0, "sort_num":12 },
+	{ "id":384068, "term1":"light", "term2":"lys {n}", "entry_type":"noun", "subj_ids":"", "vt_usage":3, "sort_num":16 },
+	{ "id":2307916, "term1":"green light [also fig.]", "term2":"grønt lys {n} [også fig.]", "entry_type":"noun", "subj_ids":",134,", "vt_usage":0, "sort_num":26 },
+	{ "id":2017622, "term1":"LED light", "term2":"LED-lys {n}", "entry_type":"noun", "subj_ids":",10,", "vt_usage":0, "sort_num":26 },
+	{ "id":1250623, "term1":"burning candle", "term2":"levende lys {n}", "entry_type":"noun", "subj_ids":"", "vt_usage":0, "sort_num":26 },
+	{ "id":2307917, "term1":"red light", "term2":"rødt lys {n}", "entry_type":"noun", "subj_ids":",134,", "vt_usage":0, "sort_num":26 },
+	{ "id":835618, "term1":"to see the light of day [be born, begin to exist]", "term2":"å se dagens lys [bli født, oppstå]", "entry_type":"verb", "subj_ids":",51,", "vt_usage":0, "sort_num":34 },
+	{ "id":2007821, "term1":"I got a good idea.", "term2":"Det gikk et lys opp for meg. [idiom]", "entry_type":"", "subj_ids":",47,", "vt_usage":0, "sort_num":52 },
+	{ "id":822446, "term1":"to see light at the end of the tunnel", "term2":"å se lys i enden av tunnelen", "entry_type":"verb", "subj_ids":",51,", "vt_usage":0, "sort_num":54 }
+],
+"dir":2,
+"inflections":"<tr title=\"m/f | n | pl/definitecomparative | superlative\"><td valign=\"top\"></td><td valign=\"top\"><b>ADJ</b>&nbsp;&nbsp;</td><td width=\"95%\" > lys <span class=\"infl_pipe\">|</span> lyst <span class=\"infl_pipe\">|</span> lyse </td></tr><tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > et&nbsp;lys <span class=\"infl_pipe\">|</span> lyset <span class=\"infl_pipe\">|</span> lys <span class=\"infl_pipe\">|</span> lysa / lysene </td></tr>",
+"inflections_repl":" lys \tlys\t;\t lyst \tlyst\t;\t lyse \tlyse\t;\t et&nbsp;lys \tlys\t;\t lyset \tlyset\t;\t lys \tlys\t;\t lysa \tlysa\t;\t lysene \tlysene\t;\t",
+"inflections_info":"<br><b>ADJ</b> &nbsp; m/f | n | pl/definite<br />comparative | superlative<br><b>NOUN</b> &nbsp; article indefinite.sg | definite.sg | indefinite.pl | definite.pl"
+}

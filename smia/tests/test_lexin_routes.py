@@ -58,14 +58,18 @@ def test_translations_nb_nb(client, serve):
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["provider"] == "lexin"
-    assert {"text": "innstille, stanse, stoppe, skrinlegge", "context": "avlyse, verb"} in body["candidates"]
+    # LX2: only the queried headword's own definitions survive, each with
+    # its canonical `pos` list.
+    assert {"text": "innstille, stanse, stoppe, skrinlegge", "pos": ["verb"]} in body["candidates"]
+    assert all(c.get("pos") in (None, ["verb"]) for c in body["candidates"])
 
 
-def test_translations_nb_en(client, serve):
+def test_translations_nb_en_is_gone(client, serve):
+    # LX1 — the English dictionary is not a translation of the Norwegian
+    # entry, so the pair is the ordinary unsupported-pair gateway error.
     serve("nb_en_hand.json")
     resp = client.post("/translations", json={"query": "hånd", "lang_from": "nb", "lang_to": "en", "provider": "lexin"}, headers=AUTH)
-    assert resp.status_code == 200
-    assert sum(1 for c in resp.get_json()["candidates"] if c["text"] == "hand") == 3
+    assert resp.status_code == 502
 
 
 def test_translations_unsupported_pair_is_a_gateway_error(client, serve):

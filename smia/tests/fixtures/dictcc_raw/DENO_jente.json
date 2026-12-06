@@ -1,0 +1,11 @@
+{
+"translations": [
+	{ "id":46909, "term1":"Mädchen {n}", "term2":"jente {m/f}", "entry_type":"noun", "subj_ids":"", "vt_usage":56, "sort_num":16 },
+	{ "id":1443709, "term1":"aufgewecktes Mädchen {n}", "term2":"våken jente {m/f}", "entry_type":"noun", "subj_ids":"", "vt_usage":0, "sort_num":26 },
+	{ "id":1450732, "term1":"hinter einem Mädchen her sein [ugs.]", "term2":"å være ute etter ei / en jente", "entry_type":"verb", "subj_ids":"", "vt_usage":0, "sort_num":54 }
+],
+"dir":2,
+"inflections":"<tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > ei/en&nbsp;jente <span class=\"infl_pipe\">|</span> jenta / jenten <span class=\"infl_pipe\">|</span> jenter <span class=\"infl_pipe\">|</span> jentene </td></tr>",
+"inflections_repl":" eix0s0xen&nbsp;jente \tjente\t;\t jenta \tjenta\t;\t jenten \tjenten\t;\t jenter \tjenter\t;\t jentene \tjentene\t;\t",
+"inflections_info":"<br><b>NOUN</b> &nbsp; article indefinite.sg | definite.sg | indefinite.pl | definite.pl"
+}

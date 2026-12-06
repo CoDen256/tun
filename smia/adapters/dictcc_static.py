@@ -22,7 +22,8 @@ from sqlalchemy import text
 
 from cache import ProviderLookupError
 from db.session import session_scope
-from norwegian import query_variants
+from adapters._dictcc_terms import Row, build_translation_candidates
+from norwegian import parse_query, query_variants
 from registry import registry
 
 # {(from, to): (pair, query_clean_column, answer_column)} — the query
@@ -44,22 +45,37 @@ class UnsupportedPairError(ProviderLookupError):
 
 
 class DictccStaticAdapter:
+    """ST1: the same term parsing, exact-headword filter, (pos, gender,
+    sense) grouping, register list, target-notes-to-context rule and
+    contiguous (pos, gender) blocks as `dictcc_api` — through the SAME code
+    (`adapters/_dictcc_terms.py`). Only the row source differs.
+
+    ST2: the dump carries no usage score, so dump order (`id`) alone ranks
+    the rows. ST3: the word-class column maps via the canonical vocabulary,
+    and an `adj adv` row counts for BOTH an adjektiv and an adverb
+    candidate. ST4: the subject-tag column goes into `context`, never into
+    the text and never into a grouping key.
+    """
+
     def lookup(self, input_dict: dict) -> dict:
         from_lang, to_lang = input_dict["lang_from"], input_dict["lang_to"]
         mapping = _PAIRS.get((from_lang, to_lang))
         if mapping is None:
             raise UnsupportedPairError(f"dictcc_static does not support the ({from_lang}, {to_lang}) pair")
         pair, query_col, answer_col = mapping
+        source_col = "term1" if answer_col == "term2" else "term2"
 
         # Query preparation only applies when Norwegian is the queried
         # (`from`) side — a non-`nb` word is used exactly as given.
-        variants = query_variants(input_dict["query"]) if from_lang == "nb" else [input_dict["query"]]
+        query = input_dict["query"]
+        variants = query_variants(query) if from_lang == "nb" else [query]
+        query_base = parse_query(query).base if from_lang == "nb" else query
 
         with session_scope() as db:
             rows = db.execute(
                 text(
                     f"""
-                    SELECT {answer_col}, pos, tags FROM dictcc_static_entry
+                    SELECT {source_col}, {answer_col}, pos, tags FROM dictcc_static_entry
                     WHERE pair = :pair AND {query_col} = ANY(:variants)
                     ORDER BY id
                     """
@@ -67,22 +83,11 @@ class DictccStaticAdapter:
                 {"pair": pair, "variants": variants},
             ).all()
 
-        if not rows:
-            return {"candidates": []}
-
-        texts_by_sense: dict[tuple[str, str], list[str]] = {}
-        for answer, pos, tags in rows:
-            sense = (pos, tags)
-            texts_by_sense.setdefault(sense, []).append(answer)
-
-        candidates = []
-        for (pos, tags), texts in texts_by_sense.items():
-            candidate = {"text": "/".join(texts)}
-            context = " ".join(p for p in (pos, tags) if p.strip())
-            if context:
-                candidate["context"] = context
-            candidates.append(candidate)
-        return {"candidates": candidates}
+        parsed = [
+            Row(source=source, target=answer, entry_type=pos, order=index, tags=tags)
+            for index, (source, answer, pos, tags) in enumerate(rows)
+        ]
+        return {"candidates": build_translation_candidates(parsed, query_base)}
 
 
 def _dictcc_static_count(db) -> int:

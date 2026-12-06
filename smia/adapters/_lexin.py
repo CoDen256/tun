@@ -95,6 +95,8 @@ class Entry:
     examples: list[str] = field(default_factory=list)
     inflections: list[str] = field(default_factory=list)  # raw `mor` strings
     pronunciations: list[str] = field(default_factory=list)
+    register: str = ""  # `kom`, e.g. `uformelt` — goes to `context` (LX3)
+    idioms: list[str] = field(default_factory=list)  # raw `idi` strings (L4)
 
     @property
     def headword(self) -> str:
@@ -133,7 +135,11 @@ def parse_entries(rows: list[dict]) -> list[Entry]:
             _append_distinct(entry.inflections, text)
         elif field_name == "utt":
             _append_distinct(entry.pronunciations, text)
-        # sms / idi / kom / grm / alt / til / div …: not used by any kind.
+        elif field_name == "kom":
+            entry.register = entry.register or text
+        elif field_name == "idi":
+            _append_distinct(entry.idioms, text)
+        # sms / grm / alt / til / div …: not used by any kind.
     return list(entries.values())
 
 
@@ -197,3 +203,35 @@ def find(word: str, select_lang: str) -> list[Entry]:
     result = data["result"]
     rows = result[0] if result else []
     return parse_entries(rows)
+
+
+# --- gender from the `mor` line (design LX3) -------------------------------
+
+_MOR_ARTICLES = {"en": "en", "ei": "ei", "et": "et"}
+
+
+def entry_gender(entry: Entry) -> str | None:
+    """A noun entry's gender, as an ARTICLE (D2b). LEXIN writes the
+    inflection line as `en fyr fyren fyrer fyrene`, so the leading article
+    answers it directly; `ei bok (en bok)` / `en bok (ei bok)` is the
+    either-article class. With no article at all (`fyret fyr fyrene`), the
+    definite singular's ending decides: `-et` → et, `-a` → ei, `-en` → en.
+    """
+    for mor in entry.inflections:
+        tokens = mor.replace("(", " ").replace(")", " ").split()
+        if not tokens:
+            continue
+        lowered = [t.casefold() for t in tokens]
+        articles = [_MOR_ARTICLES[t] for t in lowered if t in _MOR_ARTICLES]
+        if articles:
+            if len(set(articles)) > 1 and set(articles) <= {"en", "ei"}:
+                return "en/ei"
+            return articles[0]
+        definite = lowered[0]
+        if definite.endswith("et"):
+            return "et"
+        if definite.endswith("a"):
+            return "ei"
+        if definite.endswith("en"):
+            return "en"
+    return None

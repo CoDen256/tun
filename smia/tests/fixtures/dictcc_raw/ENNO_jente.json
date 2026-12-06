@@ -1,0 +1,9 @@
+{
+"translations": [
+	{ "id":341394, "term1":"girl", "term2":"jente {m/f}", "entry_type":"noun", "subj_ids":"", "vt_usage":6, "sort_num":16 }
+],
+"dir":2,
+"inflections":"<tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > ei/en&nbsp;jente <span class=\"infl_pipe\">|</span> jenta / jenten <span class=\"infl_pipe\">|</span> jenter <span class=\"infl_pipe\">|</span> jentene </td></tr>",
+"inflections_repl":" eix0s0xen&nbsp;jente \tjente\t;\t jenta \tjenta\t;\t jenten \tjenten\t;\t jenter \tjenter\t;\t jentene \tjentene\t;\t",
+"inflections_info":"<br><b>NOUN</b> &nbsp; article indefinite.sg | definite.sg | indefinite.pl | definite.pl"
+}

@@ -1,0 +1,20 @@
+{
+"translations": [
+	{ "id":380895, "term1":"Typ {m} [ugs.] [Kerl, Bursche]", "term2":"fyr {m} [uform.] [mann]", "entry_type":"noun", "subj_ids":"", "vt_usage":29, "sort_num":16 },
+	{ "id":955523, "term1":"Feuer {n} [auch fig.]", "term2":"fyr {m} [brann] [også fig.]", "entry_type":"noun", "subj_ids":"", "vt_usage":23, "sort_num":16 },
+	{ "id":955598, "term1":"Leuchtturm {m}", "term2":"fyr {n}", "entry_type":"noun", "subj_ids":",17,", "vt_usage":16, "sort_num":16 },
+	{ "id":1066013, "term1":"Bursche {m}", "term2":"fyr {m} [uform.] [ung mann]", "entry_type":"noun", "subj_ids":"", "vt_usage":12, "sort_num":16 },
+	{ "id":1066012, "term1":"Kerl {m}", "term2":"fyr {m} [uform.] [mann]", "entry_type":"noun", "subj_ids":"", "vt_usage":10, "sort_num":16 },
+	{ "id":2199316, "term1":"Feuerzeug {n}", "term2":"fyr {m} [fyrtøy]", "entry_type":"noun", "subj_ids":"", "vt_usage":3, "sort_num":16 },
+	{ "id":2198280, "term1":"Feuer frei!", "term2":"Fyr løs!", "entry_type":"", "subj_ids":"", "vt_usage":0, "sort_num":22 },
+	{ "id":1999017, "term1":"Schieß los! [ugs.]", "term2":"Fyr løs! [uform.]", "entry_type":"", "subj_ids":"", "vt_usage":0, "sort_num":22 },
+	{ "id":2199315, "term1":"Hast du ein Feuerzeug?", "term2":"Har du fyr?", "entry_type":"", "subj_ids":"", "vt_usage":0, "sort_num":32 },
+	{ "id":2161914, "term1":"etw. [Akk.] in Brand stecken", "term2":"å sette fyr på noe", "entry_type":"verb", "subj_ids":"", "vt_usage":0, "sort_num":34 },
+	{ "id":955525, "term1":"Feuer und Flamme sein", "term2":"å være fyr og flamme", "entry_type":"", "subj_ids":",51,", "vt_usage":0, "sort_num":52 },
+	{ "id":1255165, "term1":"(Der) Lieferant Frans Fransen aus Farsund transportiert fünfzehn feine Damen aus Fredrikstad am Fӕrder Leuchtturm vorbei. [norwegischer Zungenbrecher]", "term2":"Fraktmann Frans Fransen fra Farsund, frakter femten fine fruer fra Fredrikstad, forbi Fӕrder Fyr.", "entry_type":"", "subj_ids":"", "vt_usage":0, "sort_num":52 }
+],
+"dir":2,
+"inflections":"<tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > en&nbsp;fyr <span class=\"infl_pipe\">|</span> fyren <span class=\"infl_pipe\">|</span> fyrer <span class=\"infl_pipe\">|</span> fyrene </td></tr><tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > et&nbsp;fyr <span class=\"infl_pipe\">|</span> fyret <span class=\"infl_pipe\">|</span> fyr <span class=\"infl_pipe\">|</span> fyra / fyrene </td></tr>",
+"inflections_repl":" en&nbsp;fyr \tfyr\t;\t fyren \tfyren\t;\t fyrer \tfyrer\t;\t fyrene \tfyrene\t;\t et&nbsp;fyr \tfyr\t;\t fyret \tfyret\t;\t fyr \tfyr\t;\t fyra \tfyra\t;\t fyrene \tfyrene\t;\t",
+"inflections_info":"<br><b>NOUN</b> &nbsp; article indefinite.sg | definite.sg | indefinite.pl | definite.pl"
+}

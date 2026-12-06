@@ -52,6 +52,7 @@ from cache import ProviderLookupError
 from registry import registry
 
 _API_URL = "https://translate.googleapis.com/translate_a/single"
+_ENGINE_NAME = "Google Translate"
 
 
 class GoogleTranslateAdapter:
@@ -80,18 +81,22 @@ class GoogleTranslateAdapter:
         except (requests.RequestException, ValueError) as exc:
             raise ProviderLookupError(f"google translate request failed: {exc}") from exc
 
+        # MT1 — ONE candidate, no `pos`, no `gender`, no `sense`. Google's
+        # `dict[]` part-of-speech grouping is deliberately NOT read any
+        # more: it is an English/German label of the TARGET word, not a
+        # part of speech of the queried Norwegian one, and the three
+        # machine-translation providers are walked as one rule (MT1–MT4) —
+        # each returns a single rendering of the query and nothing to
+        # unify. MT3: `context` is the engine's own name, so a machine
+        # rendering is never mistaken for a dictionary sense in the sheet.
         dict_entries = data.get("dict") or []
-        if dict_entries:
-            candidates = [
-                {"text": "/".join(entry["terms"]), "context": entry["pos"]}
-                for entry in dict_entries
-                if entry.get("terms")
-            ]
+        terms = [t for entry in dict_entries for t in (entry.get("terms") or [])]
+        if terms:
+            translated_text = "/".join(dict.fromkeys(terms))
         else:
             translated_text = "".join(s.get("trans", "") for s in data.get("sentences", []))
-            candidates = [{"text": translated_text}]
 
-        return {"candidates": candidates}
+        return {"candidates": [{"text": translated_text, "context": _ENGINE_NAME}]}
 
 
 registry.register("translations", "google", GoogleTranslateAdapter())

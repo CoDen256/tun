@@ -215,16 +215,62 @@ def _translate(frm, to, text):
     return LexinTranslateAdapter().lookup({"query": text, "lang_from": frm, "lang_to": to})
 
 
-def test_nb_nb_returns_definition_with_headword_in_context(serve):
-    serve("nb_nb_avlyse.json")
-    candidates = _translate("nb", "nb", "avlyse")["candidates"]
-    assert {"text": "innstille, stanse, stoppe, skrinlegge", "context": "avlyse, verb"} in candidates
+RAW = pathlib.Path(__file__).parent / "fixtures" / "lexin_raw"
 
 
-def test_nb_nb_keeps_fuzzy_matches_labelled_by_their_own_headword(serve):
-    serve("nb_nb_avlyse.json")
-    contexts = {c["context"] for c in _translate("nb", "nb", "avlyse")["candidates"]}
-    assert {"avlyse, verb", "utgå, verb", "avblåse, verb", "kansellere, verb"} == contexts
+@pytest.fixture
+def serve_raw(monkeypatch):
+    """Serve one of the raw payloads captured live during design
+    (`fixtures/lexin_raw/<word>_<dict>.json`)."""
+
+    def _serve(name):
+        body = json.loads((RAW / name).read_text())
+        monkeypatch.setattr(_lexin.requests, "get", lambda *a, **k: _Resp(body))
+
+    return _serve
+
+
+def test_nb_nb_keeps_only_the_queried_headword(serve_raw):
+    # LX2, reversing "fuzzy hits SHALL NOT be filtered out": LEXIN answers
+    # `fyr` with `brann`, `fyre`, `fyrstikk`, `ildsfarlig` … — entries whose
+    # definition merely mentions the word.
+    serve_raw("fyr_bokmål.json")
+    candidates = _translate("nb", "nb", "en fyr")["candidates"]
+    assert [c["text"] for c in candidates] == [
+        "en mann, en kar",
+        "flamme, ild; et brennende materiale",
+        "et lysende tårn som skal vise vei for trafikken (til sjøs)",
+    ]
+
+
+def test_nb_nb_carries_pos_and_an_article_gender(serve_raw):
+    serve_raw("fyr_bokmål.json")
+    candidates = _translate("nb", "nb", "en fyr")["candidates"]
+    assert all(c["pos"] == ["substantiv"] for c in candidates)
+    assert [c["gender"] for c in candidates] == ["en", "en", "et"]
+    assert "uformelt" in candidates[0]["context"]
+
+
+def test_nb_nb_groups_are_contiguous(serve_raw):
+    # LX4/D4: the two `en` senses stay together, before the `et` one, in
+    # LEXIN's own order.
+    serve_raw("stille_bokmål.json")
+    candidates = _translate("nb", "nb", "stille")["candidates"]
+    genders_and_pos = [(tuple(c.get("pos") or ()), c.get("gender")) for c in candidates]
+    seen = []
+    for key in genders_and_pos:
+        if not seen or seen[-1] != key:
+            assert key not in seen, "a (pos, gender) group must be contiguous"
+            seen.append(key)
+    assert any(c["pos"] == ["adjektiv"] for c in candidates)
+    assert any(c["pos"] == ["verb"] for c in candidates)
+    assert not any("framstille" in c["text"] for c in candidates)
+
+
+def test_verb_no_partisipp_maps_onto_verb(serve_raw):
+    serve_raw("stille_bokmål.json")
+    for candidate in _translate("nb", "nb", "stille")["candidates"]:
+        assert candidate["pos"][0] in ("verb", "adjektiv", "substantiv", "adverb")
 
 
 def test_nb_nb_sends_selectlang_bokmaal(serve):
@@ -233,24 +279,17 @@ def test_nb_nb_sends_selectlang_bokmaal(serve):
     assert calls[0]["params"]["selectLang"] == "bokmål"
 
 
-def test_nb_en_separates_same_headword_senses_by_definition(serve):
+def test_the_nb_en_pair_is_gone(serve):
+    # LX1: LEXIN's "engelsk" dictionary is a separate English monolingual
+    # dictionary searched by the query string, not a translation of the
+    # Norwegian entry.
     calls = serve("nb_en_hand.json")
-    candidates = _translate("nb", "en", "hånd")["candidates"]
-    assert calls[0]["params"]["selectLang"] == "engelsk"
-    hands = [c for c in candidates if c["text"] == "hand"]
-    assert len(hands) == 3
-    assert len({c["context"] for c in hands}) == 3
-    assert {"text": "hand", "context": "noun: the end part of an arm"} in candidates
-    assert {"text": "hind", "context": "noun: a female deer"} in candidates
+    with pytest.raises(_lexin.UnsupportedPairError):
+        _translate("nb", "en", "hånd")
+    assert calls == []
 
 
-def test_nb_en_makes_a_single_call(serve):
-    calls = serve("nb_en_hand.json")
-    _translate("nb", "en", "hånd")
-    assert len(calls) == 1
-
-
-@pytest.mark.parametrize("frm, to", [("nb", "de"), ("en", "nb"), ("nb", "uk"), ("de", "nb")])
+@pytest.mark.parametrize("frm, to", [("nb", "de"), ("en", "nb"), ("nb", "uk"), ("de", "nb"), ("nb", "en")])
 def test_unsupported_pairs_fail_and_do_not_call_out(serve, frm, to):
     calls = serve("nb_nb_avlyse.json")
     with pytest.raises(_lexin.UnsupportedPairError):

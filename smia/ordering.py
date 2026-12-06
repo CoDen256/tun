@@ -79,3 +79,21 @@ def order_payload(payload: dict, pos_hint: list[str], article: str | None) -> di
     if ordered is candidates:
         return payload
     return {**payload, "candidates": ordered}
+
+
+def make_groups_contiguous(candidates: list) -> list:
+    """D4's other half, applied by the provider BEFORE caching: candidates
+    of one `(pos, gender)` group are made contiguous, groups keeping the
+    order of their first appearance in the provider's answer. Used by the
+    `/translations` providers whose natural answer interleaves senses of
+    different parts of speech; never applied to `/ipa` (fixed dialect
+    order) or `/examples` (tier order)."""
+    groups: dict = {}
+    order: list = []
+    for candidate in candidates:
+        key = _group_key(candidate) if isinstance(candidate, dict) else id(candidate)
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(candidate)
+    return [c for key in order for c in groups[key]]

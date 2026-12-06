@@ -116,3 +116,98 @@ def context_from(term: Term) -> str | None:
     `context` is human-readable text only)."""
     parts = [*term.registers]
     return "; ".join(dict.fromkeys(parts)) if parts else None
+
+
+# --- the shared candidate builder (T1–T6, ST1–ST4) -------------------------
+
+
+class Row:
+    """One dict.cc row, from the live API or from the local dump, reduced
+    to what the shared builder needs. `usage` is `vt_usage` for the API and
+    `0` for the dump (ST2: the dump has no usage score, so dump order — the
+    `order` field — carries the ranking alone)."""
+
+    __slots__ = ("source", "target", "entry_type", "usage", "sort_num", "order", "tags")
+
+    def __init__(self, source, target, entry_type, usage=0, sort_num=0, order=0, tags=""):
+        self.source = source
+        self.target = target
+        self.entry_type = entry_type
+        self.usage = usage or 0
+        self.sort_num = sort_num or 0
+        self.order = order
+        self.tags = tags or ""
+
+
+def build_translation_candidates(rows, query_base: str) -> list[dict]:
+    """T1–T5: keep only exact headword rows, group them by
+    (pos, gender, sense), and order the groups so each (pos, gender) block
+    is contiguous.
+
+    No `best` and no `pick` field is ever set — the order *is* the pick
+    (D4), and the caller's `pos`/article hints are applied afterwards, in
+    `ordering.py`, outside the cached payload.
+    """
+    wanted = normalise_phrase(query_base)
+
+    groups: dict[tuple, dict] = {}
+    for row in rows:
+        source = parse_term(row.source)
+        if normalise_phrase(source.phrase) != wanted:
+            continue  # T1: sentences, phrasal verbs and compounds are dropped
+        target = parse_term(row.target)
+        if not target.phrase:
+            continue
+        pos_values = entry_pos_list(row.entry_type) or [None]
+        for pos in pos_values:
+            key = (pos, source.gender, source.sense)
+            group = groups.get(key)
+            if group is None:
+                group = groups[key] = {
+                    "words": [], "context": [], "order": row.order, "usage": row.usage,
+                }
+            group["words"].append((-row.usage, row.sort_num, row.order, target.phrase))
+            # Target-side notes and gender are stripped from the words and
+            # listed in `context`; so are the source side's register labels
+            # and (dictcc_static) the subject-tag column (ST4).
+            for note in (*target.senses, *target.registers, *source.registers):
+                if note not in group["context"]:
+                    group["context"].append(note)
+            for tag in row.tags.split():
+                if tag and tag not in group["context"]:
+                    group["context"].append(tag)
+            group["usage"] = max(group["usage"], row.usage)
+            group["order"] = min(group["order"], row.order)
+
+    candidates = []
+    for (pos, gender, sense), group in groups.items():
+        words = [w for _u, _s, _o, w in sorted(group["words"])]
+        words = list(dict.fromkeys(words))
+        text = "/".join(words)
+        if sense:
+            text = f"{text} [{sense}]"
+        candidate: dict = {"text": text}
+        if pos:
+            candidate["pos"] = [pos]
+        if gender:
+            candidate["gender"] = gender
+        if sense:
+            candidate["sense"] = sense
+        if group["context"]:
+            candidate["context"] = "; ".join(group["context"])
+        candidates.append(((pos, gender), -group["usage"], group["order"], candidate))
+
+    # (pos, gender) blocks, ordered by the block's best usage then dict.cc's
+    # own order, and kept CONTIGUOUS (D4) so the caller can take "the first
+    # candidate and every following one with the same pos and gender".
+    blocks: dict[tuple, list] = {}
+    for block_key, usage, order, candidate in candidates:
+        blocks.setdefault(block_key, []).append((usage, order, candidate))
+    ranked_blocks = sorted(
+        blocks.items(), key=lambda item: (min(u for u, _o, _c in item[1]), min(o for _u, o, _c in item[1]))
+    )
+    out = []
+    for _key, members in ranked_blocks:
+        for _usage, _order, candidate in sorted(members, key=lambda m: (m[0], m[1])):
+            out.append(candidate)
+    return out

@@ -65,7 +65,8 @@ import requests
 from audio_cache import store
 from cache import ProviderLookupError
 from db.session import session_scope
-from norwegian import display_dictcc_phrase, normalize_dictcc_phrase, query_variants
+from adapters._dictcc_terms import Row, build_translation_candidates
+from norwegian import display_dictcc_phrase, normalize_dictcc_phrase, parse_query, query_variants
 from registry import registry
 
 _APP_VERSION_CODE = "260804"
@@ -433,6 +434,17 @@ def _entry_context(
 
 
 class DictccApiTranslateAdapter:
+    """`/translations` for dict.cc's app backend, rebuilt on T1–T6.
+
+    The old adapter returned every entry dict.cc answered with, grouped by
+    (entry_type, source phrase), each carrying a machine-parsable
+    `[tag] phrase` context for stabbur to re-order on. Both halves are gone:
+    T1 keeps **only** rows whose Norwegian side IS the queried headword
+    (sentences, phrasal verbs and compounds are dropped), and `pos`,
+    `gender` and `sense` are fields now, so `context` is human-readable
+    text only.
+    """
+
     def lookup(self, input_dict: dict) -> dict:
         from_lang, to_lang = input_dict["lang_from"], input_dict["lang_to"]
         pair = _PAIRS.get((from_lang, to_lang))
@@ -440,58 +452,38 @@ class DictccApiTranslateAdapter:
             raise UnsupportedPairError(f"dictcc_api does not support the ({from_lang}, {to_lang}) pair")
         lp, dir_ = pair
 
+        query = input_dict["query"]
         # Query preparation (norwegian-input) only applies when Norwegian is
         # the *source* side — no English/German article-stripping rule is
         # established, per the translate-api spec.
-        variants = query_variants(input_dict["query"]) if from_lang == "nb" else [input_dict["query"]]
+        variants = query_variants(query) if from_lang == "nb" else [query]
+        query_base = parse_query(query).base if from_lang == "nb" else query
 
-        # Group by (entry_type, source phrase) — translate-multi-candidate
-        # D-TM1/D-TM2 — NOT by entry_type alone (the earlier approach):
-        # live-confirmed querying "komme" returns 18 entries all tagged
-        # "verb", covering a dozen distinct phrasal-verb senses ("å komme",
-        # "å komme over", "å komme i vei", ...), which entry_type-only
-        # grouping collapsed into one unreadable giant candidate. The
-        # source-language field (the side matching the query's language —
-        # term2 here, term1 if dir_==1) is dict.cc's own notion of "which
-        # exact phrase was matched"; only entries matching the identical
-        # source phrase (verbatim string — e.g. three entries all reading
-        # "å komme i vei") are true same-sense synonyms and join with "/".
-        # Entries sharing just an entry_type but a different source phrase
-        # become separate candidates, each carrying that phrase in its
-        # context so it's clear which bigger expression it came from.
         text_field = "term2" if dir_ == 1 else "term1"
         source_field = "term1" if dir_ == 1 else "term2"
-        query_norm = normalize_dictcc_phrase(input_dict["query"])
 
-        groups: dict[tuple[str | None, str], list[str]] = {}
-        order: list[tuple[str | None, str]] = []
+        # T6: a variant that returns the same entry twice adds nothing —
+        # entries are deduplicated by dict.cc's own id before grouping.
+        rows: list[Row] = []
+        seen_ids: set = set()
         for variant in variants:
             data = _get_json({"s": variant, "dir": dir_, "lp": lp})
             for entry in data.get("translations", []):
-                entry_type = entry.get("entry_type") or None
-                source = entry[source_field]  # term2
-                key = (entry_type, source)
-                if key not in groups:
-                    groups[key] = []
-                    order.append(key)
-                groups[key].append(entry[text_field])
+                entry_id = entry.get("id")
+                if entry_id is not None:
+                    if entry_id in seen_ids:
+                        continue
+                    seen_ids.add(entry_id)
+                rows.append(Row(
+                    source=entry.get(source_field) or "",
+                    target=entry.get(text_field) or "",
+                    entry_type=entry.get("entry_type") or "",
+                    usage=entry.get("vt_usage") or 0,
+                    sort_num=entry.get("sort_num") or 0,
+                    order=len(rows),
+                ))
 
-        if not order:
-            return {"candidates": []}
-
-        candidates = []
-        for entry_type, source in order:
-            # Different variants can resolve to the exact same entry —
-            # dedupe (translate-multi-candidate's own grouping key already
-            # collapses that per entry, but within one group's joined text
-            # the same translation shouldn't repeat).
-            texts = list(dict.fromkeys(groups[(entry_type, source)]))
-            candidate = {"text": "/".join(texts)}
-            context = _entry_context(entry_type, source, query_norm)
-            if context:
-                candidate["context"] = context
-            candidates.append(candidate)
-        return {"candidates": candidates}
+        return {"candidates": build_translation_candidates(rows, query_base)}
 
 
 class DictccApiInflectAdapter:

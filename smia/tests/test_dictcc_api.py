@@ -5,6 +5,9 @@ network access in CI."""
 
 from __future__ import annotations
 
+import json
+import pathlib
+
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -137,13 +140,80 @@ def _mock_response(json_data):
     return resp
 
 
-def test_translate_parses_best_match():
-    # Even an exact word match still echoes the raw source phrase in
-    # context (intentional — e.g. "[verb] å spille" after a noun sense),
-    # not just the entry type.
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_KALV_RESPONSE)):
-        result = DictccApiTranslateAdapter().lookup({"query": "kalv", "lang_from": "nb", "lang_to": "en"})
-    assert result == {"candidates": [{"text": "calf", "context": "[noun] kalv {m}"}]}
+# --- /translations, rebuilt on T1-T6 ---------------------------------------
+#
+# Driven by the raw payloads captured live during design
+# (tests/fixtures/dictcc_raw/<pair>_<word>.json), so the tests exercise the
+# real shapes rather than hand-written ones.
+
+_RAW = pathlib.Path(__file__).parent / "fixtures" / "dictcc_raw"
+
+
+def _fixture_response(name):
+    return _mock_response(json.loads((_RAW / name).read_text()))
+
+
+def _translate(name, query, lang_to="en"):
+    with patch("adapters.dictcc_api.requests.get", return_value=_fixture_response(name)):
+        return DictccApiTranslateAdapter().lookup(
+            {"query": query, "lang_from": "nb", "lang_to": lang_to}
+        )["candidates"]
+
+
+def test_translate_keeps_only_the_exact_headword():
+    # T1: sentences, phrasal verbs and compounds are dropped. `stille`
+    # keeps the three adjective senses and the one labelled verb sense;
+    # `å stille ut`, `Sitt stille!`, `å stille klokka`, `å stå stille i
+    # lufta` are all gone.
+    texts = [c["text"] for c in _translate("ENNO_stille.json", "stille")]
+    assert texts == ["quiet/still/silent", "to ask [et spørsmål]"]
+
+
+def test_translate_carries_pos_as_a_list_and_no_tag_in_context():
+    candidates = _translate("ENNO_stille.json", "stille")
+    assert candidates[0]["pos"] == ["adjektiv"]
+    assert candidates[1]["pos"] == ["verb"]
+    for candidate in candidates:
+        assert not (candidate.get("context") or "").startswith("[")
+        assert "best" not in candidate and "pick" not in candidate
+
+
+def test_translate_reports_gender_as_an_article():
+    candidates = _translate("ENNO_fyr.json", "en fyr")
+    assert [c.get("gender") for c in candidates] == ["en", "et"]
+    assert all(c["pos"] == ["substantiv"] for c in candidates)
+
+
+def test_translate_groups_by_pos_gender_and_sense():
+    # T3/T4/T5, the design's worked example: four `m` senses, each its own
+    # candidate with its sense label in the text, before the `n` sense.
+    candidates = _translate("DENO_fyr.json", "fyr", lang_to="de")
+    assert [c["text"] for c in candidates] == [
+        "Typ/Kerl [mann]", "Feuer [brann]", "Bursche [ung mann]",
+        "Feuerzeug [fyrtøy]", "Leuchtturm",
+    ]
+    assert [c.get("gender") for c in candidates] == ["en", "en", "en", "en", "et"]
+
+
+def test_translate_strips_annotations_from_the_text_and_keeps_them_in_context():
+    candidates = _translate("DENO_fyr.json", "fyr", lang_to="de")
+    for candidate in candidates:
+        assert "{" not in candidate["text"]
+        assert "[ugs.]" not in candidate["text"]
+        assert "uform." not in candidate["text"]
+    assert "ugs." in candidates[0]["context"]
+
+
+def test_translate_merges_an_either_article_noun():
+    candidates = _translate("DENO_bok.json", "ei bok", lang_to="de")
+    assert candidates[0]["text"] == "Buch"
+    assert candidates[0]["gender"] == "en/ei"
+    assert not any("E-Book" in c["text"] or "Psalter" in c["text"] for c in candidates)
+
+
+def test_translate_an_infinitive_query_matches_the_infinitive_entry():
+    candidates = _translate("ENNO_rense.json", "å rense")
+    assert candidates == [{"text": "to clean/to purify", "pos": ["verb"]}]
 
 
 def test_translate_unsupported_pair_raises():
@@ -157,80 +227,15 @@ def test_translate_no_match_returns_empty_candidates():
     assert result == {"candidates": []}
 
 
-def test_translate_untyped_phrase_entry_gets_source_phrase_as_context():
-    # Captured live: querying "igjen" (dir=2, nb from-side on term2)
-    # surfaces "Kom igjen!" -> "Come on!", an entry_type="" phrase entry
-    # unrelated to "igjen" as a standalone word — the source phrase (the
-    # from-language field, term2 here) becomes this candidate's context so
-    # it's clear which bigger phrase "Come on!" actually translates.
-    response = {
-        "translations": [
-            {"id": 1, "term1": "again", "term2": "igjen", "entry_type": "adv", "subj_ids": "", "vt_usage": 0, "sort_num": 12},
-            {"id": 2, "term1": "Come on!", "term2": "Kom igjen!", "entry_type": "", "subj_ids": "", "vt_usage": 0, "sort_num": 22},
-        ],
-        "dir": 2, "inflections": "", "inflections_repl": "", "inflections_info": "",
-    }
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(response)):
-        result = DictccApiTranslateAdapter().lookup({"query": "igjen", "lang_from": "nb", "lang_to": "en"})
-    assert result == {
-        "candidates": [
-            {"text": "again", "context": "[adv] igjen"},
-            {"text": "Come on!", "context": "Kom igjen!"},
-        ]
-    }
-
-
-def test_translate_groups_same_entry_type_into_one_candidate():
-    # Two "noun" entries for the same lemma must join into one candidate's
-    # text with "/", not become two separate candidates (translate-multi-
-    # candidate D-TM3's grouping rule, mirrored from dictcc_static).
-    response = {
-        "translations": [
-            {"id": 1, "term1": "calf", "term2": "kalv {m}", "entry_type": "noun", "subj_ids": "", "vt_usage": 0, "sort_num": 16},
-            {"id": 2, "term1": "calf", "term2": "kalve {m}", "entry_type": "noun", "subj_ids": "", "vt_usage": 0, "sort_num": 17},
-        ],
-        "dir": 2, "inflections": "", "inflections_repl": "", "inflections_info": "",
-    }
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(response)):
-        result = DictccApiTranslateAdapter().lookup({"query": "calf", "lang_from": "en", "lang_to": "nb"})
-    assert result == {"candidates": [{"text": "kalv {m}/kalve {m}", "context": "[noun] calf"}]}
-
-
-_KOMME_RESPONSE = {
-    "translations": [
-        {"id": 1, "term1": "to come", "term2": "å komme", "entry_type": "verb", "subj_ids": "", "vt_usage": 8, "sort_num": 14},
-        {"id": 2, "term1": "to overcome", "term2": "å komme over", "entry_type": "verb", "subj_ids": "", "vt_usage": 0, "sort_num": 24},
-        {"id": 3, "term1": "to recover", "term2": "å komme seg", "entry_type": "verb", "subj_ids": "", "vt_usage": 0, "sort_num": 24},
-        {"id": 4, "term1": "to get better [in health]", "term2": "å komme seg", "entry_type": "verb", "subj_ids": ",14,", "vt_usage": 0, "sort_num": 24},
-        {"id": 5, "term1": "to start", "term2": "å komme i vei", "entry_type": "verb", "subj_ids": "", "vt_usage": 0, "sort_num": 34},
-        {"id": 6, "term1": "to get on", "term2": "å komme i vei", "entry_type": "verb", "subj_ids": "", "vt_usage": 0, "sort_num": 34},
-    ],
-    "dir": 2, "inflections": "", "inflections_repl": "", "inflections_info": "",
-}
-
-
-def test_translate_separates_distinct_phrasal_verb_senses():
-    # Captured live (trimmed): querying "komme" returns 18 entries ALL
-    # tagged entry_type="verb" — grouping by entry_type alone (the earlier
-    # approach) collapsed every phrasal-verb sense into one unreadable
-    # candidate. Entries sharing the identical source phrase ("å komme
-    # seg" x2, "å komme i vei" x2 here) are genuine synonyms and join with
-    # "/"; a different phrase ("å komme over") becomes its own candidate.
-    # Even the bare "å komme" match (exactly the query, modulo the
-    # infinitive marker) still echoes its own raw source phrase in
-    # context, same as every other sense; the others show their phrase
-    # (marker stripped, since it differs from the query) so it's clear
-    # what's being translated.
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_KOMME_RESPONSE)):
-        result = DictccApiTranslateAdapter().lookup({"query": "komme", "lang_from": "nb", "lang_to": "en"})
-    assert result == {
-        "candidates": [
-            {"text": "to come", "context": "[verb] å komme"},
-            {"text": "to overcome", "context": "[verb] komme over"},
-            {"text": "to recover/to get better [in health]", "context": "[verb] komme seg"},
-            {"text": "to start/to get on", "context": "[verb] komme i vei"},
-        ]
-    }
+def test_translate_dedupes_entries_across_query_variants():
+    # T6: `query_variants` makes two calls for `en fyr` (as given, then
+    # `fyr`); the same entry coming back twice adds nothing.
+    with patch("adapters.dictcc_api.requests.get", return_value=_fixture_response("ENNO_fyr.json")) as mock_get:
+        candidates = DictccApiTranslateAdapter().lookup(
+            {"query": "en fyr", "lang_from": "nb", "lang_to": "en"}
+        )["candidates"]
+    assert mock_get.call_count == 2
+    assert [c["text"] for c in candidates] == ["guy [mann]", "lighthouse"]
 
 
 def test_inflect_noun_full_four_slot_shape():
@@ -1156,19 +1161,6 @@ def test_tts_context_names_the_phrase_actually_read_plus_the_pos_tag():
     assert "[adj] stille" in contexts
     assert all(c["context"].startswith("[") or " " in c["context"]
                for c in result["candidates"] if c.get("context"))
-
-
-def test_translations_context_keeps_its_stripped_convention():
-    # The counterpart of the test above: /translations is untouched.
-    with patch("adapters.dictcc_api.requests.get",
-               side_effect=lambda url, **kw: _stille_response_for(kw["params"])):
-        result = DictccApiTranslateAdapter().lookup(
-            {"query": "stille", "lang_from": "nb", "lang_to": "de"}
-        )
-
-    contexts = {c.get("context") for c in result["candidates"]}
-    assert "[verb] stille krav" in contexts
-    assert "[verb] å stille krav" not in contexts
 
 
 # Two entries sharing one phrase but carrying DIFFERENT recordings of it.

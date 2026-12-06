@@ -76,3 +76,50 @@ def test_capitalised_word_still_resolves(adapter):
     # as-given variant.
     result = adapter.lookup({"query": "Aage", "lang_from": "nb", "lang_to": "en"})
     assert result["candidates"]
+
+
+# --- ST1-ST4: the shared parser, dump order, word classes, subject tags ----
+
+
+def test_only_the_exact_headword_survives(adapter):
+    # ST1 feeds the dump rows through dictcc_api's T1 filter: compounds
+    # (`e-bok`, `grønt lys`) and sentences are dropped.
+    result = adapter.lookup({"query": "lys", "lang_from": "nb", "lang_to": "en"})
+    assert [c["text"] for c in result["candidates"]] == ["bright", "fair [om farge]", "light"]
+
+
+def test_pos_is_a_list_and_gender_is_an_article(adapter):
+    result = adapter.lookup({"query": "fyr", "lang_from": "nb", "lang_to": "de"})
+    assert all(isinstance(c["pos"], list) for c in result["candidates"])
+    assert {c.get("gender") for c in result["candidates"]} == {"en", "et"}
+    assert all(c.get("gender") not in ("m", "f", "n", "m/f") for c in result["candidates"])
+
+
+def test_pos_gender_groups_are_contiguous(adapter):
+    result = adapter.lookup({"query": "fyr", "lang_from": "nb", "lang_to": "de"})
+    keys = [(tuple(c.get("pos") or ()), c.get("gender")) for c in result["candidates"]]
+    runs = [k for i, k in enumerate(keys) if i == 0 or keys[i - 1] != k]
+    assert len(runs) == len(set(runs)), "a (pos, gender) group must be contiguous"
+
+
+def test_subject_tags_go_to_context_and_never_to_the_text(adapter):
+    # ST4: `[naut.]` is a subject area, not a sense.
+    result = adapter.lookup({"query": "fyr", "lang_from": "nb", "lang_to": "en"})
+    lighthouse = next(c for c in result["candidates"] if c["text"] == "lighthouse")
+    assert "naut." in lighthouse["context"]
+    assert "naut." not in lighthouse["text"]
+
+
+def test_annotations_never_reach_the_text(adapter):
+    result = adapter.lookup({"query": "fyr", "lang_from": "nb", "lang_to": "de"})
+    for candidate in result["candidates"]:
+        assert "{" not in candidate["text"] and "[ugs.]" not in candidate["text"]
+
+
+def test_an_adj_adv_row_counts_for_both_parts_of_speech(adapter):
+    # ST3: so a `pos: adverb` hint finds it as well as `pos: adjektiv`.
+    from adapters._dictcc_terms import entry_pos_list
+
+    assert entry_pos_list("adj adv") == ["adjektiv", "adverb"]
+    assert entry_pos_list("adj past-p") == ["adjektiv"]
+    assert entry_pos_list("") == []

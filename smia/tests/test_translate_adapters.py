@@ -31,7 +31,7 @@ def _mock_response(json_data=None, text_data=None, status=200):
     return resp
 
 
-def test_google_translate_parses_dict_entries_as_separate_candidates():
+def test_google_translate_answers_with_one_candidate_naming_the_engine():
     fixture = {
         "src": "nb",
         "sentences": [{"orig": "hus", "trans": "house"}],
@@ -39,17 +39,18 @@ def test_google_translate_parses_dict_entries_as_separate_candidates():
     }
     with patch("adapters.google_translate.requests.get", return_value=_mock_response(json_data=fixture)):
         result = GoogleTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
-    assert result == {"candidates": [{"text": "house/building", "context": "noun"}]}
+    # MT1: one candidate, no pos/gender/sense. MT3: context names the engine.
+    assert result == {"candidates": [{"text": "house/building", "context": "Google Translate"}]}
 
 
-def test_google_translate_omits_context_when_no_dict():
+def test_google_translate_without_a_dict_still_names_the_engine():
     fixture = {"src": "nb", "sentences": [{"orig": "hus", "trans": "house"}]}
     with patch("adapters.google_translate.requests.get", return_value=_mock_response(json_data=fixture)):
         result = GoogleTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
-    assert result == {"candidates": [{"text": "house"}]}
+    assert result == {"candidates": [{"text": "house", "context": "Google Translate"}]}
 
 
-def test_google_translate_multiple_dict_entries_become_separate_candidates():
+def test_google_translate_never_reports_a_part_of_speech():
     fixture = {
         "src": "nb",
         "sentences": [{"orig": "rett", "trans": "right"}],
@@ -61,17 +62,16 @@ def test_google_translate_multiple_dict_entries_become_separate_candidates():
     }
     with patch("adapters.google_translate.requests.get", return_value=_mock_response(json_data=fixture)):
         result = GoogleTranslateAdapter().lookup({"query": "rett", "lang_from": "nb", "lang_to": "en"})
-    assert result["candidates"] == [
-        {"text": "court", "context": "noun"},
-        {"text": "straight", "context": "adjective"},
-        {"text": "straight", "context": "adverb"},
-    ]
+    # Google's `dict[]` "pos" labels the TARGET word, not the queried
+    # Norwegian one, so it is no longer read as a part of speech (MT1).
+    assert result["candidates"] == [{"text": "court/straight", "context": "Google Translate"}]
+    assert "pos" not in result["candidates"][0]
 
 
 def test_bing_translate_parses_translation():
     with patch("adapters.bing_translate.translators.translate_text", return_value="house") as mock_translate:
         result = BingTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
-    assert result == {"candidates": [{"text": "house"}]}
+    assert result == {"candidates": [{"text": "house", "context": "Bing Translator"}]}
     _, kwargs = mock_translate.call_args
     assert kwargs["translator"] == "bing"
     assert kwargs["from_language"] == "nb"
@@ -96,7 +96,7 @@ def test_deepl_with_key_parses_translation(monkeypatch):
     mock_translator.translate_text.return_value = MagicMock(text="house")
     with patch("adapters.deepl.deepl.Translator", return_value=mock_translator):
         result = DeeplAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
-    assert result == {"candidates": [{"text": "house"}]}
+    assert result == {"candidates": [{"text": "house", "context": "DeepL"}]}
     _, kwargs = mock_translator.translate_text.call_args
     # bare "EN" is deprecated as a DeepL target_lang (confirmed live) —
     # the adapter must disambiguate it, not pass it through as-is.
