@@ -20,14 +20,24 @@ ordering candidates so the first one is the one to take.
 
 Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
 
-- Every candidate MAY carry a structured `pos` in stabbur's canonical
-  Norwegian vocabulary (`substantiv`, `adjektiv`, `verb`, `adverb`,
-  `preposisjon`, `konjunksjon`); absent when unknown or outside it.
-  *Amended 2026-12-02 (operator, inflections walk, IF8): the vocabulary is
-  the full Norwegian PoS set, identical in smia and stabbur —
-  `substantiv`, `verb`, `adjektiv`, `adverb`, `preposisjon`, `konjunksjon`,
-  `subjunksjon`, `pronomen`, `determinativ`, `interjeksjon`, `egennavn`,
-  `tallord`, `uttrykk`. `pos` is absent only when the PoS is unknown.*
+- Every candidate carries `pos` as a **list** drawn from the thirteen
+  canonical values — `substantiv`, `verb`, `adjektiv`, `adverb`,
+  `preposisjon`, `konjunksjon`, `subjunksjon`, `pronomen`, `determinativ`,
+  `interjeksjon`, `egennavn`, `tallord`, `uttrykk` — identical in smia and
+  stabbur, defined once in `candidate-contract`; omitted when the PoS is
+  unknown, never an empty list. *(Amended twice: 2026-12-02 from six values
+  to thirteen, IF8; 2026-12-06 from scalar-or-list to always a list, in the
+  unification review.)*
+- **Every kind shares one request vocabulary** (2026-12-06, BREAKING):
+  the identifying field is `query`, `/translations` names its languages
+  `lang_from`/`lang_to`, and **no kind accepts a `gender` field** — a
+  gender hint is the article inside `query`.
+- **Gender is display-only and spelled as an article** (`en`, `ei`, `et`,
+  `en/ei`); `m`/`f`/`n` is gone from the API, and `/inflections` no longer
+  reports `detected.gender` at all (the lemma carries the article).
+- **Every kind answers `{provider, candidates: [...]}`** — one flat list.
+  `/ipa`'s six `groups.<dialect>` keys are replaced by a `dialect` field on
+  each candidate, in fixed dialect order, missing dialects omitted.
 - Requests MAY carry an optional `pos` hint. It **orders, never filters**:
   the same candidates come back with or without it. This amends
   `smia/CLAUDE.md`'s "ordering is the caller's" rule; "never a filter" stands.
@@ -75,10 +85,12 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
 
 `/ipa` (decided 2026-12-01/02; type-wide + nst, other providers still to be walked):
 
-- **BREAKING (`/ipa` response shape):** `/ipa` answers with six fixed dialect groups
-  (`standard`, `east`, `southwest`, `west`, `central`, `north`), always all six
-  keys, never merged, in that order. The `mode` / `tokens` / `joined` shapes and the
-  `variety` string are removed.
+- **BREAKING (`/ipa` response shape):** `/ipa` answers one flat `candidates`
+  list, each candidate carrying `dialect` (`standard`, `east`, `southwest`,
+  `west`, `central`, `north`), in that order, never merged across dialects, a
+  dialect with no data contributing no candidate. The `mode` / `tokens` /
+  `joined` shapes and the `variety` string are removed. *(Amended
+  2026-12-06: first specified as six always-present `groups` keys.)*
 - `/ipa` accepts an optional `pos` hint. Each candidate carries a `pos` list in
   stabbur's Norwegian vocabulary. Inside a group, candidates are ordered with
   PoS-matching ones first. Order is priority (no `best`; X1 amended to order-only for every kind).
@@ -99,15 +111,16 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
 
 - **Provider set = `ordbank`, `kaikki`.** `dictcc_api` is removed from
   `/inflections` (it stays for `/translations` and `/tts`).
-- **BREAKING (request):** `{text, lang, provider, pos?}` — `word` is renamed
-  `text` like every other kind. The caller sends the note text as written.
+- **BREAKING (request):** `{query, lang, provider, pos?}` — `word` is renamed
+  `query`, like every other kind. The caller sends the note text as written.
 - **Text parsing in smia:** parentheses ignored (`ta (på)` → `ta`); `å …`
   → verb; `en/ei/et …` → noun + gender; a trailing particle or `seg`
   (`stille om`, `glede seg`) → verb, the particle carried through every
   form; a multi-word headword the provider has (`ta opp`) is used as is.
-- **BREAKING (response):** `{provider, detected:{pos, gender, lemma},
+- **BREAKING (response):** `{provider, detected:{pos, lemma},
   candidates:[…]}`, ranked by the PoS/gender/lemma ladder (IF3). The first
-  candidate is the one to take.
+  candidate is the one to take. *(Amended 2026-12-06: `detected.gender` is
+  removed — a noun's `detected.lemma` carries its article.)*
 - **One candidate per lemma × PoS × gender class** (`en` and `ei` one
   class, `et` another); spelling variants joined `/` in one slot, et/en-form
   first; `lemma` = the base form (infinitive without `å`, positiv,
@@ -126,8 +139,11 @@ ST1–ST4, LX1–LX4, MT1–MT4; tts X1–X3, DT1–DT5, KT1–KT4).
 ## Capabilities
 
 ### New Capabilities
-- `candidate-contract`: the cross-kind candidate conventions — canonical
-  `pos`, the ordering-only `pos` hint, and order as the only priority (no best flag).
+- `candidate-contract`: the cross-kind conventions — one request vocabulary
+  (`query`, `lang_from`/`lang_to`, no `gender` field), `pos` as a canonical
+  list, gender display-only as an article, the ordering-only `pos` hint
+  (not part of the cache identity), order as the only priority (no best
+  flag), one separator rule, and a flat candidate list for every kind.
 
 ### Modified Capabilities
 - `examples-api`: field rename, display-only metadata, kaikki ranking,

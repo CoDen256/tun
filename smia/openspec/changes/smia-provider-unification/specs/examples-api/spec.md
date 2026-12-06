@@ -3,20 +3,20 @@
 ## MODIFIED Requirements
 
 ### Requirement: Example lookup returns a short ranked candidate list
-`POST /examples` SHALL accept `{text, lang, provider, limit?, pos?}` (`lang` defaults to `nb`; only Norwegian Bokmål is supported; `pos` per the `candidate-contract` hint) and return `{provider, candidates: [{example, type, translations?, pos?, sense?, source?, expression_examples?, audio?}]}`, following the `lookup-cache` contract and calling only the named provider.
+`POST /examples` SHALL accept `{query, lang, provider, limit?, pos?}` (`lang` defaults to `nb`; only Norwegian Bokmål is supported; `pos` per the `candidate-contract` hint) and return `{provider, candidates: [{example, type, translations?, pos?, sense?, source?, expression_examples?, audio?}]}`, following the `lookup-cache` contract and calling only the named provider.
 
 Each candidate's `example` SHALL be Norwegian example text from the source, **normalised as a sentence** as described in "Example text is returned as a well-formed sentence". No candidate SHALL carry a field named `text`.
 
 Every candidate SHALL carry `type`, one of `expression` (a fixed expression or idiom; `example` is the expression itself and `sense` its meaning), `example` (a short lexicographer's example, including the word used as another part of speech, which then carries that `pos`), `quotation` (a citation from literature or press) or `sentence` (a sentence found in a text corpus). Candidates SHALL NOT carry `best` (see `candidate-contract`).
 
-`translations`, `pos`, `sense`, `type`, `expression_examples` and `audio` are **display-only** metadata: `translations` is an object keyed by language (`en`, `de`) holding the source's own translation(s) of the example where it has them, several same-sense texts in one language joined with `/`, a language the source lacks omitted; `audio: true` marks an expression of which the provider holds a human Norwegian recording, fetchable through `/tts` with the same provider and the expression text; `pos` follows `candidate-contract`; `sense` is the meaning the example illustrates where the provider attaches examples to a definition, and SHALL contain no unresolved placeholder character; `expression_examples` lists, on an `expression` candidate, that expression's own examples. `source` SHALL name the sub-source a candidate came from. Every optional field SHALL be omitted by a provider that has nothing meaningful to report, rather than filled with a placeholder.
+`translations`, `pos`, `sense`, `type`, `expression_examples` and `audio` are **display-only** metadata: `translations` is an object keyed by language (`en`, `de`) holding the source's own translation(s) of the example where it has them, several same-sense texts in one language joined with `/`, a language the source lacks omitted; `audio: true` marks an expression of which the provider holds a human Norwegian recording, fetchable through `/tts` with the same provider and the candidate's `example` as the `query` — which resolves, because `/tts`'s exact-headword rule strips the same annotation groups `example` already has removed; `pos` follows `candidate-contract` (always a list); `sense` is the meaning the example illustrates where the provider attaches examples to a definition, and SHALL contain no unresolved placeholder character; `expression_examples` lists, on an `expression` candidate, that expression's own examples. `source` SHALL name the sub-source a candidate came from. Every optional field SHALL be omitted by a provider that has nothing meaningful to report, rather than filled with a placeholder.
 
 `limit` SHALL default to 3 and SHALL be clamped to the range 1–10. It bounds the number of candidates whose `type` is not `expression`; `expression` candidates SHALL be returned in full, up to 10 per response, in addition to them. It is part of the request's identifying input, so requests differing only in `limit` are distinct cache resources.
 
 A provider with no examples for the requested text SHALL return `{provider, candidates: []}` rather than an error.
 
 #### Scenario: A word with examples
-- **WHEN** `POST /examples` is called with `{text: "kalv", lang: "nb"}` and a provider that has examples for it
+- **WHEN** `POST /examples` is called with `{query: "kalv", lang: "nb"}` and a provider that has examples for it
 - **THEN** the response contains at most 3 candidates, each with Norwegian `example` and no `text` field
 
 #### Scenario: Every candidate is typed
@@ -190,7 +190,7 @@ Dictionary providers SHALL NOT apply this ranking: they order by type, part of s
 - **THEN** that example is returned for the word, without `pos`
 
 ### Requirement: kaikki ranks by part of speech, form and example type
-`kaikki` SHALL order candidates, when a `pos` hint is given, as: (1) own-list, matching PoS, containing the exact queried form; (2) own-list, matching PoS, other form; (3) full-text, exact form; (4) full-text, other form; (5) own-list, different PoS, exact form; (6) own-list, different PoS, other form; then (7) every `type: quotation`, ordered among themselves by the same tiers 1–6. An own-list entry whose source PoS is outside the canonical six counts as a different PoS. Without a hint, the order SHALL be own-list exact form, own-list other form, full-text exact form, full-text other form, then quotations. Within a tier, source order SHALL be kept. "Exact form" means the example contains the queried surface form as a whole word, case-insensitively, after a leading `å` or article is stripped. kaikki candidates carry `type: quotation` for the source's quotations and `type: example` for every other example, including untyped ones.
+`kaikki` SHALL order candidates, when a `pos` hint is given, as: (1) own-list, matching PoS, containing the exact queried form; (2) own-list, matching PoS, other form; (3) full-text, exact form; (4) full-text, other form; (5) own-list, different PoS, exact form; (6) own-list, different PoS, other form; then (7) every `type: quotation`, ordered among themselves by the same tiers 1–6. An own-list entry whose mapped PoS does not contain the hint counts as a different PoS; an entry whose source class the canonical vocabulary has no value for carries no `pos` and likewise counts as a different PoS. Without a hint, the order SHALL be own-list exact form, own-list other form, full-text exact form, full-text other form, then quotations. Within a tier, source order SHALL be kept. "Exact form" means the example contains the queried surface form as a whole word, case-insensitively, after a leading `å` or article is stripped. kaikki candidates carry `type: quotation` for the source's quotations and `type: example` for every other example, including untyped ones.
 
 #### Scenario: Matching PoS first
 - **WHEN** `provider=kaikki` is used for `få` with `pos: "adjektiv"` and `limit: 10`
@@ -298,3 +298,20 @@ Each fixed expression the article lists (sub-article), at any depth, SHALL yield
 #### Scenario: Inflected query
 - **WHEN** `provider=dictcc_api` is used for `stilte`
 - **THEN** the same candidates as for `stille` are returned
+
+### Requirement: Noun candidates are ordered by the article in the query
+A provider whose source attributes gender to a noun entry (`dictcc_api`'s
+`{…}` marks, `ordbokene`'s and `lexin`'s articles) SHALL order candidates
+whose gender matches the article in `query` ahead of the others, after the
+`pos` hint has been applied and before the provider's own ranking keys. No
+candidate SHALL be dropped on account of gender, and no `gender` request
+field SHALL be accepted (`candidate-contract`). A noun candidate MAY carry
+`gender` as an article, display-only.
+
+#### Scenario: The neuter sense's examples lead
+- **WHEN** `/examples` is called with `query: "et fyr"` against a provider holding both the masculine and the neuter article of `fyr`
+- **THEN** the neuter article's examples precede the masculine article's, and the masculine ones are still present
+
+#### Scenario: No article, no gender ordering
+- **WHEN** the same call is made with `query: "fyr"`
+- **THEN** the provider's own ranking decides, and both articles' examples are present

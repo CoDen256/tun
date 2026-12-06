@@ -1,16 +1,23 @@
 ## ADDED Requirements
 
-### Requirement: The response is grouped by six fixed dialects
-`POST /ipa` SHALL accept `{text, lang, provider, pos?}` and return
-`{provider, text, pos_hint?, groups}`. `groups` SHALL always contain exactly the
-keys `standard`, `east`, `southwest`, `west`, `central`, `north`, in that order.
-Each value is an ordered candidate array, empty when the provider has no data for
-that dialect. Groups SHALL NOT be merged with each other, even when their contents
-are identical.
+### Requirement: The response is a flat candidate list carrying the dialect
+`POST /ipa` SHALL accept `{query, lang, provider, pos?}` and return
+`{provider, query, pos_hint?, candidates}` — one flat, ordered array, per the
+`candidate-contract` rule that no kind groups candidates into keyed objects
+(amended 2026-12-06; the six `groups.<dialect>` keys this change first specified
+are gone).
 
-A candidate's dialect SHALL be mapped onto exactly one group:
-- An untagged candidate belongs to `standard`.
-- A place-level tag (Fredrikstad, Bergen, …) belongs to its region's group and is
+Each candidate SHALL carry `dialect`, one of `standard`, `east`, `southwest`,
+`west`, `central`, `north`. Candidates SHALL be ordered by dialect in exactly
+that sequence, and within a dialect by the ordering rules below. A dialect the
+provider has no data for SHALL contribute **no candidate** — the response does
+not assert it; the caller knows the six dialects and renders the empty ones
+itself. Candidates of different dialects SHALL NOT be merged with each other,
+even when their `ipa` is identical.
+
+A candidate's dialect SHALL be mapped from the provider's tags:
+- An untagged candidate is `standard`.
+- A place-level tag (Fredrikstad, Bergen, …) takes its region's dialect and is
   kept in the candidate's `place` field.
 - Tags that are not dialects are not passed through. `unstressed` marks the
   provider's reduced form, which phrase assembly uses; the others (`stressed`,
@@ -18,20 +25,23 @@ A candidate's dialect SHALL be mapped onto exactly one group:
 
 #### Scenario: A provider without dialect data
 - **WHEN** a provider with no dialect information answers `hus`
-- **THEN** `groups.standard` holds its candidates
-- **AND** the other five groups are present and empty
+- **THEN** every candidate carries `dialect: "standard"` and no candidate carries another dialect
 
 #### Scenario: Identical dialects stay separate
 - **WHEN** nst answers `se`, whose transcription is `'seː` in every dialect
-- **THEN** all six groups each hold `'seː`; no group lists several dialects
+- **THEN** six candidates are returned, one per dialect, each with `ipa: "'seː"`
+
+#### Scenario: Missing dialects are omitted
+- **WHEN** a provider has transcriptions for `standard` and `west` only
+- **THEN** `candidates` holds those two dialects' candidates, standard first, and nothing for the other four
 
 ### Requirement: Candidates carry PoS and are ordered by the hint
-Each candidate SHALL be `{ipa, pos, notation, place?}`:
-- `pos` is a list in stabbur's Norwegian PoS vocabulary, possibly empty.
+Each candidate SHALL be `{ipa, dialect, pos?, notation, place?}`:
+- `pos` is a list in the canonical vocabulary (`candidate-contract`), omitted when the provider attributes none.
 - `notation` is `phonemic` or `phonetic`.
 
-Candidates with an identical `ipa` inside one group SHALL be merged, with their `pos`
-lists unioned. Inside a group, candidates SHALL be ordered by these keys, in order:
+Candidates with an identical `ipa` inside one dialect SHALL be merged, with their `pos`
+lists unioned. Inside a dialect, candidates SHALL be ordered by these keys, in order:
 1. the hint is contained in `pos`
 2. phonetic before phonemic
 3. main pronunciation before alternative pronunciations
@@ -40,17 +50,23 @@ lists unioned. Inside a group, candidates SHALL be ordered by these keys, in ord
 
 No candidate SHALL be removed because of its PoS. There SHALL be no `best` flag.
 
+A provider that attributes gender to an entry SHALL insert "the candidate's gender
+matches the article in `query`" as the ordering key immediately after the PoS hint,
+and MAY carry that gender on the candidate as an article, display-only. No `gender`
+request field SHALL be accepted (`candidate-contract`), and no candidate SHALL be
+removed on account of gender.
+
 #### Scenario: The hint picks the toneme
 - **WHEN** nst is asked for `tømmer` with `pos: "verb"`
-- **THEN** `groups.standard[0].ipa` is `"tœmːər`, with `pos` containing `verb` and
+- **THEN** the first `standard` candidate's `ipa` is `"tœmːər`, with `pos` containing `verb` and
   `substantiv`
 - **AND** `'tœmːər` (pos `substantiv`) follows it
 
 #### Scenario: No hint keeps every candidate
 - **WHEN** the same lookup is made without `pos`
-- **THEN** both transcriptions are still present in `groups.standard`
+- **THEN** both transcriptions are still present among the `standard` candidates
 
-### Requirement: Multi-word text is assembled in smia per dialect group
+### Requirement: Multi-word text is assembled in smia per dialect
 For multi-word `text`, the system SHALL first try the whole text against the named
 provider. A whole-phrase hit is returned as the provider gives it. Otherwise, in each
 group independently:
@@ -75,9 +91,9 @@ No word SHALL ever be filled from another group or another provider.
 
 #### Scenario: Per-dialect assembly
 - **WHEN** nst is asked for `å lyse opp` with `pos: "verb"`
-- **THEN** the standard and east groups start with `ɔ "lyːsə 'ɔp`
-- **AND** the southwest and west groups start with `ɔ "lyːsɑ 'ɔp`
-- **AND** the central and north groups start with `ɔ "lyːs 'ɔp`
+- **THEN** the first standard and east candidates are `ɔ "lyːsə 'ɔp`
+- **AND** the first southwest and west candidates are `ɔ "lyːsɑ 'ɔp`
+- **AND** the first central and north candidates are `ɔ "lyːs 'ɔp`
 
 #### Scenario: Phrasal verb vs optional preposition
 - **WHEN** nst is asked for `ta på`, and separately for `ta (på)`
@@ -112,7 +128,7 @@ The nst provider SHALL serve:
 - the 2022 new-words list;
 - the `.pron` file's alternative pronunciations, as extra `standard` candidates;
 - the five spoken dialect lexica, as the `east`, `southwest`, `west`, `central` and
-  `north` groups.
+  `north` dialects.
 
 The standard import SHALL NOT depend on the dialect archive being present.
 
@@ -126,18 +142,18 @@ immediately after the first stressed vowel. It SHALL NOT mark:
 
 #### Scenario: Homograph tones
 - **WHEN** nst is asked for `lyse` with `pos: "verb"`
-- **THEN** `groups.standard[0].ipa` is `"lyːsə`
+- **THEN** the first `standard` candidate's `ipa` is `"lyːsə`
 - **AND** `'lyːsə` (pos `adjektiv`) is also present
 
 #### Scenario: New words and alternatives
 - **WHEN** nst is asked for `bacheloren`
-- **THEN** `groups.standard` is non-empty
+- **THEN** at least one `standard` candidate is returned
 - **AND** asking for `barnet` returns both `'bɑːɳə` and `'bɑːrnə` in `standard`
 
-#### Scenario: Dialect groups
+#### Scenario: Dialect coverage
 - **WHEN** nst is asked for `kjøre`
-- **THEN** `groups.central[0].ipa` is `"çøːr`
-- **AND** `groups.west[0].ipa` is `"çøːrɑ`
+- **THEN** the first `central` candidate's `ipa` is `"çøːr`
+- **AND** the first `west` candidate's `ipa` is `"çøːrɑ`
 
 #### Scenario: Length derived, never over-marked at a prefix
 - **WHEN** nst is asked for `tømmer`, `rett`, `hest` and `samarbeid`
@@ -158,7 +174,7 @@ It SHALL then remove every tone diacritic.
 Phonetic and phonemic forms that normalise to an identical string SHALL be merged into
 one phonetic candidate. Optional segments in parentheses SHALL be kept.
 
-It SHALL map place tags into dialect groups, use `unstressed` sounds as reduced forms
+It SHALL map place tags into dialects, use `unstressed` sounds as reduced forms
 for phrase assembly, and pass through no other tag or note.
 
 It SHALL drop character, symbol and letter entries, phoneme and letter-name sounds,
@@ -166,13 +182,13 @@ and strings with unbalanced delimiters.
 
 #### Scenario: Homograph tones by PoS
 - **WHEN** kaikki is asked for `vatnet` with `pos: "substantiv"`
-- **THEN** `groups.standard[0]` is `'ʋatnə` with `pos` containing `substantiv` and `notation: "phonetic"`
+- **THEN** the first `standard` candidate is `'ʋatnə` with `pos` containing `substantiv` and `notation: "phonetic"`
 - **AND** `"ʋatnə` (verb) follows
 
 #### Scenario: Place tag
 - **WHEN** kaikki is asked for `grønnest`
-- **THEN** `groups.east` holds a candidate with `place: "Fredrikstad"`
-- **AND** `groups.standard` is empty
+- **THEN** an `east` candidate carries `place: "Fredrikstad"`
+- **AND** no `standard` candidate is returned
 
 ### Requirement: The IPA normaliser is exposed
 `POST /ipa/normalize {ipa}` SHALL return `{ipa}`, the input rewritten under the
@@ -227,12 +243,13 @@ needs to handle phrases.
 ## REMOVED Requirements
 
 ### Requirement: Pronunciation lookup returns multiple variety candidates
-**Reason**: Replaced by six fixed dialect groups. The `/`-joined `variety` string and
+**Reason**: Replaced by six fixed dialects. The `/`-joined `variety` string and
 the `mode` discriminator are gone.
-**Migration**: Read `groups[<dialect>]` instead of `candidates[].variety`.
+**Migration**: Read each candidate's `dialect` field instead of `candidates[].variety`,
+and group by it in the client if the UI needs dialect sections.
 
 ### Requirement: Multi-word input is tried as a phrase before being split
-**Reason**: Superseded by "Multi-word text is assembled in smia per dialect group".
+**Reason**: Superseded by "Multi-word text is assembled in smia per dialect".
 **Migration**: None for callers; the phrase-first attempt is kept inside the new
 requirement.
 
@@ -243,12 +260,12 @@ requirement.
 ### Requirement: The assembled `joined` string is present only when it requires no choice
 **Reason**: smia now makes the per-word choice (in-group order with the PoS hint),
 and partial assemblies are flagged rather than withheld.
-**Migration**: Use the group's first non-partial candidate.
+**Migration**: Use the dialect's first non-partial candidate.
 
 ### Requirement: The split stays within the named provider
-**Reason**: Superseded by "Multi-word text is assembled in smia per dialect group",
+**Reason**: Superseded by "Multi-word text is assembled in smia per dialect",
 which keeps the same no-cross-provider rule and also forbids filling from another
-group.
+dialect.
 **Migration**: None.
 
 ### Requirement: lexin pronunciation provider

@@ -3,9 +3,9 @@
 ## MODIFIED Requirements
 
 ### Requirement: Inflection lookup returns candidates, never one answer
-`POST /inflections` SHALL accept `{text, lang, provider, pos?}` and return `{provider, detected: {pos, gender, lemma}, candidates: [{lemma, pos, paradigm}]}`. `text` is the caller's text as written (the field formerly named `word`). The system SHALL NOT drop a candidate on the basis of part of speech or gender. All matches are returned, ordered per Requirement: Candidates are ranked by part of speech, gender and lemma, and the first candidate is the one a caller that takes one value takes.
+`POST /inflections` SHALL accept `{query, lang, provider, pos?}` and return `{provider, detected: {pos, lemma}, candidates: [{lemma, pos, paradigm}]}`. `query` is the caller's text as written (the field formerly named `word`, then briefly `query`; renamed once more by the 2026-12-06 unification review so every kind shares one name). The system SHALL NOT drop a candidate on the basis of part of speech or gender. All matches are returned, ordered per Requirement: Candidates are ranked by part of speech, gender and lemma, and the first candidate is the one a caller that takes one value takes.
 
-`detected.pos` SHALL be the `pos` hint when given, else the part of speech the text signals, else the first candidate's `pos`. `detected.gender` SHALL be `en/ei`, `et`, or null. `detected.lemma` SHALL be the text as looked up: parenthesised parts, a leading `å`, and a leading article removed.
+`detected.pos` SHALL be the `pos` hint when given, else the part of speech the query signals, else the first candidate's `pos`. `detected.lemma` SHALL be the lemma as looked up, carrying a noun's article (`en bil`) — which is what makes a separate `detected.gender` unnecessary: **there SHALL be no `gender` key in `detected`** (removed 2026-12-06, operator: "it is obvious from the lemma what gender it picked"). A caller needing the gender reads the article of `detected.lemma`, or the `article` slot of the paradigm.
 
 #### Scenario: Ambiguous surface form
 - **WHEN** `/inflections` is called with `text: "skinner"`
@@ -20,7 +20,7 @@
 - **THEN** the system returns `{provider, detected, candidates: []}` (a valid, cacheable negative result, not an error)
 
 #### Scenario: Legacy field rejected
-- **WHEN** a request carries `word` and no `text`
+- **WHEN** a request carries `word` and no `query`
 - **THEN** the request is rejected with a client error
 
 ### Requirement: Paradigm shape matches stabbur's storage model
@@ -69,7 +69,7 @@ There SHALL be one candidate per lemma × part of speech × gender class, where 
 **Migration**: Callers naming `dictcc_api` for `/inflections` receive the unknown-provider error; stabbur drops it from its inflections provider list.
 
 ### Requirement: Citation-form input resolves against every inflections provider
-**Reason**: Subsumed by Requirement: Text signals part of speech and gender, which also uses the article and `å` as ranking signals and renames `word` to `text`.
+**Reason**: Subsumed by Requirement: Text signals part of speech and gender, which also uses the article and `å` as ranking signals and renames `word` to `query`.
 **Migration**: None for the caller beyond the field rename.
 
 ## ADDED Requirements
