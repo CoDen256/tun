@@ -39,14 +39,26 @@ Phrase assembly is smia's job, so the transcription field is always filled by
 smia's read-only `tokens` breakdown may be shown under a phrase candidate. Its exact
 layout is set by the pending mockup.
 
-### S4 — Display
+### S4 — Display (locked 2026-12-06)
 - The transcription is shown exactly as stored, without the added `/…/`.
 - Each candidate's `pos` list and `place` are visible to the operator.
-- The grouped layout is **pending its mockup**: which dialect sections are open,
-  and how near-identical ones are presented. stabbur groups the flat `candidates`
-  list by each candidate's `dialect` and renders all six sections from its own
-  dialect list, showing the ones with no candidate as empty (smia omits them —
-  unification review, 2026-12-06).
+- **Provider-major** (operator's choice over dialect-major and over
+  dialect-major-with-a-provider-filter): one box per provider, as in every other
+  sheet, with **dialect sections inside each box**. The existing per-provider
+  controls (name, count, rerun/override) stay where they are. Dialects a provider
+  has no data for are summarised on one muted line (`central · north — no data`)
+  rather than given empty sections.
+
+  Rationale: it keeps the IPA sheet structurally identical to translations,
+  examples and audio, and keeps provider on/off and rerun where the operator
+  already reaches for them. Prefill still walks dialect-major (S2) — the walk
+  order and the display order are deliberately different, and that is fine: the
+  walk is about which single value to take, the display about reading a word's
+  pronunciations per provider.
+- stabbur groups the flat `candidates` list by each candidate's `dialect` and
+  renders the six sections from its own dialect list (smia omits a dialect it has
+  no data for — unification review, 2026-12-06).
+- Everything visible follows `mockups/stabbur-ipa-panel.html`, implemented 1-1.
 
 ### S5 — Deliberate reversals (operator, 2026-12-02)
 `stabbur/CLAUDE.md` records two rules this change reverses on purpose. Neither is a
@@ -80,4 +92,5 @@ daily backup is the rollback. Values the normaliser leaves unchanged are not tou
 
 ## Open Questions
 
-- The panel layout (mockup).
+None. The panel layout was settled 2026-12-06 (S4, with
+`mockups/stabbur-ipa-panel.html`).
