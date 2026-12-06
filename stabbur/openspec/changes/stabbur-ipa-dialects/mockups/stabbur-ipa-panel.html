@@ -738,49 +738,34 @@ html.vp-phone .device{width:390px;max-width:100%;height:min(844px,calc(100dvh - 
 .toks td{padding:2px 0;font:400 15px var(--f-ipa);color:var(--ink)}
 .toks td.miss{font:11.5px var(--f-mono);color:var(--faint)}
 
-/* 4. variant B only: the dialects one row covers, and the expander that
-   lists them. The label replaces the section head — in B a row belongs to
-   several sections at once, so the section head cannot carry it. */
-.dcov{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:11.5px var(--f-mono);color:var(--mute);padding-top:4px}
-.dcov b{font-weight:400;color:var(--ink-2)}
-.dx{display:inline-flex;align-items:center;gap:3px;font:11px var(--f-mono);color:var(--mute);padding:2px 5px;border-radius:5px}
-.dx:hover{color:var(--accent);background:var(--accent-soft)}
-.dx svg.i{width:12px;height:12px;transition:transform .15s}
-.dx[aria-expanded="true"] svg.i{transform:rotate(180deg)}
-.dxl{list-style:none;margin:0 0 8px;padding:6px 0 0 0;border-bottom:1px solid var(--line)}
-.dxl li{display:flex;align-items:baseline;gap:10px;font:11.5px var(--f-mono);color:var(--mute);padding:3px 0}
-.dxl li b{font-weight:500;color:var(--ink-2);min-width:76px}
-
-/* 5. a per-provider or per-sheet note. The real sheet has nowhere else to
+/* 4. a per-provider or per-sheet note. The real sheet has nowhere else to
    put a sentence about why a row behaves as it does. */
 .pnote{font-size:12px;color:var(--mute);line-height:1.55;padding:9px 0 11px}
 .pnote b{color:var(--ink-2);font-weight:600}
 
-/* 6. the editor's transcription field: the line that says Prefill declined
+/* 5. the editor's transcription field: the line that says Prefill declined
    to fill it, because every candidate was partial. */
 .ipahint{display:flex;align-items:flex-start;gap:7px;font-size:12.5px;color:var(--mute);line-height:1.5;padding:7px 0 0}
 .ipahint svg.i{width:14px;height:14px;color:var(--warn);margin-top:2px;flex:none}
 .ipahint b{color:var(--warn);font-weight:500}
 
-/* 7. Settings -> Enrichment: the ordered dialect list. Exactly the
+/* 6. Settings -> Enrichment: the ordered dialect list. Exactly the
    Provider order list's markup and behaviour (.plist, drag handle,
-   ArrowUp/ArrowDown on the focused handle) — one less thing to learn, and
-   the reorder gesture is already in the operator's fingers. A dialect has
-   no on/off toggle: all six are always rendered. */
-.plist li.nodrop{background:var(--sunk)}
-.plist .dz{font:11px var(--f-mono);color:var(--faint);padding-right:4px;white-space:nowrap}
+   ArrowUp/ArrowDown on the focused handle, .tg on/off, li.off for a
+   switched-off row) — one less thing to learn, and both gestures are
+   already in the operator's fingers. ui.css styles all of it already; the
+   only addition is the line that explains the consequence of switching
+   every dialect off, which no provider list can produce. */
+.pk .warnline{display:flex;align-items:flex-start;gap:7px;font-size:12.5px;color:var(--ink-2);line-height:1.5;padding:10px 0 2px}
+.pk .warnline svg.i{width:14px;height:14px;color:var(--warn);margin-top:2px;flex:none}
+.pk .warnline b{color:var(--warn);font-weight:500}
 .sg2 .expl{font-size:13px;color:var(--ink-2);background:var(--sunk);border-radius:8px;padding:10px 12px;line-height:1.55;margin-top:10px}
 .sg2 .expl b{font-weight:600;color:var(--ink)}
 .sg2 .expl code{font:12px var(--f-mono);color:var(--ink)}
 .pk .kh small{font:400 12px var(--f-ui);letter-spacing:0;text-transform:none;color:var(--faint)}
 .sh .mkann{flex:none}
 
-/* 8. mockup chrome: the one open variant is a question put to the operator,
-   so it gets its own panel block rather than sitting among the view
-   toggles. */
-.mksw .ask{border:1px dashed #ffcc33;border-radius:9px;padding:8px;margin-top:9px;background:#201c0a}
-.mksw .ask .q{color:#ffcc33;font-weight:500;padding-bottom:6px;display:block;line-height:1.35}
-.mksw .ask .ds{padding-top:7px}
+/* 7. mockup chrome. */
 .mksw .wd{margin-top:8px}
 </style>
 </head>
@@ -862,7 +847,7 @@ const WORDS = {
       kaikki: [],
     },
     notes: {
-      nst: 'smia returns <b>six</b> candidates here, one per dialect, each <code>&#39;seː</code> — it never merges across dialects, deliberately. This is the word the open question is about: variant <b>A</b> prints the six rows, variant <b>B</b> prints one row labelled <i>all six dialects</i>.',
+      nst: 'smia returns <b>six</b> candidates here, one per dialect, each <code>&#39;seː</code> — it never merges across dialects, deliberately, and neither does stabbur. Six sections, six rows: a dialect section is a <b>fixed skeleton</b>, so the operator reads the same shape for every word and an identical string across dialects is a fact about the word, not noise to fold away.',
       kaikki: 'kaikki has no entry at all, so its box shows the empty state the sheet already uses — not six empty dialect sections.',
     },
   },
@@ -893,16 +878,25 @@ const WORDS = {
 const WORDL = [['tommer', 'tømmer · verb'], ['se', 'se · identical in all six'], ['husxqzv', 'hus xqzv · partial only']];
 
 /* ---------- Settings ---------- */
-const SET = { dialects: DIALECTS.slice(), st: '' };
+const SET = { dialects: DIALECTS.slice(), off: [], st: '' };
+/* the dialects Prefill walks and the sheet renders, in the operator's order.
+   A switched-off dialect is absent everywhere — no section, and never on the
+   "no data" line either: off is the operator's choice, missing data is the
+   provider's, and the two must not look alike. */
+const onDialects = () => SET.dialects.filter((d) => !SET.off.includes(d));
 
 /* ---------- screens ---------- */
 const SCREENS = [
   ['Pronunciation sheet', [
-    ['sheet', 'Sheet · dialect sections', 'The <b>Pronunciation</b> sheet, provider-major: <b>one box per provider</b> exactly as every other sheet, with the dialect sections <b>inside</b> each box. The per-provider header, count and per-provider query/rerun stay where they are today. Sections follow the operator’s dialect order from Settings — reorder it there and these move. Dialects a provider has nothing for are named on <b>one muted line</b>, never shown as empty sections. Pick the word in the chrome panel, then press <b>Use</b> on any row: the transcription field behind the sheet is <b>replaced</b>, and the row it came from reads <i>Used</i>.'],
+    ['sheet', 'Sheet · dialect sections', 'The <b>Pronunciation</b> sheet, provider-major: <b>one box per provider</b> exactly as every other sheet, with the dialect sections <b>inside</b> each box. The per-provider header, count and per-provider query/rerun stay where they are today. <b>Every dialect with data gets its own section and its own row</b>, even when the string is identical — <i>se</i> is six <code>&#39;seː</code> rows inside nst’s box. Sections follow the operator’s dialect order and on/off from Settings; reorder or switch one off there and these follow immediately. Dialects a provider has nothing for are named on <b>one muted line</b>; dialects switched off are not named at all. Pick the word in the chrome panel, then press <b>Use</b> on any row: the transcription field behind the sheet is <b>replaced</b>, and the row it came from reads <i>Used</i>.'],
     ['editor', 'Editor · the field behind it', 'The same note with the sheet closed, so the transcription field is readable on its own. It holds the value with <b>no surrounding /…/</b> — the delimiters are gone from storage, from display and from the placeholder. On <i>hus xqzv</i> the field is empty and says why: every candidate smia returned was partial, and Prefill never auto-picks a partial one. Open the sheet again with the ✨ button on the field’s label.'],
   ]],
+  ['Pronunciation sheet · states', [
+    ['sheet-some', 'Sheet · two dialects switched off', 'The same sheet with <b>east</b> and <b>central</b> switched off in Settings. Their sections are gone, and — the point of the separation — neither name appears on the muted <i>no data</i> line, because off is the operator’s choice and absent data is the provider’s. On <i>tømmer</i> this empties kaikki’s box completely: its only candidate was east, so the box says the provider answered only in a dialect you switched off, which is again a different sentence from <i>Nothing for “tømmer”</i>.'],
+    ['sheet-off', 'Sheet · every dialect switched off', 'The allowed extreme: <b>all six off</b>. Every provider box says so and links to Settings rather than listing anything, and <b>Prefill fills nothing</b> — press it in the bar to see. Switch one back on in Settings and everything returns; the chrome’s <i>Sheet · dialect sections</i> screen resets all six to on.'],
+  ]],
   ['Settings', [
-    ['settings', 'Enrichment · dialect order', '<b>Settings → Enrichment</b>, in stabbur’s existing settings style — the same <i>.plist</i> the Provider order lists use. <b>Drag the handle</b>, or focus it and press <b>↑ / ↓</b>. The order is live: it is the order Prefill walks, and the order the sheet’s dialect sections appear in. There is no on/off toggle per dialect — all six are always rendered; an empty one just has nothing in it.'],
+    ['settings', 'Enrichment · dialect order + on/off', '<b>Settings → Enrichment</b>, in stabbur’s existing settings style — the same <i>.plist</i> the Provider order lists use, with the same two controls: <b>drag the handle</b> (or focus it and press <b>↑ / ↓</b>) to reorder, and the <b>toggle</b> to switch a dialect off. All six are on by default. Both are live: the sentence below the list, the Prefill walk and the sheet’s sections all follow at once. Switch every one off to see the sentence and the sheet say so.'],
   ]],
 ];
 const FLAT = SCREENS.flatMap(([, l]) => l);
@@ -910,10 +904,9 @@ const FLAT = SCREENS.flatMap(([, l]) => l);
 const S = {
   screen: 'sheet',
   word: 'tommer',
-  variant: 'A',
   vp: matchMedia('(min-width: 960px)').matches ? 'desktop' : 'phone',
   theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
-  page: 'editor', tab: 'sound', sheet: null, toast: null, exp: {}, pqOpen: {},
+  page: 'editor', tab: 'sound', sheet: null, toast: null, pqOpen: {},
   swOpen: matchMedia('(min-width: 700px)').matches,
 };
 let E = null;
@@ -940,79 +933,51 @@ function tokRows(c) {
 }
 
 /* ui.js candRow, with pos a list, a partial marker and no per-token row. */
-function candRow(p, c, i, cov) {
+function candRow(p, c, i) {
   const u = used(c);
   const label = u ? 'Used' : 'Use';
   const sub = [c.notation, c.place].filter(Boolean).join(' · ');
   const pt = c.partial ? `<span class="pt" title="smia could not find every word — never auto-picked by Prefill">… partial</span>` : '';
-  return `<div class="cd ${c.partial ? 'part' : ''}"><div class="v"><b class="ipa">${esc(c.ipa)}</b>${posBadge(c)}${pt}
-      ${cov || ''}<small>${esc(sub)}</small></div>
+  return `<div class="cd ${c.partial ? 'part' : ''}"><div class="v"><b class="ipa">${esc(c.ipa)}</b>${posBadge(c)}${pt}<small>${esc(sub)}</small></div>
     <button class="use ${u ? 'done' : ''}" data-act="use" data-p="${esc(p)}" data-i="${i}" ${u ? 'disabled' : ''}>${label}</button></div>`
     + (c.tokens ? tokRows(c) : '');
-}
-
-/* variant B: rows with an identical `ipa` inside ONE provider shown once,
-   labelled with the dialects they cover and expandable. Never across
-   providers — a box is one provider's answer. */
-function groupsOf(p) {
-  const list = cands(p);
-  const out = [];
-  SET.dialects.forEach((d) => {
-    list.forEach((c, i) => {
-      if (c.dialect !== d) return;
-      const g = out.find((x) => x.ipa === c.ipa);
-      if (g) { g.members.push({ c, i }); } else { out.push({ ipa: c.ipa, members: [{ c, i }] }); }
-    });
-  });
-  return out;
-}
-function covLabel(g) {
-  const ds = g.members.map((m) => m.c.dialect);
-  const all = DIALECTS.every((d) => ds.includes(d));
-  const txt = all ? 'all six dialects' : ds.join(' · ');
-  if (ds.length === 1) return `<span class="dcov"><b>${esc(txt)}</b></span>`;
-  const key = `${S.word}:${g.ipa}`;
-  const open = !!S.exp[key];
-  return `<span class="dcov"><b>${esc(txt)}</b><button class="dx" data-act="exp" data-v="${esc(key)}" aria-expanded="${open}">${ds.length} dialects ${ic('caret')}</button></span>`;
-}
-function expList(g) {
-  const key = `${S.word}:${g.ipa}`;
-  if (!S.exp[key]) return '';
-  return `<ul class="dxl">${g.members.map(({ c }) => `<li><b>${esc(c.dialect)}</b><span>${esc([c.notation, c.place, c.pos ? c.pos.join(', ') : ''].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul>`;
 }
 
 /* ---------- one provider's box (ui.js provBox) ---------- */
 function provBox(p, pi) {
   const list = cands(p);
-  const n = list.length;
+  const on = onDialects();
   const q = E.f.text;
+  // The count is what the box SHOWS, as the translations box already counts
+  // only the languages it is enabled for. `data-i` still indexes the
+  // provider's own answer, so narrowing never moves a Use button's target.
+  const shown = list.filter((c) => on.includes(c.dialect));
+  const n = shown.length;
   let body = `<div class="prv"><div class="prvh"><span class="n">${pi + 1}</span>${esc(p)}
     <button class="pqb ${S.pqOpen[p] ? 'over' : ''}" data-act="pq" data-p="${esc(p)}" title="Query for ${esc(p)} only">${ic('pen', 's')} query</button>
     <span class="sp"></span><span class="c">${n || 'no'} result${n === 1 ? '' : 's'}</span></div>`;
   if (S.pqOpen[p]) {
     body += `<div class="pqrow"><input class="in" value="" placeholder="${esc(q)}" aria-label="Query for ${esc(p)}" spellcheck="false"><button class="ib" data-act="toast" data-v="Back to the shared query — unchanged">Reset</button><button class="ib" data-act="toast" data-v="Ran ${esc(p)} again (mockup)" aria-label="Run ${esc(p)} again">${ic('rerun')}</button></div>`;
   }
-  if (!n) {
+  if (!on.length) {
+    // Not a lookup failure and not missing data: the operator emptied the
+    // dialect list, so the box says so and points at where to undo it.
+    body += `<div class="none">Every dialect is switched off in <button data-act="go" data-v="settings">Settings → Enrichment</button>, so there is nothing to show.</div>`;
+  } else if (!list.length) {
     body += `<div class="none">Nothing for “${esc(q)}”</div>`;
-  } else if (S.variant === 'A') {
+  } else if (!n) {
+    body += `<div class="none">${esc(p)} answered for “${esc(q)}”, but only in dialects you have switched off</div>`;
+  } else {
     const missing = [];
-    SET.dialects.forEach((d) => {
+    on.forEach((d) => {
       const rows = list.map((c, i) => ({ c, i })).filter((x) => x.c.dialect === d);
       if (!rows.length) { missing.push(d); return; }
       const places = [...new Set(rows.map((x) => x.c.place).filter(Boolean))];
       body += `<div class="dsec">${esc(d)}<span class="c">${rows.length}</span>${places.map((pl) => `<span class="pl1">${esc(pl)}</span>`).join('')}</div>`;
       rows.forEach(({ c, i }) => { body += candRow(p, c, i); });
     });
-    if (missing.length) body += `<div class="nodata">${missing.map(esc).join(' · ')} — <b>no data from ${esc(p)}</b></div>`;
-  } else {
-    const gs = groupsOf(p);
-    const covered = [...new Set(list.map((c) => c.dialect))];
-    const missing = SET.dialects.filter((d) => !covered.includes(d));
-    gs.forEach((g) => {
-      const first = g.members[0];
-      body += candRow(p, first.c, first.i, covLabel(g));
-      body += expList(g);
-    });
+    // Only switched-ON dialects this provider has nothing for. A dialect the
+    // operator switched off is never named here.
     if (missing.length) body += `<div class="nodata">${missing.map(esc).join(' · ')} — <b>no data from ${esc(p)}</b></div>`;
   }
   body += `<div class="pnote">${E.w.notes[p]}</div>`;
@@ -1024,9 +989,10 @@ function ipaSheet() {
   const sh = S.sheet;
   let body = '';
   IPAP.forEach((p, i) => { body += provBox(p, i); });
-  body += `<div class="shf">Order follows Settings · <button data-act="go" data-v="settings">Provider order</button> · dialect sections follow <button data-act="go" data-v="settings">Dialect preference</button> (${SET.dialects.slice(0, 2).join(', ')}, …)</div>`;
+  const on = onDialects();
+  body += `<div class="shf">Order follows Settings · <button data-act="go" data-v="settings">Provider order</button> · dialect sections follow <button data-act="go" data-v="settings">Dialect preference</button> (${on.length ? `${on.slice(0, 2).join(', ')}${on.length > 2 ? ', …' : ''}` : 'none on'})${SET.off.length ? ` · ${SET.off.length} dialect${SET.off.length === 1 ? '' : 's'} switched off` : ''}</div>`;
   return `<div class="sheetwrap ${sh.anim ? 'anim' : ''}"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-label="Pronunciation suggestions">
-    <div class="grab"></div><div class="sh"><h3>Pronunciation</h3><span class="sp"></span><span class="mkann">mockup: proposal · variant ${S.variant}</span><span class="sp"></span><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>
+    <div class="grab"></div><div class="sh"><h3>Pronunciation</h3><span class="sp"></span><span class="mkann">mockup: proposal</span><span class="sp"></span><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>
     <div class="shq"><input class="in" value="${esc(E.f.text)}" aria-label="Shared query" spellcheck="false"><button class="ib" data-act="toast" data-v="Ran every provider again (mockup)" aria-label="Run all providers again">${ic('rerun')}</button></div>
     <div class="shb">${body}</div></div></div>`;
 }
@@ -1092,16 +1058,23 @@ function bar() {
 /* ---------- settings (ui.js settingsPage) ---------- */
 function settingsPage() {
   const savest = `<span class="savest ${SET.st === 'Saved' ? 'ok' : ''}" aria-live="polite">${esc(SET.st)}</span>`;
-  const walk = SET.dialects.map((d, i) => `${i + 1}. ${d}`).join(' → ');
+  const on = onDialects();
+  const walk = on.map((d, i) => `${i + 1}. ${d}`).join(' → ');
+  const offTxt = SET.off.length
+    ? ` <b>${SET.off.join(', ')}</b> ${SET.off.length === 1 ? 'is' : 'are'} switched off: skipped by the walk, and not rendered in the Pronunciation sheet at all — not even as a “no data” name.`
+    : '';
   return `<div class="wrap"><div class="ph"><h1>Settings</h1></div><div class="sets">
     <section class="sg2"><h2>Triage prefilling</h2>
       <div class="si"><div class="t">Run providers<small>for every empty field</small></div><div class="seg"><button aria-pressed="true" data-act="toast" data-v="Unchanged by this proposal">On open</button><button aria-pressed="false" data-act="toast" data-v="Unchanged by this proposal">On Prefill</button></div></div></section>
     <section class="sg2"><h2>Enrichment ${savest}<span class="mkann">new</span></h2>
       <p class="hint">Which dialect Prefill prefers for a transcription.</p>
       <div class="pk"><div class="kh">Dialect preference<small>drag, or focus a handle and press ↑ / ↓</small></div>
-        <ul class="plist" data-kind="dialects">${SET.dialects.map((d, i) => `<li data-p="${esc(d)}"><span class="h" tabindex="0" role="button" aria-label="Move ${esc(d)}">${ic('drag')}</span><span class="o">${i + 1}</span><span class="nm">${esc(d)}</span>${d === 'standard' ? '<span class="lk">untagged</span>' : ''}</li>`).join('')}</ul></div>
-      <div class="expl">Prefill walks <b>dialect-major</b>: ${esc(walk)}. Inside each dialect it keeps today’s strict provider order (<code>nst</code>, then <code>kaikki</code>) and takes the <b>first non-partial</b> candidate it finds. A <code>partial</code> candidate is never picked automatically. The Pronunciation sheet shows its dialect sections in this same order.</div>
-      <p class="hint" style="padding-top:10px">All six dialects are always listed — a dialect with no data from a provider simply contributes nothing to that provider’s box. There is nothing to switch off.</p></section>
+        <ul class="plist" data-kind="dialects">${SET.dialects.map((d, i) => { const off = SET.off.includes(d); return `<li data-p="${esc(d)}" class="${off ? 'off' : ''}"><span class="h" tabindex="0" role="button" aria-label="Move ${esc(d)}">${ic('drag')}</span><span class="o">${i + 1}</span><span class="nm">${esc(d)}</span>${d === 'standard' ? '<span class="lk">untagged</span>' : ''}<button class="tg" data-act="don" data-v="${esc(d)}" aria-pressed="${!off}" aria-label="Show ${esc(d)}"></button></li>`; }).join('')}</ul>
+        ${on.length ? '' : `<div class="warnline">${ic('warn')}<span><b>Every dialect is switched off.</b> Prefill fills no transcription, and every provider box in the Pronunciation sheet says so instead of listing candidates. Switch at least one back on.</span></div>`}</div>
+      <div class="expl">${on.length
+    ? `Prefill walks <b>dialect-major</b>: ${esc(walk)}.${offTxt} Inside each dialect it keeps today’s strict provider order (<code>nst</code>, then <code>kaikki</code>) and takes the <b>first non-partial</b> candidate it finds. A <code>partial</code> candidate is never picked automatically. The Pronunciation sheet shows its dialect sections in this same order.`
+    : 'There is <b>nothing to walk</b>: every dialect is switched off, so Prefill leaves the transcription alone and the sheet has no section to render.'}</div>
+      <p class="hint" style="padding-top:10px">A dialect that is <b>on</b> always gets its own section, even when another dialect has the identical transcription — an identical string across dialects is a fact about the word. A section with no data from a provider is named on one muted line in that provider’s box; a dialect switched off here is not named at all.</p></section>
     <section class="sg2"><h2>Provider order</h2><p class="hint">Drag to reorder. The first enabled provider prefills; suggestion sheets list them in this order.</p>
       <div class="pk"><div class="kh">Pronunciation</div>
         <ul class="plist" data-kind="ipa">${IPAP.map((p, i) => `<li data-p="${esc(p)}"><span class="h" tabindex="0" role="button" aria-label="Move ${esc(p)}">${ic('drag')}</span><span class="o">${i + 1}</span><span class="nm">${esc(p)}</span><button class="tg" data-act="toast" data-v="Provider on/off — unchanged" aria-pressed="true" aria-label="Enable ${esc(p)}"></button></li>`).join('')}</ul></div></section>
@@ -1143,7 +1116,7 @@ function saved() {
 
 /* ---------- Prefill: dialect-major, skipping partials ---------- */
 function prefill() {
-  for (const d of SET.dialects) {
+  for (const d of onDialects()) {
     for (const p of IPAP) {
       const c = cands(p).find((x) => x.dialect === d && !x.partial);
       if (c) {
@@ -1155,16 +1128,24 @@ function prefill() {
   }
   E.f.transcription = '';
   E.lastUsed = null;
-  return toast('Nothing non-partial to prefill — the field stays empty');
+  return toast(onDialects().length
+    ? 'Nothing non-partial to prefill — the field stays empty'
+    : 'Every dialect is switched off — Prefill filled nothing');
 }
 
 /* ---------- screen router ---------- */
 function go(screen) {
   S.screen = screen; S.toast = null;
+  // The named sheet screens each stand for one dialect-list state. Settings
+  // and the editor leave the list alone, so toggling there and then looking
+  // at the sheet shows what you just did.
+  if (screen === 'sheet') SET.off = [];
+  if (screen === 'sheet-some') SET.off = ['east', 'central'];
+  if (screen === 'sheet-off') SET.off = DIALECTS.slice();
   if (screen === 'settings') { S.page = 'settings'; S.sheet = null; return render(true); }
   S.page = 'editor';
   openWord(S.word);
-  S.sheet = screen === 'sheet' ? { anim: false } : null;
+  S.sheet = screen.startsWith('sheet') ? { anim: false } : null;
   S.tab = 'sound';
   return render(true);
 }
@@ -1184,7 +1165,10 @@ app.addEventListener('click', (ev) => {
   if (a === 'sheet') { S.sheet = { anim: true }; S.screen = 'sheet'; return render(); }
   if (a === 'close') { S.sheet = null; S.screen = 'editor'; return render(); }
   if (a === 'pq') { S.pqOpen[t.dataset.p] = !S.pqOpen[t.dataset.p]; return render(); }
-  if (a === 'exp') { S.exp[v] = !S.exp[v]; return render(); }
+  if (a === 'don') {
+    SET.off = SET.off.includes(v) ? SET.off.filter((x) => x !== v) : SET.off.concat([v]);
+    return saved();
+  }
   if (a === 'prefill') return prefill();
   if (a === 'use') {
     const c = cands(t.dataset.p)[Number(t.dataset.i)];
@@ -1259,18 +1243,12 @@ app.addEventListener('keydown', (ev) => {
 function renderSwitcher() {
   const cur = FLAT.find((x) => x[0] === S.screen);
   if (!S.swOpen) { sw.innerHTML = '<button class="pill" data-sw="open">◧ mockup</button>'; return; }
-  const vdesc = S.variant === 'A'
-    ? '<b>A — repeated.</b> Every dialect with data gets its own section and its own row, even when the string is identical. Six rows for <i>se</i>. Nothing is hidden and the sections line up across providers.'
-    : '<b>B — collapsed.</b> Rows with an identical <i>ipa</i> inside one provider are shown once, labelled with the dialects they cover and expandable. One row for <i>se</i>. Shorter, but the dialect sections stop being a fixed skeleton.';
   sw.innerHTML = `<div class="pnl"><div class="hd"><span>MOCKUP CHROME</span><button data-sw="close" aria-label="Collapse">✕</button></div>
     <select data-sw="screen" aria-label="Screen">${SCREENS.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([k, ttl]) => `<option value="${k}" ${k === S.screen ? 'selected' : ''}>${esc(ttl)}</option>`).join('')}</optgroup>`).join('')}</select>
     <select class="wd" data-sw="word" aria-label="Sample word">${WORDL.map(([k, l]) => `<option value="${k}" ${k === S.word ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
     <div class="rw"><button class="nv" data-sw="prev" aria-label="Previous screen">‹</button><button class="nv" data-sw="next" aria-label="Next screen">›</button>
       <div class="sg3"><button data-sw="vp" data-v="desktop" aria-pressed="${S.vp === 'desktop'}">Desktop</button><button data-sw="vp" data-v="phone" aria-pressed="${S.vp === 'phone'}">Phone</button></div></div>
     <div class="rw"><div class="sg3"><button data-sw="th" data-v="light" aria-pressed="${S.theme === 'light'}">Light</button><button data-sw="th" data-v="dark" aria-pressed="${S.theme === 'dark'}">Dark</button></div></div>
-    <div class="ask"><span class="q">DECISION ASKED — dialect presentation</span>
-      <div class="sg3"><button data-sw="var" data-v="A" aria-pressed="${S.variant === 'A'}">A · repeated</button><button data-sw="var" data-v="B" aria-pressed="${S.variant === 'B'}">B · collapsed</button></div>
-      <div class="ds">${vdesc}</div></div>
     <div class="ds">${cur ? cur[2] : ''}</div></div>`;
 }
 sw.addEventListener('click', (ev) => {
@@ -1281,13 +1259,17 @@ sw.addEventListener('click', (ev) => {
   if (k === 'prev' || k === 'next') { const i = FLAT.findIndex((x) => x[0] === S.screen); return go(FLAT[(i + (k === 'next' ? 1 : FLAT.length - 1)) % FLAT.length][0]); }
   if (k === 'vp') { S.vp = t.dataset.v; return render(true); }
   if (k === 'th') { S.theme = t.dataset.v; return render(); }
-  if (k === 'var') { S.variant = t.dataset.v; S.exp = {}; return render(); }
   return undefined;
 });
 sw.addEventListener('change', (ev) => {
   const k = ev.target.dataset.sw;
   if (k === 'screen') return go(ev.target.value);
-  if (k === 'word') { S.word = ev.target.value; S.exp = {}; return go(S.screen === 'settings' ? 'sheet' : S.screen); }
+  if (k === 'word') {
+    S.word = ev.target.value;
+    if (S.screen === 'settings') { openWord(S.word); return render(true); }
+    openWord(S.word);
+    return render(true);
+  }
   return undefined;
 });
 
