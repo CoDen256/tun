@@ -119,7 +119,9 @@ Cross-type contract (decided 2026-12-01, applies to every kind as it is walked):
   definite forms in `flertall`/`superlativ`), `f or m` → `en/ei`, form-of
   entries redirected to their lemma.
 
-Other kinds (`/translations`, `/tts`): *still to be walked.*
+Other kinds (`/translations`, `/tts`): walked in
+`smia/openspec/changes/provider-contract-unify` (translations T1–T6,
+ST1–ST4, LX1–LX4, MT1–MT4; tts X1–X3, DT1–DT5, KT1–KT4).
 
 ## Capabilities
 

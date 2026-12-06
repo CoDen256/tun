@@ -66,6 +66,27 @@ Confirmed live against dict.cc's raw `app_translations.php` during design:
     the text (`Typ/Kerl [mann]`), target-side notes moved out of it;
   - ordering: PoS hint → gender → usage.
 
+- **`/translations` · `google`, `bing`, `deepl`** (one blanket rule, MT1–MT4):
+  one candidate, no `pos`/`gender`/`sense`, `context` = the engine's name,
+  both hints accepted and inert.
+- **`/tts`** (X1–X3, DT1–DT5, KT1–KT4):
+  - the request accepts the `pos` and `gender` hints (**reversing** the
+    tts-api rule that it accepts no part-of-speech parameter) and smia
+    reduces `text` to its base form, never to a lemma;
+  - `pos`/`gender` are **lists** on a candidate (a recording is of a
+    sound, not of a sense) and absent entirely for a provider whose
+    recordings are word-level;
+  - the caller takes `candidates[0]`; no flag, no group obligation;
+  - **dictcc_api**: exact-headword recordings only (`rett`: 1 fetch
+    instead of 20), dedupe and identity on `rec_id` with a persisted
+    `rec_id → sha256` memo (dict.cc serves two encodings of one take), one
+    candidate per recording carrying every contributing entry's PoS,
+    gender and sense;
+  - **kaikki**: one candidate per distinct `mp3_url` deduplicated before
+    fetching, no `pos`, `voice` from dialect tags or an `LL-…` speaker
+    name, case-insensitive lookup;
+  - **pygmalion**, **forvo**, **filmot**: unchanged.
+
 ## Supersedes / amends
 
 - `smia/CLAUDE.md` "Part of speech is an ordering signal, never a filter":
@@ -77,6 +98,13 @@ Confirmed live against dict.cc's raw `app_translations.php` during design:
   are dropped (operator direction).
 - `translate-api` grouping key for `dictcc_api` changes from
   `(entry_type, source_phrase)` to `(pos, gender, sense)`.
+- `tts-api` "The response SHALL NOT be filtered by part of speech, and the
+  request SHALL NOT accept a part-of-speech parameter. Ordering by part of
+  speech is the caller's" — the filtering half stands, the rest is
+  reversed (X1).
+- `tts-api` "Identical recordings (same resulting `sha256`) from both pairs
+  SHALL be deduplicated" — superseded: identity is `rec_id`, because one
+  take has more than one hash (DT3).
 
 D70 (caller names exactly one provider, no fallback/fan-out) is untouched:
 every rule here is per provider.
