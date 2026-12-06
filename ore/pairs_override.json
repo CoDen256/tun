@@ -4,5 +4,13 @@
     "title": "h - j initial",
     "unpair": [["her", "jeg"]],
     "pair": [["her", "gjær"], ["hei", "jeg"]]
+  },
+  "e935": {
+    "title": "Stress, 2/3 syllables (180)",
+    "unpair": [["kaffe", "kafé"]]
+  },
+  "e936": {
+    "title": "Stress, 2/3 syllables (260)",
+    "unpair": [["kaffe", "kafé"]]
   }
 }

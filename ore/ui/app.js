@@ -444,6 +444,9 @@ function startStep(st) {
   if (st.mode === 'record') return startDrill(e.i, 'record');
   return startDrill(e.i, st.mode, { lesson: { level: st.level } });
 }
+/* Summary's "Next exercise": the path's current top step, re-fetched so the
+   round just finished (already scored server-side) is reflected. */
+async function nextExercise() { await loadPath(); if (pathFresh() && PATH.steps.length) startStep(PATH.steps[0]); else go('path'); }
 function nextUpHTML() {
   const st = pathFresh() && PATH.steps[0], e = st && stepE(st); if (!e) return '';
   return `<div class="nextup"><div class="k"><span class="eyebrow">Next up</span><span class="t">${esc(exPlain(e))}</span>
@@ -1219,7 +1222,7 @@ function summary() {
       <div class="sum-delta">${rec ? GRADES.map(([g], k) => `<span class="gcount g${k}">${g} ${D.res.filter(r => r && r.grade === k).length}</span>`).join('') : `${score}%`}${prev !== null ? `<span class="${score - prev >= 0 ? 'up' : 'dn'}">${score - prev >= 0 ? '▲' : '▼'} ${Math.abs(score - prev)}</span>` : ''}</div><div class="sum-bar ${n > 20 ? 'many' : ''}">${bar}</div></div></div>
     ${rec ? `<div class="card"><div class="card-h"><h2>Takes</h2><span class="sub">${n}</span></div>${rows}</div>` : !misses.length ? `<div class="card"><div class="allgood"><span class="ic">✓</span></div></div>` : `<div class="card"><div class="card-h"><h2>Missed</h2><span class="sub">${misses.length}</span></div>${rows}</div>`}
     ${D.mixed || (D.newDone && D.newDone.length) ? `<div class="card"><div class="card-h"><h2>Done</h2><span class="sub">${(D.newDone || []).length}</span>${D.mixed ? `<span class="sp"></span><span class="chip"><i class="mixdot"></i>${remainingLeft()} left</span>` : ''}</div>${(D.newDone || []).length ? (D.newDone || []).map(x => `<div class="done-row"><span class="w">${esc(itemLabel(x.e, x.pi))}</span><span class="mi3" title="${MODES[x.mode].name}">${I[MODES[x.mode].icon]}</span><span class="chip">${x.d}</span><span class="dn-ck">✓</span>${dstrip(DIAL.map(d => pairPct(x.e, x.pi, d)), 'sm')}</div>`).join('') : '<div class="allgood" style="padding:12px"><span class="faint">—</span></div>'}</div>` : ''}
-    <div class="sum-acts">${misses.length ? `<button class="btn primary lg" id="againMiss">${I.replay} Misses<span class="kbd">M</span></button>` : ''}<button class="btn lg ${misses.length ? '' : 'primary'}" id="again">${I.replay} Again<span class="kbd">↵</span></button><button class="btn lg ghost" id="tomode" title="Modes">${I.axb}</button></div></div>`;
+    <div class="sum-acts">${misses.length ? `<button class="btn primary lg" id="againMiss">${I.replay} Misses<span class="kbd">M</span></button>` : ''}<button class="btn lg ${misses.length ? '' : 'primary'}" id="again">${I.replay} Again<span class="kbd">↵</span></button><button class="btn lg ghost" id="nextex">Next exercise${I.chev}</button><button class="btn lg ghost" id="tomode" title="Modes">${I.axb}</button></div></div>`;
 }
 /* unfinished (item × dialect) cells of this round's exercise and mode */
 function remainingLeft() { const e = D.poolEx; let n = 0; itemsOf(e).forEach((p, pi) => { const av = availD(e, pi); DIAL.forEach((d, k) => { if (av[k] && cell(e, pi, D.mode, d).s < 3) n++; }); }); return n; }
@@ -1357,6 +1360,7 @@ function bind(view) {
     const am = $('#againMiss'); if (am) am.onclick = drillMisses;
     $('#again').onclick = () => D.restart ? D.restart() : startDrill(D.ex.i, D.mode, { idvar: D.idvar });
     $('#tomode').onclick = () => go('detail', { ex: (D.label ? D.items[0].ex : D.ex).i });
+    $('#nextex').onclick = nextExercise;
     $$('[data-back-ex]', m).forEach(b => b.onclick = () => D.label ? go('progress') : go('detail', { ex: D.ex.i }));
   }
   if (view === 'progress') {
