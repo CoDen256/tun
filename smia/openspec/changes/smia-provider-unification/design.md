@@ -650,10 +650,12 @@ other kind. stabbur sends the note's text unmodified. smia derives from it:
   is the builder's (tier 2). It must cover at least the words in acceptance.
 
 #### IF3 — Ranking ladder, and the response
-Response: `{provider, detected:{pos, gender, lemma}, candidates:[{lemma, pos, paradigm}]}`.
+Response: `{provider, detected:{pos, lemma}, candidates:[{lemma, pos, paradigm}]}`.
 - `detected.pos` is the hint if given, else what the text says, else the first
   candidate's `pos`.
-- `detected.gender` is `en/ei`, `et` or null.
+- *(`detected.gender` was removed 2026-12-06: a noun's `detected.lemma` carries
+  its article, so the gender is readable from it and from the paradigm's
+  `article` slot. The gender class still drives the IF3 ranking internally.)*
 - `detected.lemma` is the text as looked up: parentheses, `å` and the article removed.
 
 Candidates are ordered by the ladder below. The first candidate is the one to

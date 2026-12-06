@@ -30,7 +30,7 @@ For `provider=dictcc_api`, an entry SHALL contribute to the response only when i
 - **THEN** a candidate whose text is `to feature` is returned
 
 ### Requirement: dictcc_api returns one candidate per part of speech, gender and sense
-For `provider=dictcc_api`, all surviving entries with the same part of speech, (for nouns) the same gender, and the same Norwegian sense label SHALL form one candidate carrying `pos`, for nouns `gender` (`m`, `f`, `n` or `m/f`, read from the entry's `{…}` group), and `sense` when labelled. A candidate's `text` SHALL be its target words joined with `/`, followed — when it has a sense label — by a space and the label in brackets. Register/grammar abbreviations (`uform.`, `ubøy.`, `også fig.` and the like) SHALL NOT count as sense labels. Target-side `{gender}` and `[…]` notes and the register abbreviations SHALL be removed from `text` and carried in `context`. Words within a candidate SHALL be ordered by dict.cc's `vt_usage` descending.
+For `provider=dictcc_api`, all surviving entries with the same part of speech, (for nouns) the same gender, and the same Norwegian sense label SHALL form one candidate carrying `pos` (a list), for nouns `gender` as an article (`en`, `ei`, `et` or `en/ei`, read from the entry's `{…}` group and mapped at once: `{m}` → `en`, `{f}` → `ei`, `{n}` → `et`, `{m/f}` → `en/ei`) and display-only, and `sense` when labelled. A candidate's `text` SHALL be its target words joined with `/`, followed — when it has a sense label — by a space and the label in brackets. Register/grammar abbreviations (`uform.`, `ubøy.`, `også fig.` and the like) SHALL NOT count as sense labels. Target-side `{gender}` and `[…]` notes and the register abbreviations SHALL be removed from `text` and carried in `context`. Words within a candidate SHALL be ordered by dict.cc's `vt_usage` descending.
 
 This replaces the `(entry_type, source_phrase)` grouping key for `dictcc_api`.
 
@@ -43,7 +43,7 @@ This replaces the `(entry_type, source_phrase)` grouping key for `dictcc_api`.
 - **THEN** the `substantiv`/`m` candidates' texts are, in order, `Typ/Kerl [mann]`, `Feuer [brann]`, `Bursche [ung mann]`, `Feuerzeug [fyrtøy]`, and no `{` or `[ugs.]` appears in any text
 
 ### Requirement: dictcc_api orders by part of speech, then gender from the article
-For `provider=dictcc_api`, candidates SHALL be ordered: those matching the `pos` hint first; then nouns whose gender matches the gender hint — the optional `gender` request field (`m`, `f`, `n`, `m/f`) when given, otherwise the query's article (`en` → `m` or `m/f`; `ei` → `f` or `m/f`; `et` → `n`); then by the candidate's highest `vt_usage`; then dict.cc's order.
+For `provider=dictcc_api`, candidates SHALL be ordered: those matching the `pos` hint first; then nouns whose gender matches the article in `query` (`en` matches `en` and `en/ei`; `ei` matches `ei` and `en/ei`; `et` matches `et`) — there is no `gender` request field; then by the candidate's highest `vt_usage`; then dict.cc's order.
 
 #### Scenario: Masculine article
 - **WHEN** `dictcc_api` is asked for `en fyr` (nb→en)
@@ -69,7 +69,7 @@ For `provider=dictcc_api`, candidates SHALL be ordered: those matching the `pos`
 - **THEN** the first candidate is `lighthouse` with `gender: "n"`, and `naut.` appears only in its `context`
 
 ### Requirement: lexin answers only Norwegian definitions, exact headword, with pos and gender
-`provider=lexin` SHALL support only the `nb→nb` pair; `nb→en` SHALL be rejected as an unsupported pair. An entry SHALL contribute only when its headword equals the query with a leading article or infinitive marker and case removed. Each definition SHALL be one candidate carrying `pos` (LEXIN's word class mapped to the shared vocabulary, `verb_no_partisipp` → `verb`) and, for nouns, `gender` derived from the entry's inflection line (leading `en` → `m`, `ei` → `f`, `ei (en)` → `m/f`, `et` → `n`; otherwise the definite singular ending). The register note (e.g. `uformelt`) SHALL be carried in `context`. Candidates SHALL be ordered by contiguous (pos, gender) groups: hint match, then gender match, then LEXIN's order.
+`provider=lexin` SHALL support only the `nb→nb` pair; `nb→en` SHALL be rejected as an unsupported pair. An entry SHALL contribute only when its headword equals the query with a leading article or infinitive marker and case removed. Each definition SHALL be one candidate carrying `pos` (LEXIN's word class mapped to the shared vocabulary, `verb_no_partisipp` → `verb`) and, for nouns, `gender` as an article derived from the entry's inflection line (leading `en` → `en`, `ei` → `ei`, `ei (en)` → `en/ei`, `et` → `et`; otherwise the definite singular ending: `-et` → `et`, `-a` → `ei`, `-en` → `en`). The register note (e.g. `uformelt`) SHALL be carried in `context`. Candidates SHALL be ordered by contiguous (pos, gender) groups: hint match, then a gender matching the article in `query`, then LEXIN's order.
 
 #### Scenario: Fuzzy headwords are dropped
 - **WHEN** `lexin` is asked for `fyr` (nb→nb)
