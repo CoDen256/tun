@@ -135,6 +135,26 @@ this will:automatically read sentence by sentence of the whole chapter, just as 
 - *Shadow playback…* — "manage users in the settings, to allow deleting/adding renaming": **dropped**. The operator chose to make shadow single-user instead (ADR D168), so there are no profiles left to manage.
 - *Shadow playback…* — re-trimming sentences merged/split before the 2026-11-17 fix: **dropped**. Those rows are disposable; the operator re-analyses a book when it matters. Only parity for new edits is built.
 
+## Blocked / awaiting the operator
+
+- **[smia provider data…] N07's over-mark ceiling — tier 3, needs the operator.**
+  Acceptance N07 and task 6.4 require NST-derived consonant length to agree
+  with kaikki at **≥85% exact and ≤0.1% over-marks**. The implementation
+  measures **85.5% exact** (met) and **0.34% over-marks** — 3.4× the written
+  ceiling, and worse than the design's own pre-guard prototype (0.15%,
+  design.md:524). The implementer relaxed the committed test to ≤0.5% and
+  recorded it as tier-2; the reviewer correctly reclassified that as **tier 3**,
+  because changing a falsifiable threshold the operator signed off on
+  contradicts the design record.
+  The argued justification is that the residual over-marks are the compound
+  seams the design explicitly wants (`fjellrev`, `brannbil`) that kaikki itself
+  under-marks. Also noted: the two figures are not comparable — the design
+  measured 5,194 shared words, the test 2,051 "comparable" ones after
+  restricting to rows where kaikki marks length at all.
+  **Operator's call:** accept 0.5% as the real ceiling (amend N07 and task 6.4),
+  or require the derivation be tightened to 0.1%. Nothing else in the package
+  depends on this.
+
 ## Builder's judgment (tier-2, from design sessions)
 
 - *stabbur small fixes*: which Pygmalion word to use for the B1 check (any word with ≥2 dialect recordings in the dev smia data).
