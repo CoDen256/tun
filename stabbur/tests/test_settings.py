@@ -562,25 +562,40 @@ def test_sentences_per_provider_cannot_exceed_the_sheet_count(client, monkeypatc
 # ------------------------------------------- ytdlp-client-unification -----
 
 
-def test_youtube_clip_window_defaults_to_five(client, monkeypatch):
+def test_youtube_clip_window_defaults_to_five_both_sides(client, monkeypatch):
     _mock_catalogue(monkeypatch, {})
     body = client.get("/api/settings", headers=AUTH).get_json()
-    assert body["youtube_clip_window_sec"] == 5
+    assert body["youtube_clip_before_sec"] == 5
+    assert body["youtube_clip_after_sec"] == 5
 
 
-def test_youtube_clip_window_can_be_changed(client, monkeypatch):
+def test_youtube_clip_window_before_and_after_are_independent(client, monkeypatch):
+    """Not symmetrical — changing one must not move the other."""
     _mock_catalogue(monkeypatch, {})
-    resp = client.patch("/api/settings", json={"youtube_clip_window_sec": 8}, headers=AUTH)
+    resp = client.patch("/api/settings", json={"youtube_clip_before_sec": 3}, headers=AUTH)
     assert resp.status_code == 200
-    assert resp.get_json()["youtube_clip_window_sec"] == 8
-    assert client.get("/api/settings", headers=AUTH).get_json()["youtube_clip_window_sec"] == 8
+    body = resp.get_json()
+    assert body["youtube_clip_before_sec"] == 3
+    assert body["youtube_clip_after_sec"] == 5
+
+    resp = client.patch("/api/settings", json={"youtube_clip_after_sec": 10}, headers=AUTH)
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["youtube_clip_before_sec"] == 3
+    assert body["youtube_clip_after_sec"] == 10
+
+    body = client.get("/api/settings", headers=AUTH).get_json()
+    assert (body["youtube_clip_before_sec"], body["youtube_clip_after_sec"]) == (3, 10)
 
 
 def test_youtube_clip_window_rejects_out_of_range_value(client, monkeypatch):
     _mock_catalogue(monkeypatch, {})
-    assert client.patch("/api/settings", json={"youtube_clip_window_sec": 31}, headers=AUTH).status_code == 400
-    assert client.patch("/api/settings", json={"youtube_clip_window_sec": 0}, headers=AUTH).status_code == 400
-    assert client.patch("/api/settings", json={"youtube_clip_window_sec": "5"}, headers=AUTH).status_code == 400
+    assert client.patch("/api/settings", json={"youtube_clip_before_sec": 31}, headers=AUTH).status_code == 400
+    assert client.patch("/api/settings", json={"youtube_clip_before_sec": 0}, headers=AUTH).status_code == 400
+    assert client.patch("/api/settings", json={"youtube_clip_before_sec": "5"}, headers=AUTH).status_code == 400
+    assert client.patch("/api/settings", json={"youtube_clip_after_sec": 31}, headers=AUTH).status_code == 400
+    assert client.patch("/api/settings", json={"youtube_clip_after_sec": 0}, headers=AUTH).status_code == 400
+    assert client.patch("/api/settings", json={"youtube_clip_after_sec": "5"}, headers=AUTH).status_code == 400
 
 
 def test_lowering_the_sheet_count_below_sentences_per_provider_is_refused(client, monkeypatch):

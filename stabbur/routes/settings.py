@@ -79,7 +79,7 @@ ALLOWED_SETTINGS_KEYS = {
     "override_prefill", "default_target_langs", "providers", "prefill_timing",
     "triage_navigate_save", "examples_count", "examples_max_providers",
     "examples_sheet_count", "theme", "value_color", "value_color_custom",
-    "youtube_clip_window_sec",
+    "youtube_clip_before_sec", "youtube_clip_after_sec",
 }
 
 # stabbur-prefill-and-settings-fixes D4: the catalogue is reused for up to
@@ -192,11 +192,17 @@ def _validate_patch_body(body: dict) -> str | None:
         if not isinstance(value, int) or isinstance(value, bool) or not (lo <= value <= hi):
             return f"examples_sheet_count must be an integer between {lo} and {hi}"
 
-    if "youtube_clip_window_sec" in body:
-        lo, hi = settings_store.YOUTUBE_CLIP_WINDOW_SEC_RANGE
-        value = body["youtube_clip_window_sec"]
+    if "youtube_clip_before_sec" in body:
+        lo, hi = settings_store.YOUTUBE_CLIP_BEFORE_SEC_RANGE
+        value = body["youtube_clip_before_sec"]
         if not isinstance(value, int) or isinstance(value, bool) or not (lo <= value <= hi):
-            return f"youtube_clip_window_sec must be an integer between {lo} and {hi}"
+            return f"youtube_clip_before_sec must be an integer between {lo} and {hi}"
+
+    if "youtube_clip_after_sec" in body:
+        lo, hi = settings_store.YOUTUBE_CLIP_AFTER_SEC_RANGE
+        value = body["youtube_clip_after_sec"]
+        if not isinstance(value, int) or isinstance(value, bool) or not (lo <= value <= hi):
+            return f"youtube_clip_after_sec must be an integer between {lo} and {hi}"
 
     if "default_target_langs" in body:
         langs = body["default_target_langs"]

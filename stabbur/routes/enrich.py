@@ -130,9 +130,10 @@ def _capture_direct_audio(url: str) -> tuple[str | None, tuple[dict, int] | None
     return blob_storage.store(resp.content), None
 
 
-def _youtube_clip_window_sec() -> int:
+def _youtube_clip_window() -> tuple[int, int]:
     with session_scope() as db:
-        return settings_store.read_scalars(db)["youtube_clip_window_sec"]
+        scalars = settings_store.read_scalars(db)
+        return scalars["youtube_clip_before_sec"], scalars["youtube_clip_after_sec"]
 
 
 # Temporary visible logging for the "paste a YouTube link" flow (operator
@@ -146,21 +147,21 @@ def _youtube_clip_window_sec() -> int:
 _YOUTUBE_CLIP_PROGRESS_LOG = os.path.join(tempfile.gettempdir(), "stabbur-ytdlp-progress.log")
 
 
-def _capture_youtube_clip(url: str, timecode: int, window_sec: int) -> tuple[str | None, tuple[dict, int] | None]:
-    """Downloads a `window_sec`-either-side window around `timecode` via
-    yt-dlp (through the shared `pyservice.ytdlp` client —
-    ytdlp-client-unification) and stores it as a stabbur blob. Returns
-    `(sha256, None)` on success or `(None, (body, status))` on failure —
-    shared by the filmot alias and the generic link-shaped endpoint
-    (origin-scoped-triage-belt design D7).
+def _capture_youtube_clip(
+    url: str, timecode: int, before_sec: int, after_sec: int,
+) -> tuple[str | None, tuple[dict, int] | None]:
+    """Downloads a window around `timecode` via yt-dlp (through the shared
+    `pyservice.ytdlp` client — ytdlp-client-unification) and stores it as a
+    stabbur blob. Returns `(sha256, None)` on success or `(None, (body,
+    status))` on failure — shared by the filmot alias and the generic
+    link-shaped endpoint (origin-scoped-triage-belt design D7).
 
-    `window_sec` is operator-adjustable (Settings,
-    `settings_store.DEFAULT_YOUTUBE_CLIP_WINDOW_SEC`): filmot's own
-    timecode marks roughly where a word is, not its exact start, so the
-    right margin depends on how loosely a given source's timecodes are
-    marked — not a single value every capture should be stuck with."""
-    start = max(0, timecode - window_sec)
-    end = timecode + window_sec
+    `before_sec`/`after_sec` are operator-adjustable (Settings) and
+    independent, NOT a symmetric +/- (operator feedback): filmot's own
+    timecode marks roughly where a word is, not its exact start, and the
+    mismatch isn't necessarily the same size on both sides."""
+    start = max(0, timecode - before_sec)
+    end = timecode + after_sec
     # A server-side IP calling YouTube directly (no logged-in browser
     # session) is routinely flagged with "Sign in to confirm you're not a
     # bot" — yt-dlp's own documented fix is a cookies file exported from an
@@ -330,7 +331,7 @@ def register_enrich_routes(app):
         if timecode is None:
             return jsonify({"error": "could not find a timecode (?t=) in that URL"}), 400
 
-        sha256, error = _capture_youtube_clip(url, timecode, _youtube_clip_window_sec())
+        sha256, error = _capture_youtube_clip(url, timecode, *_youtube_clip_window())
         if error:
             return jsonify(error[0]), error[1]
         return jsonify({"sha256": sha256}), 200
@@ -388,7 +389,7 @@ def register_enrich_routes(app):
 
         timecode = _parse_youtube_timecode(url)
         if timecode is not None:
-            sha256, error = _capture_youtube_clip(url, timecode, _youtube_clip_window_sec())
+            sha256, error = _capture_youtube_clip(url, timecode, *_youtube_clip_window())
         else:
             sha256, error = _capture_direct_audio(url)
             if error is not None and error[1] == 400:

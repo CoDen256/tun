@@ -450,14 +450,15 @@ def test_filmot_capture_rejects_unsafe_url(client, monkeypatch):
     assert called == []
 
 
-def test_filmot_capture_uses_the_configured_window(client, monkeypatch):
+def test_filmot_capture_uses_the_configured_asymmetrical_window(client, monkeypatch):
+    """Not a symmetric +/- — before and after are independent values."""
     from pyservice import ytdlp as ytdlp_module
 
     monkeypatch.delenv("YTDLP_COOKIES_FILE", raising=False)
     import settings_store
     from db.session import session_scope
     with session_scope() as db:
-        settings_store.write(db, {"youtube_clip_window_sec": 8}, ())
+        settings_store.write(db, {"youtube_clip_before_sec": 8, "youtube_clip_after_sec": 3}, ())
 
     seen = {}
 
@@ -481,7 +482,7 @@ def test_filmot_capture_uses_the_configured_window(client, monkeypatch):
         headers=AUTH,
     )
     assert resp.status_code == 200
-    assert "*92-108" in seen["cmd"]
+    assert "*92-103" in seen["cmd"]  # 100-8, 100+3 — not symmetric
 
 
 def test_youtube_clip_progress_requires_auth(client):

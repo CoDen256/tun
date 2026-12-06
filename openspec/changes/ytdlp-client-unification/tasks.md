@@ -180,3 +180,17 @@ feedback made it hard to tell whether something was stuck.
       (including an unrelated deno/EJS internal warning that didn't stop
       the capture — exactly the kind of thing this feature exists to
       surface). Reset the sandbox setting back to 5 afterward.
+- [x] 6.4 Operator follow-up: the window isn't symmetrical — before/after
+      are independent values, since a word doesn't necessarily sit evenly
+      around where a given source's timecode marks it. Replaced the single
+      `youtube_clip_window_sec` column with `youtube_clip_before_sec` /
+      `youtube_clip_after_sec` (migration `d94c7e2b5a81`, dropping the
+      column from `b2d6f1a93c57` — not yet in wide use, so replaced rather
+      than deprecated alongside); `_capture_youtube_clip` takes both as
+      separate params; Settings UI shows two number inputs ("Before"/
+      "After") instead of one. Updated the 3 affected tests in
+      `test_settings.py` and 1 in `test_enrich.py` to assert the two
+      values move independently — 104/104 passing. Verified live: before=8,
+      after=2 at timecode 30 produced section `*22-32`, confirmed in both
+      the response and the progress log's header line. Reset to 5/5
+      afterward.

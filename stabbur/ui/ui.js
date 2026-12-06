@@ -274,7 +274,7 @@
   const DEFAULT_SETTINGS = {
     default_target_langs: ['en', 'de'], providers: {}, prefill_timing: 'on_open', triage_navigate_save: 'autosave',
     examples_count: 3, examples_max_providers: 1, examples_sheet_count: 5, override_prefill: true, theme: 'auto', value_color: 'blue', value_color_custom: null,
-    youtube_clip_window_sec: 5,
+    youtube_clip_before_sec: 5, youtube_clip_after_sec: 5,
   };
   const settings = () => S.settings || DEFAULT_SETTINGS;
 
@@ -370,7 +370,8 @@
   const SETTING_SECTION = {
     theme: 'appearance', value_color: 'appearance', value_color_custom: 'appearance',
     prefill_timing: 'triage', triage_navigate_save: 'triage',
-    override_prefill: 'lookups', default_target_langs: 'lookups', youtube_clip_window_sec: 'lookups',
+    override_prefill: 'lookups', default_target_langs: 'lookups',
+    youtube_clip_before_sec: 'lookups', youtube_clip_after_sec: 'lookups',
   };
   function patchSettings(updates) {
     const key = SETTING_SECTION[Object.keys(updates)[0]] || 'exs';
@@ -1810,7 +1811,7 @@
       <section class="sg2"><h2>Lookups ${saveStatusSpan('lookups')}</h2>
         <div class="si"><div class="t">Query starts prefilled<small>per-provider queries start from the shared one</small></div><button class="tg" data-act="qpre" aria-pressed="${s.override_prefill !== false}" aria-label="Query starts prefilled"></button></div>
         <div class="si"><div class="t">Translation languages</div><input class="txt-in" id="s_langs" data-f="langs" value="${esc((s.default_target_langs || []).join(', '))}" aria-label="Translation languages"></div>
-        <div class="si"><div class="t">YouTube clip window<small>± seconds captured around a pasted link's timecode</small></div><input class="num-in" type="number" min="1" max="30" id="s_ytclip" data-f="ytclip" value="${s.youtube_clip_window_sec || 5}" aria-label="YouTube clip window in seconds"></div></section>
+        <div class="si"><div class="t">YouTube clip window<small>seconds captured before and after a pasted link's timecode — not symmetrical</small></div><div style="display:flex;gap:16px;align-items:center"><label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)">Before<input class="num-in" type="number" min="1" max="30" id="s_ytclip_before" data-f="ytclipBefore" value="${s.youtube_clip_before_sec || 5}" aria-label="Seconds before the timecode"></label><label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)">After<input class="num-in" type="number" min="1" max="30" id="s_ytclip_after" data-f="ytclipAfter" value="${s.youtube_clip_after_sec || 5}" aria-label="Seconds after the timecode"></label></div></div></section>
       <section class="sg2"><h2>Examples ${saveStatusSpan('exs')}</h2>
         <div class="si"><div class="t">Providers to ask<small>the first N in the Examples order</small></div>${step('examples_max_providers')}</div>
         <div class="si"><div class="t">Sentences per provider<small>taken from each of them${atCap ? ` — <em>can’t exceed the sheet’s ${EXK}</em>` : ''}</small></div>${step('examples_count', false, atCap, `can’t exceed the sheet’s ${EXK} — raise that first`)}</div>
@@ -3294,10 +3295,15 @@
       const langs = el.value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
       patchSettings({ default_target_langs: langs });
     }
-    if (f === 'ytclip') {
+    if (f === 'ytclipBefore') {
       const n = Math.min(30, Math.max(1, parseInt(el.value, 10) || 5));
       el.value = n;
-      patchSettings({ youtube_clip_window_sec: n });
+      patchSettings({ youtube_clip_before_sec: n });
+    }
+    if (f === 'ytclipAfter') {
+      const n = Math.min(30, Math.max(1, parseInt(el.value, 10) || 5));
+      el.value = n;
+      patchSettings({ youtube_clip_after_sec: n });
     }
   });
 

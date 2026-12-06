@@ -17,7 +17,8 @@ from db.models import (
     SETTINGS_THEMES,
     SETTINGS_VALUE_COLOR_CUSTOM_PATTERN,
     SETTINGS_VALUE_COLORS,
-    SETTINGS_YOUTUBE_CLIP_WINDOW_SEC_RANGE,
+    SETTINGS_YOUTUBE_CLIP_AFTER_SEC_RANGE,
+    SETTINGS_YOUTUBE_CLIP_BEFORE_SEC_RANGE,
     Settings,
 )
 
@@ -58,10 +59,13 @@ DEFAULT_EXAMPLES_MAX_PROVIDERS = 1
 # an operator who had already set M above 5 must not be served a default
 # that breaks the M <= K rule the API enforces.
 DEFAULT_EXAMPLES_SHEET_COUNT_FLOOR = 5
-# ytdlp-client-unification follow-up: matches the hardcoded +/-5s this
-# replaces.
-YOUTUBE_CLIP_WINDOW_SEC_RANGE = SETTINGS_YOUTUBE_CLIP_WINDOW_SEC_RANGE
-DEFAULT_YOUTUBE_CLIP_WINDOW_SEC = 5
+# ytdlp-client-unification follow-up: not symmetrical — independent
+# before/after values. Both default to 5, matching the original hardcoded
+# +/-5s until the operator tunes either one.
+YOUTUBE_CLIP_BEFORE_SEC_RANGE = SETTINGS_YOUTUBE_CLIP_BEFORE_SEC_RANGE
+YOUTUBE_CLIP_AFTER_SEC_RANGE = SETTINGS_YOUTUBE_CLIP_AFTER_SEC_RANGE
+DEFAULT_YOUTUBE_CLIP_BEFORE_SEC = 5
+DEFAULT_YOUTUBE_CLIP_AFTER_SEC = 5
 
 
 def default_examples_sheet_count(examples_count: int) -> int:
@@ -215,8 +219,10 @@ def read_scalars(db) -> dict:
         "value_color": (row.value_color if row else None) or DEFAULT_VALUE_COLOR,
         # No default: unset means "no custom colour picked yet".
         "value_color_custom": row.value_color_custom if row else None,
-        "youtube_clip_window_sec": (row.youtube_clip_window_sec if row else None)
-        or DEFAULT_YOUTUBE_CLIP_WINDOW_SEC,
+        "youtube_clip_before_sec": (row.youtube_clip_before_sec if row else None)
+        or DEFAULT_YOUTUBE_CLIP_BEFORE_SEC,
+        "youtube_clip_after_sec": (row.youtube_clip_after_sec if row else None)
+        or DEFAULT_YOUTUBE_CLIP_AFTER_SEC,
     }
 
 
@@ -310,7 +316,7 @@ def write(db, updates: dict, kinds: tuple[str, ...]) -> None:
         row.examples_max_providers = updates["examples_max_providers"]
     if "examples_sheet_count" in updates:
         row.examples_sheet_count = updates["examples_sheet_count"]
-    for key in ("theme", "value_color", "value_color_custom", "youtube_clip_window_sec"):
+    for key in ("theme", "value_color", "value_color_custom", "youtube_clip_before_sec", "youtube_clip_after_sec"):
         if key in updates:
             setattr(row, key, updates[key])
 
