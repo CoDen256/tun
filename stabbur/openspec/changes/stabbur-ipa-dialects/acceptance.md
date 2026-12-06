@@ -26,13 +26,25 @@ smia's `smia-provider-unification` built and NST imported.
 - **S5:** No transcription panel offers a per-word "use this token" action or an
   "assembled from single words" row.
 - **S6:** Settings shows a dialect list reading standard, east, southwest, west,
-  central, north. After moving `central` to the top and reloading, it starts with
-  `central`.
+  central, north, every dialect on. After moving `central` to the top and reloading,
+  it starts with `central`.
+- **S6b:** Switching `standard` off and reloading keeps it off. In the transcription
+  sheet no `standard` section appears in any provider box, and `standard` is **not**
+  named on any provider's muted "no data" line. Switching it back on restores its
+  section in place.
+- **S6c:** With `standard` switched off and nst first, prefilling an empty verb note
+  `tømmer` writes a non-standard dialect's transcription, not `"tœmːər`.
+- **S6d:** With all six dialects switched off, each provider box states that every
+  dialect is off, and Prefill leaves the transcription empty (no error, no toast
+  claiming a fill).
 - **S7:** With `central` first and nst first, prefilling an empty verb note `kjøre`
   writes `"çøːr`. With the default order, it writes `"çøːrə`.
 - **S8:** With a preference of `west, standard` and only kaikki enabled for
   transcription, prefilling `hus` writes kaikki's standard candidate (kaikki has no
   west data for `hus`).
+- **S8b:** On note `se`, whose transcription is `'seː` in all six dialects, nst's box
+  shows **six** sections each holding its own `'seː` row — identical rows are never
+  collapsed into one, and no row is labelled with a list of dialects it covers.
 - **S9:** A phrase note whose only smia candidates are `partial` (e.g. text `hus xqzv`)
   stays with an empty transcription after Prefill. Its suggestions show the `…`
   candidate with a partial marker.

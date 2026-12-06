@@ -14,13 +14,22 @@ For the transcription, stabbur:
 - does no sorting, stripping, assembling or PoS parsing of IPA.
 
 ### S2 — Ordered dialect preference, dialect-major Prefill walk
-The operator orders the six dialects in settings. The default is smia's fixed order:
+The operator orders the six dialects in settings, and **switches individual dialects
+off** (added 2026-12-06). The default is smia's fixed order, all six on:
 standard, east, southwest, west, central, north.
+
+A dialect switched **off** is not rendered in the sheet at all and is skipped by the
+walk. It does **not** appear on the muted "no data" line either: "off" is the
+operator's choice and "no data" is the provider's, and the two must not look alike.
+Switching every dialect off is allowed — each provider box then says so explicitly
+and Prefill fills nothing. (This follows the provider-order list's existing
+enabled/disabled idiom, where a disabled provider is excluded from both the panel
+and the walk.)
 
 Prefill walks **dialect-major**:
 
 ```
-for dialect in preference:
+for dialect in preference, skipping dialects switched off:
   for provider in the provider order (strict, as today):
     take the first non-partial candidate whose `dialect` is that dialect
 ```
@@ -56,9 +65,20 @@ layout is set by the pending mockup.
   walk is about which single value to take, the display about reading a word's
   pronunciations per provider.
 - stabbur groups the flat `candidates` list by each candidate's `dialect` and
-  renders the six sections from its own dialect list (smia omits a dialect it has
+  renders the sections from its own dialect list (smia omits a dialect it has
   no data for — unification review, 2026-12-06).
+- **Identical transcriptions are never collapsed** (operator, 2026-12-06, after
+  comparing both treatments in the mockup): every dialect with data gets its own
+  section and its own row, even when the string is identical — `se` shows six
+  `'seː` rows inside nst's box. The panel's shape therefore never changes
+  between words, and the client never merges what smia deliberately kept
+  separate.
 - Everything visible follows `mockups/stabbur-ipa-panel.html`, implemented 1-1.
+  Accepted alongside it: a non-matching PoS badge is **kept but muted** rather
+  than hidden (PoS orders, never filters); the field's placeholder is `' …`, with
+  no `/…/` anywhere in the display; a partial candidate carries a warn-coloured
+  `… partial` badge; smia's `tokens` breakdown is a read-only table with no
+  per-token action.
 
 ### S5 — Deliberate reversals (operator, 2026-12-02)
 `stabbur/CLAUDE.md` records two rules this change reverses on purpose. Neither is a
