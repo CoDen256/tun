@@ -1,41 +1,225 @@
 """
-routes/ipa.py — `/ipa`'s own route, replacing the generic `POST /<kind>`
-factory (`routes/generic.py`'s `_post` calls `run_lookup` exactly once and
-cannot express the two-stage whole-phrase-then-split flow — design D8).
-`GET /ipa/{id}` stays the plain cache-read every other kind uses.
+routes/ipa.py — `/ipa`'s own route. It keeps its own view function (rather
+than `routes/generic.py`'s factory) because one request can create several
+cache resources: a phrase that no provider holds is assembled **in smia**
+from its words, and each word is its own reusable cache row.
 
-Flow (design D4/D7):
-  1. Resolve the provider once for the whole request.
-  2. Try the caller's `text` as a phrase, trying each of `norwegian-input`'s
-     query variants in turn (most-faithful-to-the-caller first) until one
-     returns non-empty candidates.
-  3. If a variant hit, or the input is a single token, the response is
-     `mode: "phrase"` — today's exact shape for a single-word request.
-  4. Otherwise `tokenize()` the original input and look each token up
-     against the same provider through the ordinary `run_lookup` runner, so
-     every token gets its own reusable cache row (lookup-cache's "one
-     request may create several cache resources").
-  5. The assembled result is cached under the *caller's own* input's
-     resource id, independent of whichever sub-lookup answered it.
+The response shape is one flat list (design P1, as amended 2026-12-06):
 
-A `ProviderLookupError` at any stage propagates as a 502 — a broken
-provider looks broken rather than silently degrading into a different
-response shape (design D6).
+    {provider, query, candidates: [{ipa, dialect, notation, pos?, place?,
+                                    partial?, tokens?}, ...]}
+
+- `dialect` is one of `standard, east, southwest, west, central, north`,
+  and the candidates appear in that order. A dialect the provider has no
+  data for contributes no candidate; dialects are never merged.
+- the `mode` / `tokens` / `joined` shapes and the `variety` string are
+  gone, along with `groups`.
+
+Inside one dialect the order is (P2): the caller's `pos` hint first, then
+phonetic before phonemic, then a main pronunciation before an alternative
+one, then region-wide before place-tagged, then the provider's own order.
+There is no `best` flag — the order IS the priority, and the caller takes
+the first candidate of the dialect it prefers.
+
+A `ProviderLookupError` at any stage propagates as a 502.
 """
 
 from __future__ import annotations
 
-from flask import jsonify, request
+import re
 
-from cache import ProviderLookupError, fetch_by_id, input_hash, resource_id, run_lookup
+from flask import jsonify, request
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from cache import ProviderLookupError, fetch_by_id, input_hash, resource_id, run_lookup
 from db.models import LookupCache
 from db.session import session_scope
-from norwegian import parse_query, query_variants, tokenize
-from ordering import order_payload
+from ipa_dialects import DIALECTS, DIALECT_ORDER
+from ipa_notation import normalise, unstress
+from norwegian import parse_query, query_variants
 from pos import InvalidPosHintError, parse_pos_hint
 from registry import ProviderRequiredError, UnknownProviderError, registry
+
+_NOTATION_RANK = {"phonetic": 0, "phonemic": 1}
+_SOURCE_RANK = {"main": 0, "newwords": 1, "alt": 2}
+
+
+def _pos_values(candidate: dict) -> list:
+    value = candidate.get("pos")
+    if value is None:
+        return []
+    return list(value) if isinstance(value, (list, tuple)) else [value]
+
+
+def _in_dialect_key(index: int, candidate: dict, pos_hint: list[str]):
+    pos_match = bool(pos_hint) and any(p in pos_hint for p in _pos_values(candidate))
+    return (
+        bool(candidate.get("partial")),          # a partial candidate sorts last
+        not pos_match,                           # 1. the caller's hint
+        _NOTATION_RANK.get(candidate.get("notation"), 2),  # 2. phonetic first
+        _SOURCE_RANK.get(candidate.get("source", "main"), 3),  # 3. main before alternative
+        bool(candidate.get("place")),            # 4. region-wide before place-tagged
+        index,                                   # 5. the provider's own order
+    )
+
+
+def order_ipa_candidates(candidates: list, pos_hint: list[str]) -> list:
+    """Fixed dialect order outside, P2's five keys inside each dialect."""
+    indexed = list(enumerate(candidates))
+    return [
+        candidate
+        for _index, candidate in sorted(
+            indexed,
+            key=lambda item: (
+                DIALECT_ORDER.get(item[1].get("dialect"), len(DIALECTS)),
+                _in_dialect_key(item[0], item[1], pos_hint),
+            ),
+        )
+    ]
+
+
+def order_ipa_payload(payload: dict, pos_hint: list[str], _article=None) -> dict:
+    if not isinstance(payload, dict) or not isinstance(payload.get("candidates"), list):
+        return payload
+    return {**payload, "candidates": order_ipa_candidates(payload["candidates"], pos_hint)}
+
+
+def _merge_candidates(candidates: list[dict]) -> list[dict]:
+    """Identical `ipa` inside ONE dialect collapses into one candidate and
+    the `pos` lists union (P2): one transcription routinely serves several
+    parts of speech (`"tœmːər` is both the verb and the plural noun)."""
+    merged: dict[tuple, dict] = {}
+    order: list[tuple] = []
+    for candidate in candidates:
+        key = (candidate.get("ipa"), candidate.get("dialect"), candidate.get("place"))
+        existing = merged.get(key)
+        if existing is None:
+            merged[key] = dict(candidate)
+            order.append(key)
+            continue
+        if candidate.get("notation") == "phonetic":
+            existing["notation"] = "phonetic"
+        if _SOURCE_RANK.get(candidate.get("source", "main"), 3) < _SOURCE_RANK.get(
+            existing.get("source", "main"), 3
+        ):
+            existing.pop("source", None)
+        for value in _pos_values(candidate):
+            pos_list = existing.setdefault("pos", [])
+            if value not in pos_list:
+                pos_list.append(value)
+    return [merged[key] for key in order]
+
+
+# --- phrase assembly (design P3) -------------------------------------------
+
+_SEGMENT_RE = re.compile(r"\(([^)]*)\)|([^\s()]+)")
+_UNSTRESSED_LEAD = {"å", "en", "ei", "et"}
+
+
+def _segments(text: str) -> list[tuple[str, bool]]:
+    """`[(word, inside_parentheses)]`, following the operator's convention:
+    an optional preposition is written in parentheses (`se (på noe)`) and a
+    phrasal verb is written bare (`gi opp`)."""
+    out: list[tuple[str, bool]] = []
+    for match in _SEGMENT_RE.finditer(text or ""):
+        inside, bare = match.group(1), match.group(2)
+        if inside is not None:
+            out.extend((word, True) for word in inside.split())
+        elif bare:
+            out.append((bare.strip(".,;:!?\"'"), False))
+    return [(word, inside) for word, inside in out if word]
+
+
+def _pick_for_dialect(candidates: list[dict], dialect: str, pos_hint: list[str], *, reduced: bool):
+    """The word's first candidate in that dialect under P2's order. With
+    `reduced`, the provider's own unstressed variant is preferred when it
+    lists one (P3.4)."""
+    pool = [c for c in candidates if c.get("dialect") == dialect]
+    if not pool:
+        return None
+    ordered = order_ipa_candidates(pool, pos_hint)
+    if reduced:
+        for candidate in ordered:
+            if candidate.get("unstressed"):
+                return candidate
+    return ordered[0]
+
+
+def _assemble(word_candidates: list[tuple[str, bool, list]], pos_hint: list[str]) -> list[dict]:
+    """One assembled candidate per dialect that has at least one word
+    (never the cartesian product of the per-word alternatives, P3.3)."""
+    assembled: list[dict] = []
+    for dialect in DIALECTS:
+        parts: list[str] = []
+        tokens: list[dict] = []
+        partial = False
+        any_hit = False
+        for word, inside, candidates in word_candidates:
+            lead = word.lower() in _UNSTRESSED_LEAD
+            picked = _pick_for_dialect(candidates, dialect, pos_hint, reduced=inside or lead)
+            if picked is None:
+                # P3.6: the gap is visible, the candidate is flagged, and
+                # nothing is filled from another dialect or provider.
+                partial = True
+                parts.append("(…)" if inside else "…")
+                tokens.append({"text": word, "ipa": None})
+                continue
+            any_hit = True
+            ipa = picked["ipa"]
+            if inside or lead:
+                ipa = unstress(ipa)
+            if inside:
+                ipa = f"({ipa})"
+            parts.append(ipa)
+            tokens.append({"text": word, "ipa": ipa})
+        if not any_hit:
+            continue
+        candidate = {
+            "ipa": " ".join(parts),
+            "dialect": dialect,
+            "notation": "phonemic",
+            "tokens": tokens,
+        }
+        if partial:
+            candidate["partial"] = True
+        assembled.append(candidate)
+    return assembled
+
+
+def _resolve(db, provider: str, text: str, lang: str, pos_hint: list[str], force_refresh: bool) -> dict:
+    # 1. A whole-phrase entry from the provider is used as is, and nothing
+    #    is assembled (P3.1) — crossing the norwegian-input query variants,
+    #    so `en kalv` tries `en kalv` then `kalv` as a phrase.
+    first_variant: list[dict] | None = None
+    for index, variant in enumerate(query_variants(text)):
+        payload, _rid, _cached = run_lookup(
+            db, "ipa", provider, {"query": variant, "lang": lang}, force_refresh=force_refresh
+        )
+        candidates = _merge_candidates(payload["candidates"])
+        if index == 0:
+            first_variant = candidates
+        if candidates:
+            return {"provider": provider, "query": text,
+                    "candidates": order_ipa_candidates(candidates, pos_hint)}
+
+    segments = _segments(text)
+    if len(segments) <= 1:
+        # A single-token input never splits (P3): whatever the phrase
+        # attempt on the caller's own text produced, including nothing.
+        return {"provider": provider, "query": text,
+                "candidates": order_ipa_candidates(first_variant or [], pos_hint)}
+
+    # 2. Per word, in each dialect independently.
+    word_candidates = []
+    for word, inside in segments:
+        payload, _rid, _cached = run_lookup(
+            db, "ipa", provider, {"query": word, "lang": lang}, force_refresh=force_refresh
+        )
+        word_candidates.append((word, inside, _merge_candidates(payload["candidates"])))
+
+    assembled = _assemble(word_candidates, pos_hint)
+    return {"provider": provider, "query": text,
+            "candidates": order_ipa_candidates(assembled, pos_hint)}
 
 
 def _post():
@@ -51,7 +235,12 @@ def _post():
         pos_hint = parse_pos_hint(body.get("pos"))
     except InvalidPosHintError as exc:
         return jsonify({"error": str(exc)}), 400
-    article = parse_query(text).article
+    # The text's own PoS signal (`å stille` is a verb) backs the explicit
+    # hint up, exactly as /inflections reads it (IF2).
+    if not pos_hint:
+        text_pos = parse_query(text).pos
+        pos_hint = [text_pos] if text_pos else []
+
     requested_provider = body.get("provider")
     force_refresh = bool(body.get("forceRefresh", False))
 
@@ -70,20 +259,20 @@ def _post():
         if not force_refresh:
             cached = fetch_by_id(db, "ipa", rid)
             if cached is not None:
-                response = jsonify(order_payload(cached, pos_hint, article))
+                # The hint is applied AFTER the cache read (D3), so a
+                # different hint never re-hits the provider.
+                response = jsonify(order_ipa_payload(cached, pos_hint))
                 response.headers["Location"] = f"/ipa/{rid}"
                 return response, 200
 
         try:
-            result = _resolve(db, provider, text, lang, force_refresh)
+            result = _resolve(db, provider, text, lang, pos_hint, force_refresh)
         except ProviderLookupError as exc:
             return jsonify({"error": str(exc)}), 502
 
-        # Same upsert as cache.py, for the same reason: check-then-insert is a
-        # race, and two concurrent identical lookups made one of them 500 on
-        # `lookup_cache_pkey`. This route carries its OWN copy of the write
-        # (it predates cache.py's shared path), so fixing cache.py alone left
-        # /ipa still racing.
+        # Same upsert as cache.py, for the same reason: check-then-insert
+        # is a race, and two concurrent identical lookups made one of them
+        # 500 on `lookup_cache_pkey`.
         db.execute(
             pg_insert(LookupCache.__table__)
             .values(id=rid, kind="ipa", provider=provider, input_hash=ihash, payload=result)
@@ -94,75 +283,9 @@ def _post():
         )
         db.commit()
 
-        response = jsonify(order_payload(result, pos_hint, article))
+        response = jsonify(order_ipa_payload(result, pos_hint))
         response.headers["Location"] = f"/ipa/{rid}"
         return response, 200
-
-
-def _merge_candidates(candidates: list[dict]) -> list[dict]:
-    """Candidates sharing an identical `ipa` collapse into one: if none of
-    them carry a `variety`, that's a plain dedupe; if any do, the varieties
-    join with `/` on the single surviving candidate. Order is first-seen,
-    for both the distinct `ipa` values and the varieties joined under each."""
-    varieties_by_ipa: dict[str, list[str]] = {}
-    order: list[str] = []
-    for c in candidates:
-        ipa = c["ipa"]
-        if ipa not in varieties_by_ipa:
-            varieties_by_ipa[ipa] = []
-            order.append(ipa)
-        variety = c.get("variety")
-        if variety is not None and variety not in varieties_by_ipa[ipa]:
-            varieties_by_ipa[ipa].append(variety)
-
-    merged = []
-    for ipa in order:
-        varieties = varieties_by_ipa[ipa]
-        if varieties:
-            merged.append({"ipa": ipa, "variety": "/".join(varieties)})
-        else:
-            merged.append({"ipa": ipa})
-    return merged
-
-
-def _resolve(db, provider: str, text: str, lang: str, force_refresh: bool) -> dict:
-    # Whole-phrase attempt, crossing the norwegian-input query variants
-    # (design D7) — so "en kalv" tries "en kalv" then "kalv" as a phrase
-    # before anything is tokenized.
-    first_variant_candidates = None
-    phrase_candidates = None
-    for i, variant in enumerate(query_variants(text)):
-        payload, _rid, _cached = run_lookup(
-            db, "ipa", provider, {"query": variant, "lang": lang}, force_refresh=force_refresh
-        )
-        candidates = _merge_candidates(payload["candidates"])
-        if i == 0:
-            first_variant_candidates = candidates
-        if candidates:
-            phrase_candidates = candidates
-            break
-
-    if phrase_candidates is not None:
-        return {"provider": provider, "mode": "phrase", "candidates": phrase_candidates}
-
-    tokens = tokenize(text)
-    if len(tokens) <= 1:
-        # Single-token input never splits (design D6) — report whatever
-        # the phrase attempt on the caller's own text produced, including
-        # an empty list.
-        return {"provider": provider, "mode": "phrase", "candidates": first_variant_candidates}
-
-    token_entries = []
-    for token in tokens:
-        tok_payload, _rid, _cached = run_lookup(
-            db, "ipa", provider, {"query": token, "lang": lang}, force_refresh=force_refresh
-        )
-        token_entries.append({"text": token, "candidates": _merge_candidates(tok_payload["candidates"])})
-
-    result = {"provider": provider, "mode": "per_word", "tokens": token_entries}
-    if all(len(entry["candidates"]) == 1 for entry in token_entries):
-        result["joined"] = " ".join(entry["candidates"][0]["ipa"] for entry in token_entries)
-    return result
 
 
 def _get(rid):
@@ -173,6 +296,20 @@ def _get(rid):
     return jsonify(payload), 200
 
 
+def _normalize():
+    """`POST /ipa/normalize {ipa} -> {ipa}` (design P4/P6, task 13.1): the
+    SAME normaliser the adapters run, exposed so a caller holding IPA
+    stored before this change can migrate it without re-deriving the
+    rules. No provider, no cache."""
+    body = request.get_json(silent=True) or {}
+    if "ipa" not in body or not isinstance(body["ipa"], str):
+        return jsonify({"error": "ipa is required"}), 400
+    return jsonify({"ipa": normalise(body["ipa"])}), 200
+
+
 def register_ipa_routes(app):
     app.add_url_rule("/ipa", endpoint="post_ipa", view_func=_post, methods=["POST"])
+    app.add_url_rule(
+        "/ipa/normalize", endpoint="post_ipa_normalize", view_func=_normalize, methods=["POST"]
+    )
     app.add_url_rule("/ipa/<rid>", endpoint="get_ipa", view_func=_get, methods=["GET"])

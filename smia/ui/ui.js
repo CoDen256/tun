@@ -14,12 +14,15 @@ const API_BASE = window.SMIA_PREFIX || "";
 // whenever the kind selector changes. /stt gets its own audio-upload/
 // recording UI instead (see tryBodyAudio in index.html) — its request body
 // is multipart audio, not JSON.
+// One request vocabulary for every kind (provider-contract-unify D2c):
+// `query` identifies, /translations names its languages `lang_from` /
+// `lang_to`, and the optional `pos` hint orders without filtering.
 const EXAMPLE_BODIES = {
-  inflections: { word: "hus", lang: "nb" },
-  ipa: { text: "hus", lang: "nb" },
-  tts: { text: "hus", lang: "nb" },
-  translations: { text: "hus", from: "nb", to: "en" },
-  examples: { text: "kalv", lang: "nb", limit: 3 },
+  inflections: { query: "en bil", lang: "nb" },
+  ipa: { query: "hus", lang: "nb", pos: "substantiv" },
+  tts: { query: "hus", lang: "nb" },
+  translations: { query: "en fyr", lang_from: "nb", lang_to: "en" },
+  examples: { query: "kalv", lang: "nb", limit: 3 },
 };
 
 // The in-browser MediaRecorder result, when the operator records instead

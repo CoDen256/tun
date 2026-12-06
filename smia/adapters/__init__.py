@@ -11,9 +11,6 @@ from . import ordbank  # noqa: F401
 from . import kaikki  # noqa: F401
 from . import nst  # noqa: F401
 from . import kaikki_ipa  # noqa: F401
-from . import ordbokene  # noqa: F401
-from . import ipadict  # noqa: F401
-from . import wikipron  # noqa: F401
 from . import kaikki_tts  # noqa: F401
 from . import pygmalion_tts  # noqa: F401
 from . import google_translate  # noqa: F401
@@ -29,5 +26,4 @@ from . import leipzig  # noqa: F401
 from . import ordbokene_examples  # noqa: F401
 from . import kaikki_examples  # noqa: F401
 from . import lexin_translate  # noqa: F401
-from . import lexin_ipa  # noqa: F401
 from . import lexin_examples  # noqa: F401

@@ -132,9 +132,15 @@ class NstLexicon(Base):
     __tablename__ = "nst_lexicon"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    wordform: Mapped[str] = mapped_column(Text, nullable=False)
+    wordform: Mapped[str] = mapped_column(Text, nullable=False, index=True)
     nofabet: Mapped[str] = mapped_column(Text, nullable=False)
     ipa: Mapped[str] = mapped_column(Text, nullable=False)
+    pos: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    feats: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # `main` (the original NOFABET lexicon), `newwords` (newwords_2022.csv)
+    # or `alt` (the .pron file's alternative transcriptions). P2 orders a
+    # main pronunciation before an alternative one.
+    source: Mapped[str] = mapped_column(Text, nullable=False, default="main")
 
 
 class NstDialect(Base):
@@ -147,21 +153,12 @@ class NstDialect(Base):
     __tablename__ = "nst_dialect"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    wordform: Mapped[str] = mapped_column(Text, nullable=False)
+    wordform: Mapped[str] = mapped_column(Text, nullable=False, index=True)
     dialect_area: Mapped[str] = mapped_column(Text, nullable=False)
     register: Mapped[str] = mapped_column(Text, nullable=False)
     ipa: Mapped[str] = mapped_column(Text, nullable=False)
-
-
-class IpaDictEntry(Base):
-    """ipa-dict/nb (`providers/open-dict/nb.txt`) — a thin lemma-only
-    fallback `/ipa` provider."""
-
-    __tablename__ = "ipa_dict_entry"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    wordform: Mapped[str] = mapped_column(Text, nullable=False)
-    ipa: Mapped[str] = mapped_column(Text, nullable=False)
+    pos: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    feats: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
 
 class ProviderHealth(Base):
@@ -233,17 +230,6 @@ class CorpusSentence(Base):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     word_count: Mapped[int] = mapped_column(Integer, nullable=False)
     tsv: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)
-
-
-class WikipronEntry(Base):
-    """wikipron's bundled `nob_latn_broad.tsv` — another thin fallback
-    `/ipa` provider."""
-
-    __tablename__ = "wikipron_entry"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    wordform: Mapped[str] = mapped_column(Text, nullable=False)
-    ipa: Mapped[str] = mapped_column(Text, nullable=False)
 
 
 class DictccStaticEntry(Base):

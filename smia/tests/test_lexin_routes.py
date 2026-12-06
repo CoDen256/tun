@@ -78,15 +78,6 @@ def test_translations_unsupported_pair_is_a_gateway_error(client, serve):
     assert resp.status_code == 502
 
 
-def test_ipa(client, serve):
-    serve("nb_nb_avlyse.json")
-    resp = client.post("/ipa", json={"query": "avlyse", "lang": "nb", "provider": "lexin"}, headers=AUTH)
-    assert resp.status_code == 200
-    body = resp.get_json()
-    assert body["provider"] == "lexin"
-    assert body["candidates"] == [{"ipa": "'a:vly:se"}]
-
-
 def test_examples(client, serve):
     serve("nb_nb_avlyse.json")
     resp = client.post("/examples", json={"query": "avlyse", "provider": "lexin"}, headers=AUTH)
@@ -103,7 +94,6 @@ def test_examples(client, serve):
     "path, payload",
     [
         ("/translations", {"query": "avlyse", "lang_from": "nb", "lang_to": "nb", "provider": "lexin"}),
-        ("/ipa", {"query": "avlyse", "lang": "nb", "provider": "lexin"}),
         ("/examples", {"query": "avlyse", "provider": "lexin"}),
     ],
 )

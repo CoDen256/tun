@@ -322,3 +322,151 @@ if __name__ == "__main__":
     print(convert_nofabet(test))
     print(convert_nofabet(test, to="ipa"))
 
+
+
+# --- consonant length, derived from NOFABET (design P5.5) ------------------
+#
+# NOFABET marks vowel length (`AA` long vs `AH` short) but NEVER consonant
+# length, while Norwegian's "short vowel + long consonant" is exactly what
+# distinguishes `tømmer` /"tœmːər/ from `tømer`. kaikki writes the length,
+# NST does not, and the rule below recovers it:
+#
+#   a SHORT vowel carrying PRIMARY stress (NOFABET digit 1 or 2), followed
+#   by exactly one consonant that is then followed by a vowel or the word
+#   end, makes that consonant long.
+#
+# At a compound seam the rule also applies when the spelling doubles that
+# consonant right after the first stressed vowel (`grillpølse`).
+#
+# Exclusions: retroflex segments (they are already a separate phone, never
+# written long), secondary or unstressed syllables, and a short prefix list
+# followed directly by a vowel — `samarbeid` was the one wrong over-mark
+# pattern found while measuring against kaikki.
+
+_RETROFLEX = {"RT", "RD", "RN", "RL", "RS"}
+
+# Prefix + vowel: the stress digit sits on the prefix's vowel, but the
+# consonant that follows belongs to the next element, not to a short
+# stressed syllable. Builder's judgment (tier-2).
+_LENGTH_PREFIX_GUARD = ("sam", "ut", "an", "av", "ad", "ur")
+
+_VOWELS = "aeiouyæøå"
+
+# The Latin letter each NOFABET consonant is normally spelt with — only
+# used to spot a doubled consonant in the spelling at a compound seam.
+_CONSONANT_LETTER = {
+    "B": "b", "D": "d", "F": "f", "G": "g", "H": "h", "J": "j", "K": "k",
+    "L": "l", "M": "m", "N": "n", "NG": "n", "P": "p", "R": "r", "S": "s",
+    "T": "t", "V": "v",
+}
+
+_NUC_RE = re.compile(r"^([A-Z]+)([0-3])$")
+
+
+def _is_nucleus(phone):
+    m = _NUC_RE.match(phone or "")
+    return bool(m) and m.group(1) in PHONES_NOFABET["nuclei"]
+
+
+def _prefix_guarded(wordform: str) -> bool:
+    word = (wordform or "").lower()
+    for prefix in _LENGTH_PREFIX_GUARD:
+        if word.startswith(prefix) and len(word) > len(prefix) and word[len(prefix)] in _VOWELS:
+            return True
+    return False
+
+
+def long_consonant_indices(nofabet: str, wordform: str = "") -> set[int]:
+    phones = (nofabet or "").split()
+    if _prefix_guarded(wordform):
+        return set()
+    spelling = (wordform or "").lower()
+    out: set[int] = set()
+    for i, phone in enumerate(phones):
+        m = _NUC_RE.match(phone)
+        if not m or m.group(2) not in ("1", "2"):
+            continue
+        if m.group(1) not in PHONES_NOFABET["short_vowels"]:
+            continue
+        consonant = phones[i + 1] if i + 1 < len(phones) else None
+        if consonant is None or consonant in _RETROFLEX:
+            continue
+        if consonant not in PHONES_NOFABET["consonants"]:
+            continue
+        following = phones[i + 2] if i + 2 < len(phones) else None
+        if following is None or _is_nucleus(following):
+            out.add(i + 1)
+            continue
+        # Compound seam: `grillpølse` is G R IH1 L P ... — a consonant
+        # follows, but the spelling doubles the `l` right after the
+        # stressed vowel, so the length is real.
+        letter = _CONSONANT_LETTER.get(consonant)
+        if letter and letter + letter in spelling:
+            out.add(i + 1)
+    return out
+
+
+def convert_nofabet_with_length(nofabet_transcription: str, wordform: str = "", to: str = "ipa") -> str:
+    """`convert_nofabet`, plus the derived consonant length (P5.5)."""
+    long_indices = long_consonant_indices(nofabet_transcription, wordform)
+    if not long_indices:
+        return convert_nofabet(nofabet_transcription, to=to)
+
+    mapping = NOFABET_TO_IPA_MAP if to == "ipa" else NOFABET_TO_SAMPA_MAP
+    length_mark = "ː" if to == "ipa" else ":"
+
+    syllables = nofabet_to_syllables(nofabet_transcription)
+    out = []
+    index = 0
+    for syllable_number, syllable in enumerate(syllables):
+        for phone in syllable:
+            m = _NUC_RE.match(phone)
+            if m:
+                out.append(mapping[m.group(2)])
+                break
+        for phone in syllable:
+            m = _NUC_RE.match(phone)
+            if m:
+                out.append(mapping[m.group(1)])
+            else:
+                out.append(mapping[phone])
+                if index in long_indices:
+                    out.append(length_mark)
+            index += 1
+        if syllable_number != len(syllables) - 1 and out and out[-1] != "_":
+            out.append(mapping["$"])
+    return "".join(out)
+
+
+# --- X-SAMPA -> IPA (for the .pron file's alternative transcriptions) ------
+#
+# The NST `.pron` file carries its alternative pronunciations as X-SAMPA,
+# not NOFABET, so they cannot go through `convert_nofabet`. The same PHONES
+# table already holds the SAMPA spelling of every phone, so the conversion
+# is a greedy longest-match over it.
+
+_SAMPA_TO_IPA = {x[0]: x[2] for y in PHONES.values() for x in y}
+_SAMPA_TO_IPA['""'] = '"'   # toneme 2
+_SAMPA_TO_IPA['"'] = "'"    # toneme 1
+_SAMPA_TO_IPA["%"] = "ˌ"    # secondary stress
+_SAMPA_TO_IPA["$"] = "."    # syllable boundary (dropped by the normaliser)
+_SAMPA_TO_IPA["_"] = "_"
+
+_SAMPA_TOKENS = sorted(_SAMPA_TO_IPA, key=len, reverse=True)
+
+
+def convert_sampa(sampa: str) -> str | None:
+    """X-SAMPA -> IPA, or None when the string holds a symbol this table
+    does not know (a malformed row is skipped, never guessed at)."""
+    text = (sampa or "").strip()
+    out = []
+    i = 0
+    while i < len(text):
+        for token in _SAMPA_TOKENS:
+            if text.startswith(token, i):
+                out.append(_SAMPA_TO_IPA[token])
+                i += len(token)
+                break
+        else:
+            return None
+    return "".join(out)

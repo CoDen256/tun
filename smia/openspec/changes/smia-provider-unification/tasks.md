@@ -72,22 +72,22 @@
 
 ## 5. /ipa — type-wide contract
 
-- [ ] 5.1 Response shape: six fixed groups (`standard, east, southwest, west, central, north`) and the candidate shape `{ipa, pos, notation, place?, note?, partial?, tokens?}`; accept an optional `pos` hint (cache key includes it)
-- [ ] 5.2 In-group merge of identical `ipa` (union `pos`) and the five-key ordering; no `best` flag (P2); never filter on PoS
-- [ ] 5.3 Dialect mapping table (design P1): tags/places → group, `place`, `note`
-- [ ] 5.4 Phrase assembly per group (design P3): phrase-first, per-word pick, unstressed leading å/en/ei/et, the parentheses rule, partial `…` candidates; remove `mode` / `tokens` / `joined` per-word responses
-- [ ] 5.5 Notation normaliser shared by all adapters: `'` and `"` tonemes, `ˌ`, no delimiters, no dots
+- [x] 5.1 Response shape: six fixed groups (`standard, east, southwest, west, central, north`) and the candidate shape `{ipa, pos, notation, place?, note?, partial?, tokens?}`; accept an optional `pos` hint (cache key includes it)
+- [x] 5.2 In-group merge of identical `ipa` (union `pos`) and the five-key ordering; no `best` flag (P2); never filter on PoS
+- [x] 5.3 Dialect mapping table (design P1): tags/places → group, `place`, `note`
+- [x] 5.4 Phrase assembly per group (design P3): phrase-first, per-word pick, unstressed leading å/en/ei/et, the parentheses rule, partial `…` candidates; remove `mode` / `tokens` / `joined` per-word responses
+- [x] 5.5 Notation normaliser shared by all adapters: `'` and `"` tonemes, `ˌ`, no delimiters, no dots
 - [ ] 5.6 (shared with X3) Update `smia/CLAUDE.md`'s "PoS is an ordering signal" section: smia now orders by the caller's hint; never-a-filter stays
-- [ ] 5.7 Bump the smia UI's `/ipa` view to render the grouped response
+- [x] 5.7 Bump the smia UI's `/ipa` view to render the grouped response
 
 ## 6. /ipa — nst
 
-- [ ] 6.1 Migration: `nst_lexicon` gains `pos`, `feats`, `source` (`main` / `newwords` / `alt`); `nst_dialect` gains `pos`, `feats`; drop the written register on import
-- [ ] 6.2 `import_nst`: import the main lexicon, `newwords_2022.csv` (with `alt_transcription_*`) and the `.pron` alternatives; the dialect zip is optional (warn and skip only the dialect half)
-- [ ] 6.3 Consonant-length derivation on NOFABET (design P5), applied to standard and dialect rows
-- [ ] 6.4 Agreement test vs kaikki's phonemic forms over shared single-transcription words: exact ≥ 85%, over-marks ≤ 0.1%, and no over-mark after a guarded prefix
-- [ ] 6.5 The nst adapter emits the grouped shape with PoS
-- [ ] 6.6 `bin/_check_backup_sources.py` / bootstrap: the dialect zip stays acknowledged as disk-only; the standard half is re-importable from tracked files
+- [x] 6.1 Migration: `nst_lexicon` gains `pos`, `feats`, `source` (`main` / `newwords` / `alt`); `nst_dialect` gains `pos`, `feats`; drop the written register on import
+- [x] 6.2 `import_nst`: import the main lexicon, `newwords_2022.csv` (with `alt_transcription_*`) and the `.pron` alternatives; the dialect zip is optional (warn and skip only the dialect half)
+- [x] 6.3 Consonant-length derivation on NOFABET (design P5), applied to standard and dialect rows
+- [x] 6.4 Agreement test vs kaikki's phonemic forms over shared single-transcription words: exact ≥ 85%, over-marks ≤ 0.1%, and no over-mark after a guarded prefix
+- [x] 6.5 The nst adapter emits the grouped shape with PoS
+- [x] 6.6 `bin/_check_backup_sources.py` / bootstrap: the dialect zip stays acknowledged as disk-only; the standard half is re-importable from tracked files
 
 ## 7. /ipa — operator checklist entries
 
@@ -95,29 +95,29 @@
 
 ## 8. /ipa — kaikki
 
-- [ ] 8.1 Adapter carries the entry PoS (X2 mapping)
-- [ ] 8.2 Tone conversion: digit → mark at `ˈ`/first syllable; grave/circumflex → mark; strip all tone diacritics (P6.2)
-- [ ] 8.3 Merge identical normalised phonetic and phonemic strings as phonetic; keep `(ə)`-style optional segments (P6.3, P6.4)
-- [ ] 8.4 Tags: place → region + `place`; `unstressed` → reduced form for assembly; drop the rest and the notes (P6.5)
-- [ ] 8.5 Drop character/symbol/letter entries, phoneme/letter-name sounds, and unbalanced strings (P6.6)
+- [x] 8.1 Adapter carries the entry PoS (X2 mapping)
+- [x] 8.2 Tone conversion: digit → mark at `ˈ`/first syllable; grave/circumflex → mark; strip all tone diacritics (P6.2)
+- [x] 8.3 Merge identical normalised phonetic and phonemic strings as phonetic; keep `(ə)`-style optional segments (P6.3, P6.4)
+- [x] 8.4 Tags: place → region + `place`; `unstressed` → reduced form for assembly; drop the rest and the notes (P6.5)
+- [x] 8.5 Drop character/symbol/letter entries, phoneme/letter-name sounds, and unbalanced strings (P6.6)
 
 ## 9. /ipa — wikipron removal
 
-- [ ] 9.1 Remove the `wikipron` /ipa adapter, `scripts/import_wikipron.py`, its bootstrap entry, its tests, and the `wikipron_entry` model; add an alembic migration dropping the table (P7)
+- [x] 9.1 Remove the `wikipron` /ipa adapter, `scripts/import_wikipron.py`, its bootstrap entry, its tests, and the `wikipron_entry` model; add an alembic migration dropping the table (P7)
 - [ ] 9.2 Remove wikipron from `backup/entrypoint.sh`'s table list and from `docs/06-smia.md`; annotate D70's `/ipa` provider list in `docs/07-decisions.md` (wikipron removed, smia-provider-unification), never deleting the row
 
 ## 10. /ipa — ipadict removal
 
-- [ ] 10.1 Remove the `ipadict` adapter, `scripts/import_ipadict.py`, its bootstrap entry, its tests (`test_ipa_adapters.py` cases; `test_ipa_multiword.py` fixtures that used it), the `ipa_dict_entry` model, and `providers/open-dict/nb.txt`; add a migration dropping the table. Keep `providers/open-dict/mp3/` (P8)
+- [x] 10.1 Remove the `ipadict` adapter, `scripts/import_ipadict.py`, its bootstrap entry, its tests (`test_ipa_adapters.py` cases; `test_ipa_multiword.py` fixtures that used it), the `ipa_dict_entry` model, and `providers/open-dict/nb.txt`; add a migration dropping the table. Keep `providers/open-dict/mp3/` (P8)
 - [ ] 10.2 Remove ipadict from `backup/entrypoint.sh` and `docs/06-smia.md`; annotate D70's `/ipa` list (ipadict removed)
 
 ## 11. /ipa — ordbokene removal
 
-- [ ] 11.1 Remove ordbokene's `/ipa` registration and its `/ipa` tests; keep the `/examples` adapter; update `docs/06-smia.md` and annotate D70's `/ipa` list (P9)
+- [x] 11.1 Remove ordbokene's `/ipa` registration and its `/ipa` tests; keep the `/examples` adapter; update `docs/06-smia.md` and annotate D70's `/ipa` list (P9)
 
 ## 12. /ipa — lexin removal
 
-- [ ] 12.1 Remove `adapters/lexin_ipa.py` and its tests; keep lexin's `/translations` and `/examples` adapters; update `docs/06-smia.md` and annotate D70's `/ipa` list (P10). The `/ipa` catalogue is now exactly `kaikki`, `nst`
+- [x] 12.1 Remove `adapters/lexin_ipa.py` and its tests; keep lexin's `/translations` and `/examples` adapters; update `docs/06-smia.md` and annotate D70's `/ipa` list (P10). The `/ipa` catalogue is now exactly `kaikki`, `nst`
 
 ## 13. /ipa — exposed normaliser (for stabbur's one-time migration)
 

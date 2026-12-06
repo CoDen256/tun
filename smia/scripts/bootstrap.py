@@ -41,14 +41,12 @@ from app import app  # Flask app + its auth hook, registered before the guard be
 from db.session import get_engine
 from scripts import (
     import_dictcc_static,
-    import_ipadict,
     import_kaikki,
     import_leipzig,
     import_nst,
     import_ordbank,
     import_pygmalion,
     import_tatoeba,
-    import_wikipron,
 )
 
 # dict.cc's dump filenames are download tokens, not stable names (e.g.
@@ -106,8 +104,6 @@ _IMPORTS = [
         import_nst.run,
         ["providers/nbno/nb_uttale_tillegg.zip", "providers/nbno/nb_uttale_leksika.zip"],
     ),
-    ("ipa_dict_entry", import_ipadict.run, ["providers/open-dict/nb.txt"]),
-    ("wikipron_entry", import_wikipron.run, ["providers/wikipron/nob_latn_broad.tsv"]),
     ("pygmalion_audio", import_pygmalion.run, ["providers/pygmalion/audio/manifest.jsonl"]),
     ("dictcc_static_entry", import_dictcc_static.run, _find_dictcc_static_args),
     (

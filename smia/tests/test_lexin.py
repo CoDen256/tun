@@ -12,7 +12,6 @@ import requests
 
 from adapters import _lexin
 from adapters.lexin_examples import LexinExamplesAdapter
-from adapters.lexin_ipa import LexinIpaAdapter
 from adapters.lexin_translate import LexinTranslateAdapter
 from cache import ProviderLookupError
 from registry import registry
@@ -306,60 +305,12 @@ def test_translate_no_match_is_empty_not_an_error(monkeypatch):
     assert _translate("nb", "nb", "xyzzy") == {"candidates": []}
 
 
-# --- 6.5 ipa -----------------------------------------------------------------
-
-
-def _ipa(text, **extra):
-    return LexinIpaAdapter().lookup({"query": text, **extra})["candidates"]
-
-
-def test_ipa_headword_match_returns_the_notation_as_is(serve):
-    serve("nb_nb_avlyse.json")
-    assert _ipa("avlyse") == [{"ipa": "'a:vly:se"}]
-
-
-def test_ipa_excludes_fuzzy_hit_entries(serve):
-    serve("nb_nb_avlyse.json")
-    notations = [c["ipa"] for c in _ipa("avlyse")]
-    assert "u:tgå" not in notations and "a:vblå:se" not in notations
-
-
-def test_ipa_matches_an_inflected_form_through_the_mor_string(serve):
-    serve("nb_nb_skinner.json")
-    assert _ipa("skinner") == [{"ipa": "sjine"}]  # skinne (noun) and skinne (verb) collapse
-
-
-def test_ipa_does_not_return_unrelated_entries(serve):
-    serve("nb_nb_skinner.json")
-    notations = {c["ipa"] for c in _ipa("skinner")}
-    assert "j'æ:rnba:ne" not in notations  # jernbane
-    assert "sj'ø'yte" not in notations  # skøyte
-
-
-def test_ipa_compound_shorthand_form_matches(serve):
-    serve("nb_nb_avlyse.json")
-    assert _ipa("utgår") == [{"ipa": "u:tgå"}]
-
-
-def test_ipa_noise_tokens_do_not_match(serve):
-    serve("nb_nb_avlyse.json")
-    assert _ipa("å") == [] and _ipa("har") == []
-
-
-def test_ipa_candidates_carry_only_ipa(serve):
-    serve("nb_nb_avlyse.json")
-    assert all(set(c) == {"ipa"} for c in _ipa("avlyse"))
-
-
-def test_ipa_non_nb_lang_is_empty_and_makes_no_call(serve):
-    calls = serve("nb_nb_avlyse.json")
-    assert _ipa("avlyse", lang="en") == []
-    assert calls == []
-
-
-def test_ipa_miss_is_empty(serve):
-    serve("nb_nb_avlyse.json")
-    assert _ipa("zzzz") == []
+# --- 6.5 ipa: REMOVED (design P10) ----------------------------------------
+#
+# LEXIN's `utt` is a learner respelling (`gar'a:sje`, `sji:`), not IPA, with
+# no tone, and it is stored once per entry so an inflected form gets its
+# lemma's pronunciation. `lexin` is no longer an /ipa provider; it remains a
+# /translations and /examples one.
 
 
 # --- 6.6 examples ------------------------------------------------------------
@@ -423,7 +374,7 @@ def test_examples_non_nb_lang_is_empty(serve):
 # --- 6.7 registry --------------------------------------------------------------
 
 
-@pytest.mark.parametrize("kind", ["translations", "ipa", "examples"])
+@pytest.mark.parametrize("kind", ["translations", "examples"])
 def test_lexin_is_registered_for_the_three_kinds(kind):
     assert "lexin" in registry.providers_for(kind)
 
