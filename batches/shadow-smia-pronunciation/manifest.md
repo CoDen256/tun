@@ -155,6 +155,8 @@ this will:automatically read sentence by sentence of the whole chapter, just as 
   - smia: the exact dict.cc register/label list used to separate labels from senses, completed from observed payloads;
   - stabbur: the two-stage Prefill strip's exact countdown wording and the delay's accepted range;
   - hover-translate: whether `TranslateParams`' local field names are renamed with the wire body;
+  - stabbur: the storage shape of the dialect preference's on/off state (alongside the existing order);
+  - stabbur: the sample strings in the IPA mockup are invented filler — the real transcriptions come from nst/kaikki;
 
   Everything visible in the stabbur Examples sheet/Settings is fixed by `stabbur/openspec/changes/stabbur-examples-types/mockups/stabbur-examples-types.html` (v4), to be implemented **1-1** (its floating switcher/phone frame are mockup chrome only).
 
