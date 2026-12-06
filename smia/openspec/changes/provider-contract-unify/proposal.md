@@ -113,7 +113,17 @@ every rule here is per provider.
 
 - `smia/adapters/dictcc_api.py` (translation adapter), `smia/app.py`
   (`/translations` request field), `smia/norwegian.py` (article → gender).
-- The `/translations` response shape gains `pos`, `gender`, `sense`.
-  Callers: stabbur (updated by `smia-pure-client`) and hover-translate
-  (external, D154 — reads `text`/`context`, which remain; new fields are
-  additive).
+- The `/translations` response shape gains `pos` (a list), `gender` (an
+  article, display-only) and `sense`; `from`/`to`/`text` become
+  `lang_from`/`lang_to`/`query`.
+- **Callers.** stabbur is updated by its five per-kind changes
+  (`smia-pure-client`, `stabbur-ipa-dialects`, `stabbur-inflections`,
+  `stabbur-examples-types`, `stabbur-tts-audio`). **hover-translate** is
+  updated by `hover-translate/openspec/changes/smia-request-rename` — the
+  request rename breaks it (it posts `{text, from, to, provider}` from
+  `extension/src/common/translators/SmiaClient.ts`), so the operator chose
+  to fix it inside this batch rather than leave the extension erroring.
+  It stays an external client (D154); the response additions are additive
+  and it reads only `text`/`context`.
+- **Deploy order:** smia before a rebuilt extension is loaded. The batch's
+  `OPERATOR-CHECKLIST.md` carries it.

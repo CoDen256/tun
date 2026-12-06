@@ -5,14 +5,25 @@ in `acceptance.md`.
 
 ## 1. Cross-type contract
 
-- [ ] 1.1 Shared PoS vocabulary + per-provider mapping helper (design D2);
-      `pos` request field accepted on `/translations` (D3), applied after
-      the cache read
+- [ ] 1.1 Shared 13-value PoS vocabulary + per-provider mapping helper
+      (design D2); `pos` always a list on candidates; `pos` request field
+      accepted on **every** kind (D3), applied after the cache read, and
+      not part of the cache identity
 - [ ] 1.2 Group-contiguous ordering on every `/translations` provider (D4);
       no `best`/`pick` field
-- [ ] 1.3 Rewrite `smia/CLAUDE.md` "Part of speech is an ordering signal,
-      never a filter" to match D3; update `docs/06-smia.md`'s
-      `/translations` shape (pos, gender, sense)
+- [ ] 1.3 Rename the request fields across all five kinds: `text`/`word` →
+      `query`, `from`/`to` → `lang_from`/`lang_to` (D2c); reject the old
+      names rather than aliasing them
+- [ ] 1.4 Remove the `gender` request field from every kind; read the
+      gender hint from the article in `query`, and report a candidate's
+      gender as an article (D2b)
+- [ ] 1.5 Rewrite `smia/CLAUDE.md` "Part of speech is an ordering signal,
+      never a filter" to match D3; update `docs/06-smia.md`'s shapes for
+      every kind (request vocabulary, pos lists, article gender, flat
+      `/ipa` candidates)
+- [ ] 1.6 Coordinate with `hover-translate/openspec/changes/smia-request-rename`
+      (same batch): the extension's request body must land before the
+      rebuilt extension is loaded
 
 ## 2. /translations · dictcc_api
 
