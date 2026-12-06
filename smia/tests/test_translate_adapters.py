@@ -39,8 +39,11 @@ def test_google_translate_answers_with_one_candidate_naming_the_engine():
     }
     with patch("adapters.google_translate.requests.get", return_value=_mock_response(json_data=fixture)):
         result = GoogleTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
-    # MT1: one candidate, no pos/gender/sense. MT3: context names the engine.
-    assert result == {"candidates": [{"text": "house/building", "context": "Google Translate"}]}
+    # MT1: one candidate whose text is the ENGINE'S RENDERING
+    # (`sentences[].trans`), no pos/gender/sense — `dict[]`'s `terms` are
+    # Google's dictionary of the target word and are not a rendering.
+    # MT3: context names the engine.
+    assert result == {"candidates": [{"text": "house", "context": "Google Translate"}]}
 
 
 def test_google_translate_without_a_dict_still_names_the_engine():
@@ -63,9 +66,33 @@ def test_google_translate_never_reports_a_part_of_speech():
     with patch("adapters.google_translate.requests.get", return_value=_mock_response(json_data=fixture)):
         result = GoogleTranslateAdapter().lookup({"query": "rett", "lang_from": "nb", "lang_to": "en"})
     # Google's `dict[]` "pos" labels the TARGET word, not the queried
-    # Norwegian one, so it is no longer read as a part of speech (MT1).
-    assert result["candidates"] == [{"text": "court/straight", "context": "Google Translate"}]
+    # Norwegian one, so it is no longer read as a part of speech (MT1) —
+    # and neither are its `terms`: the three senses `court`, `straight`,
+    # `straight` are the dictionary, while `right` is the rendering.
+    assert result["candidates"] == [{"text": "right", "context": "Google Translate"}]
     assert "pos" not in result["candidates"][0]
+
+
+def test_google_translate_does_not_concatenate_the_dictionary_into_the_text():
+    """`stille` nb->en: Google's dictionary holds a dozen unrelated senses.
+    stabbur stores `candidates[0].text` verbatim, so a slash-joined blob of
+    them would store a dozen translations as one — the slash-parsing this
+    package removed from `ui.js`."""
+    fixture = {
+        "src": "nb",
+        "sentences": [{"orig": "stille", "trans": "quiet"}],
+        "dict": [
+            {"pos": "adjective", "terms": ["quiet", "still", "silent", "calm"], "entry": []},
+            {"pos": "verb", "terms": ["set", "ask", "place"], "entry": []},
+        ],
+    }
+    with patch("adapters.google_translate.requests.get", return_value=_mock_response(json_data=fixture)):
+        result = GoogleTranslateAdapter().lookup({"query": "stille", "lang_from": "nb", "lang_to": "en"})
+    text = result["candidates"][0]["text"]
+    assert text == "quiet"
+    assert "/" not in text
+    for sense in ("still", "silent", "set", "ask", "place", "calm"):
+        assert sense not in text
 
 
 def test_bing_translate_parses_translation():
