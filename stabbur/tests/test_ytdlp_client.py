@@ -63,14 +63,13 @@ def test_extract_audio_clip_window_sets_download_sections(monkeypatch, tmp_path)
     assert "--force-keyframes-at-cuts" in seen["cmd"]
 
 
-def test_extract_audio_pins_player_client_only_with_a_section(monkeypatch, tmp_path):
-    """Confirmed LIVE against a real deployment: pinning android/web_embedded
-    unconditionally (as this used to) BLOCKS YouTube's cookie-based bot-check
-    bypass on the full-video shape — a freshly-synced, genuinely valid
-    cookies file still hit "Sign in to confirm you're not a bot" until the
-    pin was scoped to the windowed-clip shape only, which is the ONLY shape
-    that actually needed it (ffmpeg's plain HTTP GET 403ing on some
-    clients' signed URLs under --download-sections)."""
+def test_extract_audio_pins_no_player_client(monkeypatch, tmp_path):
+    """There used to be a client pin (android/web_embedded), scoped to the
+    `section` shape only, for an intermittent ffmpeg-URL 403. Dropped
+    entirely once cookies became reliable for both shapes: confirmed LIVE
+    that with cookies, the default client avoids both the 403 AND a
+    combined-video-fallback that was forcing an expensive re-encode just to
+    cut a clip — strictly better, no pin needed for either shape."""
     seen = {}
 
     def fake_run(cmd, capture_output, text, timeout):
@@ -81,19 +80,9 @@ def test_extract_audio_pins_player_client_only_with_a_section(monkeypatch, tmp_p
     ytdlp.extract_audio("https://x", out_dir=str(tmp_path))
     assert "--extractor-args" not in seen["cmd"]
 
-
-def test_extract_audio_pins_player_client_with_a_section(monkeypatch, tmp_path):
-    seen = {}
-
-    def fake_run(cmd, capture_output, text, timeout):
-        seen["cmd"] = cmd
-        return _fake_run_factory()(cmd, capture_output, text, timeout)
-
-    monkeypatch.setattr(ytdlp.subprocess, "run", fake_run)
+    seen.clear()
     ytdlp.extract_audio("https://x", out_dir=str(tmp_path), section="*1-2")
-    assert "--extractor-args" in seen["cmd"]
-    idx = seen["cmd"].index("--extractor-args")
-    assert seen["cmd"][idx + 1] == "youtube:player_client=android,web_embedded"
+    assert "--extractor-args" not in seen["cmd"]
 
 
 def test_extract_audio_always_requests_remote_components(monkeypatch, tmp_path):

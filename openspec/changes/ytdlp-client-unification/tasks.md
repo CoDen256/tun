@@ -126,5 +126,21 @@
       filmot-found URL+timecode. Verified against this sandbox (real
       `yt-dlp` invocation through the refactored route, valid blob sha256
       returned) — real production verification is part of 3.4/5.1.
-- [x] 5.3 Confirm `bin/check-standards.sh` passes. Ran it twice (before and
-      after the mount-shape correction) — all checks still green.
+      Operator feedback after production use surfaced two more real
+      issues, both fixed and verified live on the VPS:
+      1. The ±2s window was too tight — filmot's timecode doesn't mark the
+         exact word start, so clips sometimes didn't reach the word.
+         Widened to ±5s (10s total).
+      2. Clips were taking ~26s and the operator asked if this could be
+         sped up. Timed it directly on the VPS: the android/web_embedded
+         client pin (added for stabbur's clip shape in the original
+         filmot saga) was causing a fallback to a combined video+audio
+         stream for this video, forcing an unwanted `libx264` re-encode
+         just to cut a 10s clip. Dropped the pin entirely (see design.md
+         Correction #2) now that cookies make the default client reliable
+         for both shapes — measured 26s → 9s on the same clip, confirmed
+         zero `libx264` re-encodes in the ffmpeg log, confirmed a genuine
+         audio-only format (`251-20`) was selected instead.
+- [x] 5.3 Confirm `bin/check-standards.sh` passes. Ran it three times (mount-
+      shape correction, pin-scoping fix, and pin-removal) — all checks
+      still green each time.

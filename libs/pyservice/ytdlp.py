@@ -83,7 +83,17 @@ def extract_audio(
     """Downloads `url` (or, with `section`, a window of it) as audio-only,
     writing `<out_dir>/audio.<audio_format>`. Raises YtdlpError on failure or
     timeout. `section` is yt-dlp's own `--download-sections` syntax, e.g.
-    `*{start}-{end}`."""
+    `*{start}-{end}`.
+
+    No client pin (`--extractor-args youtube:player_client=...`) — there
+    used to be one (`android,web_embedded`), scoped to the `section`
+    shape, to dodge an intermittent ffmpeg-URL 403 from unrestricted client
+    rotation. Dropped entirely once cookies became reliable for both
+    shapes (youtube-cookie-sync): confirmed live that with cookies, the
+    default client both avoids the 403 AND returns a genuine audio-only
+    format, where android/web_embedded fell back to a combined
+    video+audio stream for some videos — forcing an expensive libx264
+    re-encode just to cut the clip. Same fix, faster for free."""
     out_template = os.path.join(out_dir, "audio.%(ext)s")
     cmd = [
         "yt-dlp",
@@ -97,21 +107,6 @@ def extract_audio(
         "--remote-components", "ejs:github",
     ]
     if section is not None:
-        # Client pin ONLY for the windowed-clip shape (stabbur's filmot
-        # path): discovered live that yt-dlp's unrestricted client rotation
-        # can surface a format whose signed URL 403s under ffmpeg's plain
-        # HTTP GET, which is what --download-sections hands the URL to.
-        # android/web_embedded are the two that worked reliably for THAT
-        # problem. Confirmed live (ytdlp-client-unification) that this same
-        # pin, applied unconditionally, BLOCKS cookie-based bot-check
-        # bypass on the full-video shape — android/web_embedded don't
-        # honor browser cookies the way the default client does, so a
-        # valid, freshly-synced cookies file still hit "Sign in to confirm
-        # you're not a bot" until the pin was dropped for this shape. The
-        # two problems are real and in tension; scoping the pin to only
-        # where it was originally needed resolves both without
-        # reintroducing either.
-        cmd += ["--extractor-args", "youtube:player_client=android,web_embedded"]
         cmd += ["--download-sections", section, "--force-keyframes-at-cuts"]
     cmd += ["-x", "--audio-format", audio_format, "-o", out_template]
 

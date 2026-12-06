@@ -55,22 +55,31 @@ call sites — rejected because the two shapes already share every flag
 except the section window and the client pin (see the correction below),
 and a future fix would otherwise need to land twice.
 
-**Correction, confirmed live against the real deployment**: the
+**Correction #1, confirmed live against the real deployment**: the
 `--extractor-args` client pin is NOT shared between the two shapes the way
-this decision originally assumed. It's scoped to `section is not None`
-only (stabbur's clip shape) — applying it unconditionally was confirmed to
-BLOCK YouTube's cookie-based bot-check bypass on the full-video shape
-(shadow). android/web_embedded don't honor browser cookies the way the
-default client does; dropping the pin for the no-`section` shape let a
-freshly-synced cookies file actually work. The one-function design still
-holds — it's a conditional inside it, not a reason to split the function —
-but "the pin is written once and shared" was the wrong framing; "the pin
-is scoped once, correctly, in one place" is the accurate one. Also added:
+this decision originally assumed. Scoping it to `section is not None` only
+(stabbur's clip shape) fixed a real block: applying it unconditionally
+was confirmed to BLOCK YouTube's cookie-based bot-check bypass on the
+full-video shape (shadow) — android/web_embedded don't honor browser
+cookies the way the default client does. Also added, at the same time:
 `--remote-components ejs:github` unconditionally on both shapes (deno
 alone isn't enough — yt-dlp skips its own challenge-solver script download
 without this flag), and `probe()` gained the same `cookies_file` parameter
 `extract_audio` has — the metadata-only step hits the identical bot-check,
 which the original design overlooked entirely.
+
+**Correction #2, confirmed live, superseding #1's scoped pin**: the pin
+is gone ENTIRELY now, from both shapes. Once cookies were reliable for
+the clip shape too (youtube-cookie-sync), testing the clip shape with no
+pin and real cookies showed the default client doesn't just avoid the
+original ffmpeg-403 the pin was added for — it also returns a genuine
+audio-only format where android/web_embedded fell back to a COMBINED
+video+audio stream for at least one real video, forcing an expensive
+`libx264` re-encode just to cut a 10-second clip (`--force-keyframes-at-
+cuts` re-encoding video no one wanted). Measured live: 26s → 9s for the
+same clip, same video, cookies the only thing that changed the client's
+format offering. The one-function design holds exactly as before; there
+is now no client-pin branch left to hold.
 
 ### D2 — The shared module lives in `libs/pyservice/`, not either service
 
