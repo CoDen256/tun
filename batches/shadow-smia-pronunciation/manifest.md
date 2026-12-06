@@ -23,7 +23,7 @@ Batch opened 2026-11-24 from three triaged packages.
 
 | package | status |
 |---|---|
-| smia provider data, PoS ownership & responses | **designed** (2026-12-06) — smia: `smia/openspec/changes/smia-provider-unification` (examples, ipa, inflections) + `smia/openspec/changes/provider-contract-unify` (cross-kind contract, translations, tts); stabbur: `stabbur-examples-types`, `stabbur-ipa-dialects`, `stabbur-inflections`, `smia-pure-client`, `stabbur-tts-audio`; hover-translate: `hover-translate/openspec/changes/smia-request-rename`. Every kind and every provider walked; closed by the 2026-12-06 unification review (one request vocabulary, pos lists, article gender, flat `/ipa` candidates) |
+| smia provider data, PoS ownership & responses | **building** (started 2026-12-06) — smia: `smia-provider-unification` + `provider-contract-unify`; stabbur: `smia-pure-client` → `stabbur-ipa-dialects` → `stabbur-inflections` → `stabbur-examples-types` → `stabbur-tts-audio`; hover-translate: `smia-request-rename`. Design record complete, no open questions |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur small fixes | archived — `stabbur/openspec/changes/archive/2026-12-01-stabbur-small-fixes` (pytest-verified only, no browser check by operator direction; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | stabbur ui | archived — `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
