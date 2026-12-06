@@ -227,8 +227,184 @@ response order; within a group, LEXIN's order.
 | `stille` + adjektiv | `uten bevegelse, helt i ro` · `som ikke snakker …, taus; rolig, fredelig` | three verb senses |
 | `stille ut` | `vise for publikum` (verb) | — |
 
+### google, bing, deepl — one blanket rule (locked 2026-12-06)
+
+The three machine-translation providers are walked as **one rule**
+(operator choice over a per-provider walk): each returns a single
+rendering of the query with no sense, no gender and no part of speech in
+its payload, so there is nothing per provider to unify.
+
+**MT1 — one candidate, no PoS.** Each answers with exactly one candidate:
+`text` = the engine's rendering, **no `pos`, no `gender`, no `sense`**.
+D2's "absent when the provider gives no PoS" applies; nothing is guessed
+from the query.
+
+**MT2 — the hints are accepted and inert.** `pos` and `gender` are
+accepted (the request shape is one shape for every provider) and change
+nothing: a single candidate has no order to change, and no candidate is
+ever dropped (D3).
+
+**MT3 — `context` names the engine.** `context` = the engine's own name
+(`Google Translate`, `Bing Translator`, `DeepL`) so a machine rendering is
+never mistaken for a dictionary sense in the sheet. No other field.
+
+**MT4 — unchanged otherwise.** Query variants, language pairs, caching and
+error behaviour stay as they are. D70 stands: the caller names the
+provider.
+
+## /tts
+
+Walked 2026-12-06. The type's provider set is unchanged — `dictcc_api`,
+`kaikki`, `pygmalion`, and the two manual-link providers `forvo` and
+`filmot`. (ElevenLabs stays unregistered; piper is still out.)
+
+### X1 — type-wide: base form only, with both hints (locked 2026-12-06)
+
+`/tts` accepts `{text, lang, provider, pos?, gender?}` — the same hint
+pair `/translations` takes (T2), because the same dict.cc entries are
+being chosen between. This **reverses** the tts-api rule "the request
+SHALL NOT accept a part-of-speech parameter. Ordering by part of speech is
+the caller's".
+
+smia reduces `text` to its **base form** with the same parsing
+`/inflections` uses (IF2): parentheses ignored, a leading `å`, `en`, `ei`,
+`et` removed (the article is kept as a gender hint, exactly as T2 does),
+a trailing particle or `seg` kept. **An inflected form is never resolved
+to its lemma** (operator: "inflected form should not be returned") — a
+query for `husene` finds no recording rather than playing `hus`.
+Pygmalion keeps its existing fuzzy tiers 2/3, which are its only coverage
+and already label themselves with `context`.
+
+### X2 — type-wide: the order is the pick, the caller takes the first
+
+D4's leading-group rule is about a kind that stores several rows.
+`/tts` stores **one** recording per note, so the rule for `/tts` is:
+candidates are ordered, hint-matching ones first, and the caller takes
+**`candidates[0]`** of the first provider in its order that answers.
+No `best`, no `pick`, no grouping obligation.
+
+### X3 — type-wide: `pos` may be a list, and is absent when the data is word-level
+
+A recording is of a **sound**, not of a sense, so one recording routinely
+belongs to several entries. A candidate therefore carries `pos` as a
+**list** (the `/ipa` precedent, candidate-contract) holding every PoS the
+recording is filed under, and `gender` as a list likewise. A hint matches
+when it appears in the list. A provider whose recordings are word-level
+by construction carries **no `pos` at all** (kaikki, X6) rather than a
+list that is always "every PoS this word has".
+
+### dictcc_api (locked 2026-12-06)
+
+Measured live during design (`ajax_get_audiorecordings.php` + the
+recording endpoint, `rett` and `stille`, both pairs):
+
+| finding | evidence |
+|---|---|
+| one recording serves every sense | `rett`: rec `1332731` (user `mtbboy1993`) is listed by 8 entries spanning `adv`, `adj`, `adj adv` and `noun {m}`, in **both** DENO and ENNO |
+| `sha256` is **not** a stable identity | rec `1364238` fetched three times: 11904 bytes every time, hashes `17ee…`, `fa62…`, `17ee…` — dict.cc serves two differently-encoded copies of one take |
+| most fetches are waste | `rett` downloads 20 recordings, of which **1** is the word (`rett og slett`, `å ha rett`, `Kunden har alltid rett.`, `rett vinkel`, … are the rest) |
+| `entry_type` can be multi-PoS or empty | `adj adv`; `''` for sentences |
+| unused data | `vt_usage`, `{m}`/`{n}` gender, `[sense]` brackets, the speaker's country |
+
+**DT1 — exact headword only.** A recording survives only when its entry's
+Norwegian phrase, stripped exactly as T1 strips it, equals the X1 base
+form. `rett` → one fetch instead of twenty. Phrase recordings are not
+lost to the operator: `/examples` already turns dict.cc's multi-word
+entries into `expression` candidates carrying `audio: true`, which is
+where a phrase's recording belongs.
+
+**DT2 — eager fetch stays.** Bytes are still downloaded inside the
+lookup; DT1 alone removes the slowness (operator chose this over a
+lazy `audio: true` + fetch-on-demand protocol). `/tts` candidates
+therefore always carry a real `sha256`.
+
+**DT3 — identity is `rec_id`, never the content hash.** Deduplication,
+across entries and across both language pairs, keys on dict.cc's
+recording id. smia additionally **memoises `rec_id → sha256`** (a stored
+mapping, not a cache read) so one take keeps one hash forever — without
+it, a lookup after the lookup-cache row expires re-downloads the other
+encoding and stabbur stores a second blob of the same recording.
+
+**DT4 — one candidate per recording, carrying every entry it reads for.**
+The surviving entries are grouped by `rec_id`; each group is one
+candidate:
+
+- `sha256`, `source: "human"`, `voice` = the dict.cc user name (unchanged);
+- `context` = the phrase read, dict.cc's own form verbatim, infinitive
+  marker included (unchanged rule, `å stille`), with the `{…}` and `[…]`
+  groups removed;
+- `pos` = the **list** of every contributing entry's mapped PoS, in
+  descending `vt_usage` of the entry that carries it (`rett` →
+  `[substantiv, adverb, adjektiv]`); an entry with `entry_type: ''` adds
+  nothing;
+- `gender` = the list of genders of the contributing noun entries (`rett`
+  → `[m]`); absent when no contributing entry is a noun;
+- `sense` = the contributing entries' Norwegian sense labels joined
+  ` / ` (`rett` → `riktig / direkte / domstol`); absent when none is
+  labelled.
+
+Computer-generated audio is still never offered, and the recordings
+endpoint is still the only availability signal (both unchanged).
+
+**DT5 — order.** Candidates whose `pos` list contains the hint first,
+then (nouns) those whose `gender` list contains the gender hint, then by
+the highest `vt_usage` among the contributing entries, then dict.cc's
+order. With DT1 in force most queries yield one candidate.
+
+This closes the operator's three dict.cc `/tts` items: the `rett`
+adjective/adverb bug (DT4 — the recording now matches either hint), the
+"two identical audios with different sha" for `stille om` (DT3 — one
+recording, two encodings), and the slowness (DT1).
+
+### kaikki (locked 2026-12-06)
+
+Measured in the dev database: **2630** `sounds[]` items carry an
+`mp3_url` across **2345** distinct words, but only **2205** distinct urls
+— because kaikki stores the *same* `sounds` array on every PoS row of a
+word (`hus` noun + verb, `lys` adj + adv, `synonym` adj + noun), and the
+adapter has no deduplication at all, so it downloads and returns one
+recording several times. Only **40** items carry dialect `tags`
+(`["Fredrikstad", "dialectal"]`) and only **140** are speaker-named
+(`LL-…`); the rest are boilerplate filenames
+(`NB - Pronunciation of Norwegian Bokmål «abort».ogg`, `nb-abandon.ogg`).
+
+**KT1 — one candidate per distinct `mp3_url`**, deduplicated across the
+word's PoS rows before anything is fetched.
+
+**KT2 — no `pos`.** kaikki recordings are word-level by construction
+(X3), so candidates carry no `pos` and no `gender`. The hints are inert
+for this provider.
+
+**KT3 — `voice` where the data has one**: the dialect from the sound
+item's `tags` (`Fredrikstad`) when present, else the speaker name parsed
+out of an `LL-…` filename, else absent. A boilerplate filename yields no
+`voice` and no `context` — it says nothing a candidate row should repeat.
+
+**KT4 — matching.** The X1 base form, matched case-insensitively against
+`kaikki_entry.word` (today's lookup is exact and case-sensitive). No form
+resolution (X1).
+
+### pygmalion (locked 2026-12-06)
+
+Unchanged. Its candidate shape (`sha256`, `source: "human"`,
+`voice` = dialect, `context` on a fuzzy-tier match) already is the unified
+shape; its tier matching, Oslo-first ordering and sha256 dedupe stay as
+specified. It carries no `pos` (the corpus has none) and the hints are
+inert. The only type-wide rule that reaches it is X1's "no inflected
+resolution", which it already satisfies by never inflecting.
+
+### forvo, filmot (locked 2026-12-06)
+
+Unchanged — `{candidates: [], url}` (operator chose this over unifying
+them into `candidates: [{kind: "link", url}]`). They remain links at the
+bottom of stabbur's Audio sheet, never boxes, and the `/examples`,
+`/ipa` and `/inflections` walks left them alone for the same reason:
+a hand-opened link is not a candidate and one code path would be bought
+with a shape change in every client.
+
 ## Not yet designed
 
-The remaining `/translations` providers (`google`, `bing`,
-`deepl`, `lexin`), then `/ipa`, `/tts`, `/examples`, `/inflections` — each
-appended above as it is locked in.
+Nothing. Every kind (`/translations`, `/ipa`, `/inflections`,
+`/examples`, `/tts`) and every provider of this package is locked; the
+`/ipa`, `/inflections` and `/examples` sections live in
+`smia/openspec/changes/smia-provider-unification`.

@@ -107,3 +107,82 @@ Live LEXIN; `forceRefresh: true` on first call.
 23. `{text:"fyr", from:"nb", to:"en", provider:"lexin"}` returns the
     unsupported-pair error (HTTP 4xx, same shape as other unsupported pairs),
     and `GET /providers` still lists `lexin` under `translations`.
+
+## Item — /translations · google, bing, deepl (locked 2026-12-06)
+
+24. `{text:"fyr", from:"nb", to:"en", provider:"google"}` returns exactly
+    one candidate; its keys are `text` and `context` only — no `pos`, no
+    `gender`, no `sense` — and `context` is `Google Translate`. The same
+    holds for `bing` (`Bing Translator`) and `deepl` (`DeepL`).
+25. The same request with `pos:"substantiv"` and `gender:"m"` added returns
+    a byte-identical body, and neither field appears in the response.
+
+## Item — /tts · type-wide (locked 2026-12-06)
+
+26. `POST /tts {text:"å stille", lang:"nb", provider:"dictcc_api"}` and
+    `{text:"stille", …}` return the same candidate list (the base form is
+    reduced in smia).
+27. `{text:"en bil", lang:"nb", provider:"pygmalion"}` and
+    `{text:"bil", …}` likewise.
+28. `{text:"husene", lang:"nb", provider:"kaikki"}` returns
+    `{provider:"kaikki", candidates: []}` — HTTP 200, no error — and the
+    response contains no recording of `hus`.
+29. `{text:"rett", lang:"nb", provider:"dictcc_api", pos:"adjektiv"}` is
+    accepted (HTTP 200) where it previously rejected the field, and
+    `GET /providers` still lists all five `/tts` providers
+    (`dictcc_api`, `kaikki`, `pygmalion`, `forvo`, `filmot`).
+30. `{text:"hus", lang:"nb", provider:"forvo"}` returns
+    `{candidates: [], url: "https://forvo.com/word/hus/#no"}` and
+    `{text:"fastsatt av", lang:"nb", provider:"filmot"}` still carries
+    `%22` at both ends of the query — unchanged by this change.
+
+## Item — /tts · dictcc_api (locked 2026-12-06)
+
+Live dict.cc; `forceRefresh: true` on the first call of each.
+
+31. `{text:"rett", lang:"nb", provider:"dictcc_api"}` returns **exactly
+    one** candidate. It has `source:"human"`, `voice:"mtbboy1993"`,
+    `context:"rett"`, `pos` containing all three of `substantiv`,
+    `adverb` and `adjektiv`, `gender:["m"]`, and a `sense` string holding
+    `riktig`, `direkte` and `domstol` joined with ` / `.
+32. No candidate of that response has a `context` of `rett og slett`,
+    `å ha rett`, `rett vinkel`, `rett fram`, `rett frem`,
+    `å gi rett`, `å snakke rett fra leveren` or `Kunden har alltid rett.`
+33. The same request with `pos:"adjektiv"` returns that candidate first
+    (it is the only one), and with `pos:"substantiv"` the body is
+    identical — the hint removed nothing.
+34. `{text:"stille", lang:"nb", provider:"dictcc_api"}` returns exactly one
+    candidate, `context:"stille"`, `pos` containing `adjektiv`; no
+    candidate has a `context` of `å stille om`, `å stille ut`,
+    `Sitt stille!`, `Ti nå stille!` or `å stille et spørsmål`.
+35. Running request 34 twice with `forceRefresh: true` both times returns
+    the **same** `sha256` both times (the `rec_id → sha256` memo), even
+    though dict.cc serves two encodings of that take.
+36. `{text:"stille om", lang:"nb", provider:"dictcc_api"}` returns exactly
+    one candidate with `context:"å stille om"` — not two candidates with
+    two different `sha256` values for the same recording.
+37. `GET /tts/{sha256}` for the candidate of 31 returns audio bytes with an
+    `audio/*` content type.
+
+## Item — /tts · kaikki (locked 2026-12-06)
+
+38. `{text:"hus", lang:"nb", provider:"kaikki"}` returns **one** candidate
+    (not one per PoS row), with no `pos` and no `gender` key at all.
+39. `{text:"Hus", lang:"nb", provider:"kaikki"}` returns the same
+    candidate as 38.
+40. For a word whose kaikki sound item carries dialect `tags` (e.g. `lys`,
+    tags `["Fredrikstad","dialectal"]`), the candidate carries
+    `voice:"Fredrikstad"`; for a word whose only recording is a
+    boilerplate filename (e.g. `abort`), the candidate carries neither
+    `voice` nor `context`.
+41. `{text:"hus", lang:"nb", provider:"kaikki", pos:"substantiv"}` returns
+    a body identical to 38.
+
+## Item — /tts · pygmalion, forvo, filmot (locked 2026-12-06)
+
+42. `{text:"led", lang:"nb", provider:"pygmalion"}` returns the same
+    candidates, in the same order, with the same keys as before this
+    change (Oslo first, `voice` = dialect, `context` only on a fuzzy
+    tier) — the provider is untouched.
+43. `{text:"avis", lang:"nb", provider:"pygmalion"}` still carries
+    `context:"ei avis"` on its candidates (fuzzy tier 2 intact).

@@ -95,3 +95,17 @@ No English or German article stripping is specified. `dictcc_api` serves `en` an
 #### Scenario: Article and infinitive marker
 - **WHEN** `dictcc_api` is asked for `å rense` (nb→en)
 - **THEN** one `verb` candidate with text `to clean/to purify` is returned, and no `to clean up` candidate
+
+### Requirement: Machine-translation providers return one unlabelled candidate
+`google`, `bing` and `deepl` SHALL each return exactly one candidate,
+carrying the engine's rendering as `text` and the engine's name as
+`context`, with no `pos`, `gender` or `sense`. Both hints SHALL be
+accepted and SHALL change nothing.
+
+#### Scenario: One candidate, no linguistic metadata
+- **WHEN** `/translations` is called with `provider=google`
+- **THEN** the response holds one candidate whose only keys are `text` and `context`, and `context` names Google Translate
+
+#### Scenario: Hints are inert
+- **WHEN** the same request is repeated with `pos` and `gender` set
+- **THEN** the response body is unchanged and neither field appears in it
