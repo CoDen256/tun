@@ -115,6 +115,25 @@ def test_the_hint_is_applied_after_the_cache_read(client):
     assert first.get_json()["candidates"][0]["ipa"] == "a"
     assert second.get_json()["candidates"][0]["ipa"] == "b"
 
+    # The two assertions above hold even when the cache is poisoned: both
+    # orders of these two candidates are reachable from a hint-ordered row.
+    # What the contract actually says is that the ROW is the provider's own
+    # unordered answer — "Ordering SHALL be applied after the lookup cache
+    # is read" — so the stored payload must equal the hint-free response,
+    # even though the row was written by a request carrying `pos`.
+    rid = first.headers["Location"].rsplit("/", 1)[-1]
+    Session = get_sessionmaker()
+    with Session() as db:
+        stored = db.execute(
+            sql_text("SELECT payload FROM lookup_cache WHERE id = :id"), {"id": rid}
+        ).scalar()
+    hint_free = local.post(
+        "/ipa", json={"query": "zz", "lang": "nb", "provider": "counting"}, headers=AUTH
+    ).get_json()
+    assert len(calls) == 1
+    assert stored == hint_free, "the cached payload must be the provider's own order"
+    assert [c["ipa"] for c in stored["candidates"]] == ["a", "b"]
+
 
 def test_an_unknown_pos_hint_is_rejected(client):
     assert _post(client, query="hus", pos="noun").status_code == 400
@@ -221,6 +240,29 @@ def test_each_word_of_a_phrase_is_its_own_reusable_cache_row(client):
     resp = _post(client, query="god")
     assert resp.status_code == 200
     assert _lookup_cache_row_count() == before
+
+
+def test_a_word_row_written_by_a_phrase_is_the_canonical_single_word_row(client):
+    """Reuse is only correct if the row the phrase path wrote is the SAME
+    row a direct lookup writes: merged (no `ipa` twice inside a dialect,
+    KI01), ordered, and carrying `query`. Before the fix the phrase loop
+    stored the raw adapter answer under the single word's own resource id,
+    and the next direct lookup served it unmerged."""
+    phrase = _post(client, query="tømmer noe", forceRefresh=True)
+    assert phrase.status_code == 200
+
+    body = _post(client, query="tømmer").get_json()
+    assert body["query"] == "tømmer"
+    for dialect in {c["dialect"] for c in body["candidates"]}:
+        in_dialect = [c for c in body["candidates"] if c["dialect"] == dialect]
+        assert len({c["ipa"] for c in in_dialect}) == len(in_dialect), "KI01: no duplicate ipa"
+    ranks = [DIALECTS.index(c["dialect"]) for c in body["candidates"]]
+    assert ranks == sorted(ranks)
+
+    # ... and it is byte-for-byte what a forced, provider-fresh lookup of
+    # the bare word produces.
+    fresh = _post(client, query="tømmer", forceRefresh=True).get_json()
+    assert body == fresh
 
 
 def test_location_and_get_round_trip_the_assembled_payload(client):
