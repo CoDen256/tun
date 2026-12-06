@@ -30,7 +30,7 @@ from sqlalchemy import func, select
 
 from db.models import PygmalionAudio
 from db.session import session_scope
-from norwegian import normalize_match_key, strip_trailing_particles
+from norwegian import normalize_match_key, parse_query, strip_trailing_particles
 from registry import registry
 
 # Oslo is the reference variety (~86% of the data) so it leads; this is a
@@ -57,7 +57,9 @@ class PygmalionTtsAdapter:
     def lookup(self, input_dict: dict) -> dict:
         if input_dict.get("lang", "nb") != "nb":
             return {"candidates": []}
-        text = input_dict["query"]
+        # X1: the base form, parsed as /inflections parses it — the
+        # provider's own fuzzy tiers 2/3 then run on top, unchanged.
+        text = parse_query(input_dict["query"]).base or input_dict["query"]
 
         fuzzy = False
         with session_scope() as db:

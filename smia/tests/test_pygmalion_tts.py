@@ -122,13 +122,20 @@ def test_article_stored_word_found_by_its_bare_form():
 
 
 def test_article_in_the_query():
+    # X1: smia reduces `query` to its base form before the provider sees
+    # it, so an article in the query is an EXACT hit of the stored word —
+    # tier 1, no `context` — and the two queries answer identically.
     (sha,) = _seed(("bil", "Oslo", 0, b"x"))
-    assert _lookup("en bil") == [{"sha256": sha, "source": "human", "voice": "Oslo", "context": "bil"}]
+    expected = [{"sha256": sha, "source": "human", "voice": "Oslo"}]
+    assert _lookup("en bil") == expected
+    assert _lookup("bil") == expected
 
 
 def test_infinitive_marker_in_the_query():
-    _seed(("stille", "Oslo", 0, b"x"))
-    assert [c["context"] for c in _lookup("å stille")] == ["stille"]
+    (sha,) = _seed(("stille", "Oslo", 0, b"x"))
+    expected = [{"sha256": sha, "source": "human", "voice": "Oslo"}]
+    assert _lookup("å stille") == expected
+    assert _lookup("stille") == expected
 
 
 def test_compound_written_with_plus():

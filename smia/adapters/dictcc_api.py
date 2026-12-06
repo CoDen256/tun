@@ -45,12 +45,20 @@ import re
 from typing import NamedTuple
 
 import requests
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from audio_cache import store
 from cache import ProviderLookupError
+from db.models import DictccRecording
 from db.session import session_scope
-from adapters._dictcc_terms import Row, build_translation_candidates
-from norwegian import display_dictcc_phrase, normalize_dictcc_phrase, parse_query, query_variants
+from adapters._dictcc_terms import (
+    Row,
+    build_translation_candidates,
+    entry_pos_list,
+    normalise_phrase,
+    parse_term,
+)
+from norwegian import parse_query, query_variants
 from registry import registry
 
 _APP_VERSION_CODE = "260804"
@@ -211,42 +219,6 @@ def _fetch_recordings(lp: str, entry_ids: list) -> dict:
     }
 
 
-def _entry_context(
-    entry_type: str | None, source: str, query_norm: str, *, verbatim: bool = False
-) -> str | None:
-    """The bracketed `[type] phrase` context string, built by the one
-    helper for `/translations` and `/tts` candidates so one parse rule in
-    the caller covers both kinds (dictcc-parsing-fixes D2).
-
-    `source` is the dict.cc field on the *queried* language's side — its
-    own notion of which exact phrase was matched.
-
-    `verbatim` is the one place the two kinds differ, and it is deliberate:
-
-    - `/translations` (verbatim=False) keeps the established convention —
-      a phrase that differs from the bare query is shown through
-      `display_dictcc_phrase`, which strips the `å ` infinitive marker, so
-      the context reads `[verb] stille krav`. A direct word match echoes
-      the raw field (annotations and all).
-    - `/tts` (verbatim=True) must name **what is actually read aloud in
-      that recording**. The recording of entry 2226742 says *"å stille
-      krav"*, marker included, because `term2` is what was recorded. A
-      context that dropped the `å ` would mislabel the audio, so the
-      source field is passed through untouched.
-    """
-    parts = []
-    if entry_type:
-        parts.append(f"[{entry_type}]")
-    if verbatim:
-        if source:
-            parts.append(source)
-    elif normalize_dictcc_phrase(source) != query_norm:
-        parts.append(display_dictcc_phrase(source))
-    elif source:
-        parts.append(source)
-    return " ".join(parts) if parts else None
-
-
 class DictccApiTranslateAdapter:
     """`/translations` for dict.cc's app backend, rebuilt on T1–T6.
 
@@ -301,170 +273,179 @@ class DictccApiTranslateAdapter:
 
 
 class DictccApiTtsAdapter:
+    """`/tts` for dict.cc, rebuilt on DT1-DT5.
+
+    The old adapter fetched EVERY recording of every entry the word
+    appears in: `rett` downloaded 20 clips, of which exactly one is the
+    word (`rett og slett`, `å ha rett`, `Kunden har alltid rett.`,
+    `rett vinkel`, … were the rest). DT1 filters on the exact headword
+    BEFORE any audio is fetched, which is the whole of the slowness the
+    operator reported.
+
+    Identity is dict.cc's recording id, never the content hash: dict.cc
+    serves two differently-encoded copies of one take (rec `1364238`:
+    11904 bytes every time, hashes alternating), so a content hash makes
+    one recording look like two. The `rec_id -> sha256` memo
+    (`dictcc_recording`) keeps one take on one hash across cache
+    expiries.
+
+    One candidate per recording, carrying every entry it reads for: a
+    recording is of a SOUND, not of a sense, so `rett`'s single clip is
+    filed under `substantiv`, `adverb` AND `adjektiv` and matches any of
+    those hints — which is the `rett` adjective/adverb bug.
+    """
+
     def lookup(self, input_dict: dict) -> dict:
-        word, lang = input_dict["query"], input_dict["lang"]
+        query, lang = input_dict["query"], input_dict["lang"]
         pairs = _LANG_SELF_LOOKUP_PAIRS.get(lang)
         if pairs is None:
             raise UnsupportedPairError(f"dictcc_api does not support language {lang!r}")
         dictcc_lang = _DICTCC_LANG_CODE[lang]
 
-        # Query preparation only applies to Norwegian input (no English or
-        # German article-stripping rule is established) — an `en`/`de`
-        # self-lookup applies no variant fan-out.
-        variants = query_variants(word) if lang == "nb" else [word]
+        # X1: the base form, with the same parsing /inflections uses —
+        # parentheses ignored, a leading `å`/`en`/`ei`/`et` removed, a
+        # trailing particle kept. An inflected form is NEVER resolved to
+        # its lemma: `husene` finds no recording rather than playing `hus`.
+        base = parse_query(query).base if lang == "nb" else query
+        wanted = normalise_phrase(base)
+        variants = query_variants(base) if lang == "nb" else [base]
         triples = [(lp, dir_, variant) for lp, dir_ in pairs for variant in variants]
         wanted_lid = _LANG_RECORDING_LID.get(lang)
-        query_norm = normalize_dictcc_phrase(word)
 
-        candidates: list[dict] = []
-        seen_sha: set[str] = set()
-        # Distinctness is per entry id, not per entry_type — several entries
-        # can share a type and still be different senses with different
-        # recordings. The id is scoped to the pair's own dataset, so the key
-        # carries `lp` too.
+        # DT4: grouped by recording id, each group remembering every entry
+        # that reads for it.
+        groups: dict[str, dict] = {}
+        order: list[str] = []
         seen_entries: set[tuple[str, object]] = set()
-        # A recording id is global across pairs (`1334012_mtbboy1993` is the
-        # same take under DENO and ENNO and on every entry that shares it), so
-        # one recording is fetched once and its first entry names it.
-        seen_recordings: set[str] = set()
         errors: list[ProviderLookupError] = []
-        # Every recording fetch that raised or came back as a text error
-        # (`Error: Bot detected!`). A lookup whose candidates are empty
-        # BECAUSE of these must raise, never return `[]`: cache.run_lookup
-        # stores an empty success and would serve it forever.
-        fetch_failures: list[ProviderLookupError] = []
-        with session_scope() as db:
-            for lp, dir_, variant in triples:
-                # Which `term` field holds the queried language's own
-                # phrase is fixed by the pair's ORDER, not by `dir` — and
-                # a self-lookup's `dir` doesn't describe the query's side
-                # anyway (`_LANG_SELF_LOOKUP_PAIRS` picks any valid
-                # combination). `lp` is two 2-letter codes concatenated.
-                source_field = "term1" if lp[:2] == dictcc_lang else "term2"
-                try:
-                    data = _get_json({"s": variant, "dir": dir_, "lp": lp})
-                except ProviderLookupError as exc:
-                    errors.append(exc)
+
+        for lp, dir_, variant in triples:
+            # Which `term` field holds the queried language's own phrase is
+            # fixed by the pair's ORDER, not by `dir`.
+            source_field = "term1" if lp[:2] == dictcc_lang else "term2"
+            try:
+                data = _get_json({"s": variant, "dir": dir_, "lp": lp})
+            except ProviderLookupError as exc:
+                errors.append(exc)
+                continue
+
+            kept = []
+            for entry in data.get("translations", []):
+                entry_id = entry.get("id")
+                entry_key = (lp, entry_id)
+                if entry_id is None or entry_key in seen_entries:
                     continue
-
-                translations = data.get("translations", [])
-                if not translations:
+                seen_entries.add(entry_key)
+                term = parse_term(entry.get(source_field) or "")
+                # DT1 — exact headword only, BEFORE any audio fetch.
+                if normalise_phrase(term.phrase) != wanted:
                     continue
+                kept.append((entry, term))
 
-                new_entries = []
-                for entry in translations:
-                    entry_id = entry.get("id")
-                    entry_key = (lp, entry_id)
-                    if entry_id is None or entry_key in seen_entries:
-                        continue
-                    seen_entries.add(entry_key)
-                    new_entries.append(entry)
-                if not new_entries:
-                    continue
+            if not kept:
+                continue
 
-                # WHICH entries actually have a human recording in the
-                # target language — one batched call, not a probe per
-                # entry. This is the whole reason the adapter can honour
-                # "never offer computer-generated audio": `*_rec_ip`
-                # silently synthesises when no recording exists, so asking
-                # it is not a test of availability.
-                try:
-                    recs_by_entry = _fetch_recordings(lp, [e["id"] for e in new_entries])
-                except ProviderLookupError as exc:
-                    errors.append(exc)
-                    continue
+            try:
+                recs_by_entry = _fetch_recordings(lp, [e["id"] for e, _t in kept])
+            except ProviderLookupError as exc:
+                errors.append(exc)
+                continue
 
-                rec_errors: list[ProviderLookupError] = []
-                rec_attempts = 0
-                for entry in new_entries:
-                    # Only recordings in the requested language. An entry
-                    # with none is skipped entirely rather than fetched —
-                    # `*_rec_ip` would return a synthesised clip and label it
-                    # "human".
-                    recordings = [
-                        r for r in recs_by_entry.get(entry["id"], ()) if r.lid == wanted_lid
-                    ]
-                    if not recordings:
-                        continue
-                    context = _entry_context(
-                        entry.get("entry_type") or None, entry.get(source_field) or "",
-                        query_norm, verbatim=True,
-                    )
-                    # One candidate per recording, each naming its speaker:
-                    # `lang=rec&id=<recId>` serves exactly that recording
-                    # (providers/dict/api.md, verified live 2026-11-23).
-                    for rec in recordings:
-                        if rec.rec_id in seen_recordings:
-                            continue
-                        rec_attempts += 1
-                        try:
-                            fetched = self._collect_recording(
-                                db, candidates, seen_sha, rec=rec, lp=lp, context=context,
-                            )
-                        except ProviderLookupError as exc:
-                            # A recording whose audio request fails is
-                            # skipped, not fatal — and NOT marked seen, so a
-                            # later pair/entry carrying it retries the fetch.
-                            rec_errors.append(exc)
-                            fetch_failures.append(exc)
-                            continue
-                        if not fetched:
-                            fetch_failures.append(ProviderLookupError(
-                                f"dict.cc audio for recording {rec.rec_id} came back as a text error"
-                            ))
-                            continue
-                        # Only a successful fetch marks the recording done.
-                        seen_recordings.add(rec.rec_id)
-
-                # The triple only counts as failed when every recording it
-                # tried failed to fetch. A triple where nothing had a
-                # recording is an empty result, not an error.
-                if rec_attempts and len(rec_errors) == rec_attempts:
-                    errors.append(rec_errors[0])
+            for entry, term in kept:
+                recordings = [
+                    r for r in recs_by_entry.get(entry["id"], ()) if r.lid == wanted_lid
+                ]
+                for rec in recordings:
+                    group = groups.get(rec.rec_id)
+                    if group is None:
+                        group = groups[rec.rec_id] = {
+                            "rec": rec, "lp": lp, "pos": [], "gender": [],
+                            "sense": [], "context": None, "usage": 0,
+                            "order": len(order),
+                        }
+                        order.append(rec.rec_id)
+                    usage = entry.get("vt_usage") or 0
+                    group["usage"] = max(group["usage"], usage)
+                    if group["context"] is None:
+                        # The phrase READ ALOUD, in dict.cc's own form —
+                        # infinitive marker included (`å stille`) — with
+                        # only its {…}/[…] annotation groups removed, since
+                        # those are notation and not sound.
+                        group["context"] = term.phrase
+                    for value in entry_pos_list(entry.get("entry_type")):
+                        group["pos"].append((-usage, value))
+                    if term.gender:
+                        group["gender"].append(term.gender)
+                    for sense in term.senses:
+                        if sense not in group["sense"]:
+                            group["sense"].append(sense)
 
         if errors and len(errors) == len(triples):
             raise errors[0]
+
+        candidates: list[dict] = []
+        fetch_failures: list[ProviderLookupError] = []
+        with session_scope() as db:
+            for rec_id in order:
+                group = groups[rec_id]
+                try:
+                    sha256 = self._recording_sha(db, group["rec"], group["lp"])
+                except ProviderLookupError as exc:
+                    fetch_failures.append(exc)
+                    continue
+                if sha256 is None:
+                    fetch_failures.append(ProviderLookupError(
+                        f"dict.cc audio for recording {rec_id} came back as a text error"
+                    ))
+                    continue
+                candidate = {
+                    "sha256": sha256,
+                    "source": "human",      # X4: every /tts candidate carries it
+                    "voice": group["rec"].user,
+                }
+                if group["context"]:
+                    candidate["context"] = group["context"]
+                pos_values = [v for _u, v in sorted(group["pos"], key=lambda item: item[0])]
+                pos_values = list(dict.fromkeys(pos_values))
+                if pos_values:
+                    candidate["pos"] = pos_values
+                genders = list(dict.fromkeys(group["gender"]))
+                if genders:
+                    candidate["gender"] = " / ".join(genders)
+                if group["sense"]:
+                    candidate["sense"] = " / ".join(group["sense"])
+                candidates.append((group["usage"], group["order"], candidate))
+
         # Empty because recordings existed but could not be fetched is a
-        # failure, not a result. Empty because no entry had a recording in
-        # this language (no fetch attempted) stays a genuine empty result.
+        # failure, not a result; `cache.run_lookup` would store the empty
+        # success and serve it forever.
         if not candidates and fetch_failures:
             raise fetch_failures[0]
 
-        return {"candidates": candidates}
+        # DT5: hint ordering happens after the cache read (ordering.py);
+        # here it is the highest contributing usage, then dict.cc's order.
+        candidates.sort(key=lambda item: (-item[0], item[1]))
+        return {"candidates": [c for _u, _o, c in candidates]}
 
-    def _collect_recording(
-        self, db, candidates: list[dict], seen_sha: set[str], *,
-        rec: Recording, lp: str, context: str | None,
-    ) -> bool:
-        """Fetch ONE known human recording by its own id and append it as a
-        candidate whose `voice` is the speaker's dict.cc user name.
-
-        `lang=rec&id=<recId>` returns exactly that recording — measured live:
-        the bytes equal what the entry-level `NO_rec_ip` call returned for a
-        single-recording entry, and two German recordings of one entry came
-        back as two different files, one of which the entry-level call never
-        exposes. It is a recording id, not text, so there is nothing for
-        dict.cc to synthesise from.
-
-        Returns False when dict.cc answered with a text error instead of
-        audio (so the caller can count it as a failed fetch), True otherwise.
-        """
-        human = self._fetch_audio({"id": rec.rec_id, "lang": "rec", "lp": lp})
-        if human is None:
-            return False
-        sha256 = store(db, human, "audio/mpeg")
-        # Content-addressed identity (audio_cache.store) is the backstop
-        # dedup. Two DIFFERENT recordings of the same phrase both survive,
-        # deliberately: they are different takes and the operator picks by
-        # ear.
-        if sha256 in seen_sha:
-            return True
-        seen_sha.add(sha256)
-        candidate = {"sha256": sha256, "source": "human", "voice": rec.user}
-        if context:
-            candidate["context"] = context
-        candidates.append(candidate)
-        return True
+    def _recording_sha(self, db, rec: Recording, lp: str) -> str | None:
+        """DT3 — the recording id is the identity. A recording already
+        stored keeps its first hash, even though dict.cc would serve a
+        second encoding of the same take."""
+        memo = db.get(DictccRecording, rec.rec_id)
+        if memo is not None:
+            return memo.sha256
+        audio = self._fetch_audio({"id": rec.rec_id, "lang": "rec", "lp": lp})
+        if audio is None:
+            return None
+        sha256 = store(db, audio, "audio/mpeg")
+        db.execute(
+            pg_insert(DictccRecording.__table__)
+            .values(rec_id=rec.rec_id, sha256=sha256)
+            .on_conflict_do_nothing(index_elements=[DictccRecording.__table__.c.rec_id])
+        )
+        db.commit()
+        row = db.get(DictccRecording, rec.rec_id)
+        return row.sha256 if row is not None else sha256
 
     def _fetch_audio(self, params: dict) -> bytes | None:
         try:

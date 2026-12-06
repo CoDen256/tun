@@ -59,32 +59,32 @@ in `acceptance.md`.
 
 ## 6. /tts · type-wide
 
-- [ ] 6.1 `/tts` request accepts `pos` and `gender` (X1); reverse the
+- [x] 6.1 `/tts` request accepts `pos` and `gender` (X1); reverse the
       tts-api "no PoS parameter" rule in the spec and in
       `smia/CLAUDE.md`/`docs/06-smia.md`
-- [ ] 6.2 Base-form reduction shared with `/inflections` (IF2 parsing), no
+- [x] 6.2 Base-form reduction shared with `/inflections` (IF2 parsing), no
       lemma resolution (X1); pygmalion's own tiers untouched
-- [ ] 6.3 `pos`/`gender` as lists on `/tts` candidates, absent when the
+- [x] 6.3 `pos`/`gender` as lists on `/tts` candidates, absent when the
       provider's recordings are word-level (X3); ordering is the pick, no
       flag (X2)
 
 ## 7. /tts · dictcc_api
 
-- [ ] 7.1 Exact-headword filter reusing the `/translations` T1 normaliser
+- [x] 7.1 Exact-headword filter reusing the `/translations` T1 normaliser
       (DT1)
-- [ ] 7.2 `rec_id` as the dedupe key across entries and both pairs, plus a
+- [x] 7.2 `rec_id` as the dedupe key across entries and both pairs, plus a
       persisted `rec_id → sha256` memo (DT3) + its migration
-- [ ] 7.3 Group surviving entries by `rec_id` into one candidate with the
+- [x] 7.3 Group surviving entries by `rec_id` into one candidate with the
       `pos`/`gender` lists, joined `sense` and verbatim `context` (DT4);
       hint → gender → usage ordering (DT5)
-- [ ] 7.4 Tests from the captured raw payloads (`rett`, `stille`) proving
+- [x] 7.4 Tests from the captured raw payloads (`rett`, `stille`) proving
       one candidate, three PoS, one fetch
 
 ## 8. /tts · kaikki
 
-- [ ] 8.1 Dedupe candidates by `mp3_url` across the word's PoS rows before
+- [x] 8.1 Dedupe candidates by `mp3_url` across the word's PoS rows before
       fetching (KT1)
-- [ ] 8.2 No `pos`/`gender` (KT2); `voice` from `tags`, else an `LL-…`
+- [x] 8.2 No `pos`/`gender` (KT2); `voice` from `tags`, else an `LL-…`
       speaker name, else absent (KT3)
-- [ ] 8.3 Case-insensitive base-form lookup (KT4); tests for `hus`
+- [x] 8.3 Case-insensitive base-form lookup (KT4); tests for `hus`
       (one candidate, two PoS rows) and `lys` (dialect `voice`)

@@ -295,3 +295,29 @@ class PygmalionAudio(Base):
     sha256: Mapped[str] = mapped_column(Text, nullable=False)
     match_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     text: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class DictccRecording(Base):
+    """`rec_id -> sha256` for dict.cc's human recordings
+    (provider-contract-unify DT3).
+
+    **dict.cc's `sha256` is not a stable identity.** Measured live during
+    design: recording `1364238` fetched three times returned 11904 bytes
+    every time and hashes `17ee…`, `fa62…`, `17ee…` — dict.cc serves two
+    differently-encoded copies of one take. So deduplication and identity
+    are dict.cc's own recording id, and this table remembers which hash
+    that id was first stored under, so one take keeps one hash forever.
+
+    Without it, a lookup after the lookup-cache row expires re-downloads
+    the other encoding and stabbur stores a second blob of the same
+    recording — which is exactly the "two identical audios with different
+    sha" the operator reported for `stille om`.
+
+    This is a stored mapping, not a cache read: `tts_audio` is evictable
+    and content-addressed, this is the identity memo.
+    """
+
+    __tablename__ = "dictcc_recording"
+
+    rec_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    sha256: Mapped[str] = mapped_column(Text, nullable=False)
