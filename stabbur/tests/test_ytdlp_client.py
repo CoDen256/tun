@@ -63,7 +63,14 @@ def test_extract_audio_clip_window_sets_download_sections(monkeypatch, tmp_path)
     assert "--force-keyframes-at-cuts" in seen["cmd"]
 
 
-def test_extract_audio_always_pins_player_client(monkeypatch, tmp_path):
+def test_extract_audio_pins_player_client_only_with_a_section(monkeypatch, tmp_path):
+    """Confirmed LIVE against a real deployment: pinning android/web_embedded
+    unconditionally (as this used to) BLOCKS YouTube's cookie-based bot-check
+    bypass on the full-video shape — a freshly-synced, genuinely valid
+    cookies file still hit "Sign in to confirm you're not a bot" until the
+    pin was scoped to the windowed-clip shape only, which is the ONLY shape
+    that actually needed it (ffmpeg's plain HTTP GET 403ing on some
+    clients' signed URLs under --download-sections)."""
     seen = {}
 
     def fake_run(cmd, capture_output, text, timeout):
@@ -72,9 +79,39 @@ def test_extract_audio_always_pins_player_client(monkeypatch, tmp_path):
 
     monkeypatch.setattr(ytdlp.subprocess, "run", fake_run)
     ytdlp.extract_audio("https://x", out_dir=str(tmp_path))
+    assert "--extractor-args" not in seen["cmd"]
+
+
+def test_extract_audio_pins_player_client_with_a_section(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake_run(cmd, capture_output, text, timeout):
+        seen["cmd"] = cmd
+        return _fake_run_factory()(cmd, capture_output, text, timeout)
+
+    monkeypatch.setattr(ytdlp.subprocess, "run", fake_run)
+    ytdlp.extract_audio("https://x", out_dir=str(tmp_path), section="*1-2")
     assert "--extractor-args" in seen["cmd"]
     idx = seen["cmd"].index("--extractor-args")
     assert seen["cmd"][idx + 1] == "youtube:player_client=android,web_embedded"
+
+
+def test_extract_audio_always_requests_remote_components(monkeypatch, tmp_path):
+    """Confirmed LIVE: without this, deno is present but yt-dlp silently
+    skips the JS challenge-solver script it needs, failing with "n
+    challenge solving failed" / "Only images are available" even with
+    valid cookies — a different failure from the bot-check cookies fix."""
+    seen = {}
+
+    def fake_run(cmd, capture_output, text, timeout):
+        seen["cmd"] = cmd
+        return _fake_run_factory()(cmd, capture_output, text, timeout)
+
+    monkeypatch.setattr(ytdlp.subprocess, "run", fake_run)
+    ytdlp.extract_audio("https://x", out_dir=str(tmp_path))
+    assert "--remote-components" in seen["cmd"]
+    idx = seen["cmd"].index("--remote-components")
+    assert seen["cmd"][idx + 1] == "ejs:github"
 
 
 def test_extract_audio_raises_with_stderr_tail_on_failure(monkeypatch, tmp_path):
@@ -169,3 +206,26 @@ def test_probe_raises_with_stderr_tail_on_failure(monkeypatch):
     with pytest.raises(ytdlp.YtdlpError) as exc_info:
         ytdlp.probe("https://x")
     assert "Sign in to confirm" in str(exc_info.value)
+
+
+def test_probe_passes_cookies_and_requests_remote_components(monkeypatch, tmp_path):
+    cookies_file = tmp_path / "cookies.txt"
+    cookies_file.write_text("# Netscape HTTP Cookie File\n")
+    seen = {}
+
+    def fake_run(cmd, capture_output, text, timeout):
+        seen["cmd"] = cmd
+
+        class Result:
+            returncode = 0
+            stdout = "{}"
+            stderr = ""
+
+        return Result()
+
+    monkeypatch.setattr(ytdlp.subprocess, "run", fake_run)
+    ytdlp.probe("https://x", cookies_file=str(cookies_file))
+    assert "--cookies" in seen["cmd"]
+    assert "--extractor-args" not in seen["cmd"]  # the clip-only pin never applies here
+    idx = seen["cmd"].index("--remote-components")
+    assert seen["cmd"][idx + 1] == "ejs:github"

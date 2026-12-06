@@ -49,13 +49,20 @@ class YtdlpResult:
     own `out_dir` — the caller owns cleanup (e.g. a TemporaryDirectory)."""
 
 
-def probe(url: str, *, timeout: float = 30.0) -> dict:
+def probe(url: str, *, cookies_file: str | None = None, timeout: float = 30.0) -> dict:
     """Returns yt-dlp's `-j` metadata for `url` (title, duration, ...) without
-    downloading anything. Raises YtdlpError on failure."""
-    result = subprocess.run(
-        ["yt-dlp", "-j", "--no-playlist", url],
-        capture_output=True, text=True, timeout=timeout,
-    )
+    downloading anything. Raises YtdlpError on failure.
+
+    Needs the SAME bot-check defenses as `extract_audio` — confirmed live
+    that the metadata-only probe hits "Sign in to confirm you're not a bot"
+    exactly like the download does, since it's still a real request to
+    YouTube. No client pin here: this is the full-video shape (no
+    `--download-sections`), where the pin was confirmed to BLOCK
+    cookie-based bot-check bypass (see `extract_audio`)."""
+    with tempfile.TemporaryDirectory(prefix="ytdlp-probe-") as tmp_dir, \
+            _cookies_arg(cookies_file, tmp_dir) as cookies_args:
+        cmd = ["yt-dlp", "-j", "--no-playlist", "--remote-components", "ejs:github", *cookies_args, url]
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     if result.returncode != 0:
         raise YtdlpError(_tail(result.stderr or result.stdout))
     try:
@@ -82,9 +89,29 @@ def extract_audio(
         "yt-dlp",
         "--no-playlist",
         "-f", "bestaudio/best",
-        "--extractor-args", "youtube:player_client=android,web_embedded",
+        # Lets deno fetch and run yt-dlp's own JS challenge-solver script
+        # instead of silently skipping it — confirmed live that without
+        # this, even a fresh, valid cookies file still fails with "n
+        # challenge solving failed" / "Only images are available", a
+        # DIFFERENT failure from the bot-check cookies otherwise fix.
+        "--remote-components", "ejs:github",
     ]
     if section is not None:
+        # Client pin ONLY for the windowed-clip shape (stabbur's filmot
+        # path): discovered live that yt-dlp's unrestricted client rotation
+        # can surface a format whose signed URL 403s under ffmpeg's plain
+        # HTTP GET, which is what --download-sections hands the URL to.
+        # android/web_embedded are the two that worked reliably for THAT
+        # problem. Confirmed live (ytdlp-client-unification) that this same
+        # pin, applied unconditionally, BLOCKS cookie-based bot-check
+        # bypass on the full-video shape — android/web_embedded don't
+        # honor browser cookies the way the default client does, so a
+        # valid, freshly-synced cookies file still hit "Sign in to confirm
+        # you're not a bot" until the pin was dropped for this shape. The
+        # two problems are real and in tension; scoping the pin to only
+        # where it was originally needed resolves both without
+        # reintroducing either.
+        cmd += ["--extractor-args", "youtube:player_client=android,web_embedded"]
         cmd += ["--download-sections", section, "--force-keyframes-at-cuts"]
     cmd += ["-x", "--audio-format", audio_format, "-o", out_template]
 

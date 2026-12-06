@@ -347,7 +347,7 @@ def youtube_extract():
     # subprocess calls.
     cookies_file = os.environ.get('YTDLP_COOKIES_FILE')
     try:
-        info = ytdlp.probe(url, timeout=30.0)
+        info = ytdlp.probe(url, cookies_file=cookies_file, timeout=30.0)
     except ytdlp.YtdlpError as exc:
         return jsonify({'error': f'Could not fetch video info: {exc}'}), 400
     duration = info.get('duration')

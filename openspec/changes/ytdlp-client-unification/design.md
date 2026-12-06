@@ -49,11 +49,28 @@ logged-in session to fall back on).
 `extract_audio(url, *, out_dir, audio_format, section=None, timeout, cookies_file=None)`).
 `section=None` is shadow's full-video extract; `section="*{start}-{end}"`
 plus `--force-keyframes-at-cuts` is stabbur's clip window. One code path
-means the `--extractor-args` client pin, cookies handling, and error
-surfacing are written and fixed exactly once. Alternative considered: two
-separate functions mirroring the two call sites — rejected because the two
-shapes already share every flag except the section window, and a future fix
-(another client-pin change, say) would otherwise need to land twice.
+means cookies handling and error surfacing are written and fixed exactly
+once. Alternative considered: two separate functions mirroring the two
+call sites — rejected because the two shapes already share every flag
+except the section window and the client pin (see the correction below),
+and a future fix would otherwise need to land twice.
+
+**Correction, confirmed live against the real deployment**: the
+`--extractor-args` client pin is NOT shared between the two shapes the way
+this decision originally assumed. It's scoped to `section is not None`
+only (stabbur's clip shape) — applying it unconditionally was confirmed to
+BLOCK YouTube's cookie-based bot-check bypass on the full-video shape
+(shadow). android/web_embedded don't honor browser cookies the way the
+default client does; dropping the pin for the no-`section` shape let a
+freshly-synced cookies file actually work. The one-function design still
+holds — it's a conditional inside it, not a reason to split the function —
+but "the pin is written once and shared" was the wrong framing; "the pin
+is scoped once, correctly, in one place" is the accurate one. Also added:
+`--remote-components ejs:github` unconditionally on both shapes (deno
+alone isn't enough — yt-dlp skips its own challenge-solver script download
+without this flag), and `probe()` gained the same `cookies_file` parameter
+`extract_audio` has — the metadata-only step hits the identical bot-check,
+which the original design overlooked entirely.
 
 ### D2 — The shared module lives in `libs/pyservice/`, not either service
 

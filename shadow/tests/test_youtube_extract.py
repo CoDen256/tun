@@ -29,7 +29,7 @@ def test_probe_failure_surfaces_the_real_error_not_just_a_warning(client, monkey
     """The bug this change fixed in production: a benign warning preceding
     the real bot-check ERROR: line must not be the only thing the operator
     sees."""
-    def fake_probe(url, timeout=30.0):
+    def fake_probe(url, cookies_file=None, timeout=30.0):
         raise ytdlp.YtdlpError(
             "WARNING: harmless noise\nERROR: Sign in to confirm you're not a bot"
         )
@@ -42,7 +42,7 @@ def test_probe_failure_surfaces_the_real_error_not_just_a_warning(client, monkey
 
 def test_duration_cap_is_enforced_before_downloading(client, monkeypatch):
     called = []
-    monkeypatch.setattr(ytdlp, "probe", lambda url, timeout=30.0: {"duration": 3 * 60 * 60})
+    monkeypatch.setattr(ytdlp, "probe", lambda url, cookies_file=None, timeout=30.0: {"duration": 3 * 60 * 60})
     monkeypatch.setattr(ytdlp, "extract_audio", lambda *a, **k: called.append(1))
     resp = client.post('/api/v1/youtube-extract', json={'url': 'https://www.youtube.com/watch?v=abc123'}, headers=AUTH)
     assert resp.status_code == 400
@@ -51,7 +51,7 @@ def test_duration_cap_is_enforced_before_downloading(client, monkeypatch):
 
 
 def test_download_failure_surfaces_the_real_error(client, monkeypatch):
-    monkeypatch.setattr(ytdlp, "probe", lambda url, timeout=30.0: {"duration": 60})
+    monkeypatch.setattr(ytdlp, "probe", lambda url, cookies_file=None, timeout=30.0: {"duration": 60})
 
     def fake_extract_audio(url, *, out_dir, audio_format, cookies_file=None, timeout=600.0, section=None):
         raise ytdlp.YtdlpError("ERROR: some real download failure")
@@ -63,7 +63,7 @@ def test_download_failure_surfaces_the_real_error(client, monkeypatch):
 
 
 def test_successful_extraction_streams_the_audio_file(client, monkeypatch, tmp_path):
-    monkeypatch.setattr(ytdlp, "probe", lambda url, timeout=30.0: {"duration": 60})
+    monkeypatch.setattr(ytdlp, "probe", lambda url, cookies_file=None, timeout=30.0: {"duration": 60})
     audio_path = tmp_path / "audio.wav"
     audio_path.write_bytes(b"RIFF....fake wav....")
 
@@ -80,7 +80,7 @@ def test_cookies_file_env_is_passed_through(client, monkeypatch, tmp_path):
     cookies_file = tmp_path / "cookies.txt"
     cookies_file.write_text("# Netscape HTTP Cookie File\n")
     monkeypatch.setenv("YTDLP_COOKIES_FILE", str(cookies_file))
-    monkeypatch.setattr(ytdlp, "probe", lambda url, timeout=30.0: {"duration": 60})
+    monkeypatch.setattr(ytdlp, "probe", lambda url, cookies_file=None, timeout=30.0: {"duration": 60})
     seen = {}
 
     def fake_extract_audio(url, *, out_dir, audio_format, cookies_file=None, timeout=600.0, section=None):

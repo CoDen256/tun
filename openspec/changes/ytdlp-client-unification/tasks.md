@@ -46,12 +46,38 @@
       `libs/pyservice/ytdlp.py`. Added `shadow/tests/test_youtube_extract.py`
       (6 tests, mocking `pyservice.ytdlp` directly) — all passing in the
       rebuilt sandbox image, deno confirmed present (`deno 2.9.8`).
-- [ ] 3.4 **BLOCKED — needs the operator.** Rebuild `shadow-backend` and
-      redeploy to the real server at `coden256.dev` (not this sandbox's local
-      replica — confirmed earlier this session that sandbox is a different
-      host with no access path to the real one), then re-run the originally-
-      failing URL (`https://www.youtube.com/watch?v=10bBBOBuoGI`) through the
-      real `/shadow/api/v1/youtube-extract` route.
+- [x] 3.4 Operator rebuilt and redeployed to the real VPS. First retest
+      against the originally-failing URL still hit the bot-check ("Sign in
+      to confirm you're not a bot") even after a cookie sync — found LIVE
+      on the real server that this was TWO further bugs, not a stale
+      cookie:
+      1. **The `android,web_embedded` client pin blocks cookie-based
+         bot-check bypass.** Confirmed by running yt-dlp directly with
+         cookies and no pin: bot-check gone immediately. The pin was only
+         ever needed for stabbur's `--download-sections` clip shape (an
+         ffmpeg-URL-compatibility issue), not the full-video shape — scoped
+         `extract_audio`'s pin to apply only when `section` is set.
+      2. **yt-dlp needs `--remote-components ejs:github`** for deno to
+         actually fetch and run its JS challenge-solver script; without it,
+         deno is installed but yt-dlp silently skips the download and
+         fails with "n challenge solving failed" / "Only images are
+         available" — a different failure from the bot-check, hit right
+         after fixing bug 1. Added to both `extract_audio` and `probe`.
+      Also found `probe()` had never accepted a `cookies_file` at all —
+      the metadata-only step hits the same bot-check as the download, so
+      it needed the same defenses; fixed and wired through
+      `shadow/app.py`'s call site.
+      **Confirmed live end-to-end after both fixes**: fresh cookie sync +
+      no client pin + `--remote-components ejs:github` → exit 0, clean
+      JSON, real video title, zero warnings, against the real failing URL
+      on the real server. Operationally: cookies rotate fast when used
+      from a different IP than the browser that issued them (confirmed —
+      a cookie file that worked once was "no longer valid" minutes later)
+      — sync-then-immediately-retry is the realistic usage pattern, not
+      sync-once.
+      Regression-tested: all 45 stabbur tests, all 6 shadow tests, and a
+      real (non-cookie-needing) extraction in the sandbox still pass after
+      scoping the pin and adding the remote-components flag.
 
 ## 4. Shared cookies file + upload endpoint
 
@@ -92,8 +118,10 @@
 
 ## 5. Verification
 
-- [ ] 5.1 Re-run shadow's originally-failing URL end-to-end against the
-      real production host after all of the above lands.
+- [x] 5.1 Re-run shadow's originally-failing URL end-to-end against the
+      real production host after all of the above lands. Done as part of
+      3.4 — confirmed working on the real VPS, real failing URL, real
+      synced cookies.
 - [x] 5.2 Re-run stabbur's filmot path end-to-end against a real
       filmot-found URL+timecode. Verified against this sandbox (real
       `yt-dlp` invocation through the refactored route, valid blob sha256
