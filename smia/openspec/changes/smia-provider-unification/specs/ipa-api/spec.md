@@ -67,7 +67,7 @@ removed on account of gender.
 - **THEN** both transcriptions are still present among the `standard` candidates
 
 ### Requirement: Multi-word text is assembled in smia per dialect
-For multi-word `text`, the system SHALL first try the whole text against the named
+For a multi-word `query`, the system SHALL first try the whole query against the named
 provider. A whole-phrase hit is returned as the provider gives it. Otherwise, in each
 group independently:
 - each word SHALL take its first candidate in that group under the in-group order,
@@ -77,7 +77,7 @@ group independently:
 
 A leading `å`/`en`/`ei`/`et` SHALL be included in its unstressed form.
 
-Words inside parentheses in `text` SHALL be rendered inside parentheses in the IPA,
+Words inside parentheses in `query` SHALL be rendered inside parentheses in the IPA,
 unstressed: stress and tone marks removed, and the provider's reduced variant
 preferred when it lists one. Words outside parentheses SHALL keep their dictionary
 stress.
@@ -233,7 +233,7 @@ needs to handle phrases.
 - **THEN** the request is rejected as an unknown provider
 
 #### Scenario: No g2p fallback
-- **WHEN** neither provider has an entry for the requested `text`
+- **WHEN** neither provider has an entry for the requested `query`
 - **THEN** every group is empty, rather than filled by a g2p engine
 
 #### Scenario: Multi-word support requires no adapter change

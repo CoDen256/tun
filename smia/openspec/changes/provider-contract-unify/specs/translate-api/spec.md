@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Part-of-speech hint orders candidates and every candidate carries pos
-`POST /translations` SHALL accept an optional `pos` field whose value is one of `substantiv`, `adjektiv`, `verb`, `adverb`, `preposisjon`, `konjunksjon`, `pronomen`, `determinativ`, `interjeksjon`, `subjunksjon`. When given, candidates whose `pos` equals it SHALL sort before all others, preserving the provider's order within each partition. No candidate SHALL ever be omitted because of `pos`. Every candidate for which the provider supplies a part of speech SHALL carry a `pos` field in that same vocabulary; a provider's own part-of-speech vocabulary SHALL NOT appear in `pos` or as a bracketed tag in `context`. The ordering SHALL be applied after the cache read, so changing only `pos` never causes a new provider call.
+`POST /translations` SHALL accept `{query, lang_from, lang_to, provider, pos?}`. `pos` holds one of the thirteen canonical values defined in `candidate-contract`. When given, candidates whose `pos` **list contains** it SHALL sort before all others, preserving the provider's order within each partition. No candidate SHALL ever be omitted because of `pos`, and no `gender` request field SHALL be accepted — the gender hint is the article inside `query`. Every candidate for which the provider supplies a part of speech SHALL carry `pos` as a list in that same vocabulary; a provider's own part-of-speech vocabulary SHALL NOT appear in `pos` or as a bracketed tag in `context`. The ordering SHALL be applied after the cache read, so changing only `pos` never causes a new provider call.
 
 #### Scenario: Hint moves matching candidates first
 - **WHEN** `dictcc_api` is asked for `stille` (nb→en) with `pos: "verb"`

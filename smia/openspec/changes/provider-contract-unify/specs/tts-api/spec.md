@@ -1,10 +1,11 @@
 ## ADDED Requirements
 
-### Requirement: /tts accepts part-of-speech and gender hints that order, never filter
-`POST /tts` SHALL accept optional `pos` and `gender` fields in the shared
-Norwegian vocabulary (candidate-contract). They order candidates and SHALL
-NOT remove any candidate. A provider whose recordings carry no part of
-speech SHALL ignore both.
+### Requirement: /tts accepts the part-of-speech hint and reads gender from the query
+`POST /tts` SHALL accept `{query, lang, provider, pos?}`. `pos` holds one
+canonical value (candidate-contract) and orders candidates without removing
+any. The gender hint is the **article inside `query`** (`et fyr`); no
+`gender` request field SHALL be accepted. A provider whose recordings carry
+no part of speech SHALL ignore both signals.
 
 #### Scenario: Hint is accepted and changes nothing but order
 - **WHEN** `/tts` is called for a word with `pos` set, and again without it
@@ -15,7 +16,7 @@ speech SHALL ignore both.
 - **THEN** the response body is identical to the same request without the hint
 
 ### Requirement: /tts resolves the query to its base form and never to a lemma
-smia SHALL reduce `text` to its base form with the same parsing
+smia SHALL reduce `query` to its base form with the same parsing
 `/inflections` applies — parentheses ignored, a leading `å`, `en`, `ei`,
 `et` removed (the article still read as a gender hint), a trailing particle
 or `seg` kept — and SHALL NOT resolve an inflected form to its lemma. The
@@ -136,10 +137,10 @@ Audio bytes SHALL be fetched inside the lookup (no deferred fetch), which
 the exact-headword rule above makes cheap: the recordings that are fetched
 are the ones the caller can use.
 
-The request SHALL accept the optional `pos` and `gender` hints and SHALL
-NOT be filtered by either — superseding this requirement's former rule
-that `/tts` accepts no part-of-speech parameter and that ordering by part
-of speech is the caller's.
+The request SHALL accept the optional `pos` hint, and SHALL read a gender
+hint from the article inside `query`; neither SHALL filter — superseding
+this requirement's former rule that `/tts` accepts no part-of-speech
+parameter and that ordering by part of speech is the caller's.
 
 #### Scenario: An entry with no recording in the requested language is skipped
 - **GIVEN** a dict.cc entry whose only recording is in the pair's other language
