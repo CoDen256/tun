@@ -249,3 +249,32 @@ Known limitations:
   - "Anne drar om et kvarter." appears as 3 identical questions, each with a different correct take, so in Which question? any of the three counts as correct.
 - **Word search matches word beginnings** ("bil" doesn't find "mobil").
 - **Fonts load from Google Fonts,** as in the mockup.
+
+## smia provider data, PoS ownership & responses — deploy notes (added at design time, 2026-12-06)
+
+These are **not** yet implemented — they are the deploy facts the design
+session established, recorded here so they are not re-derived later.
+
+1. **Order matters.** Deploy smia first, then stabbur, then load a rebuilt
+   hover-translate extension. The request fields of every smia kind are
+   renamed (`text`/`word` → `query`, `from`/`to` → `lang_from`/`lang_to`)
+   with **no** compatibility aliases, so an old client against a new smia
+   fails outright, and vice versa.
+2. **Rebuild and reload hover-translate.** It is a submodule with its own
+   repo; `git submodule update` in tun does not rebuild the extension.
+   Until it is reloaded in the browser, hovering a word errors.
+3. **Re-run the nst import on the VPS** (`/ipa` · nst needs the dialect
+   lexica and `newwords_2022.csv`). `nb_uttale_leksika.zip` is already on
+   the host and stays out of git.
+4. **Lookup-cache rows written before the change must not be served** for
+   `/examples`, `/inflections`, `/ipa`, `/translations` or `/tts` — new
+   request field names, new shapes, new ordering. The builder chooses purge
+   or key version (tier 2); verify after deploy that a lookup of a
+   previously cached word returns the new shape.
+5. **Stored IPA transcriptions** are migrated notation-only through
+   `/ipa/normalize` (stabbur S6) — a one-time run, see
+   `stabbur/openspec/changes/stabbur-ipa-dialects`.
+6. **Live-test the three dict.cc complaints** this package closes: `rett`
+   on an adjective note attaches the recording; `stille` yields one audio
+   candidate per real recording, not duplicates; and the Audio sheet for
+   `rett` opens fast (one download instead of twenty).

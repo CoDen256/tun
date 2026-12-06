@@ -6,6 +6,15 @@ Batch opened 2026-11-24 from three triaged packages.
 
 - *CALST clone*, internally: `smia/…/calst-intonation-trials` before `ore-calst-clone`'s intonation UI (Øre reads the `calst_intonation.json` the smia change commits). It touches only `smia/scripts/crawl_calst.py` and `providers/calst/`, so it is disjoint from the *smia provider data…* package's files. The package has no dependency on any other package.
 - `smia provider data, PoS ownership & responses` before `Pronunciation, tonelag & minimal-pair exercise notes` — both change stabbur's note/import path (`stabbur/scripts/import/merge.py`, `stabbur/ui/ui.js`, `stabbur/db/models.py`), so the smia package's provider/PoS contract lands first.
+- **Inside *smia provider data…*, build in this order** (2026-12-06): the two
+  smia changes first (`smia-provider-unification`, `provider-contract-unify` —
+  they share the cross-kind contract and must land together), then the stabbur
+  halves `smia-pure-client` → `stabbur-ipa-dialects` → `stabbur-inflections` →
+  `stabbur-examples-types` → **`stabbur-tts-audio` last** (all five edit the
+  same `ui.js` regions, and the last one deletes the helpers the others stop
+  using and rewrites `stabbur/CLAUDE.md`'s PoS section). `hover-translate`'s
+  `smia-request-rename` builds any time after the smia pair; it must be
+  deployed after smia, never before.
 - `stabbur ui` before `smia provider data, PoS ownership & responses` and before `Pronunciation, tonelag & minimal-pair exercise notes` (operator decision, 2026-11-30 design) — all three edit `stabbur/ui/ui.js`; the UI package lands first and the other two rebase on it.
 - `stabbur small fixes` — edits `stabbur/ui/ui.js` and the merge in `stabbur/routes/notes.py`; build it on its own (not in parallel with the smia or Pronunciation packages), ideally before them.
 - `Shadow playback, splitting & chapter reading` — no dependency; shadow-only, parallel-safe with both.
@@ -14,12 +23,12 @@ Batch opened 2026-11-24 from three triaged packages.
 
 | package | status |
 |---|---|
-| smia provider data, PoS ownership & responses | designing — `smia/openspec/changes/smia-provider-unification` (all five /examples providers) + `stabbur/openspec/changes/stabbur-examples-types` (Examples sheet, new-expression-note, per-provider Prefill; mockup 1-1); + `stabbur/openspec/changes/stabbur-ipa-dialects` (IPA complete 2026-12-02: P1–P10, providers = nst + kaikki; wikipron/ipadict dropped, ordbokene/lexin off /ipa; stored transcriptions migrated notation-only; stabbur IPA panel mockup pending); + `stabbur/openspec/changes/stabbur-inflections` (inflections complete 2026-12-02: IF1–IF9, providers = ordbank + kaikki, dict.cc dropped from /inflections; text-based PoS/gender detection, PoS/gender/lemma ladder, verb participles, 13-value PoS vocabulary shared by smia and stabbur); next: translations, TTS, PoS on translations/TTS |
+| smia provider data, PoS ownership & responses | **designed** (2026-12-06) — smia: `smia/openspec/changes/smia-provider-unification` (examples, ipa, inflections) + `smia/openspec/changes/provider-contract-unify` (cross-kind contract, translations, tts); stabbur: `stabbur-examples-types`, `stabbur-ipa-dialects`, `stabbur-inflections`, `smia-pure-client`, `stabbur-tts-audio`; hover-translate: `hover-translate/openspec/changes/smia-request-rename`. Every kind and every provider walked; closed by the 2026-12-06 unification review (one request vocabulary, pos lists, article gender, flat `/ipa` candidates) |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur small fixes | archived — `stabbur/openspec/changes/archive/2026-12-01-stabbur-small-fixes` (pytest-verified only, no browser check by operator direction; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | stabbur ui | archived — `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | CALST clone  | archived — `openspec/changes/archive/2026-12-01-ore-calst-clone` + `smia/openspec/changes/archive/2026-12-01-calst-intonation-trials` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md — root `up`, backup run and zone switcher unverifiable in dev) |
-| Øre progress per dialect | building — `openspec/changes/ore-progress-per-dialect` |
+| Øre progress per dialect | archived — `openspec/changes/ore-progress-per-dialect` |
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 
 ## Packages
@@ -53,7 +62,11 @@ _(added 2026-12-01 from operator live feedback on the archived CALST clone packa
 
 ### smia provider data, PoS ownership & responses
 
-projects: smia, stabbur
+projects: smia, stabbur, **hover-translate** (added 2026-12-06: the
+cross-kind request rename breaks its `/translations` call, and the operator
+chose to fix it in this batch rather than leave the extension erroring —
+`hover-translate` is a submodule, so this is a commit in its own repo plus a
+pointer bump here)
 [rehaul] make stabbur not solve most of the problems of particular smia providers, and move the logic to smia and make stabbur just the pure ui client of smia, reducing the logic it takes to properly fill the tokens:
 [rehaul] we should  verify provider by provider in detail, what they offer for format, what can we use more, if it's not good enough and how can we unify all providers within the type, really think this through. Starting with this item, let's discuss each type and each provider one by one in detail, what each has to offer and what do we use  
 1. EXAMPLES: ??
@@ -138,6 +151,10 @@ this will:automatically read sentence by sentence of the whole chapter, just as 
   - smia: the exact dict.cc label list (DC4: labels dropped, everything else in brackets is a gloss → sense);
   - stabbur: the storage shape of the expression-provider set and per-provider counts.
   - stabbur: the Audio section's loading and `/tts`-failure states in the new-expression-note dialog (not drawn in the mockup);
+  - smia: the storage shape of the `rec_id → sha256` memo (DT3) and its migration;
+  - smia: the exact dict.cc register/label list used to separate labels from senses, completed from observed payloads;
+  - stabbur: the two-stage Prefill strip's exact countdown wording and the delay's accepted range;
+  - hover-translate: whether `TranslateParams`' local field names are renamed with the wire body;
 
   Everything visible in the stabbur Examples sheet/Settings is fixed by `stabbur/openspec/changes/stabbur-examples-types/mockups/stabbur-examples-types.html` (v4), to be implemented **1-1** (its floating switcher/phone frame are mockup chrome only).
 
