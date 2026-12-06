@@ -272,8 +272,23 @@ def _resolve(db, provider: str, text: str, lang: str, pos_hint: list[str], force
         )
         word_candidates.append((word, inside, payload["candidates"]))
 
-    assembled = _assemble(word_candidates, pos_hint)
-    return {"provider": provider, "query": text, "candidates": assembled}
+    # A phrase is assembled TWICE, and the two copies have different jobs
+    # (2026-12-06). P3.2 applies the caller's `pos` hint to every word so it
+    # lands on the head; D3 and the candidate-contract require every cached
+    # row to be hint-free; and `lookup-cache` requires the request's own
+    # assembled result to be cached and retrievable by `GET`. All three hold
+    # only if the row and the response are assembled separately:
+    #
+    #   `_canonical_candidates` — assembled with NO hint, and persisted.
+    #   `candidates`            — assembled with the caller's hint, returned.
+    #
+    # Re-assembling per request costs no provider call: the per-word rows
+    # above are themselves cached.
+    return {
+        "provider": provider, "query": text,
+        "candidates": _assemble(word_candidates, pos_hint),
+        "_canonical_candidates": _assemble(word_candidates, []),
+    }
 
 
 def _post():
@@ -332,7 +347,13 @@ def _post():
         # row shape — never the hint-ordered one (candidate-contract: "the
         # cached payload is the provider's unordered answer"). Ordering is
         # applied below, on the way out.
-        stored = canonical_ipa_payload(result, own_input)
+        # A phrase carries a second, hint-free assembly for the row (see
+        # `_resolve`); every other path's answer is already hint-free.
+        canonical = result.pop("_canonical_candidates", None)
+        stored = canonical_ipa_payload(
+            result if canonical is None else {**result, "candidates": canonical},
+            own_input,
+        )
 
         # Same upsert as cache.py, for the same reason: check-then-insert
         # is a race, and two concurrent identical lookups made one of them
@@ -347,7 +368,12 @@ def _post():
         )
         db.commit()
 
-        response = jsonify(_out(stored, pos_hint, text))
+        # The RESPONSE is the caller's own assembly, hint and all; the row
+        # stays hint-free. For a non-phrase both are the same object.
+        response = jsonify(_out(
+            stored if canonical is None else canonical_ipa_payload(result, own_input),
+            pos_hint, text,
+        ))
         response.headers["Location"] = f"/ipa/{rid}"
         return response, 200
 
