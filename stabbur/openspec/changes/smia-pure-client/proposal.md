@@ -28,8 +28,10 @@ shows smia's candidates as they are.
 
 ## What changes — translations (locked 2026-12-02)
 
-- Every `/translations` lookup sends the note's `pos` and, for a noun with
-  a known article, a `gender` hint (smia orders on both).
+- Every `/translations` lookup sends the note's `pos`, and for a noun with
+  a known article prefixes that article to `query` — which is the gender
+  hint; there is no `gender` field. Request fields are
+  `query`/`lang_from`/`lang_to` (renamed from `text`/`from`/`to`).
 - The Suggest sheet shows **one row per smia candidate, its full text,
   never split** — `Typ/Kerl [mann]`, `quiet/still/silent` are each one
   row with one Use. Each row shows a PoS badge with the noun gender inside

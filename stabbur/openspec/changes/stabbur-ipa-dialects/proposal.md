@@ -12,8 +12,10 @@ type during the same design session. **Captured so far: IPA.**
 
 ## What Changes
 
-- **IPA suggestions** consume smia's six dialect groups. stabbur sends the note's PoS
-  as the hint and shows the groups.
+- **IPA suggestions** consume smia's flat candidate list and group it by each
+  candidate's `dialect`, rendering all six dialect sections from stabbur's own list
+  (smia returns no candidate for a dialect it has no data for). stabbur sends the
+  note's PoS as the hint, and prefixes a noun's article to `query`.
 - **Prefill** for the transcription walks **dialect-major**: for each dialect in the
   operator's ordered dialect preference, it walks the providers in the operator's
   order, and takes the first non-partial candidate. Transcription prefill now waits for

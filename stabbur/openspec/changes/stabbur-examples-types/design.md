@@ -36,7 +36,7 @@ mockup chrome only. The smia contract it reads is
   *(v4, 2026-12-02: Translations `en` = `translations.en`, `de` =
   `translations.de`, `nb` = sense, each only when present. When the
   candidate has `audio`, an **Audio** section below Examples lists the
-  recordings `POST /tts {text: <the candidate's example as smia returned
+  recordings `POST /tts {query: <the candidate's example as smia returned
   it, before lower-casing>, provider: <the candidate's provider>}` returns —
   fetched when the dialog opens, never by the sheet — each with play, voice
   name and a radio, the first preselected, and a final "No audio" option.
@@ -64,7 +64,7 @@ mockup chrome only. The smia contract it reads is
 - **S6 — Per-provider count ≤ sheet count** (keeps today's M ≤ K rule): the
   stepper's + is disabled at the sheet count, with the reason; the API
   rejects a violating save.
-- **S7 — Request.** Every examples lookup sends `{text, lang, limit: K,
+- **S7 — Request.** Every examples lookup sends `{query, lang, limit: K,
   pos: <note pos, if canonical>}` and reads `example`. One answer still
   serves both Prefill and the sheet.
 - **S8 — Expressions vs `limit`.** smia ranks expressions first, so a small

@@ -5,7 +5,8 @@ each kind is designed. Acceptance criteria are in `acceptance.md`.
 
 ## 1. Translations
 
-- [ ] 1.1 Send `pos` and (substantiv) `gender` from the inflections article
+- [ ] 1.1 Rename the request fields to `query`/`lang_from`/`lang_to`; send
+      `pos`, and prefix a noun's article to `query` (no `gender` field)
       on every `/api/enrich/translations` lookup (design S1); translations
       Prefill waits for inflections when the article is unknown
 - [ ] 1.2 Sheet rows: one per smia candidate, unsplit, PoS badge with

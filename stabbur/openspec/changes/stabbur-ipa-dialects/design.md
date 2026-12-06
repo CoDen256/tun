@@ -7,7 +7,9 @@ the response shape. This file records only what stabbur does with it.
 
 ### S1 — stabbur takes `[0]` and never decides
 For the transcription, stabbur:
-- sends `{text, lang, provider, pos}`, where `pos` is the note's part of speech;
+- sends `{query, lang, provider, pos}`, where `pos` is the note's part of speech,
+  and for a noun with an article prefixes that article to `query` (the gender hint —
+  smia orders on it, D2b);
 - uses smia's order as the priority;
 - does no sorting, stripping, assembling or PoS parsing of IPA.
 
@@ -20,7 +22,7 @@ Prefill walks **dialect-major**:
 ```
 for dialect in preference:
   for provider in the provider order (strict, as today):
-    take the first non-partial candidate of groups[dialect]
+    take the first non-partial candidate whose `dialect` is that dialect
 ```
 
 The strict provider-order rule of today's Prefill still applies inside each dialect.
@@ -40,8 +42,11 @@ layout is set by the pending mockup.
 ### S4 — Display
 - The transcription is shown exactly as stored, without the added `/…/`.
 - Each candidate's `pos` list and `place` are visible to the operator.
-- The grouped layout is **pending its mockup**: which groups are open, and how
-  near-identical groups are presented.
+- The grouped layout is **pending its mockup**: which dialect sections are open,
+  and how near-identical ones are presented. stabbur groups the flat `candidates`
+  list by each candidate's `dialect` and renders all six sections from its own
+  dialect list, showing the ones with no candidate as empty (smia omits them —
+  unification review, 2026-12-06).
 
 ### S5 — Deliberate reversals (operator, 2026-12-02)
 `stabbur/CLAUDE.md` records two rules this change reverses on purpose. Neither is a

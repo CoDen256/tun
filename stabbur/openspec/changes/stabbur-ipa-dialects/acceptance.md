@@ -7,7 +7,7 @@ smia's `smia-provider-unification` built and NST imported.
 
 - **S1:** On a verb note `tømmer`, open the transcription suggestions with nst.
   - The standard group's first row reads `"tœmːər`, and its PoS shows `verb`.
-  - All six dialect groups are reachable, in the order standard, east, southwest,
+  - All six dialect sections are reachable, in the order standard, east, southwest,
     west, central, north.
 - **S2:** In the browser's network panel, the `/api/enrich/ipa` request for S1 carries
   `"pos":"verb"`.

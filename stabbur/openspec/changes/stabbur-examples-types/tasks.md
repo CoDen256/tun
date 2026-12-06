@@ -7,7 +7,7 @@
 
 ## 2. Lookup
 
-- [ ] 2.1 Examples requests send `limit` = sheet count and the note's canonical `pos`; read `example` instead of `text` (S7)
+- [ ] 2.1 Examples requests use `query` (renamed from `text`) and send `limit` = sheet count, the note's canonical `pos`, and a noun's article prefixed to `query`; read `example` instead of `text` (S7)
 
 ## 3. Examples sheet (mockup 1-1)
 
@@ -28,7 +28,7 @@
 
 ## 6. Docs
 
-- [ ] 6.1 Amend `stabbur/CLAUDE.md` "Part of speech orders candidates": `/examples` now sends `pos` and smia orders (smia-provider-unification X3)
+- [ ] 6.1 Amend `stabbur/CLAUDE.md` "Part of speech orders candidates": `/examples` now sends `pos` and smia orders (smia-provider-unification X3). The section's remaining claims — the `[tag]`-in-`context` parsing, the English→Norwegian tag mapping, and "No `pos` parameter is ever sent to smia. The ordering is stabbur's own" — are retired kind by kind by the other four stabbur changes; `stabbur-tts-audio` (the last) rewrites the section whole
 
 ## 7. Verification
 

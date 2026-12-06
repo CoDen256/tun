@@ -6,18 +6,19 @@ Acceptance criteria are in `acceptance.md`. Everything visible follows
 
 ## 1. Audio sheet
 
-- [ ] 1.1 Send `pos` and `gender` on the audio lookup, reusing the
-      article → gender helper `smia-pure-client` adds for `/translations`
-      (SA1)
+- [ ] 1.1 Rename the request field to `query`, send `pos`, and prefix a
+      noun's article to `query`, reusing the helper `smia-pure-client` adds
+      for `/translations` (SA1)
 - [ ] 1.2 Candidate row: phrase once in the headline, `sense` + `voice` on
       the sub-line, no duplication (SA2)
-- [ ] 1.3 PoS badge from the `pos` **list** with `gender` for nouns;
+- [ ] 1.3 PoS badge from the `pos` **list** with the article for nouns;
       highlight when the note's PoS is in the list; no badge when the
       candidate has no `pos` (SA2)
 - [ ] 1.4 Audio prefill takes `candidates[0]` of the first answering
       provider (SA3)
 - [ ] 1.5 Delete `contextPosTag`, `POS_TAG_ALIASES`, `normalizePosTag`,
-      `orderByPos` and their call sites (SA4)
+      `orderByPos` and their call sites, and rewrite `stabbur/CLAUDE.md`'s
+      "Part of speech orders candidates" section (SA4)
 
 ## 2. Two-stage Prefill
 

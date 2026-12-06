@@ -6,15 +6,16 @@ Each `/tts` candidate SHALL be one row showing the phrase that was read
 query — with `sense` and `voice` on a muted sub-line beneath it. The row
 SHALL NOT print the phrase a second time in the sub-line. A part-of-speech
 badge SHALL be built from the candidate's `pos` list using stabbur's
-abbreviations joined with ` / `, with `gender` appended for a noun,
+abbreviations joined with ` / `, with the candidate's `gender` — an
+article — appended when any of its readings is a noun,
 highlighted when the note's part of speech appears in the list; a candidate
 with no `pos` SHALL render no badge. The client SHALL NOT derive a part of
 speech from `context`, map provider tags, or re-order candidates.
 
 #### Scenario: A recording shared by three parts of speech
 - **GIVEN** a note `rett` with part of speech `adjektiv`
-- **WHEN** the Audio sheet is opened and dict.cc answers with one candidate whose `pos` is `[substantiv, adverb, adjektiv]`, `gender` `[m]`, `sense` `riktig / direkte / domstol` and `voice` `mtbboy1993`
-- **THEN** the row shows `rett` once, a highlighted badge reading `adv / adj / subst · m`, and the sub-line `riktig / direkte / domstol · mtbboy1993`
+- **WHEN** the Audio sheet is opened and dict.cc answers with one candidate whose `pos` is `[substantiv, adverb, adjektiv]`, `gender` `en`, `sense` `riktig / direkte / domstol` and `voice` `mtbboy1993`
+- **THEN** the row shows `rett` once, a highlighted badge reading `adv / adj / subst · en`, and the sub-line `riktig / direkte / domstol · mtbboy1993`
 
 #### Scenario: A word-level candidate shows no badge
 - **WHEN** a kaikki candidate with no `pos` is rendered

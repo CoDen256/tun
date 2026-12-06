@@ -9,12 +9,12 @@ KT1–KT4. Everything visible is fixed by
 ## Audio sheet
 
 ### SA1 — what stabbur sends
-`POST /api/enrich/tts` (pass-through) with `{text, lang, provider, pos?,
-gender?}`. `text` is today's query (`deriveExamplesQuery` of lemma-or-text)
-unchanged; `pos` is the note's PoS when set; `gender` comes from a
-`substantiv` note's inflections `article` by the same mapping
-`smia-pure-client` S1 defines for `/translations`. stabbur strips nothing
-itself — smia reduces to the base form (X1).
+`POST /api/enrich/tts` (pass-through) with `{query, lang, provider, pos?}`.
+`query` is today's query (`deriveExamplesQuery` of lemma-or-text) with a
+`substantiv` note's article prefixed, exactly as `smia-pure-client` S1 does
+for `/translations` — that article is the gender hint and there is **no
+`gender` request field** (smia D2b). `pos` is the note's PoS when set.
+stabbur strips nothing itself — smia reduces to the base form (X1).
 
 ### SA2 — one row per candidate, nothing parsed
 - headline: the phrase read — `context` when the candidate has one, else
@@ -24,8 +24,11 @@ itself — smia reduces to the base form (X1).
 - sub-line: `sense` and `voice`, muted, joined ` · `; omitted when the
   candidate carries neither.
 - badge: built from the candidate's `pos` **list** with stabbur's `POSAB`
-  abbreviations joined ` / ` (`adv / adj / subst`), with `gender`
-  appended for a noun (`· m`). Highlighted in the existing `.pm` style
+  abbreviations joined ` / ` (`adv / adj / subst`), with the candidate's
+  `gender` — an article — appended whenever any of its readings is a noun
+  (`adv / adj / subst · en`, `subst · ei`, `subst · en/ei`). The operator
+  chose the badge over attaching the article to the headline, so the phrase
+  the voice reads stays exactly what was read. Highlighted in the existing `.pm` style
   when the note's PoS appears in the list, outlined otherwise, and **not
   rendered at all** when the candidate has no `pos` (kaikki, KT2).
 - Play and Use are unchanged, as are the reuse box, the clipboard/upload
@@ -41,7 +44,10 @@ No client-side ordering.
 `contextPosTag`, `POS_TAG_ALIASES`, `normalizePosTag` and `orderByPos` are
 **deleted**. After this change no kind re-orders or re-tags candidates in
 the client (`smia-pure-client` S4 deferred exactly this deletion to the
-TTS walk).
+TTS walk), so this change also **rewrites `stabbur/CLAUDE.md`'s "Part of
+speech orders candidates; it never filters them" section**: the ordering is
+smia's, the `[tag]`-in-`context` parsing and the English→Norwegian mapping
+are gone, and `pos` is sent on every kind. "It never filters" stands.
 
 ## Two-stage Prefill
 

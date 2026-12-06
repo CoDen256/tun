@@ -1,21 +1,21 @@
 ## MODIFIED Requirements
 
-### Requirement: The audio lookup sends the part-of-speech and gender hints
-`POST /api/enrich/tts` SHALL carry `pos` (the note's part of speech, when
-set) and `gender` (for a `substantiv` note, derived from its inflections
-`article`: `en` → `m`, `ei` → `f`, `et` → `n`, `en/ei` → `m/f`), alongside
-the existing `text` and `lang`. stabbur SHALL NOT strip the infinitive
-marker, an article or parentheses from the query — smia reduces the text to
-its base form.
+### Requirement: The audio lookup sends the part-of-speech hint and the article
+`POST /api/enrich/tts` SHALL carry `query` and `lang`, plus `pos` (the
+note's part of speech, when set). For a `substantiv` note with an article
+in its inflections, that article SHALL be prefixed to `query` — it is the
+gender hint. No `gender` field SHALL be sent. stabbur SHALL NOT strip the
+infinitive marker, an article or parentheses from the query — smia reduces
+it to its base form.
 
 #### Scenario: A noun note's gender reaches smia
-- **GIVEN** a `substantiv` note whose inflections article is `et`
+- **GIVEN** a `substantiv` note `fyr` whose inflections article is `et`
 - **WHEN** its audio lookup runs
-- **THEN** the request carries `gender: "n"` and the note's `pos`
+- **THEN** the request carries `query: "et fyr"` and `pos: "substantiv"`, and no `gender` field
 
 #### Scenario: No hint when the note has no part of speech
 - **WHEN** the note's part of speech is empty
-- **THEN** the request omits `pos`, and omits `gender` unless the note is a noun with an article
+- **THEN** the request omits `pos`, and `query` carries no article unless the note is a noun with one
 
 ### Requirement: Audio prefill takes smia's first candidate
 The audio Prefill step SHALL walk the operator's provider order and take

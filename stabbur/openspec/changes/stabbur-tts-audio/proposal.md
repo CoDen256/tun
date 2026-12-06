@@ -5,7 +5,8 @@ provider data, PoS ownership & responses*. smia's
 `provider-contract-unify` (design X1–X3, DT1–DT5, KT1–KT4) now filters
 dict.cc to exact-headword recordings, merges a shared recording's parts of
 speech into a list, carries the senses it reads for, deduplicates kaikki,
-and accepts the `pos`/`gender` hints. This is the stabbur side:
+and accepts the `pos` hint (with gender arriving as the article in
+`query`). This is the stabbur side:
 
 - the Audio sheet still parses a `[noun]` tag out of `context`
   (`contextPosTag`), maps it through `POS_TAG_ALIASES`/`normalizePosTag`
@@ -13,7 +14,7 @@ and accepts the `pos`/`gender` hints. This is the stabbur side:
   provider logic left after the translations, IPA, inflections and
   examples walks (`smia-pure-client` S4 kept these alive only until this
   walk);
-- the audio lookup sends neither the `pos` nor the `gender` hint, so a
+- the audio lookup sends no `pos` hint and no article, so a
   recording shared by several senses arrives labelled with whichever
   sense dict.cc listed first — the operator's `rett` bug, where an
   adjective note could not take the one recording of `rett`;
@@ -27,15 +28,16 @@ has seen *which word* smia thinks the note is about.
 
 ## What Changes
 
-- **Request:** the audio lookup sends `{text, lang, pos?, gender?}` —
-  `pos` from the note, `gender` for a `substantiv` note from its
-  inflections `article` (`en` → `m`, `ei` → `f`, `et` → `n`, `en/ei` →
-  `m/f`), exactly as `smia-pure-client` S1 already does for
-  `/translations`. The query stays the note's lemma-or-text; stabbur no
-  longer strips anything (smia does, X1).
+- **Request:** the audio lookup sends `{query, lang, pos?}` — `pos` from
+  the note, and for a `substantiv` note its inflections `article`
+  prefixed to `query`, exactly as `smia-pure-client` S1 does for
+  `/translations`. There is no `gender` field anywhere in the API (smia
+  D2b). The query stays the note's lemma-or-text; stabbur no longer strips
+  anything (smia does, X1).
 - **Candidate rows** render smia's fields with no parsing: the phrase read
   **once** as the headline, a PoS badge from the candidate's `pos`
-  **list** (`adv / adj / subst`, with `gender` appended for nouns),
+  **list** (`adv / adj / subst`, with the article appended when any
+  reading is a noun: `· en`),
   highlighted when the note's PoS appears in the list, absent entirely
   when the candidate has no `pos` (kaikki); `sense` and `voice` on the
   muted sub-line.

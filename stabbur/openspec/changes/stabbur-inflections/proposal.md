@@ -16,12 +16,13 @@ stabbur becomes a pure client of `/inflections`.
 ## What Changes
 
 - **Request:** `/api/enrich/inflections` (and the Prefill "pos" step) sends
-  `{text, lang, pos?}`. `text` is the note's text as written, and `pos` is the
+  `{query, lang, pos?}`. `query` is the note's text as written, and `pos` is the
   note's PoS when it has one. stabbur no longer strips `å`, the article or
   parentheses, and no longer queries by `lemma`.
 - **Prefill:**
   - The "pos" step reads `detected.pos` from smia's response; there is no
-    client-side guessing.
+    client-side guessing. `detected` has no `gender` key — the gender is the
+    article in `detected.lemma` and in the paradigm.
   - The inflections step takes `candidates[0]` (smia's order) and re-runs
     with the new hint when the PoS changes.
   - `applyParadigm` writes every key the shape has.

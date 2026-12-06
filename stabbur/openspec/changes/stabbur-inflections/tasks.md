@@ -2,7 +2,7 @@
 
 ## 1. Inflections client
 
-- [ ] 1.1 `/api/enrich/inflections` and the Prefill "pos" lookup send `{text: note.text, lang, pos?: note.pos}`; drop the lemma-based query and the client-side stripping for this kind
+- [ ] 1.1 `/api/enrich/inflections` and the Prefill "pos" lookup send `{query: note.text, lang, pos?: note.pos}`; drop the lemma-based query and the client-side stripping for this kind
 - [ ] 1.2 Prefill "pos" step reads `detected.pos`; delete the client-side PoS dedup of inflections candidates and `canonicalPos`'s fallback map
 - [ ] 1.3 Inflections Prefill takes `candidates[0]`; re-run on PoS change with the new hint
 - [ ] 1.4 `SHAPES.verb` gains the four participle keys (SI4); editor, triage and `applyParadigm` handle them

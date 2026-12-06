@@ -9,17 +9,21 @@ decisions consume is `smia/openspec/changes/provider-contract-unify`
 
 ### S1 — what stabbur sends
 
-`POST /api/enrich/translations` (pass-through) with `{text, from, to,
-provider, pos?, gender?}`:
-- `text` — unchanged (`defaultQuery`: the note's text);
-- `pos` — the note's part of speech when set;
-- `gender` — for a `substantiv` note, from its inflections' `article`
-  (`en` → `m`, `ei` → `f`, `et` → `n`, `en/ei` → `m/f`); omitted
-  otherwise. smia also reads an article written in `text` itself.
+`POST /api/enrich/translations` (pass-through) with `{query, lang_from,
+lang_to, provider, pos?}`:
+- `query` — the note's text, with its **article prefixed** for a
+  `substantiv` note that has one in its inflections (`fyr` → `en fyr`).
+  That article *is* the gender hint: there is no `gender` request field
+  (smia D2b, locked 2026-12-06). stabbur computes no gender mapping of any
+  kind;
+- `pos` — the note's part of speech when set.
 
-Because the gender comes from inflections, a noun note's translations
+Because the article comes from inflections, a noun note's translations
 step in Prefill waits for inflections as well as part of speech when the
 note has no article yet (the order the existing spec already gives pos).
+
+*(Field names: `query`/`lang_from`/`lang_to` replace `text`/`from`/`to`
+across every kind — smia D2c.)*
 
 ### S2 — the sheet
 
@@ -27,9 +31,10 @@ Implements `mockups/translations-sheet.html` 1-1:
 - one box per provider (unchanged), languages grouped inside;
 - **one row per smia candidate**, in smia's order, `text` shown whole and
   never split on `/` or anything else;
-- a PoS badge from the candidate's `pos` using stabbur's `POSAB`
-  abbreviations, with `gender` inside it for nouns (`subst · m`,
-  `subst · m/f`); the badge is highlighted when it equals the note's PoS
+- a PoS badge from the candidate's `pos` **list** using stabbur's `POSAB`
+  abbreviations joined ` / `, with the candidate's `gender` — an article —
+  inside it for nouns (`subst · en`, `subst · en/ei`); the badge is
+  highlighted when the note's PoS appears in the list
   (the existing `.pm` match style), outlined otherwise;
 - `context` muted beneath the text;
 - **no "best"/star marker**;
@@ -42,7 +47,7 @@ Implements `mockups/translations-sheet.html` 1-1:
 Per target language, walking that language's provider order (unchanged),
 the first provider that answers with candidates supplies **every candidate
 in smia's leading group** — the first candidate and every immediately
-following one with the same `pos` and `gender` (smia keeps groups
+following one with the same `pos` list and `gender` (smia keeps groups
 contiguous, provider-contract-unify D4) — appended in smia's order, each
 as its own row;
 a candidate whose text is already on the note for that language is
@@ -53,6 +58,13 @@ skipped. Force prefill replaces that language's rows with the picked set
 
 `splitAlternatives` (translations path), `contextPosTag`,
 `POS_TAG_ALIASES`, `normalizePosTag` and `orderByPos` for translations —
-smia now orders and tags. Audio still uses `orderByPos` until the TTS
-design lands; whatever no caller uses after all kinds are designed is
-deleted then.
+smia now orders and tags. Audio keeps `orderByPos` until
+`stabbur-tts-audio`, which deletes all four outright (its SA4).
+
+### S5 — what `sense` and `context` mean here (clarified 2026-12-06)
+`sense` identifies **which Norwegian meaning** the candidate translates
+(dict.cc's Norwegian-side `[…]` label, LEXIN's definition); it is part of
+smia's grouping key and is stored in the note text in brackets.
+`context` is **non-identifying display text** about the translation shown
+— target-side gender and notes, register labels — never grouped on, never
+stored.

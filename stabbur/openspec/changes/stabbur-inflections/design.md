@@ -5,14 +5,18 @@ Decided with the operator 2026-12-02 during the inflections walk. The smia side 
 vocabulary are defined there.
 
 ## SI1 — Send the text, let smia read it
-The inflections query is the note's `text`, unmodified, plus the note's `pos` as the
-hint. The operator: "stabbur can only send pos as a hint and does not differentiate
-the gender, stabbur should send the text directly."
+The inflections request is `{query, lang, pos?}` — `query` is the note's text
+unmodified, `pos` the note's part of speech as the hint. The operator: "stabbur can
+only send pos as a hint and does not differentiate the gender, stabbur should send the
+text directly." (`query` replaces `text`, which replaced `word` — one name for every
+kind, smia D2c.)
 
 ## SI2 — PoS comes from `detected`
 The Prefill "pos" step uses `detected.pos` from the `/inflections` response of the
 first provider in the operator's order that answers. It still fills only an empty PoS,
-and Force overwrites as today.
+and Force overwrites as today. `detected` carries **no `gender`** (removed
+2026-12-06): the gender is the article in `detected.lemma` and in the paradigm's
+`article` slot, and stabbur reads it from there.
 
 ## SI3 — Take the first candidate
 Inflections Prefill takes `candidates[0]` of the first answering provider in strict
@@ -27,5 +31,7 @@ order. stabbur does no ordering of its own.
   (tier 2).
 
 ## SI5 — Thirteen PoS values
+A candidate's `pos` is always a **list** (smia D2); the inflections panel reads its
+first value, since an inflection paradigm belongs to one part of speech.
 The PoS picker offers all thirteen values. A PoS with no shape shows the existing
 "No paradigm for …" notice.

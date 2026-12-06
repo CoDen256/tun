@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Transcription suggestions are shown grouped by smia's dialects
-The transcription suggestions SHALL show smia's six dialect groups, each group's
+The transcription suggestions SHALL group smia's flat `candidates` list by each candidate's `dialect` and show all six dialect sections — rendering a section with no candidate as empty — each section's
 candidates in smia's order. stabbur SHALL NOT re-order, strip, merge or assemble them.
 Each candidate's PoS list and place, when present, SHALL be visible. A candidate
 flagged `partial` SHALL be visibly marked as partial.
