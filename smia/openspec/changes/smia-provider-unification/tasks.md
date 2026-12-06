@@ -72,7 +72,7 @@
 
 ## 5. /ipa — type-wide contract
 
-- [x] 5.1 Response shape: six fixed groups (`standard, east, southwest, west, central, north`) and the candidate shape `{ipa, pos, notation, place?, note?, partial?, tokens?}`; accept an optional `pos` hint (cache key includes it)
+- [x] 5.1 Response shape: one flat `candidates` list, each candidate `{ipa, dialect, pos?, notation, place?, partial?, tokens?}`, in the fixed dialect order `standard, east, southwest, west, central, north`, a dialect with no data contributing none; accept an optional `pos` hint, applied AFTER the cache read and NOT part of the cache identity
 - [x] 5.2 In-group merge of identical `ipa` (union `pos`) and the five-key ordering; no `best` flag (P2); never filter on PoS
 - [x] 5.3 Dialect mapping table (design P1): tags/places → group, `place`, `note`
 - [x] 5.4 Phrase assembly per group (design P3): phrase-first, per-word pick, unstressed leading å/en/ei/et, the parentheses rule, partial `…` candidates; remove `mode` / `tokens` / `joined` per-word responses
@@ -125,9 +125,9 @@
 
 ## 14. /inflections — contract (design IF2, IF3, IF8, IF9)
 
-- [x] 14.1 Request `{text, lang, provider, pos?}`; reject `word`; `pos` validated against the thirteen-value vocabulary (IF8) and part of cache identity
+- [x] 14.1 Request `{query, lang, provider, pos?}`; reject `word` and `text`; `pos` validated against the thirteen-value vocabulary (IF8), applied AFTER the cache read and NOT part of the cache identity
 - [x] 14.2 Text parsing (`norwegian.py`): strip parentheses, `å`, article → gender class; trailing particle / `seg` → verb + carried particle; multi-word headword first (IF2)
-- [x] 14.3 Response `detected:{pos, gender, lemma}`; ladder ranking (IF3), stable inside a rung, never filtering
+- [x] 14.3 Response `detected:{pos, lemma}` (no `gender` key — a noun's `detected.lemma` carries its article); ladder ranking (IF3), stable inside a rung, never filtering
 - [x] 14.4 Amend the candidate-contract vocabulary everywhere it is enforced (`/ipa`, `/examples` pos validation and mapping) to the thirteen values
 - [x] 14.5 Invalidate pre-change `/inflections` cache rows (same mechanism as 2.4); note it for OPERATOR-CHECKLIST
 
