@@ -351,7 +351,7 @@ def test_filmot_capture_invokes_yt_dlp_for_a_window_around_the_timecode(client, 
     import hashlib
 
     assert resp.get_json()["sha256"] == hashlib.sha256(b"fake trimmed youtube audio").hexdigest()
-    assert "*98-102" in seen["cmd"]
+    assert "*95-105" in seen["cmd"]
     assert "--cookies" not in seen["cmd"]
 
 

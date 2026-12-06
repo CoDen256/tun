@@ -129,13 +129,17 @@ def _capture_direct_audio(url: str) -> tuple[str | None, tuple[dict, int] | None
 
 
 def _capture_youtube_clip(url: str, timecode: int) -> tuple[str | None, tuple[dict, int] | None]:
-    """Downloads a ~4-second window around `timecode` via yt-dlp (through the
-    shared `pyservice.ytdlp` client — ytdlp-client-unification) and stores it
-    as a stabbur blob. Returns `(sha256, None)` on success or `(None, (body,
-    status))` on failure — shared by the filmot alias and the generic
-    link-shaped endpoint (origin-scoped-triage-belt design D7)."""
-    start = max(0, timecode - 2)
-    end = timecode + 2
+    """Downloads a ~10-second window around `timecode` via yt-dlp (through
+    the shared `pyservice.ytdlp` client — ytdlp-client-unification) and
+    stores it as a stabbur blob. Returns `(sha256, None)` on success or
+    `(None, (body, status))` on failure — shared by the filmot alias and the
+    generic link-shaped endpoint (origin-scoped-triage-belt design D7).
+
+    5 seconds either side, not 2: filmot's own timecode marks roughly where
+    the word is, not its exact start — a ±2s window was tight enough that
+    the operator reported clips not even reaching the word."""
+    start = max(0, timecode - 5)
+    end = timecode + 5
     # A server-side IP calling YouTube directly (no logged-in browser
     # session) is routinely flagged with "Sign in to confirm you're not a
     # bot" — yt-dlp's own documented fix is a cookies file exported from an
