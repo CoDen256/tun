@@ -51,6 +51,9 @@ from audio_cache import store
 from cache import ProviderLookupError
 from db.models import DictccRecording
 from db.session import session_scope
+from adapters._examples import EXPRESSION, finish, join_translations
+from adapters._form_expansion import lemma_forms
+from example_text import normalise_example_text as normalise_example
 from adapters._dictcc_terms import (
     Row,
     build_translation_candidates,
@@ -462,6 +465,128 @@ class DictccApiTtsAdapter:
         if resp.headers.get("Content-Type", "").startswith("text/"):
             return None
         return resp.content
+
+
+class DictccApiExamplesAdapter:
+    """A sixth `/examples` provider (design DC1-DC8, the operator's own
+    addition): dict.cc's MULTI-WORD entries for the queried word, as
+    `expression` candidates.
+
+    Same `app_translations.php` call as the translations/tts adapters —
+    one dataset, several query paths (D-S4). `sort_num` is word count × 10
+    plus a section code, which is exactly how the website groups
+    "N Words: verbs/nouns/others", so `sort_num >= 20` is "two or more
+    words" and the 1-word entries (the headword itself) are dropped.
+
+    dict.cc does not resolve inflection at all (`stilte` → 0 entries), so
+    the query is resolved to its lemma(s) through Ordbank first.
+
+    `audio: true` marks a human Norwegian recording reachable through
+    `/tts` — read from ONE batched recordings call per pair. **No audio is
+    downloaded here**: the recordings are fetched only when a note is
+    created, with `POST /tts {query: <the expression as dict.cc wrote it>,
+    provider: "dictcc_api"}`.
+    """
+
+    def lookup(self, input_dict: dict) -> dict:
+        lang = input_dict.get("lang", "nb")
+        if lang != "nb":
+            return {"candidates": []}
+        limit = input_dict.get("limit", 3)
+        base = parse_query(input_dict["query"]).base or input_dict["query"]
+
+        with session_scope() as db:
+            lemmas = lemma_forms(db, base)
+
+        groups: dict[str, dict] = {}
+        order: list[str] = []
+        errors: list[ProviderLookupError] = []
+        pairs = _LANG_SELF_LOOKUP_PAIRS["nb"]
+        # DENO before ENNO (DC7) — `_LANG_SELF_LOOKUP_PAIRS` already lists
+        # them in that order.
+        for lp, dir_ in pairs:
+            target_field = "term1"
+            source_field = "term2"
+            entries_by_id: dict[object, tuple] = {}
+            for lemma in lemmas:
+                try:
+                    data = _get_json({"s": lemma, "dir": dir_, "lp": lp})
+                except ProviderLookupError as exc:
+                    errors.append(exc)
+                    continue
+                for entry in data.get("translations", []):
+                    entry_id = entry.get("id")
+                    if entry_id is None or entry_id in entries_by_id:
+                        continue
+                    if (entry.get("sort_num") or 0) < 20:
+                        continue  # DC1: the 1-word headword entries
+                    term = parse_term(entry.get(source_field) or "")
+                    if not term.phrase:
+                        continue
+                    entries_by_id[entry_id] = (entry, term)
+
+            if not entries_by_id:
+                continue
+
+            try:
+                recordings = _fetch_recordings(lp, list(entries_by_id))
+            except ProviderLookupError:
+                # The audio FLAG is a nicety; losing it must not lose the
+                # expressions themselves.
+                recordings = {}
+
+            language = "de" if lp == "DENO" else "en"
+            for entry_id, (entry, term) in entries_by_id.items():
+                phrase = normalise_example(term.phrase)
+                group = groups.get(phrase)
+                if group is None:
+                    group = groups[phrase] = {
+                        "pos": entry_pos_list(entry.get("entry_type"))[:1],
+                        "senses": [], "translations": {"en": [], "de": []},
+                        "audio": False, "words": len(phrase.split()),
+                        "order": len(order),
+                    }
+                    order.append(phrase)
+                target = parse_term(entry.get(target_field) or "")
+                if target.phrase:
+                    group["translations"][language].append(target.phrase)
+                for sense in term.senses:
+                    if sense not in group["senses"]:
+                        group["senses"].append(sense)
+                if not group["pos"]:
+                    group["pos"] = entry_pos_list(entry.get("entry_type"))[:1]
+                if any(r.lid == _LANG_RECORDING_LID["nb"] for r in recordings.get(entry_id, ())):
+                    group["audio"] = True
+
+        if errors and len(errors) == len(pairs) * max(1, len(lemmas)):
+            raise errors[0]
+
+        candidates = []
+        for phrase in order:
+            group = groups[phrase]
+            candidate: dict = {"example": phrase, "type": EXPRESSION}
+            if group["pos"]:
+                candidate["pos"] = group["pos"]
+            if group["senses"]:
+                candidate["sense"] = "; ".join(group["senses"])
+            translations = {}
+            for language in ("en", "de"):
+                joined = join_translations(group["translations"][language])
+                if joined:
+                    translations[language] = joined
+            if translations:
+                candidate["translations"] = translations
+            if group["audio"]:
+                candidate["audio"] = True
+            candidates.append((group["words"], group["order"], candidate))
+
+        # DC7: fewer words first, then dict.cc's own order. The `pos` hint
+        # is applied afterwards, outside the cached payload.
+        candidates.sort(key=lambda item: (item[0], item[1]))
+        return finish([c for _w, _o, c in candidates], limit)
+
+
+registry.register("examples", "dictcc_api", DictccApiExamplesAdapter())
 
 
 registry.register("translations", "dictcc_api", DictccApiTranslateAdapter())

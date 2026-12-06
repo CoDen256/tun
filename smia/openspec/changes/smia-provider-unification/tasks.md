@@ -11,36 +11,36 @@
 
 ## 2. /examples shape
 
-- [ ] 2.1 Rename candidate `text` → `example` at the response boundary for all five providers; normaliser + dedup on `example`
-- [ ] 2.2 Pass-through of display-only `translations {en?, de?}`/`pos`/`sense`/`type`/`expression_examples`/`audio` where a provider has them; no field named `translation` (E2 amended)
-- [ ] 2.3 `type` required on every candidate from the shared vocabulary (expression/example/quotation/sentence); no `best` on `/examples`
-- [ ] 2.5 `limit` counts non-expression candidates only; expressions returned in full, capped at 10 (design E5)
+- [x] 2.1 Rename candidate `text` → `example` at the response boundary for all five providers; normaliser + dedup on `example`
+- [x] 2.2 Pass-through of display-only `translations {en?, de?}`/`pos`/`sense`/`type`/`expression_examples`/`audio` where a provider has them; no field named `translation` (E2 amended)
+- [x] 2.3 `type` required on every candidate from the shared vocabulary (expression/example/quotation/sentence); no `best` on `/examples`
+- [x] 2.5 `limit` counts non-expression candidates only; expressions returned in full, capped at 10 (design E5)
 - [ ] 2.4 Invalidate pre-change `/examples` lookup-cache rows (purge or key version); note the one-time step for OPERATOR-CHECKLIST
 
 ## 3. /examples — kaikki
 
-- [ ] 3.1 Own-list lookup via lemma resolution (Ordbank grouping + kaikki forms)
-- [ ] 3.2 Full-text index over all kaikki example texts, searched with `_form_expansion`; dedup against own-list
-- [ ] 3.3 Source repair: swapped fields, inline ` — ` split, citation drop, English heuristic (design K3/K4)
-- [ ] 3.4 Ranking tiers 1–7 with and without hint (design K2)
-- [ ] 3.5 Output `{example, translation?, pos?, sense?, type: example|quotation}`
+- [x] 3.1 Own-list lookup via lemma resolution (Ordbank grouping + kaikki forms)
+- [x] 3.2 Full-text index over all kaikki example texts, searched with `_form_expansion`; dedup against own-list
+- [x] 3.3 Source repair: swapped fields, inline ` — ` split, citation drop, English heuristic (design K3/K4)
+- [x] 3.4 Ranking tiers 1–7 with and without hint (design K2)
+- [x] 3.5 Output `{example, translation?, pos?, sense?, type: example|quotation}`
 
 ## 3b. /examples — ordbokene
 
-- [ ] 3b.1 Article PoS mapping (design O1)
-- [ ] 3b.2 Sense: join all explanations, resolve `article_ref`/`entity` placeholders, collapse whitespace, drop unresolvable (O2)
-- [ ] 3b.3 PoS-switch notes (`brukt som …:`) assign `pos` to their examples instead of sense (O3)
-- [ ] 3b.4 Exact inflected form from `quote.items` for form matching (O4)
-- [ ] 3b.5 Sub-articles at any depth → one `expression` candidate with `expression_examples` (O5)
-- [ ] 3b.6 Ordering: expressions first, then tiers 1/2/5/6 (O6)
+- [x] 3b.1 Article PoS mapping (design O1)
+- [x] 3b.2 Sense: join all explanations, resolve `article_ref`/`entity` placeholders, collapse whitespace, drop unresolvable (O2)
+- [x] 3b.3 PoS-switch notes (`brukt som …:`) assign `pos` to their examples instead of sense (O3)
+- [x] 3b.4 Exact inflected form from `quote.items` for form matching (O4)
+- [x] 3b.5 Sub-articles at any depth → one `expression` candidate with `expression_examples` (O5)
+- [x] 3b.6 Ordering: expressions first, then tiers 1/2/5/6 (O6)
 
 ## 3c. /examples — lexin
 
-- [ ] 3c.1 Entry filter: headword (normalised) equals query or query in `mor` forms; drop phrasal verbs/compounds (design L1)
-- [ ] 3c.2 `kat` → canonical `pos` (L2)
-- [ ] 3c.3 `eks` → `example` candidates with `def` as sense (L3)
-- [ ] 3c.4 `idi` → `expression` candidates, final balanced parenthesis as sense (L4)
-- [ ] 3c.5 Ordering as ordbokene (L5)
+- [x] 3c.1 Entry filter: headword (normalised) equals query or query in `mor` forms; drop phrasal verbs/compounds (design L1)
+- [x] 3c.2 `kat` → canonical `pos` (L2)
+- [x] 3c.3 `eks` → `example` candidates with `def` as sense (L3)
+- [x] 3c.4 `idi` → `expression` candidates, final balanced parenthesis as sense (L4)
+- [x] 3c.5 Ordering as ordbokene (L5)
 
 ## 3d. /examples — tatoeba
 
@@ -57,12 +57,12 @@
 
 ## 3f. /examples — dictcc_api (design DC1–DC8)
 
-- [ ] 3f.1 Register `dictcc_api` for `/examples` (same module as the translations/tts adapters); Ordbank lemma resolution, then DENO + ENNO `dir=2`, keep `sort_num ≥ 20` (DC1)
-- [ ] 3f.2 Bracket cleaning: labels dropped (list from dict.cc's abbreviations, tier-2), glosses → `sense`, `{…}` dropped (DC4)
-- [ ] 3f.3 Merge on cleaned phrase; `translations.en`/`.de` joined `/`; `entry_type` → `pos` (DC3, DC5)
-- [ ] 3f.4 `audio: true` from one batched `ajax_get_audiorecordings` call per pair, `lid81` only; no audio download (DC6)
-- [ ] 3f.5 Order: hint PoS first, then word count, then dict.cc order (DC7)
-- [ ] 3f.6 `/tts dictcc_api`: recordings of entries whose phrase equals the requested text come first (DC6 constraint; shared with the TTS walk)
+- [x] 3f.1 Register `dictcc_api` for `/examples` (same module as the translations/tts adapters); Ordbank lemma resolution, then DENO + ENNO `dir=2`, keep `sort_num ≥ 20` (DC1)
+- [x] 3f.2 Bracket cleaning: labels dropped (list from dict.cc's abbreviations, tier-2), glosses → `sense`, `{…}` dropped (DC4)
+- [x] 3f.3 Merge on cleaned phrase; `translations.en`/`.de` joined `/`; `entry_type` → `pos` (DC3, DC5)
+- [x] 3f.4 `audio: true` from one batched `ajax_get_audiorecordings` call per pair, `lid81` only; no audio download (DC6)
+- [x] 3f.5 Order: hint PoS first, then word count, then dict.cc order (DC7)
+- [x] 3f.6 `/tts dictcc_api`: recordings of entries whose phrase equals the requested text come first (DC6 constraint; shared with the TTS walk)
 - [ ] 3f.7 Update `docs/06-smia.md` (`/examples` provider list) and annotate D70's `/examples` list in `docs/07-decisions.md` (dictcc_api added), never deleting the row
 
 ## 4. Verification

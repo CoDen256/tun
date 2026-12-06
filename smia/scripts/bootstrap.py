@@ -42,6 +42,7 @@ from db.session import get_engine
 from scripts import (
     import_dictcc_static,
     import_kaikki,
+    import_kaikki_examples,
     import_leipzig,
     import_nst,
     import_ordbank,
@@ -99,6 +100,8 @@ def _corpus_partition_empty(corpora: list[str]):
 _IMPORTS = [
     ("ordbank_fullform", import_ordbank.run, ["providers/nbno/20220201_norsk_ordbank_nob_2005.tar.gz"]),
     ("kaikki_entry", import_kaikki.run, ["providers/kaikii/nb.jsonl"]),
+    # Derived from kaikki_entry.senses, not from the dump (K1-K4).
+    ("kaikki_example", import_kaikki_examples.run, []),
     (
         "nst_lexicon",
         import_nst.run,

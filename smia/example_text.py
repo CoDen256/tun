@@ -90,10 +90,15 @@ def _ensure_terminal(text: str) -> str:
 
 
 def normalise_examples_payload(payload):
-    """Returns a copy of an `/examples` payload with every candidate's `text`
-    normalised, candidates with no usable text dropped, and candidates whose
-    normalised text repeats an earlier one in the SAME response dropped
-    (D3.4).
+    """Returns a copy of an `/examples` payload with every candidate's
+    `example` normalised, candidates with no usable text dropped, and
+    candidates whose normalised text repeats an earlier one in the SAME
+    response dropped (D3.4).
+
+    The candidate field is `example`, not `text` (provider-contract-unify
+    E1): the rename happens at the RESPONSE boundary, like the
+    normalisation itself, so the cache keeps the provider's raw answer and
+    a pre-change cached row cannot be served under the new name.
 
     De-duplication runs after the adapter's own `limit` slicing, so a
     response may come back shorter than `limit`: the payload is all this
@@ -113,10 +118,18 @@ def normalise_examples_payload(payload):
     for candidate in candidates:
         if not isinstance(candidate, dict):
             continue
-        text = normalise_example_text(candidate.get("text"))
+        raw = candidate.get("example", candidate.get("text"))
+        text = normalise_example_text(raw)
         if text is None or text in seen:
             continue
         seen.add(text)
-        out.append({**candidate, "text": text})
+        shaped = {k: v for k, v in candidate.items() if k != "text"}
+        shaped["example"] = text
+        if "expression_examples" in shaped:
+            normalised = [
+                normalise_example_text(e) for e in shaped["expression_examples"] or ()
+            ]
+            shaped["expression_examples"] = [e for e in normalised if e]
+        out.append(shaped)
 
     return {**payload, "candidates": out}

@@ -84,10 +84,12 @@ def test_examples(client, serve):
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["provider"] == "lexin"
-    assert len(body["candidates"]) == 3
+    # L1: only the queried headword's own examples survive — the other
+    # entries LEXIN returns merely mention `avlyse` in their definitions.
+    assert len(body["candidates"]) == 1
     # Normalised at the response boundary (examples-sentence-normalisation):
     # lexin stores the fragment lower-case and unterminated.
-    assert body["candidates"][0]["text"] == "Konserten ble avlyst."
+    assert body["candidates"][0]["example"] == "Konserten ble avlyst."
 
 
 @pytest.mark.parametrize(

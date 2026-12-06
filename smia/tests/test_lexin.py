@@ -323,37 +323,46 @@ def _examples(text, **extra):
 def test_examples_carry_the_entry_definition_as_sense(serve):
     serve("nb_nb_avlyse.json")
     assert {
-        "text": "konserten ble avlyst",
+        "example": "konserten ble avlyst",
+        "type": "example",
+        "pos": ["verb"],
         "sense": "innstille, stanse, stoppe, skrinlegge",
     } in _examples("avlyse")
 
 
-def test_examples_keep_source_order(serve):
+def test_only_the_queried_headwords_examples_survive(serve):
+    # L1, reversing "entries LEXIN returns because they merely contain the
+    # query SHALL NOT be filtered out": `utgå`, `avblåse` and `kansellere`
+    # are other headwords whose definitions mention `avlyse`.
     serve("nb_nb_avlyse.json")
-    texts = [c["text"] for c in _examples("avlyse")]
-    assert texts[0] == "konserten ble avlyst"
-    assert texts == [
-        "konserten ble avlyst",
-        "programinnslaget utgår",
-        "streiken ble avblåst i går",
-        "flyvningen ble kansellert på grunn av tekniske feil",
-        "kansellere en avtale",
-    ]
+    assert [c["example"] for c in _examples("avlyse")] == ["konserten ble avlyst"]
+
+
+def test_an_idiom_becomes_an_expression_with_its_meaning_as_sense(serve_raw):
+    serve_raw("stille_bokmål.json")
+    candidates = _examples("stille")
+    expressions = [c for c in candidates if c["type"] == "expression"]
+    assert expressions
+    assert candidates[0]["type"] == "expression", "expressions lead (L5)"
+    assert {"example": "ti stille!", "type": "expression", "pos": ["adjektiv"],
+            "sense": "vær stille!"} in expressions
+    assert all("expression_examples" not in c for c in expressions)
 
 
 def test_examples_never_carry_a_translation_field(serve):
     serve("nb_nb_avlyse.json")
-    assert all(set(c) <= {"text", "sense"} for c in _examples("avlyse"))
+    assert all(set(c) <= {"example", "type", "pos", "sense"} for c in _examples("avlyse"))
 
 
-def test_examples_default_limit_is_three(serve):
-    serve("nb_nb_avlyse.json")
-    assert len(LexinExamplesAdapter().lookup({"query": "avlyse"})["candidates"]) == 3
-
-
-def test_examples_limit_is_honoured(serve):
-    serve("nb_nb_avlyse.json")
-    assert len(_examples("avlyse", limit=2)) == 2
+def test_the_limit_counts_non_expression_candidates_only(serve_raw):
+    # E5: expressions come back in full (capped at 10) so a small limit
+    # cannot be filled by them alone.
+    serve_raw("stille_bokmål.json")
+    candidates = LexinExamplesAdapter().lookup({"query": "stille", "limit": 2})["candidates"]
+    expressions = [c for c in candidates if c["type"] == "expression"]
+    others = [c for c in candidates if c["type"] != "expression"]
+    assert len(others) == 2
+    assert len(expressions) > 2
 
 
 def test_examples_entry_without_definition_keeps_its_examples_without_sense(monkeypatch):
@@ -362,7 +371,7 @@ def test_examples_entry_without_definition_keeps_its_examples_without_sense(monk
         {"id": 1, "sub_id": 2, "type": "N-eks", "text": "et eksempel"},
     ]
     monkeypatch.setattr(_lexin.requests, "get", lambda *a, **k: _Resp({"result": [rows]}))
-    assert _examples("foo") == [{"text": "et eksempel"}]
+    assert _examples("foo") == [{"example": "et eksempel", "type": "example"}]
 
 
 def test_examples_non_nb_lang_is_empty(serve):

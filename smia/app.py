@@ -65,7 +65,7 @@ register_auth(app)
 register_icon(app, "smia")
 
 import adapters  # noqa: F401,E402  (imported for registration side-effects only)
-from ordering import order_inflections_payload  # noqa: E402
+from ordering import order_examples_payload, order_inflections_payload  # noqa: E402
 from routes.generic import register_lookup_routes  # noqa: E402
 
 
@@ -170,7 +170,11 @@ def _extract_examples_input(body: dict) -> dict:
 # cache keeps the provider's raw answer; candidates are shaped into sentences
 # on the way out, on a cache hit, a cache miss and `GET /examples/{id}` alike.
 register_lookup_routes(
-    app, "examples", _extract_examples_input, transform_payload=normalise_examples_payload
+    app,
+    "examples",
+    _extract_examples_input,
+    transform_payload=normalise_examples_payload,
+    order=order_examples_payload,
 )
 
 

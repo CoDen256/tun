@@ -321,3 +321,36 @@ class DictccRecording(Base):
 
     rec_id: Mapped[str] = mapped_column(Text, primary_key=True)
     sha256: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class KaikkiExample(Base):
+    """One row per kaikki example, derived from `kaikki_entry.senses` at
+    import (smia-provider-unification K1-K4).
+
+    Two things the raw jsonb cannot do:
+
+    - **Full-text search over every example text** (K1's second source):
+      `tsv` is a `simple`-configuration vector of the example, searched
+      with the same Ordbank form expansion the corpus providers use, so
+      `stille` finds an example of `stille` filed under another word.
+    - **The sense an example sits under** (K5): `sense` is that sense's
+      English gloss(es) joined `; `, which the flat `examples` column
+      could not express.
+
+    The repairs of K3 (swapped English/Norwegian fields, inline ` — `
+    translations, citation and morphology junk) and K4's English-text
+    heuristic run at import, so the search index holds only usable rows.
+    """
+
+    __tablename__ = "kaikki_example"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    word: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    pos: Mapped[str] = mapped_column(Text, nullable=False)
+    example: Mapped[str] = mapped_column(Text, nullable=False)
+    translation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sense: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # `example` or `quotation` (E3). An untyped source example is an
+    # `example` (K2).
+    kind: Mapped[str] = mapped_column(Text, nullable=False, default="example")
+    tsv: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)

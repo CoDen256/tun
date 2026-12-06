@@ -154,3 +154,36 @@ def order_inflections_payload(payload: dict, pos_hint: list[str], article: str |
         detected["lemma"] = candidates[0]["lemma"]
 
     return {**payload, "detected": detected, "candidates": candidates}
+
+
+# --- /examples: expressions lead, the hint orders inside a type ------------
+
+
+def order_examples_payload(payload: dict, pos_hint: list[str], _article=None) -> dict:
+    """The `pos` hint orders `/examples` too, but it never breaks the two
+    structural rules the caller depends on: **every `expression` leads**
+    (the operator: "expressions are much more valuable than
+    examples/quotations"), and quotations stay last.
+
+    Inside each of those bands the hint promotes candidates whose `pos`
+    contains it, stably, leaving the provider's own tier order otherwise.
+    Applied after the cache read, so the adapter caches the hint-free
+    ranking and no hint ever re-hits the provider.
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get("candidates"), list):
+        return payload
+    candidates = payload["candidates"]
+    if not pos_hint or not candidates:
+        return payload
+
+    band = {"expression": 0, "quotation": 2}
+
+    def rank(item):
+        index, candidate = item
+        if not isinstance(candidate, dict):
+            return (1, 1, index)
+        values = candidate.get("pos") or []
+        values = list(values) if isinstance(values, (list, tuple)) else [values]
+        return (band.get(candidate.get("type"), 1), not any(p in pos_hint for p in values), index)
+
+    return {**payload, "candidates": [c for _i, c in sorted(enumerate(candidates), key=rank)]}

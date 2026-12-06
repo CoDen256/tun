@@ -43,3 +43,22 @@ def to_tsquery_or(forms: list[str]) -> str:
     apostrophe can't break out of its lexeme."""
     escaped = [f"""'{form.replace("'", "''")}'""" for form in forms]
     return " | ".join(escaped)
+
+
+def lemma_forms(db, word: str) -> list[str]:
+    """The LEMMA(s) of `word` — its dictionary headwords — rather than
+    every surface form. Used where a provider resolves no inflection of
+    its own and must be asked for the headword (dict.cc: `stilte` returns
+    nothing, `stille` returns 36 entries). Falls back to `[word]`."""
+    grunnformer = db.execute(
+        text(
+            """
+            SELECT DISTINCT l.grunnform
+            FROM ordbank_fullform ff
+            JOIN ordbank_lemma l ON l.lemma_id = ff.lemma_id
+            WHERE ff.oppslag = :word
+            """
+        ),
+        {"word": word},
+    ).scalars().all()
+    return sorted(set(grunnformer) | {word})

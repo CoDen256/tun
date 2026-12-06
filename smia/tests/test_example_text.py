@@ -56,11 +56,13 @@ def test_payload_normalises_every_candidate_and_keeps_other_fields():
             {"text": "Kommer du i morgen?"},
         ],
     }
+    # E1: the candidate field is `example`, renamed at the response
+    # boundary like the normalisation itself.
     assert normalise_examples_payload(payload) == {
         "provider": "ordbokene",
         "candidates": [
-            {"text": "Komme seg opp.", "source": "bm", "sense": "1"},
-            {"text": "Kommer du i morgen?"},
+            {"example": "Komme seg opp.", "source": "bm", "sense": "1"},
+            {"example": "Kommer du i morgen?"},
         ],
     }
 
@@ -68,12 +70,12 @@ def test_payload_normalises_every_candidate_and_keeps_other_fields():
 def test_payload_drops_duplicates_after_normalisation_keeping_the_first():
     payload = {"candidates": [{"text": "komme seg"}, {"text": "Komme seg."}, {"text": "Kom hit"}]}
     out = normalise_examples_payload(payload)
-    assert out["candidates"] == [{"text": "Komme seg."}, {"text": "Kom hit."}]
+    assert out["candidates"] == [{"example": "Komme seg."}, {"example": "Kom hit."}]
 
 
 def test_payload_drops_empty_text():
     payload = {"candidates": [{"text": "   "}, {"text": "kalven"}]}
-    assert normalise_examples_payload(payload)["candidates"] == [{"text": "Kalven."}]
+    assert normalise_examples_payload(payload)["candidates"] == [{"example": "Kalven."}]
 
 
 def test_payload_does_not_mutate_the_input():

@@ -164,8 +164,8 @@ def test_post_examples_normalises_a_cache_miss(monkeypatch, raw_provider):
     candidates = resp.get_json()["candidates"]
     # Normalised, and the two that collide once normalised are collapsed.
     assert candidates == [
-        {"text": "Ei lita jente.", "source": "bm"},
-        {"text": "Komme seg opp."},
+        {"example": "Ei lita jente.", "source": "bm"},
+        {"example": "Komme seg opp."},
     ]
 
 
@@ -193,11 +193,11 @@ def test_seeded_raw_cache_row_is_normalised_on_read_and_left_raw(monkeypatch, ra
     client = _client()
     post = client.post("/examples", json={"query": "jente", "provider": raw_provider}, headers=AUTH)
     assert post.headers["Location"].rsplit("/", 1)[-1] == rid
-    assert post.get_json()["candidates"] == [{"text": "Ei lita jente."}]
+    assert post.get_json()["candidates"] == [{"example": "Ei lita jente."}]
 
     # GET /examples/{id} normalises the same way (task 2.1).
     get = client.get(f"/examples/{rid}", headers=AUTH)
-    assert get.get_json()["candidates"] == [{"text": "Ei lita jente."}]
+    assert get.get_json()["candidates"] == [{"example": "Ei lita jente."}]
 
     # ...and the stored row is untouched by either read.
     assert _stored_payload(rid)["candidates"] == [{"text": "ei lita jente"}]
