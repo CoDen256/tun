@@ -26,7 +26,8 @@ when it has exactly one.
 > (2026-12-06), BREAKING:** every kind now shares one request vocabulary
 > (`query`, and `lang_from`/`lang_to` on `/translations`); no kind accepts a
 > `gender` field; every candidate carries `pos` as a list of the thirteen
-> canonical values; gender is display-only and spelled as an article; and
+> canonical values; gender is display-only and spelled as a list of
+> articles; and
 > `/ipa` answers one flat candidate list. The old names are **rejected**, not
 > aliased.
 
@@ -47,8 +48,13 @@ when it has exactly one.
   attributes none. The thirteen values: `substantiv`, `verb`, `adjektiv`,
   `adverb`, `preposisjon`, `konjunksjon`, `subjunksjon`, `pronomen`,
   `determinativ`, `interjeksjon`, `egennavn`, `tallord`, `uttrykk`.
-- **Gender is an article** — `en`, `ei`, `et`, `en/ei` — and display-only.
-  `m`/`f`/`n`/`m/f` appears in no response.
+- **Gender is a list of articles** — each element one of `en`, `ei`, `et`,
+  `en/ei` — and display-only; callers join it with ` / ` to show it.
+  `m`/`f`/`n`/`m/f` appears in no response, and neither does a pre-joined
+  string such as `"en / et"`: the list shape is the same one `pos` uses, so
+  no caller branches on the shape. *(Amended 2026-12-06 from "an article":
+  one answer can serve several entries, and a joined string is outside the
+  article vocabulary, so no article hint could ever match it.)*
 - **The order is the pick.** No candidate carries `best` or `pick`. On
   `/translations` the candidates of one `(pos, gender)` group are contiguous
   and the caller takes the leading group; on `/tts` and `/ipa` the caller

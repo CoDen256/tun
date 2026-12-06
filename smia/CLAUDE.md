@@ -51,7 +51,9 @@ Three things make that safe to rely on:
   `[noun] phrase` convention stabbur used to regex-parse is gone;
   `context` is human-readable text only.
 - A gender hint is the **article inside `query`**, never a request field
-  of its own, and a candidate reports gender as an article too.
+  of its own, and a candidate reports gender as a **list of articles**
+  (`["en"]`, `["en", "et"]`) — never a pre-joined `"en / et"`, which is
+  outside the article vocabulary and matches no hint.
 
 Do not "improve" this into a filter, and do not move the ordering back
 into the caller.

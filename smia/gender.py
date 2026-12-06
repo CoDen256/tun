@@ -5,8 +5,12 @@ D2b).
 No kind accepts a `gender` request field. A gender hint reaches smia as the
 article inside `query` (`en fyr`, `ei bok`, `et lys`), which smia reads and
 strips itself. A candidate describing a Norwegian noun reports `gender` as
-one of `en`, `ei`, `et`, `en/ei` — callers render it beside the PoS badge
-and never group, filter or order on it. The `m`/`f`/`n`/`m/f` spelling is
+a **list** whose every element is one of `en`, `ei`, `et`, `en/ei`
+(candidate-contract, amended 2026-12-06 — the same list shape `pos` uses,
+because one answer can serve several entries). Callers join it with ` / `
+to render it beside the PoS badge and never group, filter or order on it.
+A pre-joined string is never emitted: it is outside this vocabulary, so
+`gender_matches` could never match it and the gender tiebreak never fired. The `m`/`f`/`n`/`m/f` spelling is
 gone from the API and survives only inside the dict.cc and LEXIN adapters,
 whose sources use it.
 """
@@ -49,7 +53,10 @@ def article_for(source: object) -> str | None:
 
 
 def merge_articles(articles) -> str | None:
-    """`en` + `ei` seen on one lemma is one `en/ei` class (IF4)."""
+    """`en` + `ei` seen on one lemma is one `en/ei` class (IF4). Returns ONE
+    article — it is the gender *class* of a candidate, not a candidate's
+    `gender` field, which is a list. The ` / ` fallback below is for genders
+    that are not one class and must never reach a payload."""
     kept = [a for a in dict.fromkeys(articles) if a]
     if not kept:
         return None

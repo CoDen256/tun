@@ -88,16 +88,19 @@ def test_only_the_exact_headword_survives(adapter):
     assert [c["text"] for c in result["candidates"]] == ["bright", "fair [om farge]", "light"]
 
 
-def test_pos_is_a_list_and_gender_is_an_article(adapter):
+def test_pos_is_a_list_and_gender_is_a_list_of_articles(adapter):
     result = adapter.lookup({"query": "fyr", "lang_from": "nb", "lang_to": "de"})
     assert all(isinstance(c["pos"], list) for c in result["candidates"])
-    assert {c.get("gender") for c in result["candidates"]} == {"en", "et"}
-    assert all(c.get("gender") not in ("m", "f", "n", "m/f") for c in result["candidates"])
+    assert all(isinstance(c["gender"], list) for c in result["candidates"] if "gender" in c)
+    assert {tuple(c.get("gender") or ()) for c in result["candidates"]} == {("en",), ("et",)}
+    for candidate in result["candidates"]:
+        for article in candidate.get("gender") or ():
+            assert article in ("en", "ei", "et", "en/ei")
 
 
 def test_pos_gender_groups_are_contiguous(adapter):
     result = adapter.lookup({"query": "fyr", "lang_from": "nb", "lang_to": "de"})
-    keys = [(tuple(c.get("pos") or ()), c.get("gender")) for c in result["candidates"]]
+    keys = [(tuple(c.get("pos") or ()), tuple(c.get("gender") or ())) for c in result["candidates"]]
     runs = [k for i, k in enumerate(keys) if i == 0 or keys[i - 1] != k]
     assert len(runs) == len(set(runs)), "a (pos, gender) group must be contiguous"
 

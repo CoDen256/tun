@@ -51,7 +51,7 @@ def test_a_single_past_participle_does_not_fill_the_neuter_and_plural_slots(adap
 def test_a_noun_with_no_gender_column_is_either_article(adapter):
     # IF7: kaikki's `f or m`, not the `en` fallback.
     noun = _of_pos(_lookup(adapter, "bok"), "substantiv")[0]
-    assert noun["gender"] == "en/ei"
+    assert noun["gender"] == ["en/ei"]
     assert noun["lemma"] == "en/ei bok"
 
 

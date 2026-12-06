@@ -50,7 +50,7 @@ def test_the_pos_hint_beats_the_text_and_only_orders(client):
 
 def test_the_article_in_the_query_orders_the_gender(client):
     neuter = _post(client, query="et fort").get_json()
-    assert neuter["candidates"][0]["gender"] == "et"
+    assert neuter["candidates"][0]["gender"] == ["et"]
 
 
 def test_the_ladder_puts_the_lemma_before_a_mere_form(client):

@@ -190,7 +190,7 @@ def build_translation_candidates(rows, query_base: str) -> list[dict]:
         if pos:
             candidate["pos"] = [pos]
         if gender:
-            candidate["gender"] = gender
+            candidate["gender"] = [gender]  # a list of articles (D2b/X3)
         if sense:
             candidate["sense"] = sense
         if group["context"]:

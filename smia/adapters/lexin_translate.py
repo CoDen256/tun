@@ -74,7 +74,7 @@ class LexinTranslateAdapter:
                 if pos:
                     candidate["pos"] = [pos]
                 if gender:
-                    candidate["gender"] = gender
+                    candidate["gender"] = [gender]  # a list of articles (D2b/X3)
                 if entry.register:
                     candidate["context"] = entry.register
                 candidates.append(candidate)

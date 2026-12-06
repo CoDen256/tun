@@ -51,7 +51,7 @@ def test_variants_are_merged_into_the_slot_with_the_et_form_first(adapter):
 def test_a_lemmas_masculine_and_feminine_paradigms_merge(adapter):
     nouns = _of_pos(_lookup(adapter, "bok"), "substantiv")
     assert nouns
-    assert nouns[0]["gender"] == "en/ei"
+    assert nouns[0]["gender"] == ["en/ei"]
     assert nouns[0]["lemma"] == "en/ei bok"
     assert nouns[0]["paradigm"]["sg_def"] == "boken/boka"
 
@@ -59,7 +59,7 @@ def test_a_lemmas_masculine_and_feminine_paradigms_merge(adapter):
 def test_a_noun_lemma_is_its_article_plus_the_indefinite_singular(adapter):
     nouns = _of_pos(_lookup(adapter, "hus"), "substantiv")
     assert nouns[0]["lemma"] == "et hus"
-    assert nouns[0]["gender"] == "et"
+    assert nouns[0]["gender"] == ["et"]
     assert nouns[0]["paradigm"]["sg_indef"] == "hus"
 
 

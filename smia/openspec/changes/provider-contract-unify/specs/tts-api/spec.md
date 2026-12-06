@@ -40,7 +40,7 @@ than list every part of speech the word has.
 
 #### Scenario: One recording, several parts of speech
 - **WHEN** a dict.cc recording is listed by `adv`, `adj` and `noun {m}` entries of the same word
-- **THEN** its candidate's `pos` contains `adverb`, `adjektiv` and `substantiv`, and its `gender` contains `m`
+- **THEN** its candidate's `pos` contains `adverb`, `adjektiv` and `substantiv`, and its `gender` is `["en"]` — the article, never the source's `m` (D2b)
 
 ### Requirement: The caller takes the first /tts candidate
 Candidates SHALL be ordered so that the first one is the one to take; no

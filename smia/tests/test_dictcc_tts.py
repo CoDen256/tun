@@ -137,7 +137,7 @@ def test_one_candidate_carries_every_part_of_speech_it_reads_for():
     candidate = _lookup(_Backend(_RETT_ENTRIES))["candidates"][0]
     assert set(candidate["pos"]) == {"substantiv", "adverb", "adjektiv"}
     assert candidate["pos"][0] == "substantiv"  # highest vt_usage first
-    assert candidate["gender"] == "en"
+    assert candidate["gender"] == ["en"]
     assert candidate["sense"] == "riktig / direkte / domstol"
     assert candidate["source"] == "human"
     assert candidate["voice"] == "mtbboy1993"

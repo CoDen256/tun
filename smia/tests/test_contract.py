@@ -65,6 +65,15 @@ def test_gender_is_an_article():
     assert gender_matches("ei", "en/ei")
     assert not gender_matches("et", "en")
     assert not gender_matches(None, "en")
+    # A candidate's `gender` is a LIST of articles (candidate-contract,
+    # amended 2026-12-06), so the hint matches against the list and never
+    # against a pre-joined string like `"en / et"` — which is what made
+    # the gender tiebreak silently never fire.
+    assert gender_matches("en", ["en"])
+    assert gender_matches("et", ["en", "et"])
+    assert gender_matches("ei", ["en/ei"])
+    assert not gender_matches("ei", ["en", "et"])
+    assert not gender_matches("en", ["en / et"])
 
 
 @pytest.mark.parametrize(
@@ -86,8 +95,8 @@ def test_parse_query_reads_the_note_text(query, base, article, pos, particle):
 
 def _cands():
     return [
-        {"text": "guy", "pos": ["substantiv"], "gender": "en"},
-        {"text": "lighthouse", "pos": ["substantiv"], "gender": "et"},
+        {"text": "guy", "pos": ["substantiv"], "gender": ["en"]},
+        {"text": "lighthouse", "pos": ["substantiv"], "gender": ["et"]},
         {"text": "to light", "pos": ["verb"]},
     ]
 
@@ -105,8 +114,8 @@ def test_the_article_orders_within_a_pos():
 
 def test_groups_stay_contiguous():
     cands = [
-        {"text": "a", "pos": ["substantiv"], "gender": "en"},
-        {"text": "b", "pos": ["substantiv"], "gender": "en"},
+        {"text": "a", "pos": ["substantiv"], "gender": ["en"]},
+        {"text": "b", "pos": ["substantiv"], "gender": ["en"]},
         {"text": "c", "pos": ["verb"]},
     ]
     ordered = order_candidates(cands, ["verb"], None)
@@ -174,8 +183,8 @@ def test_the_article_in_query_is_the_gender_hint(client):
     class Nouns:
         def lookup(self, input_dict):
             return {"candidates": [
-                {"text": "guy", "pos": ["substantiv"], "gender": "en"},
-                {"text": "lighthouse", "pos": ["substantiv"], "gender": "et"},
+                {"text": "guy", "pos": ["substantiv"], "gender": ["en"]},
+                {"text": "lighthouse", "pos": ["substantiv"], "gender": ["et"]},
             ]}
 
     registry.register("testkind", "n", Nouns())

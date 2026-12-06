@@ -178,7 +178,7 @@ def test_translate_carries_pos_as_a_list_and_no_tag_in_context():
 
 def test_translate_reports_gender_as_an_article():
     candidates = _translate("ENNO_fyr.json", "en fyr")
-    assert [c.get("gender") for c in candidates] == ["en", "et"]
+    assert [c.get("gender") for c in candidates] == [["en"], ["et"]]
     assert all(c["pos"] == ["substantiv"] for c in candidates)
 
 
@@ -190,7 +190,7 @@ def test_translate_groups_by_pos_gender_and_sense():
         "Typ/Kerl [mann]", "Feuer [brann]", "Bursche [ung mann]",
         "Feuerzeug [fyrtøy]", "Leuchtturm",
     ]
-    assert [c.get("gender") for c in candidates] == ["en", "en", "en", "en", "et"]
+    assert [c.get("gender") for c in candidates] == [["en"], ["en"], ["en"], ["en"], ["et"]]
 
 
 def test_translate_strips_annotations_from_the_text_and_keeps_them_in_context():
@@ -205,7 +205,7 @@ def test_translate_strips_annotations_from_the_text_and_keeps_them_in_context():
 def test_translate_merges_an_either_article_noun():
     candidates = _translate("DENO_bok.json", "ei bok", lang_to="de")
     assert candidates[0]["text"] == "Buch"
-    assert candidates[0]["gender"] == "en/ei"
+    assert candidates[0]["gender"] == ["en/ei"]
     assert not any("E-Book" in c["text"] or "Psalter" in c["text"] for c in candidates)
 
 

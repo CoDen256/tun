@@ -132,6 +132,9 @@ class ParadigmBuilder:
         if self.pos:
             candidate["pos"] = [self.pos]
         if self.pos == "substantiv" and self.article:
-            candidate["gender"] = self.article
+            # A list of articles, like every other kind's (candidate-
+            # contract: "it is a list, and every element is one of en, ei,
+            # et, en/ei"); a one-element list for a single-gender noun.
+            candidate["gender"] = [self.article]
         candidate["paradigm"] = paradigm
         return candidate

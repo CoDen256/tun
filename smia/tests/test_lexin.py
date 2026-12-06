@@ -246,7 +246,7 @@ def test_nb_nb_carries_pos_and_an_article_gender(serve_raw):
     serve_raw("fyr_bokmål.json")
     candidates = _translate("nb", "nb", "en fyr")["candidates"]
     assert all(c["pos"] == ["substantiv"] for c in candidates)
-    assert [c["gender"] for c in candidates] == ["en", "en", "et"]
+    assert [c["gender"] for c in candidates] == [["en"], ["en"], ["et"]]
     assert "uformelt" in candidates[0]["context"]
 
 
@@ -255,7 +255,7 @@ def test_nb_nb_groups_are_contiguous(serve_raw):
     # LEXIN's own order.
     serve_raw("stille_bokmål.json")
     candidates = _translate("nb", "nb", "stille")["candidates"]
-    genders_and_pos = [(tuple(c.get("pos") or ()), c.get("gender")) for c in candidates]
+    genders_and_pos = [(tuple(c.get("pos") or ()), tuple(c.get("gender") or ())) for c in candidates]
     seen = []
     for key in genders_and_pos:
         if not seen or seen[-1] != key:

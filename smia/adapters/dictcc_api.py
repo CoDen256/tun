@@ -412,9 +412,14 @@ class DictccApiTtsAdapter:
                 pos_values = list(dict.fromkeys(pos_values))
                 if pos_values:
                     candidate["pos"] = pos_values
+                # DT4/X3: a LIST of articles, never a pre-joined string.
+                # `" / ".join(...)` produced values like `"en / et"`, which
+                # are outside the article vocabulary — so no article hint
+                # could ever match them and DT5's gender tiebreak never
+                # fired. Joining for display is the caller's job.
                 genders = list(dict.fromkeys(group["gender"]))
                 if genders:
-                    candidate["gender"] = " / ".join(genders)
+                    candidate["gender"] = genders
                 if group["sense"]:
                     candidate["sense"] = " / ".join(group["sense"])
                 candidates.append((group["usage"], group["order"], candidate))
