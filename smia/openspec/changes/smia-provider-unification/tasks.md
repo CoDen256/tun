@@ -121,7 +121,7 @@
 
 ## 13. /ipa — exposed normaliser (for stabbur's one-time migration)
 
-- [ ] 13.1 `POST /ipa/normalize {ipa}` → `{ipa}`, using the same normaliser as the adapters (P4/P6); no provider, no cache
+- [x] 13.1 `POST /ipa/normalize {ipa}` → `{ipa}`, using the same normaliser as the adapters (P4/P6); no provider, no cache
 
 ## 14. /inflections — contract (design IF2, IF3, IF8, IF9)
 
