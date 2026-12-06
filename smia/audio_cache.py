@@ -27,6 +27,19 @@ def store(db, data: bytes, content_type: str) -> str:
     return sha256
 
 
+def exists(db, sha256: str) -> bool:
+    """Are the bytes still here? `tts_audio` is a disposable cache (it is
+    what `backup/entrypoint.sh` prunes), so a stored hash is not a promise
+    that the blob survives: a caller that MEMOISES a hash elsewhere must
+    check before handing it out (provider-contract-unify DT3)."""
+    if not sha256:
+        return False
+    row = db.execute(
+        text("SELECT 1 FROM tts_audio WHERE sha256 = :sha256"), {"sha256": sha256}
+    ).first()
+    return row is not None
+
+
 def fetch(db, sha256: str):
     """Returns `(data, content_type)` or `None` if unknown."""
     row = db.execute(

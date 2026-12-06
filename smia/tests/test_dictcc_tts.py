@@ -152,6 +152,43 @@ def test_the_recording_id_is_the_identity_not_the_content_hash():
     assert first == second
 
 
+def test_the_memo_never_hands_out_a_hash_whose_bytes_are_gone():
+    """DT3's memo is only good while the BYTES are good. `tts_audio` is a
+    disposable cache (the backup service prunes it) while
+    `dictcc_recording` is not, so the memo must verify the blob and
+    re-fetch when it is gone — otherwise `/tts` answers with a `sha256`
+    that `GET /tts/{sha256}` cannot serve."""
+    from sqlalchemy import text as sql_text
+
+    from db.session import get_sessionmaker
+
+    backend = _Backend(_RETT_ENTRIES)
+    first = _lookup(backend)["candidates"][0]["sha256"]
+    assert backend.audio_ids == [_RETT_REC]
+
+    Session = get_sessionmaker()
+    with Session() as db:
+        db.execute(sql_text("DELETE FROM tts_audio WHERE sha256 = :s"), {"s": first})
+        db.commit()
+
+    second = _lookup(backend)["candidates"][0]["sha256"]
+    assert backend.audio_ids == [_RETT_REC, _RETT_REC], "the gone blob must be re-fetched"
+    with Session() as db:
+        assert db.execute(
+            sql_text("SELECT 1 FROM tts_audio WHERE sha256 = :s"), {"s": second}
+        ).first() is not None, "the hash handed out must have bytes behind it"
+        # ... and the memo now points at the bytes that exist.
+        assert db.execute(
+            sql_text("SELECT sha256 FROM dictcc_recording WHERE rec_id = :r"), {"r": _RETT_REC}
+        ).scalar() == second
+
+    # The memo is still consulted while the blob is there: a third lookup
+    # downloads nothing.
+    third = _lookup(backend)["candidates"][0]["sha256"]
+    assert third == second
+    assert backend.audio_ids == [_RETT_REC, _RETT_REC]
+
+
 def test_one_recording_shared_by_several_entries_is_fetched_once():
     backend = _Backend(_RETT_ENTRIES)
     _lookup(backend)

@@ -321,6 +321,13 @@ class DictccRecording(Base):
 
     This is a stored mapping, not a cache read: `tts_audio` is evictable
     and content-addressed, this is the identity memo.
+
+    Which is why "forever" is qualified: because `tts_audio` is evictable
+    and this table is not, a row here can outlive the blob it points at.
+    `DictccApiTtsAdapter._recording_sha` therefore checks the blob exists
+    before handing the memoised hash out, and re-fetches (re-pointing this
+    row) when it does not — a `sha256` whose bytes are gone is worse than
+    a second encoding.
     """
 
     __tablename__ = "dictcc_recording"

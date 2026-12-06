@@ -47,7 +47,7 @@ from typing import NamedTuple
 import requests
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from audio_cache import store
+from audio_cache import exists as blob_exists, store
 from cache import ProviderLookupError
 from db.models import DictccRecording
 from db.session import session_scope
@@ -438,20 +438,33 @@ class DictccApiTtsAdapter:
     def _recording_sha(self, db, rec: Recording, lp: str) -> str | None:
         """DT3 — the recording id is the identity. A recording already
         stored keeps its first hash, even though dict.cc would serve a
-        second encoding of the same take."""
+        second encoding of the same take.
+
+        The memo is only good while the BYTES are good: `tts_audio` is a
+        disposable cache, so `dictcc_recording` can outlive the blob it
+        points at. Handing out that `sha256` would give the caller a hash
+        whose bytes `GET /tts/{sha256}` cannot serve, so the blob is
+        checked and the recording re-fetched when it is gone — and the
+        memo is re-pointed at the new bytes, since dict.cc may serve the
+        other encoding of the take."""
         memo = db.get(DictccRecording, rec.rec_id)
-        if memo is not None:
+        if memo is not None and blob_exists(db, memo.sha256):
             return memo.sha256
         audio = self._fetch_audio({"id": rec.rec_id, "lang": "rec", "lp": lp})
         if audio is None:
             return None
         sha256 = store(db, audio, "audio/mpeg")
+        if memo is not None:
+            memo.sha256 = sha256
+            db.commit()
+            return sha256
         db.execute(
             pg_insert(DictccRecording.__table__)
             .values(rec_id=rec.rec_id, sha256=sha256)
             .on_conflict_do_nothing(index_elements=[DictccRecording.__table__.c.rec_id])
         )
         db.commit()
+        # Re-read so the loser of a race returns the winner's hash.
         row = db.get(DictccRecording, rec.rec_id)
         return row.sha256 if row is not None else sha256
 
