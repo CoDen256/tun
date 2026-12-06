@@ -21,6 +21,7 @@ from __future__ import annotations
 from sqlalchemy import text
 
 from cache import ProviderLookupError
+from cache import UnsupportedPairError as _UnsupportedPairError
 from db.session import session_scope
 from adapters._dictcc_terms import Row, build_translation_candidates
 from norwegian import parse_query, query_variants
@@ -40,8 +41,9 @@ _PAIRS = {
 }
 
 
-class UnsupportedPairError(ProviderLookupError):
-    pass
+# One class for every provider, defined in cache.py: an unsupported pair
+# is a 4xx caller error, not a provider failure (acceptance 23).
+UnsupportedPairError = _UnsupportedPairError
 
 
 class DictccStaticAdapter:

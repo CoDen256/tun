@@ -27,7 +27,9 @@ a row holds is the provider's own answer in the canonical row shape
 can never reach the next hint-free caller, and a word's row written by the
 phrase loop is the same row a direct lookup of that word writes.
 
-A `ProviderLookupError` at any stage propagates as a 502.
+A `ProviderLookupError` at any stage propagates as a 502; an
+`UnsupportedPairError` — the caller naming a language the provider does
+not serve — as a 400.
 """
 
 from __future__ import annotations
@@ -37,7 +39,14 @@ import re
 from flask import jsonify, request
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from cache import ProviderLookupError, fetch_by_id, input_hash, resource_id, run_lookup
+from cache import (
+    ProviderLookupError,
+    UnsupportedPairError,
+    fetch_by_id,
+    input_hash,
+    resource_id,
+    run_lookup,
+)
 from db.models import LookupCache
 from db.session import session_scope
 from ipa_dialects import DIALECTS, DIALECT_ORDER
@@ -312,6 +321,10 @@ def _post():
 
         try:
             result = _resolve(db, provider, text, lang, pos_hint, force_refresh)
+        except UnsupportedPairError as exc:
+            # 4xx: the caller asked a provider for a language it does not
+            # serve. Before the 502 — it is a ProviderLookupError subclass.
+            return jsonify({"error": str(exc)}), 400
         except ProviderLookupError as exc:
             return jsonify({"error": str(exc)}), 502
 

@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 import requests
 
 from cache import ProviderLookupError
+from cache import UnsupportedPairError as _UnsupportedPairError
 
 _URL = "https://editorportal.oslomet.no/api/v1/findwords"
 _HEADERS = {
@@ -36,8 +37,9 @@ _TIMEOUT = 10
 _DEFAULT_MIN_INTERVAL = 1.0
 
 
-class UnsupportedPairError(ProviderLookupError):
-    pass
+# One class for every provider, defined in cache.py: an unsupported pair
+# is a 4xx caller error, not a provider failure (acceptance 23).
+UnsupportedPairError = _UnsupportedPairError
 
 
 # --- query preparation (design D8) ----------------------------------------

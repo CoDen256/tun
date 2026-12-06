@@ -37,6 +37,18 @@ class ProviderLookupError(Exception):
     per the 'no fallback or fan-out' requirement."""
 
 
+class UnsupportedPairError(ProviderLookupError):
+    """The CALLER asked a provider for a language (pair) it does not serve.
+
+    Defined here, once, because it is not a provider failure and must not
+    be answered like one: it is a 4xx (acceptance 23), and `hover-translate`
+    maps any 5xx to `SmiaTransportError` and falls back locally — so
+    answering 502 told a real client "lexin is down" when lexin is fine.
+    It is also not recorded as a provider failure on the health page, for
+    the same reason. Adapters import it from here (the three modules that
+    used to declare their own keep their name as an alias)."""
+
+
 def run_lookup(
     db,
     kind: str,
@@ -74,6 +86,10 @@ def run_lookup(
     adapter = registry.adapter_for(kind, provider)
     try:
         result = adapter.lookup(input_dict)
+    except UnsupportedPairError:
+        # A caller error, not a provider failure: the health page must not
+        # show `lexin` as failing because someone asked it for nb->en.
+        raise
     except ProviderLookupError as exc:
         health.record_failure(db, kind, provider, str(exc))
         raise

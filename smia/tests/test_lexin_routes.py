@@ -66,16 +66,32 @@ def test_translations_nb_nb(client, serve):
 
 def test_translations_nb_en_is_gone(client, serve):
     # LX1 — the English dictionary is not a translation of the Norwegian
-    # entry, so the pair is the ordinary unsupported-pair gateway error.
+    # entry, so the pair is the ordinary unsupported-pair error: a 4xx
+    # (acceptance 23), NOT the 502 this asserted until 2026-12-06. A 5xx
+    # says "lexin is down" — hover-translate's SmiaClient maps >= 500 to a
+    # transport failure and falls back locally — when lexin is fine and the
+    # request is the thing that cannot be served.
     serve("nb_en_hand.json")
     resp = client.post("/translations", json={"query": "hånd", "lang_from": "nb", "lang_to": "en", "provider": "lexin"}, headers=AUTH)
-    assert resp.status_code == 502
+    assert resp.status_code == 400
+    assert "pair" in resp.get_json()["error"]
 
 
-def test_translations_unsupported_pair_is_a_gateway_error(client, serve):
+def test_translations_unsupported_pair_is_a_client_error(client, serve):
     serve("nb_nb_avlyse.json")
     resp = client.post("/translations", json={"query": "avlyse", "lang_from": "nb", "lang_to": "de", "provider": "lexin"}, headers=AUTH)
-    assert resp.status_code == 502
+    assert resp.status_code == 400
+
+
+def test_an_unsupported_pair_is_not_recorded_as_a_provider_failure(client, serve):
+    """It is a caller error: `GET /providers` must still show lexin
+    healthy, and `/health` must not count a failure against it."""
+    serve("nb_en_hand.json")
+    client.post("/translations", json={"query": "hånd", "lang_from": "nb", "lang_to": "en", "provider": "lexin"}, headers=AUTH)
+    assert "lexin" in client.get("/providers", headers=AUTH).get_json()["translations"]
+    health = client.get("/health", headers=AUTH).get_json()
+    rows = [r for r in health if r.get("provider") == "lexin"]
+    assert all(r["failureCount"] == 0 and r["lastFailureMessage"] is None for r in rows), health
 
 
 def test_examples(client, serve):

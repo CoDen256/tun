@@ -180,7 +180,7 @@ register_lookup_routes(
 
 @app.route("/stt", methods=["POST"])
 def post_stt():
-    from cache import ProviderLookupError, run_lookup
+    from cache import ProviderLookupError, UnsupportedPairError, run_lookup
     from registry import ProviderRequiredError, UnknownProviderError, registry
 
     # /stt's request body is multipart audio, not JSON (tasks.md 7.2) — a
@@ -213,6 +213,8 @@ def post_stt():
             return jsonify({"error": "provider is required", "available": exc.available}), 400
         except UnknownProviderError as exc:
             return jsonify({"error": "unknown provider", "available": exc.available}), 400
+        except UnsupportedPairError as exc:
+            return jsonify({"error": str(exc)}), 400
         except ProviderLookupError as exc:
             return jsonify({"error": str(exc)}), 502
         response = jsonify(payload)

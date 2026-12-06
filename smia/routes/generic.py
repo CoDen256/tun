@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from flask import jsonify, request
 
-from cache import ProviderLookupError, fetch_by_id, run_lookup
+from cache import ProviderLookupError, UnsupportedPairError, fetch_by_id, run_lookup
 from db.session import session_scope
 from norwegian import parse_query
 from ordering import order_payload
@@ -81,6 +81,12 @@ def register_lookup_routes(
                 return jsonify({"error": "provider is required", "available": exc.available}), 400
             except UnknownProviderError as exc:
                 return jsonify({"error": "unknown provider", "available": exc.available}), 400
+            except UnsupportedPairError as exc:
+                # A caller error, not a provider failure: 4xx, so a client
+                # can tell "this provider cannot do this" from "it is
+                # down" (acceptance 23). MUST precede the 502 below —
+                # it is a subclass of ProviderLookupError.
+                return jsonify({"error": str(exc)}), 400
             except ProviderLookupError as exc:
                 return jsonify({"error": str(exc)}), 502
             response = jsonify(_out(payload, body))

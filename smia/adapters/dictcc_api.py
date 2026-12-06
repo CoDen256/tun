@@ -49,6 +49,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from audio_cache import exists as blob_exists, store
 from cache import ProviderLookupError
+from cache import UnsupportedPairError as _UnsupportedPairError
 from db.models import DictccRecording
 from db.session import session_scope
 from adapters._examples import EXPRESSION, finish, join_translations
@@ -124,8 +125,9 @@ _RECORDINGS_URL_TEMPLATE = "https://{host}.dict.cc/dict/ajax_get_audiorecordings
 # `ajax_get_audiorecordings.php` instead (see `_fetch_recordings`).
 _DICTCC_LANG_CODE = {"nb": "NO", "en": "EN", "de": "DE"}
 
-class UnsupportedPairError(ProviderLookupError):
-    pass
+# One class for every provider, defined in cache.py: an unsupported pair
+# is a 4xx caller error, not a provider failure (acceptance 23).
+UnsupportedPairError = _UnsupportedPairError
 
 
 def _get_json(params: dict) -> dict:
