@@ -21,30 +21,14 @@ the only valid order for the Norwegian↔German pair. `dir=1` means the
 input word (`s` param) is on the *first* language of `lp`; `dir=2` means
 it's on the second — confirmed by both directions on all three pairs.
 
-## Inflection table parsing (task 1.3)
+## No inflection tables any more (smia-provider-unification IF1)
 
-Confirmed shapes, live:
-- `NOUN`, Norwegian 4-slot: `indefinite.sg | definite.sg | indefinite.pl |
-  definite.pl` (e.g. "kalv"/"hus") — maps onto
-  `substantiv {article, sg_indef, sg_def, pl_indef, pl_def}` directly.
-- `NOUN`, German 2-slot: `sg | pl` only, no indefinite/definite split
-  (e.g. "Haus": "das Haus | die Häuser") — maps onto `sg_indef`/`pl_indef`
-  only; `sg_def`/`pl_def` are legitimately absent, not a parsing gap.
-- `VERB`, German 3-slot: `infinitive | preterite | pp` (no `presens` slot —
-  German doesn't have one fixed present-tense form the way this table
-  format expects) and Norwegian 4-slot: `å infinitive | present |
-  preterite | pp` — both map onto `verb {infinitiv, presens, preteritum,
-  perfektum}` (presens omitted when absent).
-- A single query can return *multiple* POS blocks (e.g. "gehen" is both a
-  German verb and, as "das Gehen", a noun) — each becomes its own
-  candidate, same "never auto-pick" philosophy as every other
-  `/inflections` provider.
-- `ADJ` (and anything else) is NOT parsed: its declension sub-structure
-  (German strong/weak forms split across three sub-blocks, confirmed live
-  against "schön") isn't a clean single pipe-delimited label line, and
-  doesn't map onto this service's Norwegian-shaped `adjektiv` keys anyway.
-  Parsing stops at the first unrecognized POS block — best-effort, not a
-  guess.
+dict.cc was dropped from `/inflections`: at most one table per PoS, no
+homographs (only "book" for `bok`, never "beech"), no participles, no
+phrases, no adverbs, the QUERY reported as the lemma, and annotations
+baked into the forms (`liten [m] / lita [f]`). Every table it returned
+matched ordbank's, with fewer variants, for a live sequential call per
+pair x variant. The `/translations` and `/tts` adapters are unaffected.
 
 ## Why this adapter stays on raw HTTP (`provider-client-policy`)
 
@@ -129,35 +113,6 @@ _RECORDINGS_URL_TEMPLATE = "https://{host}.dict.cc/dict/ajax_get_audiorecordings
 # `ajax_get_audiorecordings.php` instead (see `_fetch_recordings`).
 _DICTCC_LANG_CODE = {"nb": "NO", "en": "EN", "de": "DE"}
 
-_POS_MAP = {
-    "NOUN": "substantiv",
-    "VERB": "verb",
-    "ADJ": "adjektiv",
-}
-
-_NOUN_LABELS = {
-    "sg": "sg_indef",
-    "pl": "pl_indef",
-    "indefinite.sg": "sg_indef",
-    "definite.sg": "sg_def",
-    "indefinite.pl": "pl_indef",
-    "definite.pl": "pl_def",
-}
-_VERB_LABELS = {
-    "infinitive": "infinitiv",
-    "present": "presens",
-    "preterite": "preteritum",
-    "pp": "perfektum",
-}
-_ADJ_LABELS = {
-    "m/f": "positiv",
-    "n": "nøytrum",
-    "pl/definite": "flertall",
-    "comparative": "komparativ",
-    "superlative": "superlativ",
-}
-
-
 class UnsupportedPairError(ProviderLookupError):
     pass
 
@@ -172,147 +127,6 @@ def _get_json(params: dict) -> dict:
         return resp.json()
     except (requests.RequestException, ValueError) as exc:
         raise ProviderLookupError(f"dict.cc request failed: {exc}") from exc
-
-
-# The article words dict.cc writes into an article-marked slot, for the
-# three languages this adapter covers. Used to find the *leading run* of
-# article forms in a slot, which can be several alternatives joined by "/"
-# — a two-gender Norwegian noun ("en / et do") writes both genders into
-# the article slot, and the old "first whitespace token" read turned the
-# singular indefinite of "do" into the string "/ et do"
-# (dictcc-parsing-fixes).
-_ARTICLE_WORDS = ("en", "et", "ei", "der", "die", "das")
-_ARTICLE_RUN_RE = re.compile(
-    r"^\s*((?:%s)(?:\s*/\s*(?:%s))*)\s+(\S.*)$" % ("|".join(_ARTICLE_WORDS), "|".join(_ARTICLE_WORDS)),
-    re.IGNORECASE,
-)
-
-
-def _split_article(seg: str) -> tuple[str | None, str]:
-    """Split an article-marked noun slot into (article, inflected form).
-
-    Every article form the slot carries is lifted, joined with "/" as
-    dict.cc joins alternatives: `"en / et do"` -> `("en/et", "do")`,
-    `"en kalv"` -> `("en", "kalv")`, `"das Haus"` -> `("das", "Haus")`.
-    When no article run can be identified — or nothing would be left for
-    the inflected form — returns `(None, seg)` so the caller keeps the
-    whole segment and sets no article.
-    """
-    m = _ARTICLE_RUN_RE.match(seg)
-    if not m:
-        return None, seg
-    article = re.sub(r"\s*/\s*", "/", m.group(1).strip())
-    rest = m.group(2).strip()
-    if not article or not rest:
-        return None, seg
-    return article, rest
-
-
-def _parse_inflection_blocks(inflections: str) -> list[dict]:
-    if not inflections:
-        return []
-
-    candidates = []
-    row_pattern = re.compile(r'<tr[^>]*title="([^"]*)"[^>]*>(.*?)</tr>', re.DOTALL)
-
-    for m_row in row_pattern.finditer(inflections):
-        title_attr = html.unescape(m_row.group(1))
-        row_content = m_row.group(2)
-
-        pos_m = re.search(r'<b>(NOUN|VERB|ADJ|ADV)</b>', row_content)
-        if not pos_m:
-            continue
-        pos_tag = pos_m.group(1)
-        if pos_tag not in _POS_MAP:
-            continue
-
-        # The inflection data cell is marked width="95%" — prefer that
-        # (live-confirmed: some rows have a trailing empty `<td>` *after*
-        # the data cell, e.g. German nouns' `align="right"` cell, so the
-        # *last* `<td>` is not reliably the data one). Fall back to the
-        # last cell only when no such attribute is present.
-        cell_m = re.search(r'<td[^>]*width=["\']95%["\'][^>]*>(.*?)</td>', row_content, re.DOTALL)
-        if cell_m:
-            cell_html = cell_m.group(1)
-        else:
-            tds = re.findall(r'<td[^>]*>(.*?)</td>', row_content, re.DOTALL)
-            cell_html = tds[-1] if tds else ""
-
-        # Normalize pipe separators into a common delimiter
-        normalized_cells = re.sub(r'<span[^>]*class=["\']infl_pipe["\'][^>]*>\s*\|\s*</span>', '|||', cell_html)
-        normalized_cells = normalized_cells.replace('|', '|||')
-
-        cell_list = normalized_cells.split('|||')
-        segments = []
-        for cell in cell_list:
-            # Split individual cell content by <br> if a cell spans multiple labels
-            sub_parts = re.split(r'<br\s*/?>', cell, flags=re.IGNORECASE)
-            for part in sub_parts:
-                clean_part = re.sub(r'<[^>]+>', '', part)
-                clean_part = html.unescape(clean_part)
-                clean_part = re.sub(r'\s+', ' ', clean_part).strip()
-                if clean_part:
-                    segments.append(clean_part)
-
-        # Extract and expand labels from the title attribute. Each label's
-        # own "article" marker is tracked individually (not a single
-        # row-wide flag) — the Norwegian 4-slot table only marks the
-        # indefinite singular ("article indefinite.sg | definite.sg | ..."),
-        # but German's 2-slot table marks *every* slot ("article sg |
-        # article pl"), since each German slot's cell literally carries its
-        # own article word ("das Haus" | "die Häuser").
-        raw_labels = [l.strip() for l in title_attr.split("|")]
-
-        expanded_labels = []
-        label_has_article = []
-        for l in raw_labels:
-            is_article = "article" in l.lower()
-            clean_l = l.replace("article", "").strip().lower()
-            if not clean_l:
-                continue
-            if "pl/definitecomparative" in clean_l:
-                expanded_labels.extend(["pl/definite", "comparative"])
-                label_has_article.extend([is_article, is_article])
-            else:
-                expanded_labels.append(clean_l.replace("å ", ""))
-                label_has_article.append(is_article)
-
-        label_map = {
-            "NOUN": _NOUN_LABELS,
-            "VERB": _VERB_LABELS,
-            "ADJ": _ADJ_LABELS,
-        }[pos_tag]
-
-        paradigm = {}
-        for label, seg, has_article in zip(expanded_labels, segments, label_has_article):
-            key = label_map.get(label)
-            if not key or not seg or seg == "-":
-                continue
-
-            if pos_tag == "NOUN" and has_article:
-                article, rest = _split_article(seg)
-                if article is None:
-                    # No article run could be identified — the whole
-                    # segment stays in the inflected slot and no
-                    # `article` is set. A visible gap, never a guessed
-                    # split (dictcc-parsing-fixes D1).
-                    paradigm[key] = rest
-                else:
-                    # The first slot's article is the canonical one (it's
-                    # what the Norwegian shape's single `article` key
-                    # means too); a later slot's own article word (e.g.
-                    # German plural "die") is discarded, not stored.
-                    if "article" not in paradigm:
-                        paradigm["article"] = article
-                    paradigm[key] = rest
-            elif pos_tag == "VERB" and key == "infinitiv":
-                paradigm[key] = re.sub(r'^å\s+', '', seg)
-            else:
-                paradigm[key] = seg
-
-        candidates.append({"pos": _POS_MAP[pos_tag], "paradigm": paradigm})
-
-    return candidates
 
 
 class Recording(NamedTuple):
@@ -484,56 +298,6 @@ class DictccApiTranslateAdapter:
                 ))
 
         return {"candidates": build_translation_candidates(rows, query_base)}
-
-
-class DictccApiInflectAdapter:
-    def lookup(self, input_dict: dict) -> dict:
-        word, lang = input_dict["query"], input_dict["lang"]
-        pairs = _LANG_SELF_LOOKUP_PAIRS.get(lang)
-        if pairs is None:
-            raise UnsupportedPairError(f"dictcc_api does not support language {lang!r}")
-
-        # Each (pair, variant) combination is an independent dataset — a
-        # combination with no table for this word is a normal empty
-        # result, not a failure; only every combination erroring out fails
-        # the whole lookup (dictcc-norwegian-multi-pair design.md D2,
-        # widened by norwegian-input-normalization design D4 to cross the
-        # variant list), so one combination's transient hiccup doesn't sink
-        # a lookup another combination would have answered.
-        # Query preparation only applies to Norwegian input (no English or
-        # German article-stripping rule is established) — an `en`/`de`
-        # self-lookup applies no variant fan-out.
-        variants = query_variants(word) if lang == "nb" else [word]
-        triples = [(lp, dir_, variant) for lp, dir_ in pairs for variant in variants]
-
-        candidates: list[dict] = []
-        seen: set[tuple] = set()
-        errors: list[ProviderLookupError] = []
-        for lp, dir_, variant in triples:
-            try:
-                data = _get_json({"s": variant, "dir": dir_, "lp": lp})
-            except ProviderLookupError as exc:
-                errors.append(exc)
-                continue
-            blocks = _parse_inflection_blocks(data.get("inflections"))
-            for block in blocks:
-                candidate = {"lemma": word, **block}
-                # Identity for dedup is (pos, paradigm) — two combinations
-                # resolving to the exact same table collapse into one
-                # candidate; different paradigms for the same lemma (one
-                # combination fills a gap another has) both survive, same
-                # as any other inflections provider's "never silently
-                # merge" philosophy.
-                key = (candidate["pos"], tuple(sorted(candidate["paradigm"].items())))
-                if key in seen:
-                    continue
-                seen.add(key)
-                candidates.append(candidate)
-
-        if errors and len(errors) == len(triples):
-            raise errors[0]
-
-        return {"candidates": candidates}
 
 
 class DictccApiTtsAdapter:
@@ -720,5 +484,4 @@ class DictccApiTtsAdapter:
 
 
 registry.register("translations", "dictcc_api", DictccApiTranslateAdapter())
-registry.register("inflections", "dictcc_api", DictccApiInflectAdapter())
 registry.register("tts", "dictcc_api", DictccApiTtsAdapter())

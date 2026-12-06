@@ -14,7 +14,6 @@ import pytest
 import requests
 
 from adapters.dictcc_api import (
-    DictccApiInflectAdapter,
     DictccApiTranslateAdapter,
     DictccApiTtsAdapter,
     UnsupportedPairError,
@@ -238,109 +237,6 @@ def test_translate_dedupes_entries_across_query_variants():
     assert [c["text"] for c in candidates] == ["guy [mann]", "lighthouse"]
 
 
-def test_inflect_noun_full_four_slot_shape():
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_KALV_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"query": "kalv", "lang": "nb"})
-    assert result["candidates"] == [{
-        "lemma": "kalv", "pos": "substantiv",
-        "paradigm": {"article": "en", "sg_indef": "kalv", "sg_def": "kalven", "pl_indef": "kalver", "pl_def": "kalvene"},
-    }]
-
-
-def test_inflect_noun_two_slot_shape_omits_def_keys():
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_HAUS_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"query": "Haus", "lang": "de"})
-    candidate = result["candidates"][0]
-    assert candidate["paradigm"] == {"article": "das", "sg_indef": "Haus", "pl_indef": "Häuser"}
-    assert "sg_def" not in candidate["paradigm"]
-    assert "pl_def" not in candidate["paradigm"]
-
-
-def test_inflect_multiple_pos_blocks_are_separate_candidates():
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_GEHEN_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"query": "gehen", "lang": "de"})
-    poses = {c["pos"] for c in result["candidates"]}
-    assert poses == {"substantiv", "verb"}
-    verb = next(c for c in result["candidates"] if c["pos"] == "verb")
-    assert verb["paradigm"] == {"infinitiv": "gehen", "preteritum": "ging", "perfektum": "gegangen"}
-    noun = next(c for c in result["candidates"] if c["pos"] == "substantiv")
-    assert noun["paradigm"] == {"article": "das", "sg_indef": "Gehen"}  # "-" plural dropped, not "-"
-
-
-def test_inflect_cell_with_slash_alternates_keeps_both():
-    # Regression: inflections_repl flattens "husa / husene" (one cell) into
-    # an extra untagged segment beyond the label count — a strict
-    # 1-segment-per-label read silently dropped "husene".
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_HUS_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"query": "hus", "lang": "nb"})
-    candidate = result["candidates"][0]
-    assert candidate["paradigm"]["pl_def"] == "husa / husene"
-
-
-def test_inflect_no_table_returns_empty_candidates():
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_NO_TABLE_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"query": "zzz", "lang": "nb"})
-    assert result == {"candidates": []}
-
-
-def test_inflect_unsupported_language_raises():
-    with pytest.raises(UnsupportedPairError):
-        DictccApiInflectAdapter().lookup({"query": "chat", "lang": "fr"})
-
-
-def test_inflect_nb_merges_both_norwegian_pairs(monkeypatch):
-    # "kalv" has no table under DENO here but does under ENNO — a word only
-    # in dict.cc's NO<->EN data, not its NO<->DE data (dictcc-norwegian-
-    # multi-pair). The merged result still finds it.
-    seen_lps = []
-
-    def fake_get(url, params=None, headers=None, timeout=None):
-        seen_lps.append(params["lp"])
-        return _mock_response(_NO_TABLE_RESPONSE if params["lp"] == "DENO" else _KALV_RESPONSE)
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiInflectAdapter().lookup({"query": "kalv", "lang": "nb"})
-
-    assert sorted(seen_lps) == ["DENO", "ENNO"]
-    assert result["candidates"] == [{
-        "lemma": "kalv", "pos": "substantiv",
-        "paradigm": {"article": "en", "sg_indef": "kalv", "sg_def": "kalven", "pl_indef": "kalver", "pl_def": "kalvene"},
-    }]
-
-
-def test_inflect_nb_one_pair_fails_other_succeeds(monkeypatch):
-    def fake_get(url, params=None, headers=None, timeout=None):
-        if params["lp"] == "DENO":
-            raise requests.RequestException("boom")
-        return _mock_response(_KALV_RESPONSE)
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiInflectAdapter().lookup({"query": "kalv", "lang": "nb"})
-
-    assert len(result["candidates"]) == 1
-
-
-def test_inflect_nb_both_pairs_fail_raises(monkeypatch):
-    def fake_get(url, params=None, headers=None, timeout=None):
-        raise requests.RequestException("boom")
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        with pytest.raises(ProviderLookupError):
-            DictccApiInflectAdapter().lookup({"query": "kalv", "lang": "nb"})
-
-
-def test_inflect_en_de_still_query_exactly_one_pair(monkeypatch):
-    calls = []
-
-    def fake_get(url, params=None, headers=None, timeout=None):
-        calls.append(params["lp"])
-        return _mock_response(_HAUS_RESPONSE)
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        DictccApiInflectAdapter().lookup({"query": "Haus", "lang": "de"})
-    assert calls == ["DEEN"]
-
-
 def test_tts_two_step_flow_is_human_only(monkeypatch):
     # nb queries both DENO and ENNO pairs (dictcc-norwegian-multi-pair) —
     # both resolve to the same entry and the same RECORDING here, so this
@@ -448,33 +344,6 @@ def test_tts_nb_both_pairs_fail_raises(monkeypatch):
             DictccApiTtsAdapter().lookup({"query": "kalv", "lang": "nb"})
 
 
-def test_tts_en_de_still_query_exactly_one_pair(monkeypatch):
-    calls = []
-
-    def fake_get(url, params=None, headers=None, timeout=None):
-        if "app_translations" in url:
-            calls.append(params["lp"])
-            return _mock_response(_HAUS_RESPONSE)
-        if _is_recordings(url):
-            return _recordings_response(params, {67085: ["2"]})
-        resp = MagicMock()
-        resp.raise_for_status = MagicMock()
-        resp.headers = {"Content-Type": "audio/mpeg"}
-        resp.content = b"fake-mp3-bytes"
-        return resp
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        DictccApiTtsAdapter().lookup({"query": "Haus", "lang": "de"})
-    assert calls == ["DEEN"]
-
-
-# ---------------------------------------------------------------------------
-# norwegian-input-normalization: query-variant fan-out (tasks 5.1-5.7)
-# ---------------------------------------------------------------------------
-
-# Real (not placeholder) inflection HTML, same pattern as _HUS_RESPONSE,
-# needed because `_parse_inflection_blocks` matches on a real `title="..."`
-# attribute.
 _KALV_HTML_RESPONSE = {
     "translations": [{"id": 528676, "term1": "calf", "term2": "kalv {m}", "entry_type": "noun",
                        "subj_ids": "", "vt_usage": 0, "sort_num": 16}],
@@ -504,74 +373,6 @@ _KALV_HTML_RESPONSE_DIFFERENT = {
     "inflections_repl": "",
     "inflections_info": "",
 }
-
-
-def test_inflect_citation_form_issues_four_requests_and_resolves_bare_lemma():
-    seen = []
-
-    def fake_get(url, params=None, headers=None, timeout=None):
-        seen.append((params["lp"], params["s"]))
-        return _mock_response(_KALV_HTML_RESPONSE)
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiInflectAdapter().lookup({"query": "en kalv", "lang": "nb"})
-
-    assert len(seen) == 4  # 2 pairs x 2 variants ("en kalv", "kalv")
-    assert sorted(s for _lp, s in seen) == ["en kalv", "en kalv", "kalv", "kalv"]
-    assert result["candidates"] == [{
-        "lemma": "en kalv", "pos": "substantiv",
-        "paradigm": {"article": "en", "sg_indef": "kalv", "sg_def": "kalven", "pl_indef": "kalver", "pl_def": "kalvene"},
-    }]
-
-
-def test_inflect_single_lowercase_word_still_issues_two_requests():
-    seen = []
-
-    def fake_get(url, params=None, headers=None, timeout=None):
-        seen.append(params["s"])
-        return _mock_response(_KALV_HTML_RESPONSE)
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        DictccApiInflectAdapter().lookup({"query": "kalv", "lang": "nb"})
-
-    assert seen == ["kalv", "kalv"]
-
-
-def test_inflect_variants_resolving_to_same_paradigm_collapse_to_one_candidate():
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_KALV_HTML_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"query": "en kalv", "lang": "nb"})
-    assert len(result["candidates"]) == 1
-
-
-def test_inflect_variants_resolving_to_different_paradigms_both_survive():
-    def fake_get(url, params=None, headers=None, timeout=None):
-        if params["s"] == "en kalv":
-            return _mock_response(_KALV_HTML_RESPONSE)
-        return _mock_response(_KALV_HTML_RESPONSE_DIFFERENT)
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiInflectAdapter().lookup({"query": "en kalv", "lang": "nb"})
-    assert len(result["candidates"]) == 2
-
-
-def test_inflect_one_triple_failing_others_succeed_still_returns_candidates():
-    def fake_get(url, params=None, headers=None, timeout=None):
-        if params["lp"] == "DENO" and params["s"] == "en kalv":
-            raise requests.RequestException("boom")
-        return _mock_response(_KALV_HTML_RESPONSE)
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiInflectAdapter().lookup({"query": "en kalv", "lang": "nb"})
-    assert result["candidates"]
-
-
-def test_inflect_every_triple_failing_raises():
-    def fake_get(url, params=None, headers=None, timeout=None):
-        raise requests.RequestException("boom")
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        with pytest.raises(ProviderLookupError):
-            DictccApiInflectAdapter().lookup({"query": "en kalv", "lang": "nb"})
 
 
 _KOMME_DE_RESPONSE = {
@@ -638,70 +439,6 @@ _DO_RESPONSE = {
 }
 
 
-def test_inflect_two_gender_noun_keeps_both_articles_in_one_candidate():
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_DO_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"query": "do", "lang": "nb"})
-
-    # ONE candidate, never one per gender (design D1).
-    assert len(result["candidates"]) == 1
-    assert result["candidates"] == [{
-        "lemma": "do", "pos": "substantiv",
-        "paradigm": {
-            "article": "en/et",
-            "sg_indef": "do",
-            "sg_def": "doen / doet",
-            "pl_indef": "doer / do",
-            "pl_def": "doene / doa",
-        },
-    }]
-    assert "/ et do" not in str(result)
-
-
-def test_inflect_single_gender_noun_article_split_unchanged():
-    # Byte-identical to the pre-change output for a one-article slot.
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_KALV_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"query": "kalv", "lang": "nb"})
-    assert result["candidates"] == [{
-        "lemma": "kalv", "pos": "substantiv",
-        "paradigm": {"article": "en", "sg_indef": "kalv", "sg_def": "kalven",
-                     "pl_indef": "kalver", "pl_def": "kalvene"},
-    }]
-
-
-def test_inflect_german_two_slot_table_byte_identical_to_pre_change():
-    # The German 2-slot path: each slot carries its own article word, only
-    # the first slot's is kept as canonical.
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_HAUS_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"query": "Haus", "lang": "de"})
-    assert result["candidates"] == [{
-        "lemma": "Haus", "pos": "substantiv",
-        "paradigm": {"article": "das", "sg_indef": "Haus", "pl_indef": "Häuser"},
-    }]
-
-
-def test_inflect_unidentifiable_article_run_leaves_whole_segment_and_no_article():
-    # An article-marked slot whose leading words are not article forms:
-    # the whole segment stays in the inflected slot, with NO article — a
-    # visible gap, never a guessed split (task 1.2).
-    response = {
-        "translations": [],
-        "dir": 2,
-        "inflections": (
-            '<tr title="article indefinite.sg | definite.sg">'
-            '<td valign="top"></td><td valign="top"><b>NOUN</b>&nbsp;&nbsp;</td>'
-            '<td width="95%" > sju&nbsp;ting <span class="infl_pipe">|</span> tingen </td></tr>'
-        ),
-        "inflections_repl": "", "inflections_info": "",
-    }
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(response)):
-        result = DictccApiInflectAdapter().lookup({"query": "ting", "lang": "nb"})
-    paradigm = result["candidates"][0]["paradigm"]
-    assert paradigm["sg_indef"] == "sju ting"
-    assert "article" not in paradigm
-
-
-# Two entries of different parts of speech for one Norwegian word; the
-# FIRST has no human recording at all (task 2.6).
 _MULTI_ENTRY_RESPONSE = {
     "translations": [
         {"id": 100, "term1": "loo", "term2": "do {n}", "entry_type": "noun",
@@ -1271,29 +1008,6 @@ def test_tts_each_recording_is_fetched_once_even_when_entries_share_it():
     assert ids.count("1334012") == 1
     assert len(ids) == len(set(ids))
 
-
-def test_inflect_nb_queries_both_norwegian_pairs_with_dir_2():
-    # Criterion 12. Norwegian is the SECOND language of both DENO and ENNO.
-    # `dir=1` on ENNO asked for "stille as an English word" and returned 0
-    # entries, hiding that pair's entire dataset.
-    seen = []
-
-    def fake_get(url, params=None, headers=None, timeout=None):
-        seen.append((params["lp"], params["dir"]))
-        return _mock_response(_NO_TABLE_RESPONSE)
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        DictccApiInflectAdapter().lookup({"query": "stille", "lang": "nb"})
-
-    assert {lp for lp, _ in seen} == {"DENO", "ENNO"}
-    assert all(dir_ == 2 for _lp, dir_ in seen), seen
-
-
-# ---------------------------------------------------------------------------
-# Never return (and so never cache) an empty result that fetch failures
-# caused — `cache.run_lookup` stores an empty success and would serve it
-# forever.
-# ---------------------------------------------------------------------------
 
 def test_tts_recording_failing_in_one_pair_is_retried_in_the_other():
     # `kalv`: DENO and ENNO both carry recording 100000. DENO's fetch times

@@ -94,12 +94,19 @@ class KaikkiEntry(Base):
     __tablename__ = "kaikki_entry"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    word: Mapped[str] = mapped_column(Text, nullable=False)
+    word: Mapped[str] = mapped_column(Text, nullable=False, index=True)
     pos: Mapped[str] = mapped_column(Text, nullable=False)
     gender: Mapped[str | None] = mapped_column(Text, nullable=True)
     forms: Mapped[list] = mapped_column(JSONB, nullable=False)
     sounds: Mapped[list] = mapped_column(JSONB, nullable=False)
     examples: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    # The word this entry is only a FORM of ("imperative of huse",
+    # "alternative form of bøk"), set only when every sense is a form-of
+    # sense. /inflections redirects such an entry to its lemma (IF7).
+    form_of: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # `[{glosses, examples}]` — the sense an example sits under, which the
+    # flat `examples` list cannot express. /examples reports its gloss.
+    senses: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
 
 
 class OrdbankFullform(Base):

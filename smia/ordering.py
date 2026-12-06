@@ -97,3 +97,60 @@ def make_groups_contiguous(candidates: list) -> list:
             order.append(key)
         groups[key].append(candidate)
     return [c for key in order for c in groups[key]]
+
+
+# --- /inflections: the ladder (design IF3) ---------------------------------
+
+
+def _is_same_lemma(candidate_lemma: str, looked_up: str) -> bool:
+    """"The looked-up word IS the lemma" — comparing the lemma with its
+    article/infinitive marker removed, since IF5 spells a noun's lemma
+    `en bok` and a verb's `kaste`."""
+    tokens = (candidate_lemma or "").split()
+    if len(tokens) > 1 and tokens[0].lower() in ("en", "ei", "et", "en/ei", "å"):
+        candidate_lemma = " ".join(tokens[1:])
+    return candidate_lemma.casefold() == (looked_up or "").casefold()
+
+
+def order_inflections_payload(payload: dict, pos_hint: list[str], article: str | None) -> dict:
+    """`detected` + the IF3 ladder, applied after the cache read.
+
+    The adapter caches the candidates in its own order with `detected.pos`
+    read from the TEXT; the hint — which beats the text (IF2) — and the
+    article in `query` are applied here, so a different hint never re-hits
+    the provider.
+
+    The ladder only ORDERS. A dimension the request gives no signal for is
+    neutral: it neither promotes nor demotes.
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get("candidates"), list):
+        return payload
+
+    detected = dict(payload.get("detected") or {})
+    if pos_hint:
+        detected["pos"] = pos_hint[0]
+    wanted_pos = detected.get("pos")
+    looked_up = detected.get("lemma") or ""
+
+    def rank(item):
+        index, candidate = item
+        values = candidate.get("pos") or []
+        values = list(values) if isinstance(values, (list, tuple)) else [values]
+        pos_ok = not wanted_pos or wanted_pos in values
+        gender = candidate.get("gender")
+        gender_ok = not article or not gender or gender_matches(article, gender)
+        return (not pos_ok, not gender_ok, not _is_same_lemma(candidate.get("lemma", ""), looked_up), index)
+
+    candidates = [c for _i, c in sorted(enumerate(payload["candidates"]), key=rank)]
+
+    # IF3: `detected.pos` falls back to the first candidate's, and a noun's
+    # `detected.lemma` carries its article — the lemma of the candidate the
+    # caller is about to take, when that candidate IS the looked-up word.
+    if not detected.get("pos") and candidates:
+        values = candidates[0].get("pos") or []
+        if values:
+            detected["pos"] = values[0] if isinstance(values, (list, tuple)) else values
+    if candidates and _is_same_lemma(candidates[0].get("lemma", ""), looked_up):
+        detected["lemma"] = candidates[0]["lemma"]
+
+    return {**payload, "detected": detected, "candidates": candidates}

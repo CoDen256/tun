@@ -1,47 +1,44 @@
 """
-adapters/ordbank.py — the `ordbank` /inflections provider: a reverse
-lookup against the imported Norsk Ordbank tables (D-S4: a provider can be a
-query against an imported dataset, not just a live call).
+adapters/ordbank.py — the `ordbank` /inflections provider: a reverse lookup
+against the imported Norsk Ordbank tables (D-S4: a provider can be a query
+against an imported dataset, not just a live call).
 
-## Reverse lookup (task 3.2)
+## Reverse lookup
 
-A surface form (`OPPSLAG`) can appear in `ordbank_fullform` under more than
-one `(lemma_id, paradigme_id)` pair — e.g. `skinner` matches both a verb
-lemma (two alternative paradigms, 021/204) and a noun lemma (masc./fem.
-gender variants, paradigms 702/902). Each distinct pair becomes one
-candidate; building a candidate means fetching *every* fullform row for
-that pair (not just the one that matched the query) so e.g. a noun
-candidate's `sg_indef`/`sg_def`/`pl_indef`/`pl_def` are all populated, not
-only whichever slot `skinner` itself filled.
+A surface form (`OPPSLAG`) appears in `ordbank_fullform` under one or more
+`(lemma_id, paradigme_id)` pairs — `skinner` matches a verb lemma (two
+alternative paradigms) and a noun lemma (masculine/feminine gender
+variants). Building a candidate fetches *every* fullform row of the pair,
+not only the row the query matched, so the whole paradigm is filled.
 
-## Paradigm shape mapping (task 3.3)
+## What this change rebuilt (design IF4-IF7)
 
-`BOY_GRUPPE` (the inflection-class group on `ordbank_paradigme`) decides
-both the candidate's `pos` and which of that group's slots (named by
-`ordbank_boying.ordbok_tekst`) map onto the output shape's keys. This table
-is hand-derived from the actual exported data (`boying.txt`/`paradigme.txt`
-— see openspec's design.md and this change's exploration), not guessed:
-every `BOY_GRUPPE`/`ORDBOK_TEKST` pair below was confirmed present in the
-2022-02-01 export. Slots with no entry here (e.g. a noun's definite-plural-
-article refinements, a verb's imperative/participle forms) are simply not
-part of the required output shape and are dropped — matching the spec's
-"exactly these keys" requirement for each pos.
+- **Candidate identity is lemma × PoS × gender class**, not
+  lemma × paradigm: a lemma's masculine and feminine paradigms merge into
+  one `en/ei` candidate, alternative paradigms merge their variants into
+  the slot (`kastet/kasta`), and only `et` splits off. Two different lemmas
+  spelled the same stay separate — they have different `lemma_id`s.
+- **Participles are kept**: `partisipp_hanhun` / `_intet` / `_flertall`
+  (`_bestemt` equals `_flertall` and is dropped) and `partisipp_presens`
+  fill the verb shape's new slots.
+- **A non-core word class gets its canonical name** (`determinativ`,
+  `pronomen`, `preposisjon`, …) instead of the raw first ORDKLASSE token,
+  and an empty paradigm.
 
-`adjektiv, adverbtype` paradigms map to pos `adverb` (not `adjektiv`) per
-the inflect-api spec: an adjective that also functions as its own adverb,
-inflecting for degree (`fort`/`fortere`/`fortest`). Plain `adverb`-group
-paradigms are invariable — shape has only `form`.
+Imperative, passive and the pronoun case forms stay dropped.
 """
 
 from __future__ import annotations
 
 from sqlalchemy import text
 
+from adapters._paradigms import ParadigmBuilder, gender_class
 from db.session import session_scope
-from norwegian import query_variants
+from norwegian import parse_query, query_variants
+from pos import canonical_pos
 from registry import registry
 
-# BOY_GRUPPE -> (pos, {ordbok_tekst: output_key})
+# BOY_GRUPPE -> (pos, {ordbok_tekst: slot})
 _SLOT_MAPS: dict[str, tuple[str, dict[str, str]]] = {
     "substantiv": ("substantiv", {
         "entall_ubestemt": "sg_indef",
@@ -49,11 +46,16 @@ _SLOT_MAPS: dict[str, tuple[str, dict[str, str]]] = {
         "flertall_ubestemt": "pl_indef",
         "flertall_bestemt": "pl_def",
     }),
+    "substantiv, ubøy": ("substantiv", {"subst": "sg_indef"}),
     "verb, normal": ("verb", {
         "infinitiv": "infinitiv",
         "presens": "presens",
         "preteritum": "preteritum",
         "supinum": "perfektum",
+        "partisipp_hanhun": "perfektum_partisipp",
+        "partisipp_intet": "perfektum_partisipp_nøytrum",
+        "partisipp_flertall": "perfektum_partisipp_flertall",
+        "partisipp_presens": "presens_partisipp",
     }),
     "verb, s-verb": ("verb", {
         "infinitiv": "infinitiv",
@@ -61,6 +63,7 @@ _SLOT_MAPS: dict[str, tuple[str, dict[str, str]]] = {
         "preteritum": "preteritum",
         "supinum": "perfektum",
     }),
+    "verb, ubøy": ("verb", {"verb": "infinitiv"}),
     "adjektiv": ("adjektiv", {
         "entall_hanhun": "positiv",
         "entall_intet": "nøytrum",
@@ -75,44 +78,47 @@ _SLOT_MAPS: dict[str, tuple[str, dict[str, str]]] = {
         "grad_komparativ": "komparativ",
         "grad_sup": "superlativ",
     }),
+    # An adjective that also functions as its own adverb, inflecting for
+    # degree (`fort`/`fortere`/`fortest`).
     "adjektiv, adverbtype": ("adverb", {
         "grad_pos": "form",
         "grad_komparativ": "komparativ",
         "grad_superlativ": "superlativ",
     }),
-    "adverb": ("adverb", {
-        "adv": "form",
-    }),
+    "adverb": ("adverb", {"adv": "form"}),
 }
 
-# ORDKLASSE substrings -> substantiv `article`, in priority order (checked
-# before the plain "subst appell"/"subst prop" fallback).
-_GENDER_ARTICLES = (
-    ("mask", "en"),
-    ("fem", "ei"),
-    ("nøyt", "et"),
-)
+# ORDKLASSE substrings -> the noun's article, in priority order.
+_GENDER_ARTICLES = (("mask", "en"), ("fem", "ei"), ("nøyt", "et"))
 
 
 def _article_for(ordklasse: str) -> str:
     for marker, article in _GENDER_ARTICLES:
         if marker in ordklasse:
             return article
-    return "en"  # unspecified/common gender (e.g. plain "subst appell", "subst prop")
+    # Unspecified/common gender (plain `subst appell`, `subst prop`).
+    return "en"
 
 
-def _pos_for(ordklasse: str) -> str:
-    """Fallback `pos` label for word classes with no inflection shape
-    (pronomen, determinativ, preposisjon, ...) — the first ORDKLASSE token,
-    since there's no single canonical Norwegian name for most of these."""
-    return ordklasse.split(" ")[0]
+def _pos_for(ordklasse: str) -> str | None:
+    """A word class with no inflection shape (pronomen, determinativ,
+    preposisjon, …) still gets its canonical name (IF8) — the raw first
+    ORDKLASSE token is ordbank's spelling, not the API's."""
+    return canonical_pos(ordklasse.split(" ")[0])
 
 
 class OrdbankAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word = input_dict["query"]
-        variants = query_variants(word)
+        parsed = parse_query(input_dict["query"])
+        # A particle verb is looked up on its head verb and the particle is
+        # carried through every form (IF2) — unless the provider holds the
+        # multi-word headword itself, which is tried first.
+        head, particle = parsed.base, None
         with session_scope() as db:
+            if parsed.particle and not self._has_form(db, parsed.base):
+                head, particle = parsed.head, parsed.particle
+
+            variants = query_variants(head)
             pairs = db.execute(
                 text(
                     """
@@ -124,23 +130,26 @@ class OrdbankAdapter:
                 {"variants": variants},
             ).all()
 
-            candidates = []
-            seen: set[tuple] = set()
+            builders: dict[tuple, ParadigmBuilder] = {}
+            order: list[tuple] = []
             for lemma_id, paradigme_id in pairs:
-                candidate = self._build_candidate(db, lemma_id, paradigme_id)
-                if candidate is None:
-                    continue
-                # Two variants hitting the same lemma/pos/paradigm collapse
-                # into one candidate (design D4).
-                key = (candidate["lemma"], candidate["pos"], tuple(sorted(candidate["paradigm"].items())))
-                if key in seen:
-                    continue
-                seen.add(key)
-                candidates.append(candidate)
+                self._collect(db, builders, order, lemma_id, paradigme_id)
 
-        return {"candidates": candidates}
+        candidates = [builders[key].candidate(particle) for key in order]
+        return {
+            "detected": {"pos": parsed.pos, "lemma": parsed.base},
+            "candidates": candidates,
+        }
 
-    def _build_candidate(self, db, lemma_id, paradigme_id):
+    def _has_form(self, db, word: str) -> bool:
+        return bool(
+            db.execute(
+                text("SELECT 1 FROM ordbank_fullform WHERE oppslag = ANY(:v) LIMIT 1"),
+                {"v": query_variants(word)},
+            ).first()
+        )
+
+    def _collect(self, db, builders, order, lemma_id, paradigme_id) -> None:
         lemma_row = db.execute(
             text("SELECT grunnform FROM ordbank_lemma WHERE lemma_id = :id"), {"id": lemma_id}
         ).first()
@@ -149,19 +158,31 @@ class OrdbankAdapter:
             {"id": paradigme_id},
         ).first()
         if lemma_row is None or paradigme_row is None:
-            return None
+            return
         grunnform = lemma_row[0]
         boy_gruppe, ordklasse = paradigme_row
 
         mapping = _SLOT_MAPS.get(boy_gruppe)
         if mapping is None:
-            return {"lemma": grunnform, "pos": _pos_for(ordklasse), "paradigm": {}}
-        pos, slot_to_key = mapping
+            pos, slot_to_key = _pos_for(ordklasse), {}
+        else:
+            pos, slot_to_key = mapping
+
+        article = _article_for(ordklasse) if pos == "substantiv" else None
+        key = (lemma_id, pos, gender_class(article))
+        builder = builders.get(key)
+        if builder is None:
+            builder = builders[key] = ParadigmBuilder(grunnform, pos)
+            order.append(key)
+        builder.add_article(article)
+
+        if not slot_to_key:
+            return
 
         form_rows = db.execute(
             text(
                 """
-                SELECT ff.boy_nummer, b.ordbok_tekst, ff.oppslag
+                SELECT b.ordbok_tekst, ff.oppslag
                 FROM ordbank_fullform ff
                 JOIN ordbank_boying b ON b.boy_gruppe = :boy_gruppe AND b.boy_nummer = ff.boy_nummer
                 WHERE ff.lemma_id = :lemma_id AND ff.paradigme_id = :paradigme_id
@@ -169,17 +190,10 @@ class OrdbankAdapter:
             ),
             {"boy_gruppe": boy_gruppe, "lemma_id": lemma_id, "paradigme_id": paradigme_id},
         ).all()
-
-        paradigm = {}
-        for _boy_nummer, ordbok_tekst, oppslag in form_rows:
-            key = slot_to_key.get(ordbok_tekst)
-            if key is not None:
-                paradigm[key] = oppslag
-
-        if pos == "substantiv":
-            paradigm = {"article": _article_for(ordklasse), **paradigm}
-
-        return {"lemma": grunnform, "pos": pos, "paradigm": paradigm}
+        for ordbok_tekst, oppslag in form_rows:
+            slot = slot_to_key.get(ordbok_tekst)
+            if slot is not None:
+                builder.add(slot, oppslag)
 
 
 def _ordbank_count(db) -> int:

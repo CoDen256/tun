@@ -125,20 +125,20 @@
 
 ## 14. /inflections — contract (design IF2, IF3, IF8, IF9)
 
-- [ ] 14.1 Request `{text, lang, provider, pos?}`; reject `word`; `pos` validated against the thirteen-value vocabulary (IF8) and part of cache identity
-- [ ] 14.2 Text parsing (`norwegian.py`): strip parentheses, `å`, article → gender class; trailing particle / `seg` → verb + carried particle; multi-word headword first (IF2)
-- [ ] 14.3 Response `detected:{pos, gender, lemma}`; ladder ranking (IF3), stable inside a rung, never filtering
-- [ ] 14.4 Amend the candidate-contract vocabulary everywhere it is enforced (`/ipa`, `/examples` pos validation and mapping) to the thirteen values
+- [x] 14.1 Request `{text, lang, provider, pos?}`; reject `word`; `pos` validated against the thirteen-value vocabulary (IF8) and part of cache identity
+- [x] 14.2 Text parsing (`norwegian.py`): strip parentheses, `å`, article → gender class; trailing particle / `seg` → verb + carried particle; multi-word headword first (IF2)
+- [x] 14.3 Response `detected:{pos, gender, lemma}`; ladder ranking (IF3), stable inside a rung, never filtering
+- [x] 14.4 Amend the candidate-contract vocabulary everywhere it is enforced (`/ipa`, `/examples` pos validation and mapping) to the thirteen values
 - [ ] 14.5 Invalidate pre-change `/inflections` cache rows (same mechanism as 2.4); note it for OPERATOR-CHECKLIST
 
 ## 15. /inflections — shapes and providers (design IF4–IF7)
 
-- [ ] 15.1 Candidate identity lemma × PoS × gender class (en+ei merged, et apart); variants joined `/` with the et/en-form first; `lemma` = base form (IF4, IF5)
-- [ ] 15.2 Verb shape + `perfektum_partisipp`, `_nøytrum`, `_flertall`, `presens_partisipp`; non-core PoS → `{}` (IF6)
-- [ ] 15.3 ordbank: merge paradigms per 15.1, fill participle slots, IF8 PoS names for non-core groups (IF7)
-- [ ] 15.4 kaikki: fix presens/participle, flertall, superlativ mapping; `f or m` → `en/ei`; redirect form-of entries; drop prefix/suffix/symbol/character entries; map or drop the tiny leftover classes (IF7, IF8)
-- [ ] 15.5 Particle carry through every slot when a particle verb is inflected on its head verb
-- [ ] 15.6 Remove the `dictcc_api` `/inflections` registration, its parser (`_parse_inflection_blocks`, `_split_article`) and its tests; keep the translations/tts adapters; update `docs/06-smia.md` and annotate D70's `/inflections` list in `docs/07-decisions.md` (dict.cc removed), never deleting the row
+- [x] 15.1 Candidate identity lemma × PoS × gender class (en+ei merged, et apart); variants joined `/` with the et/en-form first; `lemma` = base form (IF4, IF5)
+- [x] 15.2 Verb shape + `perfektum_partisipp`, `_nøytrum`, `_flertall`, `presens_partisipp`; non-core PoS → `{}` (IF6)
+- [x] 15.3 ordbank: merge paradigms per 15.1, fill participle slots, IF8 PoS names for non-core groups (IF7)
+- [x] 15.4 kaikki: fix presens/participle, flertall, superlativ mapping; `f or m` → `en/ei`; redirect form-of entries; drop prefix/suffix/symbol/character entries; map or drop the tiny leftover classes (IF7, IF8)
+- [x] 15.5 Particle carry through every slot when a particle verb is inflected on its head verb
+- [x] 15.6 Remove the `dictcc_api` `/inflections` registration, its parser (`_parse_inflection_blocks`, `_split_article`) and its tests; keep the translations/tts adapters; update `docs/06-smia.md` and annotate D70's `/inflections` list in `docs/07-decisions.md` (dict.cc removed), never deleting the row
 - [ ] 15.7 smia UI's `/inflections` view renders `detected` and the new verb keys
-- [ ] 15.8 Unit tests: ladder with/without hint (identical sets), particle carry, kaikki redirect and mapping fixes
+- [x] 15.8 Unit tests: ladder with/without hint (identical sets), particle carry, kaikki redirect and mapping fixes
 

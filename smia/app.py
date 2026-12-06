@@ -65,6 +65,7 @@ register_auth(app)
 register_icon(app, "smia")
 
 import adapters  # noqa: F401,E402  (imported for registration side-effects only)
+from ordering import order_inflections_payload  # noqa: E402
 from routes.generic import register_lookup_routes  # noqa: E402
 
 
@@ -99,7 +100,9 @@ def _extract_inflections_input(body: dict) -> dict:
     return {"query": body["query"], "lang": body["lang"]}
 
 
-register_lookup_routes(app, "inflections", _extract_inflections_input)
+register_lookup_routes(
+    app, "inflections", _extract_inflections_input, order=order_inflections_payload
+)
 
 
 from routes.ipa import register_ipa_routes  # noqa: E402

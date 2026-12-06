@@ -70,6 +70,36 @@ def _all_examples(entry: dict) -> list[dict]:
     return examples
 
 
+def _senses(entry: dict) -> list[dict]:
+    """`[{glosses, examples}]` — the sense each example sits under, which
+    `/examples` reports as the candidate's `sense` (K5). Senses with
+    neither are dropped."""
+    out = []
+    for sense in entry.get("senses", []):
+        glosses = [g for g in (sense.get("glosses") or []) if g]
+        examples = sense.get("examples") or []
+        if glosses or examples:
+            out.append({"glosses": glosses, "examples": examples})
+    return out
+
+
+def _form_of(entry: dict) -> str | None:
+    """The word this entry is only a form of. Set only when EVERY sense is
+    a form-of/alt-of sense (IF7) — a word that is both a lemma and a form
+    of another word keeps its own lemma senses."""
+    senses = entry.get("senses") or []
+    if not senses:
+        return None
+    target = None
+    for sense in senses:
+        link = (sense.get("form_of") or sense.get("alt_of") or [None])[0]
+        word = (link or {}).get("word")
+        if not word:
+            return None
+        target = target or word
+    return target
+
+
 def run(jsonl_path: str, batch_size: int = 2000) -> None:
     engine = get_engine()
     conn = engine.raw_connection()
@@ -89,11 +119,13 @@ def run(jsonl_path: str, batch_size: int = 2000) -> None:
                     Json(_filtered_forms(entry)),
                     Json(entry.get("sounds", [])),
                     Json(_all_examples(entry)),
+                    _form_of(entry),
+                    Json(_senses(entry)),
                 ))
                 if len(batch) >= batch_size:
                     execute_values(
                         cur,
-                        "INSERT INTO kaikki_entry (word, pos, gender, forms, sounds, examples) VALUES %s",
+                        "INSERT INTO kaikki_entry (word, pos, gender, forms, sounds, examples, form_of, senses) VALUES %s",
                         batch,
                     )
                     total += len(batch)
@@ -101,7 +133,7 @@ def run(jsonl_path: str, batch_size: int = 2000) -> None:
             if batch:
                 execute_values(
                     cur,
-                    "INSERT INTO kaikki_entry (word, pos, gender, forms, sounds, examples) VALUES %s",
+                    "INSERT INTO kaikki_entry (word, pos, gender, forms, sounds, examples, form_of, senses) VALUES %s",
                     batch,
                 )
                 total += len(batch)
