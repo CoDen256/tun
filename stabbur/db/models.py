@@ -201,6 +201,12 @@ SETTINGS_EXAMPLES_MAX_PROVIDERS_RANGE = (1, 10)
 # is why M <= K is an invariant the API enforces. Capped at 10 because smia
 # clamps `limit` to 1-10.
 SETTINGS_EXAMPLES_SHEET_COUNT_RANGE = (1, 10)
+# ytdlp-client-unification follow-up: how many seconds either side of a
+# filmot/manual-link timecode to capture. filmot's own timecode marks
+# roughly where a word is, not its exact start, so the default (5) is
+# generous rather than tight; bounded so a fat-fingered value can't demand
+# a multi-minute download or a useless 1-frame clip.
+SETTINGS_YOUTUBE_CLIP_WINDOW_SEC_RANGE = (1, 30)
 
 
 class Settings(Base):
@@ -260,6 +266,11 @@ class Settings(Base):
             "OR examples_count <= examples_sheet_count",
             name="ck_settings_examples_count_within_sheet_count",
         ),
+        CheckConstraint(
+            "youtube_clip_window_sec IS NULL OR youtube_clip_window_sec BETWEEN "
+            f"{SETTINGS_YOUTUBE_CLIP_WINDOW_SEC_RANGE[0]} AND {SETTINGS_YOUTUBE_CLIP_WINDOW_SEC_RANGE[1]}",
+            name="ck_settings_youtube_clip_window_sec",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
@@ -294,3 +305,8 @@ class Settings(Base):
     theme: Mapped[str | None] = mapped_column(Text, nullable=True)
     value_color: Mapped[str | None] = mapped_column(Text, nullable=True)
     value_color_custom: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # ytdlp-client-unification follow-up: operator-adjustable +/- window
+    # (seconds) for a filmot/manual-link timecode capture. NULL means "use
+    # the code-level default" (settings_store.py), same convention as
+    # every other scalar here.
+    youtube_clip_window_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)

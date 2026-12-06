@@ -20,7 +20,9 @@ from flask import Response, jsonify, request
 from pyservice import ytdlp
 
 import blob_storage
+import settings_store
 import smia_client
+from db.session import session_scope
 
 # stabbur only proxies the kinds a note actually has fields for — /stt has
 # no corresponding note field today, so it's deliberately not exposed here.
@@ -128,18 +130,37 @@ def _capture_direct_audio(url: str) -> tuple[str | None, tuple[dict, int] | None
     return blob_storage.store(resp.content), None
 
 
-def _capture_youtube_clip(url: str, timecode: int) -> tuple[str | None, tuple[dict, int] | None]:
-    """Downloads a ~10-second window around `timecode` via yt-dlp (through
-    the shared `pyservice.ytdlp` client — ytdlp-client-unification) and
-    stores it as a stabbur blob. Returns `(sha256, None)` on success or
-    `(None, (body, status))` on failure — shared by the filmot alias and the
-    generic link-shaped endpoint (origin-scoped-triage-belt design D7).
+def _youtube_clip_window_sec() -> int:
+    with session_scope() as db:
+        return settings_store.read_scalars(db)["youtube_clip_window_sec"]
 
-    5 seconds either side, not 2: filmot's own timecode marks roughly where
-    the word is, not its exact start — a ±2s window was tight enough that
-    the operator reported clips not even reaching the word."""
-    start = max(0, timecode - 5)
-    end = timecode + 5
+
+# Temporary visible logging for the "paste a YouTube link" flow (operator
+# feedback: captures were slow with no insight into why — this is what let
+# us FIND the android/web_embedded re-encode cost live, and the operator
+# asked to see that kind of thing without SSHing in every time). One fixed
+# path, not one per request: this is a single-operator tool, and a second
+# concurrent capture overwriting the file is an acceptable rough edge for a
+# debug aid, not a correctness issue — nothing reads this file to decide
+# anything, it's purely for a human to look at.
+_YOUTUBE_CLIP_PROGRESS_LOG = os.path.join(tempfile.gettempdir(), "stabbur-ytdlp-progress.log")
+
+
+def _capture_youtube_clip(url: str, timecode: int, window_sec: int) -> tuple[str | None, tuple[dict, int] | None]:
+    """Downloads a `window_sec`-either-side window around `timecode` via
+    yt-dlp (through the shared `pyservice.ytdlp` client —
+    ytdlp-client-unification) and stores it as a stabbur blob. Returns
+    `(sha256, None)` on success or `(None, (body, status))` on failure —
+    shared by the filmot alias and the generic link-shaped endpoint
+    (origin-scoped-triage-belt design D7).
+
+    `window_sec` is operator-adjustable (Settings,
+    `settings_store.DEFAULT_YOUTUBE_CLIP_WINDOW_SEC`): filmot's own
+    timecode marks roughly where a word is, not its exact start, so the
+    right margin depends on how loosely a given source's timecodes are
+    marked — not a single value every capture should be stuck with."""
+    start = max(0, timecode - window_sec)
+    end = timecode + window_sec
     # A server-side IP calling YouTube directly (no logged-in browser
     # session) is routinely flagged with "Sign in to confirm you're not a
     # bot" — yt-dlp's own documented fix is a cookies file exported from an
@@ -147,6 +168,8 @@ def _capture_youtube_clip(url: str, timecode: int) -> tuple[str | None, tuple[di
     # youtube-cookie-sync companion change keeps this fresh). Optional: a
     # capture with none configured just proceeds without --cookies.
     cookies_file = os.environ.get("YTDLP_COOKIES_FILE")
+    with open(_YOUTUBE_CLIP_PROGRESS_LOG, "w") as f:
+        f.write(f"capturing {url} (window: *{start}-{end})\n")
     with tempfile.TemporaryDirectory() as tmp_dir:
         try:
             result = ytdlp.extract_audio(
@@ -156,12 +179,17 @@ def _capture_youtube_clip(url: str, timecode: int) -> tuple[str | None, tuple[di
                 section=f"*{start}-{end}",
                 cookies_file=cookies_file,
                 timeout=120,
+                progress_file=_YOUTUBE_CLIP_PROGRESS_LOG,
             )
         except ytdlp.YtdlpError as exc:
+            with open(_YOUTUBE_CLIP_PROGRESS_LOG, "a") as f:
+                f.write(f"\nFAILED: {exc}\n")
             return None, ({"error": f"yt-dlp failed: {exc}"}, 502)
 
         with open(result.path, "rb") as f:
             clip_bytes = f.read()
+        with open(_YOUTUBE_CLIP_PROGRESS_LOG, "a") as f:
+            f.write(f"\ndone — {len(clip_bytes)} bytes\n")
 
     return blob_storage.store(clip_bytes), None
 
@@ -302,7 +330,7 @@ def register_enrich_routes(app):
         if timecode is None:
             return jsonify({"error": "could not find a timecode (?t=) in that URL"}), 400
 
-        sha256, error = _capture_youtube_clip(url, timecode)
+        sha256, error = _capture_youtube_clip(url, timecode, _youtube_clip_window_sec())
         if error:
             return jsonify(error[0]), error[1]
         return jsonify({"sha256": sha256}), 200
@@ -360,7 +388,7 @@ def register_enrich_routes(app):
 
         timecode = _parse_youtube_timecode(url)
         if timecode is not None:
-            sha256, error = _capture_youtube_clip(url, timecode)
+            sha256, error = _capture_youtube_clip(url, timecode, _youtube_clip_window_sec())
         else:
             sha256, error = _capture_direct_audio(url)
             if error is not None and error[1] == 400:
@@ -375,4 +403,17 @@ def register_enrich_routes(app):
         if error:
             return jsonify(error[0]), error[1]
         return jsonify({"sha256": sha256}), 200
+
+    @app.route("/api/enrich/manual-link/progress", methods=["GET"])
+    def get_enrich_manual_link_progress():
+        """Temporary visible logging (operator feedback) for the paste-a-
+        link flow — the UI polls this while a capture is in flight so the
+        operator sees what yt-dlp is actually doing, not a bare spinner.
+        Returns whatever is currently in the shared progress log; `{"log":
+        ""}` if nothing has been captured yet this process's lifetime."""
+        try:
+            with open(_YOUTUBE_CLIP_PROGRESS_LOG) as f:
+                return jsonify({"log": f.read()}), 200
+        except FileNotFoundError:
+            return jsonify({"log": ""}), 200
 

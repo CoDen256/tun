@@ -15,13 +15,14 @@ path) and also sets `--force-keyframes-at-cuts` — yt-dlp's own
 recommendation for `--download-sections`, otherwise a short window can
 silently grab the wrong (much larger) span.
 
-Always pins `--extractor-args youtube:player_client=android,web_embedded`:
-discovered live (stabbur) that yt-dlp's unrestricted client rotation can
-surface a format from a client whose signed URL 403s under ffmpeg even
-though yt-dlp itself resolved it successfully; android/web_embedded are the
-two that worked reliably across repeated tests. This is the kind of pin
-that can need revisiting as YouTube's own client support shifts — same
-already-accepted maintenance risk as the yt-dlp version pin itself.
+No `--extractor-args` client pin: there used to be one
+(`android,web_embedded`), scoped to the clip shape, to dodge an
+intermittent ffmpeg-URL 403 from unrestricted client rotation. Dropped
+once cookies became reliable for both shapes (youtube-cookie-sync) —
+confirmed live that the default client avoids the same 403 AND returns a
+genuine audio-only format where the pinned clients sometimes fell back to
+a combined video+audio stream, forcing an unwanted re-encode. See
+`extract_audio`'s own docstring for the measured before/after.
 """
 
 from __future__ import annotations
@@ -79,11 +80,19 @@ def extract_audio(
     section: str | None = None,
     cookies_file: str | None = None,
     timeout: float = 600.0,
+    progress_file: str | None = None,
 ) -> YtdlpResult:
     """Downloads `url` (or, with `section`, a window of it) as audio-only,
     writing `<out_dir>/audio.<audio_format>`. Raises YtdlpError on failure or
     timeout. `section` is yt-dlp's own `--download-sections` syntax, e.g.
     `*{start}-{end}`.
+
+    `progress_file`, when given, is where yt-dlp's combined stdout+stderr
+    is written AS IT HAPPENS, not buffered until exit — the file itself is
+    the shared state a concurrent request can tail for live progress,
+    needing no new concurrency primitive. Optional and purely additive:
+    when omitted, behaves exactly as before (buffered, read back only on
+    completion).
 
     No client pin (`--extractor-args youtube:player_client=...`) — there
     used to be one (`android,web_embedded`), scoped to the `section`
@@ -114,14 +123,24 @@ def extract_audio(
         cmd += cookies_args
         cmd.append(url)
         try:
-            result = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=timeout,
-            )
+            if progress_file:
+                # Append, not write: the caller owns truncation (e.g. a
+                # header line written before this call) — this function
+                # only ever adds to whatever's already there.
+                with open(progress_file, "a") as log_f:
+                    proc = subprocess.run(
+                        cmd, stdout=log_f, stderr=subprocess.STDOUT, text=True, timeout=timeout,
+                    )
+                with open(progress_file) as log_f:
+                    output = log_f.read()
+            else:
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+                output = proc.stderr or proc.stdout
         except subprocess.TimeoutExpired as exc:
             raise YtdlpError(f"yt-dlp timed out: {exc}") from exc
 
-    if result.returncode != 0:
-        raise YtdlpError(_tail(result.stderr or result.stdout))
+    if proc.returncode != 0:
+        raise YtdlpError(_tail(output))
 
     audio_path = os.path.join(out_dir, f"audio.{audio_format}")
     if not os.path.exists(audio_path):

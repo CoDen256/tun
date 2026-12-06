@@ -324,13 +324,15 @@ def test_filmot_capture_invokes_yt_dlp_for_a_window_around_the_timecode(client, 
 
     seen = {}
 
-    def fake_run(cmd, capture_output, text, timeout):
+    # ytdlp-client-unification follow-up: _capture_youtube_clip always
+    # passes progress_file now, which makes pyservice.ytdlp call
+    # subprocess.run with stdout=<file>/stderr=STDOUT instead of
+    # capture_output=True — the fake must match that call shape.
+    def fake_run(cmd, stdout, stderr, text, timeout):
         seen["cmd"] = cmd
 
         class Result:
             returncode = 0
-            stderr = ""
-            stdout = ""
 
         # Emulate yt-dlp's output: write the expected audio file.
         out_index = cmd.index("-o")
@@ -364,7 +366,7 @@ def test_filmot_capture_passes_cookies_file_when_configured(client, monkeypatch,
 
     seen = {}
 
-    def fake_run(cmd, capture_output, text, timeout):
+    def fake_run(cmd, stdout, stderr, text, timeout):
         seen["cmd"] = cmd
         cookies_index = cmd.index("--cookies")
         cookies_arg = cmd[cookies_index + 1]
@@ -383,8 +385,6 @@ def test_filmot_capture_passes_cookies_file_when_configured(client, monkeypatch,
 
         class Result:
             returncode = 0
-            stderr = ""
-            stdout = ""
 
         return Result()
 
@@ -404,7 +404,7 @@ def test_filmot_capture_ignores_cookies_env_when_file_missing(client, monkeypatc
     monkeypatch.setenv("YTDLP_COOKIES_FILE", str(tmp_path / "does-not-exist.txt"))
     seen = {}
 
-    def fake_run(cmd, capture_output, text, timeout):
+    def fake_run(cmd, stdout, stderr, text, timeout):
         seen["cmd"] = cmd
         out_index = cmd.index("-o")
         out_template = cmd[out_index + 1]
@@ -413,8 +413,6 @@ def test_filmot_capture_ignores_cookies_env_when_file_missing(client, monkeypatc
 
         class Result:
             returncode = 0
-            stderr = ""
-            stdout = ""
 
         return Result()
 
@@ -450,6 +448,77 @@ def test_filmot_capture_rejects_unsafe_url(client, monkeypatch):
     )
     assert resp.status_code == 400
     assert called == []
+
+
+def test_filmot_capture_uses_the_configured_window(client, monkeypatch):
+    from pyservice import ytdlp as ytdlp_module
+
+    monkeypatch.delenv("YTDLP_COOKIES_FILE", raising=False)
+    import settings_store
+    from db.session import session_scope
+    with session_scope() as db:
+        settings_store.write(db, {"youtube_clip_window_sec": 8}, ())
+
+    seen = {}
+
+    def fake_run(cmd, stdout, stderr, text, timeout):
+        seen["cmd"] = cmd
+
+        class Result:
+            returncode = 0
+
+        out_index = cmd.index("-o")
+        out_template = cmd[out_index + 1]
+        audio_format = cmd[cmd.index("--audio-format") + 1]
+        with open(out_template.replace("%(ext)s", audio_format), "wb") as f:
+            f.write(b"x")
+        return Result()
+
+    monkeypatch.setattr(ytdlp_module.subprocess, "run", fake_run)
+    resp = client.post(
+        "/api/enrich/manual-link/filmot",
+        json={"url": "https://www.youtube.com/watch?v=abc123&t=100s"},
+        headers=AUTH,
+    )
+    assert resp.status_code == 200
+    assert "*92-108" in seen["cmd"]
+
+
+def test_youtube_clip_progress_requires_auth(client):
+    resp = client.get("/api/enrich/manual-link/progress")
+    assert resp.status_code == 401
+
+
+def test_youtube_clip_progress_reports_the_shared_log(client, monkeypatch):
+    from pyservice import ytdlp as ytdlp_module
+    import routes.enrich as enrich_module
+
+    monkeypatch.delenv("YTDLP_COOKIES_FILE", raising=False)
+
+    def fake_run(cmd, stdout, stderr, text, timeout):
+        stdout.write("fake yt-dlp progress line\n")
+
+        class Result:
+            returncode = 0
+
+        out_index = cmd.index("-o")
+        out_template = cmd[out_index + 1]
+        audio_format = cmd[cmd.index("--audio-format") + 1]
+        with open(out_template.replace("%(ext)s", audio_format), "wb") as f:
+            f.write(b"x")
+        return Result()
+
+    monkeypatch.setattr(ytdlp_module.subprocess, "run", fake_run)
+    client.post(
+        "/api/enrich/manual-link/filmot",
+        json={"url": "https://www.youtube.com/watch?v=abc123&t=100s"},
+        headers=AUTH,
+    )
+    resp = client.get("/api/enrich/manual-link/progress", headers=AUTH)
+    assert resp.status_code == 200
+    log = resp.get_json()["log"]
+    assert "fake yt-dlp progress line" in log
+    assert "done" in log
 
 
 # ── ytdlp-client-unification: youtube-cookies upload ───────────────────

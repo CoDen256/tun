@@ -103,6 +103,50 @@ def test_extract_audio_always_requests_remote_components(monkeypatch, tmp_path):
     assert seen["cmd"][idx + 1] == "ejs:github"
 
 
+def test_extract_audio_writes_live_output_to_progress_file(monkeypatch, tmp_path):
+    """The point of progress_file: output lands there AS subprocess.run is
+    called, not only after extract_audio returns — a concurrent reader (the
+    temporary visible-logging feature's polling endpoint) can tail it."""
+    progress_file = tmp_path / "progress.log"
+    progress_file.write_text("header line\n")  # caller owns truncation
+
+    def fake_run(cmd, stdout, stderr, text, timeout):
+        stdout.write("yt-dlp output line\n")
+
+        class Result:
+            returncode = 0
+
+        out_index = cmd.index("-o")
+        out_template = cmd[out_index + 1]
+        audio_format = cmd[cmd.index("--audio-format") + 1]
+        with open(out_template.replace("%(ext)s", audio_format), "wb") as f:
+            f.write(b"x")
+        return Result()
+
+    monkeypatch.setattr(ytdlp.subprocess, "run", fake_run)
+    ytdlp.extract_audio("https://x", out_dir=str(tmp_path), progress_file=str(progress_file))
+    content = progress_file.read_text()
+    assert "header line" in content  # appended, not overwritten
+    assert "yt-dlp output line" in content
+
+
+def test_extract_audio_progress_file_failure_still_raises_with_tail(monkeypatch, tmp_path):
+    progress_file = tmp_path / "progress.log"
+
+    def fake_run(cmd, stdout, stderr, text, timeout):
+        stdout.write("WARNING: noise\nERROR: the real failure\n")
+
+        class Result:
+            returncode = 1
+
+        return Result()
+
+    monkeypatch.setattr(ytdlp.subprocess, "run", fake_run)
+    with pytest.raises(ytdlp.YtdlpError) as exc_info:
+        ytdlp.extract_audio("https://x", out_dir=str(tmp_path), progress_file=str(progress_file))
+    assert "the real failure" in str(exc_info.value)
+
+
 def test_extract_audio_raises_with_stderr_tail_on_failure(monkeypatch, tmp_path):
     long_warning = "WARNING: harmless noise\n" * 50
     real_error = "ERROR: Sign in to confirm you're not a bot"

@@ -174,6 +174,9 @@ textarea.in{resize:none;line-height:1.45;overflow:hidden;min-height:34px}
 .wv svg{width:100%;height:56px;display:block}
 .arange{display:flex;gap:10px;font:12px var(--f-mono);color:var(--mute);font-variant-numeric:tabular-nums;padding-left:54px;flex-wrap:wrap}
 .aacts{display:flex;gap:4px 16px;flex-wrap:wrap;padding-top:10px}
+/* Temporary visible logging for the paste-a-link capture (operator
+   feedback) — a small scrollable console, not meant to be pretty. */
+.cliplog{margin:6px 0 0;padding:6px 8px;max-height:120px;overflow-y:auto;font:11px var(--f-mono);line-height:1.4;color:var(--mute);background:var(--bg-2,rgba(0,0,0,.04));border-radius:6px;white-space:pre-wrap;word-break:break-word}
 .lnk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ink-2);padding:4px 0}
 .lnk:hover{color:var(--accent)}
 .lnk svg.i{width:15px;height:15px}
@@ -412,6 +415,7 @@ kbd{font:500 10.5px var(--f-mono);color:var(--faint);border:1px solid var(--line
 .stepper button:hover{background:var(--sunk)}
 .stepper span{min-width:30px;text-align:center;font:14px var(--f-mono);font-variant-numeric:tabular-nums}
 .txt-in{width:120px;border:0;border-bottom:1px solid var(--line-2);background:transparent;font:14px var(--f-mono);padding:4px 2px;color:var(--ink)}
+.num-in{width:56px;border:0;border-bottom:1px solid var(--line-2);background:transparent;font:14px var(--f-mono);padding:4px 2px;color:var(--ink)}
 .pk{padding:10px 0 6px}
 .pk .kh{display:flex;align-items:baseline;gap:8px;font:600 10.5px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding-bottom:6px}
 .pk .kh small{font:400 12px var(--f-ui);letter-spacing:0;text-transform:none;color:var(--faint)}

@@ -251,7 +251,7 @@
     page: 'notes', id: null, vp: mq.matches ? 'desktop' : 'phone',
     settings: null, catalog: null, rules: null,
     tab: 'word', sheet: null, menu: null, confirm: null, pick: null,
-    playKey: null, clipBusy: false,
+    playKey: null, clipBusy: false, clipLog: '',
     dpop: false, // the identical-notes popover (desktop) / sheet (phone) is open
     copyOf: {}, // note id -> the text of the note it was duplicated from (this session)
   };
@@ -274,6 +274,7 @@
   const DEFAULT_SETTINGS = {
     default_target_langs: ['en', 'de'], providers: {}, prefill_timing: 'on_open', triage_navigate_save: 'autosave',
     examples_count: 3, examples_max_providers: 1, examples_sheet_count: 5, override_prefill: true, theme: 'auto', value_color: 'blue', value_color_custom: null,
+    youtube_clip_window_sec: 5,
   };
   const settings = () => S.settings || DEFAULT_SETTINGS;
 
@@ -369,7 +370,7 @@
   const SETTING_SECTION = {
     theme: 'appearance', value_color: 'appearance', value_color_custom: 'appearance',
     prefill_timing: 'triage', triage_navigate_save: 'triage',
-    override_prefill: 'lookups', default_target_langs: 'lookups',
+    override_prefill: 'lookups', default_target_langs: 'lookups', youtube_clip_window_sec: 'lookups',
   };
   function patchSettings(updates) {
     const key = SETTING_SECTION[Object.keys(updates)[0]] || 'exs';
@@ -985,7 +986,7 @@
       <rect id="phd" x="-10" y="0" width="2" height="${H}" fill="var(--ink)"/></svg>`;
   }
   const msRange = (s) => `${Math.round(s.a * s.dur * 1000)}–${Math.round(s.b * s.dur * 1000)} ms`;
-  const audioActions = () => `<div class="aacts"><button class="lnk" data-act="clip" ${S.clipBusy ? 'disabled' : ''}>${ic('clip')} ${S.clipBusy ? 'Fetching…' : 'Use URL from clipboard'}</button><button class="lnk" data-act="upload">${ic('up')} Upload file</button></div>`;
+  const audioActions = () => `<div class="aacts"><button class="lnk" data-act="clip" ${S.clipBusy ? 'disabled' : ''}>${ic('clip')} ${S.clipBusy ? 'Fetching…' : 'Use URL from clipboard'}</button><button class="lnk" data-act="upload">${ic('up')} Upload file</button></div>${S.clipBusy && S.clipLog ? `<pre class="cliplog">${esc(S.clipLog)}</pre>` : ''}`;
   function secSound() {
     const f = E.f;
     const s = f.audio_blob ? selection() : null;
@@ -1808,7 +1809,8 @@
   }).join('')}</section>
       <section class="sg2"><h2>Lookups ${saveStatusSpan('lookups')}</h2>
         <div class="si"><div class="t">Query starts prefilled<small>per-provider queries start from the shared one</small></div><button class="tg" data-act="qpre" aria-pressed="${s.override_prefill !== false}" aria-label="Query starts prefilled"></button></div>
-        <div class="si"><div class="t">Translation languages</div><input class="txt-in" id="s_langs" data-f="langs" value="${esc((s.default_target_langs || []).join(', '))}" aria-label="Translation languages"></div></section>
+        <div class="si"><div class="t">Translation languages</div><input class="txt-in" id="s_langs" data-f="langs" value="${esc((s.default_target_langs || []).join(', '))}" aria-label="Translation languages"></div>
+        <div class="si"><div class="t">YouTube clip window<small>± seconds captured around a pasted link's timecode</small></div><input class="num-in" type="number" min="1" max="30" id="s_ytclip" data-f="ytclip" value="${s.youtube_clip_window_sec || 5}" aria-label="YouTube clip window in seconds"></div></section>
       <section class="sg2"><h2>Examples ${saveStatusSpan('exs')}</h2>
         <div class="si"><div class="t">Providers to ask<small>the first N in the Examples order</small></div>${step('examples_max_providers')}</div>
         <div class="si"><div class="t">Sentences per provider<small>taken from each of them${atCap ? ` — <em>can’t exceed the sheet’s ${EXK}</em>` : ''}</small></div>${step('examples_count', false, atCap, `can’t exceed the sheet’s ${EXK} — raise that first`)}</div>
@@ -2940,6 +2942,22 @@
     if (file) uploadAudioFile(file);
   });
 
+  // Temporary visible logging (operator feedback: captures were slow with
+  // no insight into why — this polling loop is what shows the operator
+  // what yt-dlp is actually doing instead of a bare "Fetching…" spinner).
+  // Polls the shared progress log while a capture is in flight; stops the
+  // moment clipCapture's own await resolves (clearInterval in the finally
+  // below), so there's never a stray poll outliving its capture.
+  function pollClipLog() {
+    return setInterval(async () => {
+      const r = await api('/api/enrich/manual-link/progress');
+      if (r.status === 200 && r.body && typeof r.body.log === 'string') {
+        S.clipLog = r.body.log;
+        render();
+      }
+    }, 700);
+  }
+
   async function clipCapture() {
     if (!E || S.clipBusy) return;
     let text;
@@ -2952,9 +2970,15 @@
     }
     const url = (text || '').trim();
     if (!/^https?:\/\/\S+$/i.test(url)) { toast('Clipboard holds no URL'); return; }
-    S.clipBusy = true; render();
+    S.clipBusy = true; S.clipLog = ''; render();
     const e0 = E;
-    const r = await api('/api/enrich/manual-link', jsonReq('POST', { url }));
+    const pollId = pollClipLog();
+    let r;
+    try {
+      r = await api('/api/enrich/manual-link', jsonReq('POST', { url }));
+    } finally {
+      clearInterval(pollId);
+    }
     S.clipBusy = false;
     if (E !== e0) return;
     if (r.status !== 200 || !r.body || !r.body.sha256) { render(); toast(errMsg(r, 'Capture failed')); return; }
@@ -3269,6 +3293,11 @@
     if (f === 'langs') {
       const langs = el.value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
       patchSettings({ default_target_langs: langs });
+    }
+    if (f === 'ytclip') {
+      const n = Math.min(30, Math.max(1, parseInt(el.value, 10) || 5));
+      el.value = n;
+      patchSettings({ youtube_clip_window_sec: n });
     }
   });
 

@@ -144,3 +144,39 @@
 - [x] 5.3 Confirm `bin/check-standards.sh` passes. Ran it three times (mount-
       shape correction, pin-scoping fix, and pin-removal) — all checks
       still green each time.
+
+## 6. Operator-adjustable clip window + temporary visible logging
+
+Operator follow-up after using the feature for real: the fixed ±5s window
+still sometimes missed the word, and a slow/opaque capture with no
+feedback made it hard to tell whether something was stuck.
+
+- [x] 6.1 `youtube_clip_window_sec` operator setting (stabbur Settings page,
+      Lookups section): nullable Integer column, 1-30 range check
+      constraint (`db/models.py`, migration `b2d6f1a93c57`), default 5 in
+      `settings_store.py`, validated in `routes/settings.py`.
+      `_capture_youtube_clip` now takes `window_sec` as a required
+      parameter instead of a hardcoded 5. 7 new tests (3 in
+      `test_settings.py`, 1 in `test_enrich.py` confirming the section
+      string reflects a non-default value) — 104/104 passing.
+- [x] 6.2 Temporary visible logging: `libs/pyservice/ytdlp.py`'s
+      `extract_audio` gained an optional `progress_file` parameter —
+      yt-dlp's combined stdout+stderr is written there AS THE SUBPROCESS
+      RUNS (not buffered until exit), so a concurrent request can tail it.
+      `_capture_youtube_clip` writes a header line, passes a fixed
+      per-process path, and appends a done/failed footer; a new
+      `GET /api/enrich/manual-link/progress` route (same auth as every
+      other route here) serves it; `ui.js`'s `clipCapture()` polls it
+      every 700ms while busy and renders the tail in a small `<pre>` under
+      the capture button. One fixed path, not one per request — a
+      single-operator debug aid, not a correctness-bearing design; a
+      second concurrent capture overwriting it is an accepted rough edge.
+      4 new tests (2 in `test_ytdlp_client.py` for the module-level
+      contract, 2 in `test_enrich.py` for the route) — all passing.
+- [x] 6.3 Verified live end-to-end on this sandbox: set the window to 7,
+      captured a real clip at `t=30`, confirmed the section computed was
+      `*23-37` (30±7) both in the response and in the progress log's own
+      header line, confirmed the log captured yt-dlp's real output
+      (including an unrelated deno/EJS internal warning that didn't stop
+      the capture — exactly the kind of thing this feature exists to
+      surface). Reset the sandbox setting back to 5 afterward.
