@@ -84,10 +84,15 @@ def order_payload(payload: dict, pos_hint: list[str], article: str | None) -> di
 def make_groups_contiguous(candidates: list) -> list:
     """D4's other half, applied by the provider BEFORE caching: candidates
     of one `(pos, gender)` group are made contiguous, groups keeping the
-    order of their first appearance in the provider's answer. Used by the
-    `/translations` providers whose natural answer interleaves senses of
-    different parts of speech; never applied to `/ipa` (fixed dialect
-    order) or `/examples` (tier order)."""
+    order of their first appearance in the provider's answer.
+
+    Called by exactly one adapter: `lexin_translate` (LX4), whose answer
+    interleaves senses of different parts of speech in LEXIN's own order.
+    The dict.cc `/translations` adapters do NOT call it — they build their
+    (pos, gender) blocks while grouping, in
+    `adapters/_dictcc_terms.build_translation_candidates`, where the block
+    order also depends on `vt_usage`. Never applied to `/ipa` (fixed
+    dialect order) or `/examples` (tier order)."""
     groups: dict = {}
     order: list = []
     for candidate in candidates:
