@@ -56,9 +56,13 @@ def _alias(canonical: str, *tags: str) -> None:
 _alias("substantiv",
        "substantiv", "subst", "noun", "nn", "n", "s_subst", "sbst")
 _alias("verb",
-       "verb", "vb", "v", "verb_no_partisipp", "past-p", "pres-p")
+       "verb", "vb", "v", "verb_no_partisipp")
+# ST3: `adj past-p`, `adj pres-p` AND the bare participles count as
+# `adjektiv` — a dict.cc participle row is a participle used as a modifier
+# (`stengt`, `kokende`), and mapping it to `verb` made a `pos: adjektiv`
+# hint unable to promote it.
 _alias("adjektiv",
-       "adjektiv", "adj", "jj", "a", "adj past-p", "adj pres-p")
+       "adjektiv", "adj", "jj", "a", "adj past-p", "adj pres-p", "past-p", "pres-p")
 _alias("adverb",
        "adverb", "adv", "ab", "av")
 _alias("preposisjon",

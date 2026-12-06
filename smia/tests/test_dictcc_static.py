@@ -122,4 +122,8 @@ def test_an_adj_adv_row_counts_for_both_parts_of_speech(adapter):
 
     assert entry_pos_list("adj adv") == ["adjektiv", "adverb"]
     assert entry_pos_list("adj past-p") == ["adjektiv"]
+    # ST3 again: the BARE participles are `adjektiv` too, so a participle
+    # row is promotable by a `pos: adjektiv` hint.
+    assert entry_pos_list("past-p") == ["adjektiv"]
+    assert entry_pos_list("pres-p") == ["adjektiv"]
     assert entry_pos_list("") == []
