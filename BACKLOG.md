@@ -17,7 +17,9 @@ But is it worth it? is it just trying to make everything perfect?
 [bug] fix filmot youtube clip parsing shadow/phonexa lab works somehow?, why not filmot?, btw shadow yt-dlp not working currently, but it did work properly before.
 [idea] cut the git repo, cut the size of pygmalion audio
 [bug] builder should not build anything, unless there is new cards/occurences anything
-
+[idea] let me merge from any note even not similar in stabbur + option to migrate note to different type, which automatically requires a new note being merged to its stead to replace its slot.
+[idea] additional help with hover-translate extension to provide some easy buttons to copy the links from forvo, so i don't have to open the network tab everytime. Maybe just when clicked on the audio it automatically saves it in the clipboard (+ shows popup)
+[idea] hover-translate help to record audio, i say what part i need to record, it will automatically start recording run the video, wait and stop recording
 ### Builder bugs, not manually added
 projects: mjolnir
 
