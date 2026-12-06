@@ -1,0 +1,118 @@
+"""
+adapters/_dictcc_terms.py — the ONE dict.cc term parser and candidate
+builder, shared by `dictcc_api` and `dictcc_static` (design ST1: "the same
+code, only the row source differs") and reused by `/tts` for its exact
+headword filter (DT1).
+
+A dict.cc term field is `phrase {gender} [label] [label] …`:
+
+    fyr {m} [uform.] [mann]     Typ {m} [ugs.] [Kerl, Bursche]
+
+Three kinds of bracket, and they are NOT interchangeable (T4):
+
+- `{…}` is a **gender** mark; mapped to the article vocabulary at once
+  (`{m}` → `en`, `{m/f}` → `en/ei`) because that is the only spelling the
+  API reports (D2b).
+- `[…]` holding one of dict.cc's **register/grammar abbreviations** is a
+  register label: dropped from the text, kept in `context`.
+- every other `[…]` is a **sense** label: it groups candidates and is part
+  of the stored text on the target side (`Typ/Kerl [mann]`).
+
+The register list is dict.cc's own abbreviation list, as far as it has been
+observed in real payloads — the builder's judgment the design left open
+(tier-2). Anything in brackets that is not on it is a sense.
+"""
+
+from __future__ import annotations
+
+import re
+
+from gender import article_for
+from pos import canonical_pos_list
+
+# dict.cc register / usage / grammar abbreviations, Norwegian, German and
+# English sides. Not senses: they say how a word is used, not which sense
+# it is. Extend freely — a wrong guess costs a label in the text, never a
+# dropped candidate.
+REGISTER_LABELS = frozenset(
+    {
+        # Norwegian
+        "uform.", "ubøy.", "fig.", "også fig.", "formell", "sjelden",
+        "uvanl.", "pej.", "vulg.", "idiom", "uttrykk", "best. f.",
+        "ubest. f.", "spøk.", "overf.", "foreldet", "dial.", "slang",
+        "muntlig", "skriftlig", "høytidelig", "nedsett.",
+        # German
+        "ugs.", "fachspr.", "veraltet", "geh.", "österr.", "schweiz.",
+        "südd.", "nordd.", "auch fig.", "pej.", "derb", "hum.", "regional",
+        "selten", "übertr.", "scherzh.", "kurz für",
+        # English
+        "coll.", "fig.", "pej.", "dated", "formal", "informal", "slang",
+        "archaic", "hum.", "vulg.", "Am.", "Br.", "esp. Am.", "esp. Br.",
+    }
+)
+
+_BRACKET_RE = re.compile(r"\[([^\]]*)\]")
+_BRACE_RE = re.compile(r"\{([^}]*)\}")
+
+
+class Term:
+    """One parsed dict.cc term field."""
+
+    __slots__ = ("phrase", "gender", "senses", "registers")
+
+    def __init__(self, phrase: str, gender: str | None, senses: list[str], registers: list[str]):
+        self.phrase = phrase
+        self.gender = gender
+        self.senses = senses
+        self.registers = registers
+
+    @property
+    def sense(self) -> str | None:
+        return ", ".join(self.senses) if self.senses else None
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"Term({self.phrase!r}, {self.gender!r}, {self.senses!r}, {self.registers!r})"
+
+
+def parse_term(raw: str) -> Term:
+    raw = raw or ""
+    genders = [g.strip() for g in _BRACE_RE.findall(raw)]
+    labels = [l.strip() for l in _BRACKET_RE.findall(raw)]
+    phrase = _BRACE_RE.sub(" ", raw)
+    phrase = _BRACKET_RE.sub(" ", phrase)
+    phrase = " ".join(phrase.split())
+
+    gender = None
+    for mark in genders:
+        gender = article_for(mark) or gender
+
+    senses, registers = [], []
+    for label in labels:
+        if not label:
+            continue
+        (registers if label in REGISTER_LABELS else senses).append(label)
+    return Term(phrase, gender, senses, registers)
+
+
+def normalise_phrase(phrase: str) -> str:
+    """T1's comparison form: the bare phrase, casefolded, with a leading
+    `å`/`en`/`ei`/`et` removed. Applied to BOTH sides of the match, so
+    `å stille` (dict.cc) and `stille` (the query) are the same phrase."""
+    tokens = " ".join((phrase or "").split()).casefold().split(" ")
+    if len(tokens) > 1 and tokens[0] in ("å", "en", "ei", "et"):
+        tokens = tokens[1:]
+    return " ".join(tokens).strip(" .!?")
+
+
+def entry_pos_list(entry_type: object) -> list[str]:
+    """dict.cc's `entry_type` → canonical PoS values. `adj adv` yields
+    both (ST3), `''` (a sentence) yields none."""
+    return canonical_pos_list(entry_type)
+
+
+def context_from(term: Term) -> str | None:
+    """What goes in `context`: the register labels of the source side and
+    the gender/notes of the target side — never a `[tag]` PoS prefix (D2:
+    `context` is human-readable text only)."""
+    parts = [*term.registers]
+    return "; ".join(dict.fromkeys(parts)) if parts else None

@@ -45,7 +45,7 @@ class UnsupportedPairError(ProviderLookupError):
 
 class DictccStaticAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        from_lang, to_lang = input_dict["from"], input_dict["to"]
+        from_lang, to_lang = input_dict["lang_from"], input_dict["lang_to"]
         mapping = _PAIRS.get((from_lang, to_lang))
         if mapping is None:
             raise UnsupportedPairError(f"dictcc_static does not support the ({from_lang}, {to_lang}) pair")
@@ -53,7 +53,7 @@ class DictccStaticAdapter:
 
         # Query preparation only applies when Norwegian is the queried
         # (`from`) side — a non-`nb` word is used exactly as given.
-        variants = query_variants(input_dict["text"]) if from_lang == "nb" else [input_dict["text"]]
+        variants = query_variants(input_dict["query"]) if from_lang == "nb" else [input_dict["query"]]
 
         with session_scope() as db:
             rows = db.execute(

@@ -21,7 +21,7 @@ from registry import registry
 
 class NstAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word = input_dict["text"]
+        word = input_dict["query"]
         candidates = []
         with session_scope() as db:
             # DISTINCT: the lexicon has one row per (wordform, pos, feats)

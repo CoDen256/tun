@@ -38,7 +38,7 @@ def _is_usable_example(example_text: str) -> bool:
 
 class KaikkiExamplesAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word = input_dict["text"]
+        word = input_dict["query"]
         limit = input_dict.get("limit", 3)
 
         with session_scope() as db:

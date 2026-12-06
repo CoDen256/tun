@@ -212,7 +212,7 @@ def test_default_interval_is_one_second(monkeypatch):
 
 
 def _translate(frm, to, text):
-    return LexinTranslateAdapter().lookup({"text": text, "from": frm, "to": to})
+    return LexinTranslateAdapter().lookup({"query": text, "lang_from": frm, "lang_to": to})
 
 
 def test_nb_nb_returns_definition_with_headword_in_context(serve):
@@ -271,7 +271,7 @@ def test_translate_no_match_is_empty_not_an_error(monkeypatch):
 
 
 def _ipa(text, **extra):
-    return LexinIpaAdapter().lookup({"text": text, **extra})["candidates"]
+    return LexinIpaAdapter().lookup({"query": text, **extra})["candidates"]
 
 
 def test_ipa_headword_match_returns_the_notation_as_is(serve):
@@ -327,7 +327,7 @@ def test_ipa_miss_is_empty(serve):
 
 
 def _examples(text, **extra):
-    return LexinExamplesAdapter().lookup({"text": text, "limit": 10, **extra})["candidates"]
+    return LexinExamplesAdapter().lookup({"query": text, "limit": 10, **extra})["candidates"]
 
 
 def test_examples_carry_the_entry_definition_as_sense(serve):
@@ -358,7 +358,7 @@ def test_examples_never_carry_a_translation_field(serve):
 
 def test_examples_default_limit_is_three(serve):
     serve("nb_nb_avlyse.json")
-    assert len(LexinExamplesAdapter().lookup({"text": "avlyse"})["candidates"]) == 3
+    assert len(LexinExamplesAdapter().lookup({"query": "avlyse"})["candidates"]) == 3
 
 
 def test_examples_limit_is_honoured(serve):

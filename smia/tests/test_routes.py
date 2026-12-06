@@ -21,9 +21,9 @@ def client(monkeypatch):
     register_auth(app)
 
     def extract_input(body):
-        if "word" not in body:
-            raise ValueError("word is required")
-        return {"word": body["word"]}
+        if "query" not in body:
+            raise ValueError("query is required")
+        return {"query": body["query"]}
 
     register_lookup_routes(app, "testkind", extract_input)
     return app.test_client()
@@ -33,19 +33,19 @@ AUTH = {"Authorization": "Bearer test-token"}
 
 
 def test_missing_token_is_rejected(client):
-    resp = client.post("/testkind", json={"word": "hei"})
+    resp = client.post("/testkind", json={"query": "hei"})
     assert resp.status_code == 401
 
 
 def test_wrong_token_is_rejected(client):
-    resp = client.post("/testkind", json={"word": "hei"}, headers={"Authorization": "Bearer wrong"})
+    resp = client.post("/testkind", json={"query": "hei"}, headers={"Authorization": "Bearer wrong"})
     assert resp.status_code == 401
 
 
 def test_post_then_get_round_trips(client):
-    registry.register("testkind", "p", type("A", (), {"lookup": lambda self, i: {"word": i["word"]}})())
+    registry.register("testkind", "p", type("A", (), {"lookup": lambda self, i: {"word": i["query"]}})())
 
-    post_resp = client.post("/testkind", json={"word": "hei", "provider": "p"}, headers=AUTH)
+    post_resp = client.post("/testkind", json={"query": "hei", "provider": "p"}, headers=AUTH)
     assert post_resp.status_code == 200
     body = post_resp.get_json()
     assert body == {"provider": "p", "word": "hei"}
@@ -65,7 +65,7 @@ def test_post_missing_provider_with_multiple_configured_is_400(client):
     registry.register("testkind", "a", type("A", (), {"lookup": lambda self, i: {}})())
     registry.register("testkind", "b", type("B", (), {"lookup": lambda self, i: {}})())
 
-    resp = client.post("/testkind", json={"word": "hei"}, headers=AUTH)
+    resp = client.post("/testkind", json={"query": "hei"}, headers=AUTH)
     assert resp.status_code == 400
     assert set(resp.get_json()["available"]) == {"a", "b"}
 

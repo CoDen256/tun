@@ -24,7 +24,7 @@ _DICT_FOR_LANG = {"nb": "bm", "nn": "nn"}
 
 class OrdbokeneAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word = input_dict["text"]
+        word = input_dict["query"]
         dict_code = _DICT_FOR_LANG.get(input_dict.get("lang"), "bm")
 
         try:

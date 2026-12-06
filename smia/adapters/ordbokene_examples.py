@@ -68,7 +68,7 @@ def _collect_examples(elements: list[dict], inherited_sense: str | None, out: li
 
 class OrdbokeneExamplesAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word = input_dict["text"]
+        word = input_dict["query"]
         dict_code = _DICT_FOR_LANG.get(input_dict.get("lang"), "bm")
         limit = input_dict.get("limit", 3)
 

@@ -30,20 +30,20 @@ def fake_provider():
 
 
 def test_extract_input_defaults_limit_to_3():
-    assert _extract_examples_input({"text": "kalv"}) == {"text": "kalv", "lang": "nb", "limit": 3}
+    assert _extract_examples_input({"query": "kalv"}) == {"query": "kalv", "lang": "nb", "limit": 3}
 
 
 def test_extract_input_clamps_limit_below_1():
-    assert _extract_examples_input({"text": "kalv", "limit": 0})["limit"] == 1
+    assert _extract_examples_input({"query": "kalv", "limit": 0})["limit"] == 1
 
 
 def test_extract_input_clamps_limit_above_10():
-    assert _extract_examples_input({"text": "kalv", "limit": 999})["limit"] == 10
+    assert _extract_examples_input({"query": "kalv", "limit": 999})["limit"] == 10
 
 
 def test_extract_input_rejects_non_nb_lang():
     with pytest.raises(ValueError):
-        _extract_examples_input({"text": "kalv", "lang": "en"})
+        _extract_examples_input({"query": "kalv", "lang": "en"})
 
 
 def test_extract_input_requires_text():
@@ -53,7 +53,7 @@ def test_extract_input_requires_text():
 
 def test_post_examples_default_limit_is_3(monkeypatch, fake_provider):
     monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
-    resp = _client().post("/examples", json={"text": "kalv", "provider": fake_provider}, headers=AUTH)
+    resp = _client().post("/examples", json={"query": "kalv", "provider": fake_provider}, headers=AUTH)
     assert resp.status_code == 200
     body = resp.get_json()
     assert len(body["candidates"]) == 3
@@ -62,7 +62,7 @@ def test_post_examples_default_limit_is_3(monkeypatch, fake_provider):
 def test_post_examples_explicit_limit_is_honored(monkeypatch, fake_provider):
     monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
     resp = _client().post(
-        "/examples", json={"text": "kalv", "provider": fake_provider, "limit": 10}, headers=AUTH
+        "/examples", json={"query": "kalv", "provider": fake_provider, "limit": 10}, headers=AUTH
     )
     assert len(resp.get_json()["candidates"]) == 10
 
@@ -70,7 +70,7 @@ def test_post_examples_explicit_limit_is_honored(monkeypatch, fake_provider):
 def test_post_examples_unsupported_lang_is_400(monkeypatch, fake_provider):
     monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
     resp = _client().post(
-        "/examples", json={"text": "kalv", "lang": "en", "provider": fake_provider}, headers=AUTH
+        "/examples", json={"query": "kalv", "lang": "en", "provider": fake_provider}, headers=AUTH
     )
     assert resp.status_code == 400
 
@@ -78,8 +78,8 @@ def test_post_examples_unsupported_lang_is_400(monkeypatch, fake_provider):
 def test_limit_3_and_limit_10_are_distinct_cache_resources(monkeypatch, fake_provider):
     monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
     client = _client()
-    resp3 = client.post("/examples", json={"text": "kalv", "provider": fake_provider, "limit": 3}, headers=AUTH)
-    resp10 = client.post("/examples", json={"text": "kalv", "provider": fake_provider, "limit": 10}, headers=AUTH)
+    resp3 = client.post("/examples", json={"query": "kalv", "provider": fake_provider, "limit": 3}, headers=AUTH)
+    resp10 = client.post("/examples", json={"query": "kalv", "provider": fake_provider, "limit": 10}, headers=AUTH)
 
     rid3 = resp3.headers["Location"].rsplit("/", 1)[-1]
     rid10 = resp10.headers["Location"].rsplit("/", 1)[-1]
@@ -159,7 +159,7 @@ def _stored_payload(rid):
 
 def test_post_examples_normalises_a_cache_miss(monkeypatch, raw_provider):
     monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
-    resp = _client().post("/examples", json={"text": "jente", "provider": raw_provider}, headers=AUTH)
+    resp = _client().post("/examples", json={"query": "jente", "provider": raw_provider}, headers=AUTH)
     assert resp.status_code == 200
     candidates = resp.get_json()["candidates"]
     # Normalised, and the two that collide once normalised are collapsed.
@@ -171,7 +171,7 @@ def test_post_examples_normalises_a_cache_miss(monkeypatch, raw_provider):
 
 def test_cache_stores_the_raw_provider_payload(monkeypatch, raw_provider):
     monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
-    resp = _client().post("/examples", json={"text": "jente", "provider": raw_provider}, headers=AUTH)
+    resp = _client().post("/examples", json={"query": "jente", "provider": raw_provider}, headers=AUTH)
     rid = resp.headers["Location"].rsplit("/", 1)[-1]
     stored = _stored_payload(rid)
     assert [c["text"] for c in stored["candidates"]] == [
@@ -183,7 +183,7 @@ def test_cache_stores_the_raw_provider_payload(monkeypatch, raw_provider):
 
 def test_seeded_raw_cache_row_is_normalised_on_read_and_left_raw(monkeypatch, raw_provider):
     monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
-    input_dict = {"text": "jente", "lang": "nb", "limit": 3}
+    input_dict = {"query": "jente", "lang": "nb", "limit": 3}
     rid = _seed_examples_cache(
         input_dict,
         raw_provider,
@@ -191,7 +191,7 @@ def test_seeded_raw_cache_row_is_normalised_on_read_and_left_raw(monkeypatch, ra
     )
 
     client = _client()
-    post = client.post("/examples", json={"text": "jente", "provider": raw_provider}, headers=AUTH)
+    post = client.post("/examples", json={"query": "jente", "provider": raw_provider}, headers=AUTH)
     assert post.headers["Location"].rsplit("/", 1)[-1] == rid
     assert post.get_json()["candidates"] == [{"text": "Ei lita jente."}]
 

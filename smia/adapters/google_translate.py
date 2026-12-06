@@ -56,9 +56,9 @@ _API_URL = "https://translate.googleapis.com/translate_a/single"
 
 class GoogleTranslateAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        text = input_dict["text"]
-        from_lang = input_dict["from"]
-        to_lang = input_dict["to"]
+        text = input_dict["query"]
+        from_lang = input_dict["lang_from"]
+        to_lang = input_dict["lang_to"]
 
         params = [
             ("client", "gtx"),

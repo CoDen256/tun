@@ -57,7 +57,7 @@ class PygmalionTtsAdapter:
     def lookup(self, input_dict: dict) -> dict:
         if input_dict.get("lang", "nb") != "nb":
             return {"candidates": []}
-        text = input_dict["text"]
+        text = input_dict["query"]
 
         fuzzy = False
         with session_scope() as db:

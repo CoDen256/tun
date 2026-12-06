@@ -51,7 +51,7 @@ def _sha(data):
 
 
 def _lookup(text, lang="nb"):
-    return PygmalionTtsAdapter().lookup({"text": text, "lang": lang})["candidates"]
+    return PygmalionTtsAdapter().lookup({"query": text, "lang": lang})["candidates"]
 
 
 def test_one_candidate_per_recording_ordered_oslo_first_with_exact_keys():
@@ -86,7 +86,7 @@ def test_phrases_match_exactly_or_not_at_all():
 
 
 def test_unknown_word_is_empty_not_an_error():
-    assert PygmalionTtsAdapter().lookup({"text": "qzxnotaword", "lang": "nb"}) == {"candidates": []}
+    assert PygmalionTtsAdapter().lookup({"query": "qzxnotaword", "lang": "nb"}) == {"candidates": []}
 
 
 def test_count_function_reports_recordings_live():
@@ -198,7 +198,7 @@ def client(monkeypatch):
 
 def test_post_tts_returns_candidates_and_get_serves_the_bytes(client):
     (sha,) = _seed(("led", "Oslo", 0, b"ID3-fake-mp3"))
-    resp = client.post("/tts", json={"text": "led", "lang": "nb", "provider": "pygmalion"}, headers=AUTH)
+    resp = client.post("/tts", json={"query": "led", "lang": "nb", "provider": "pygmalion"}, headers=AUTH)
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["provider"] == "pygmalion"
@@ -210,7 +210,7 @@ def test_post_tts_returns_candidates_and_get_serves_the_bytes(client):
 
 
 def test_post_tts_miss_is_a_successful_empty_response(client):
-    resp = client.post("/tts", json={"text": "qzxnotaword", "lang": "nb", "provider": "pygmalion"}, headers=AUTH)
+    resp = client.post("/tts", json={"query": "qzxnotaword", "lang": "nb", "provider": "pygmalion"}, headers=AUTH)
     assert resp.status_code == 200 and resp.get_json()["candidates"] == []
 
 

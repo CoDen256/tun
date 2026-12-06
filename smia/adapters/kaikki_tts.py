@@ -27,7 +27,7 @@ _HEADERS = {"User-Agent": "smia/0.1 (linguistics service; Tun ecosystem)"}
 
 class KaikkiTtsAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word = input_dict["text"]
+        word = input_dict["query"]
         with session_scope() as db:
             rows = db.execute(
                 text("SELECT sounds FROM kaikki_entry WHERE word = :word"), {"word": word}

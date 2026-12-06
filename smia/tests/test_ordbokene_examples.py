@@ -64,7 +64,7 @@ def test_sense_inherited_when_no_closer_explanation():
 
 def test_live_kalv_lookup():
     try:
-        result = OrdbokeneExamplesAdapter().lookup({"text": "kalv", "lang": "nb", "limit": 10})
+        result = OrdbokeneExamplesAdapter().lookup({"query": "kalv", "lang": "nb", "limit": 10})
     except ProviderLookupError:
         pytest.skip("ord.uib.no not reachable")
     texts = [c["text"] for c in result["candidates"]]

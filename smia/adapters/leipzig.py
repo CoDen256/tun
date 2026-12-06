@@ -23,7 +23,7 @@ _CORPORA = ("web_2020", "news_2013", "wikipedia_2014")
 
 class LeipzigAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word = input_dict["text"]
+        word = input_dict["query"]
         limit = input_dict.get("limit", 3)
 
         with session_scope() as db:

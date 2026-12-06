@@ -74,7 +74,7 @@ class ManualLinkAdapter:
         self._url_fn = url_fn
 
     def lookup(self, input_dict: dict) -> dict:
-        url = self._url_fn(input_dict["text"], input_dict["lang"])
+        url = self._url_fn(input_dict["query"], input_dict["lang"])
         return {"candidates": [], "url": url}
 
 

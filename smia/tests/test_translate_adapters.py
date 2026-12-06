@@ -38,14 +38,14 @@ def test_google_translate_parses_dict_entries_as_separate_candidates():
         "dict": [{"pos": "noun", "base_form": "hus", "terms": ["house", "building"], "entry": []}],
     }
     with patch("adapters.google_translate.requests.get", return_value=_mock_response(json_data=fixture)):
-        result = GoogleTranslateAdapter().lookup({"text": "hus", "from": "nb", "to": "en"})
+        result = GoogleTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
     assert result == {"candidates": [{"text": "house/building", "context": "noun"}]}
 
 
 def test_google_translate_omits_context_when_no_dict():
     fixture = {"src": "nb", "sentences": [{"orig": "hus", "trans": "house"}]}
     with patch("adapters.google_translate.requests.get", return_value=_mock_response(json_data=fixture)):
-        result = GoogleTranslateAdapter().lookup({"text": "hus", "from": "nb", "to": "en"})
+        result = GoogleTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
     assert result == {"candidates": [{"text": "house"}]}
 
 
@@ -60,7 +60,7 @@ def test_google_translate_multiple_dict_entries_become_separate_candidates():
         ],
     }
     with patch("adapters.google_translate.requests.get", return_value=_mock_response(json_data=fixture)):
-        result = GoogleTranslateAdapter().lookup({"text": "rett", "from": "nb", "to": "en"})
+        result = GoogleTranslateAdapter().lookup({"query": "rett", "lang_from": "nb", "lang_to": "en"})
     assert result["candidates"] == [
         {"text": "court", "context": "noun"},
         {"text": "straight", "context": "adjective"},
@@ -70,7 +70,7 @@ def test_google_translate_multiple_dict_entries_become_separate_candidates():
 
 def test_bing_translate_parses_translation():
     with patch("adapters.bing_translate.translators.translate_text", return_value="house") as mock_translate:
-        result = BingTranslateAdapter().lookup({"text": "hus", "from": "nb", "to": "en"})
+        result = BingTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
     assert result == {"candidates": [{"text": "house"}]}
     _, kwargs = mock_translate.call_args
     assert kwargs["translator"] == "bing"
@@ -81,13 +81,13 @@ def test_bing_translate_parses_translation():
 def test_bing_translate_surfaces_client_error():
     with patch("adapters.bing_translate.translators.translate_text", side_effect=RuntimeError("boom")):
         with pytest.raises(ProviderLookupError, match="boom"):
-            BingTranslateAdapter().lookup({"text": "hus", "from": "nb", "to": "en"})
+            BingTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
 
 
 def test_deepl_without_key_errors_clearly(monkeypatch):
     monkeypatch.delenv("DEEPL_TOKEN", raising=False)
     with pytest.raises(ProviderLookupError, match="DEEPL_TOKEN"):
-        DeeplAdapter().lookup({"text": "hus", "from": "nb", "to": "en"})
+        DeeplAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
 
 
 def test_deepl_with_key_parses_translation(monkeypatch):
@@ -95,7 +95,7 @@ def test_deepl_with_key_parses_translation(monkeypatch):
     mock_translator = MagicMock()
     mock_translator.translate_text.return_value = MagicMock(text="house")
     with patch("adapters.deepl.deepl.Translator", return_value=mock_translator):
-        result = DeeplAdapter().lookup({"text": "hus", "from": "nb", "to": "en"})
+        result = DeeplAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
     assert result == {"candidates": [{"text": "house"}]}
     _, kwargs = mock_translator.translate_text.call_args
     # bare "EN" is deprecated as a DeepL target_lang (confirmed live) —
@@ -112,4 +112,4 @@ def test_deepl_surfaces_client_exception(monkeypatch):
     mock_translator.translate_text.side_effect = deepl_pkg.AuthorizationException("bad key")
     with patch("adapters.deepl.deepl.Translator", return_value=mock_translator):
         with pytest.raises(ProviderLookupError, match="bad key"):
-            DeeplAdapter().lookup({"text": "hus", "from": "nb", "to": "en"})
+            DeeplAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})

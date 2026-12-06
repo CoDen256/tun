@@ -67,3 +67,4 @@
 - [Øre progress per dialect] intonation group key = first answer take; legacy `pair: null` answers mapped by question text (Focus) / played take (Which question?)
 - [Øre progress per dialect] mixed rounds chosen server-side: every pair before repeats, no back-to-back dialect or pair; credit to the played take's dialect (X for Match, question for Focus)
 - [Øre progress per dialect] undo is bound to its reset id (409 otherwise); toast 7 s, long-press 550 ms (mockup values)
+- [smia provider data, PoS ownership & responses] chose to key-version the lookup cache through the request-field rename itself over a purge migration — `input_hash` hashes the extracted input dict, so every pre-change row is already unreachable under `query`/`lang_from`/`lang_to` and nothing can serve a stale shape.

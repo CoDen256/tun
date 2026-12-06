@@ -434,7 +434,7 @@ def _entry_context(
 
 class DictccApiTranslateAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        from_lang, to_lang = input_dict["from"], input_dict["to"]
+        from_lang, to_lang = input_dict["lang_from"], input_dict["lang_to"]
         pair = _PAIRS.get((from_lang, to_lang))
         if pair is None:
             raise UnsupportedPairError(f"dictcc_api does not support the ({from_lang}, {to_lang}) pair")
@@ -443,7 +443,7 @@ class DictccApiTranslateAdapter:
         # Query preparation (norwegian-input) only applies when Norwegian is
         # the *source* side — no English/German article-stripping rule is
         # established, per the translate-api spec.
-        variants = query_variants(input_dict["text"]) if from_lang == "nb" else [input_dict["text"]]
+        variants = query_variants(input_dict["query"]) if from_lang == "nb" else [input_dict["query"]]
 
         # Group by (entry_type, source phrase) — translate-multi-candidate
         # D-TM1/D-TM2 — NOT by entry_type alone (the earlier approach):
@@ -461,7 +461,7 @@ class DictccApiTranslateAdapter:
         # context so it's clear which bigger expression it came from.
         text_field = "term2" if dir_ == 1 else "term1"
         source_field = "term1" if dir_ == 1 else "term2"
-        query_norm = normalize_dictcc_phrase(input_dict["text"])
+        query_norm = normalize_dictcc_phrase(input_dict["query"])
 
         groups: dict[tuple[str | None, str], list[str]] = {}
         order: list[tuple[str | None, str]] = []
@@ -496,7 +496,7 @@ class DictccApiTranslateAdapter:
 
 class DictccApiInflectAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word, lang = input_dict["word"], input_dict["lang"]
+        word, lang = input_dict["query"], input_dict["lang"]
         pairs = _LANG_SELF_LOOKUP_PAIRS.get(lang)
         if pairs is None:
             raise UnsupportedPairError(f"dictcc_api does not support language {lang!r}")
@@ -546,7 +546,7 @@ class DictccApiInflectAdapter:
 
 class DictccApiTtsAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word, lang = input_dict["text"], input_dict["lang"]
+        word, lang = input_dict["query"], input_dict["lang"]
         pairs = _LANG_SELF_LOOKUP_PAIRS.get(lang)
         if pairs is None:
             raise UnsupportedPairError(f"dictcc_api does not support language {lang!r}")

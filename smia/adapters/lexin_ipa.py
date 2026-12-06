@@ -25,10 +25,10 @@ class LexinIpaAdapter:
         if input_dict.get("lang", "nb") != "nb":
             return {"candidates": []}
 
-        query = prepare_query(input_dict["text"])
+        query = prepare_query(input_dict["query"])
         candidates: list[dict] = []
         seen: set[str] = set()
-        for entry in find(input_dict["text"], "bokmål"):
+        for entry in find(input_dict["query"], "bokmål"):
             if query != entry.headword.casefold() and query not in inflected_forms(entry):
                 continue
             for pronunciation in entry.pronunciations:

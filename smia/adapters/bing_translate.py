@@ -48,10 +48,10 @@ class BingTranslateAdapter:
     def lookup(self, input_dict: dict) -> dict:
         try:
             text = translators.translate_text(
-                input_dict["text"],
+                input_dict["query"],
                 translator="bing",
-                from_language=input_dict["from"],
-                to_language=input_dict["to"],
+                from_language=input_dict["lang_from"],
+                to_language=input_dict["lang_to"],
             )
         except Exception as exc:  # translators.server.TranslatorError, or any lower-level failure
             raise ProviderLookupError(f"bing translate request failed: {exc}") from exc

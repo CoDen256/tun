@@ -59,13 +59,13 @@ def test_resolve_provider_rejects_unknown_name():
 
 
 def test_identical_request_hits_cache_without_reinvoking_provider():
-    adapter = CountingAdapter(lambda i: {"word": i["word"].upper()})
+    adapter = CountingAdapter(lambda i: {"word": i["query"].upper()})
     registry.register("testkind", "p", adapter)
 
     with _db() as db:
-        payload1, rid1, cached1 = cache.run_lookup(db, "testkind", "p", {"word": "hei"})
+        payload1, rid1, cached1 = cache.run_lookup(db, "testkind", "p", {"query": "hei"})
     with _db() as db:
-        payload2, rid2, cached2 = cache.run_lookup(db, "testkind", "p", {"word": "hei"})
+        payload2, rid2, cached2 = cache.run_lookup(db, "testkind", "p", {"query": "hei"})
 
     assert adapter.calls == 1
     assert cached1 is False
@@ -81,9 +81,9 @@ def test_same_input_different_provider_is_cache_miss():
     registry.register("testkind", "b", adapter_b)
 
     with _db() as db:
-        payload_a, rid_a, _ = cache.run_lookup(db, "testkind", "a", {"word": "hei"})
+        payload_a, rid_a, _ = cache.run_lookup(db, "testkind", "a", {"query": "hei"})
     with _db() as db:
-        payload_b, rid_b, _ = cache.run_lookup(db, "testkind", "b", {"word": "hei"})
+        payload_b, rid_b, _ = cache.run_lookup(db, "testkind", "b", {"query": "hei"})
 
     assert adapter_a.calls == 1
     assert adapter_b.calls == 1
@@ -100,7 +100,7 @@ def test_failing_provider_returns_failure_and_is_not_retried_with_another():
 
     with _db() as db:
         with pytest.raises(cache.ProviderLookupError):
-            cache.run_lookup(db, "testkind", "bad", {"word": "hei"})
+            cache.run_lookup(db, "testkind", "bad", {"query": "hei"})
 
     assert failing.calls == 1
     assert other.calls == 0  # no fallback or fan-out
@@ -117,9 +117,9 @@ def test_force_refresh_bypasses_cache_and_overwrites():
     registry.register("testkind", "p", adapter)
 
     with _db() as db:
-        payload1, rid1, cached1 = cache.run_lookup(db, "testkind", "p", {"word": "hei"})
+        payload1, rid1, cached1 = cache.run_lookup(db, "testkind", "p", {"query": "hei"})
     with _db() as db:
-        payload2, rid2, cached2 = cache.run_lookup(db, "testkind", "p", {"word": "hei"}, force_refresh=True)
+        payload2, rid2, cached2 = cache.run_lookup(db, "testkind", "p", {"query": "hei"}, force_refresh=True)
 
     assert cached1 is False
     assert cached2 is False
@@ -130,11 +130,11 @@ def test_force_refresh_bypasses_cache_and_overwrites():
 
 
 def test_fetch_by_id_returns_cached_payload_without_invoking_provider():
-    adapter = CountingAdapter(lambda i: {"word": i["word"]})
+    adapter = CountingAdapter(lambda i: {"word": i["query"]})
     registry.register("testkind", "p", adapter)
 
     with _db() as db:
-        _, rid, _ = cache.run_lookup(db, "testkind", "p", {"word": "hei"})
+        _, rid, _ = cache.run_lookup(db, "testkind", "p", {"query": "hei"})
 
     assert adapter.calls == 1
     with _db() as db:
@@ -149,10 +149,10 @@ def test_fetch_by_id_unknown_id_returns_none():
 
 
 def test_fetch_by_id_wrong_kind_returns_none():
-    adapter = CountingAdapter(lambda i: {"word": i["word"]})
+    adapter = CountingAdapter(lambda i: {"word": i["query"]})
     registry.register("testkind", "p", adapter)
     with _db() as db:
-        _, rid, _ = cache.run_lookup(db, "testkind", "p", {"word": "hei"})
+        _, rid, _ = cache.run_lookup(db, "testkind", "p", {"query": "hei"})
 
     with _db() as db:
         assert cache.fetch_by_id(db, "othertestkind", rid) is None

@@ -12,7 +12,7 @@ from cache import ProviderLookupError
 
 def test_live_pronunciation_lookup():
     try:
-        result = OrdbokeneAdapter().lookup({"text": "sjanger", "lang": "nb"})
+        result = OrdbokeneAdapter().lookup({"query": "sjanger", "lang": "nb"})
     except ProviderLookupError:
         pytest.skip("ord.uib.no not reachable")
     assert any(c["ipa"] for c in result["candidates"])

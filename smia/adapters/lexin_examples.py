@@ -25,7 +25,7 @@ class LexinExamplesAdapter:
 
         candidates: list[dict] = []
         seen: set[tuple] = set()
-        for entry in find(input_dict["text"], "bokmål"):
+        for entry in find(input_dict["query"], "bokmål"):
             sense = "; ".join(entry.definitions)
             for example in entry.examples:
                 key = (example, sense)

@@ -26,7 +26,7 @@ def _match_count(db, corpora: list[str], word: str) -> int:
 
 
 def test_regular_inflected_forms_are_matched():
-    result = LeipzigAdapter().lookup({"text": "kalv", "limit": 10})
+    result = LeipzigAdapter().lookup({"query": "kalv", "limit": 10})
     assert result["candidates"]
 
 
@@ -41,19 +41,19 @@ def test_irregular_plural_is_matched():
 
 
 def test_stopword_listed_preterite_is_matched():
-    result = TatoebaAdapter().lookup({"text": "komme", "limit": 10})
+    result = TatoebaAdapter().lookup({"query": "komme", "limit": 10})
     assert result["candidates"]
 
 
 def test_word_outside_ordbank_still_answers():
     # a nonsense token not in ordbank_fullform falls back to itself
     # (surface-form-only match) rather than erroring.
-    result = LeipzigAdapter().lookup({"text": "qzxnotaword999", "limit": 3})
+    result = LeipzigAdapter().lookup({"query": "qzxnotaword999", "limit": 3})
     assert result == {"candidates": []}
 
 
 def test_no_candidate_carries_a_translation_field():
-    result = TatoebaAdapter().lookup({"text": "kalv", "limit": 5})
+    result = TatoebaAdapter().lookup({"query": "kalv", "limit": 5})
     for candidate in result["candidates"]:
         assert "translation" not in candidate
         assert set(candidate.keys()) <= {"text", "source"}
@@ -63,13 +63,13 @@ def test_leipzig_registered_once_spans_multiple_corpora():
     from registry import registry
 
     assert registry.providers_for("examples").count("leipzig") == 1
-    result = LeipzigAdapter().lookup({"text": "kalv", "limit": 10})
+    result = LeipzigAdapter().lookup({"query": "kalv", "limit": 10})
     sources = {c["source"] for c in result["candidates"]}
     assert sources  # at least one corpus answered
     assert sources <= {"web_2020", "news_2013", "wikipedia_2014"}
 
 
 def test_leipzig_can_return_candidates_from_more_than_one_corpus():
-    result = LeipzigAdapter().lookup({"text": "kalv", "limit": 10})
+    result = LeipzigAdapter().lookup({"query": "kalv", "limit": 10})
     sources = {c["source"] for c in result["candidates"]}
     assert len(sources) >= 2

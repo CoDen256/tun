@@ -155,3 +155,62 @@ def strip_trailing_particles(key: str) -> str:
     while len(tokens) > 1 and tokens[-1] in TRAILING_PARTICLES:
         tokens.pop()
     return " ".join(tokens)
+
+
+# --- the one query parser (provider-contract-unify X1, IF2) -----------------
+#
+# Every kind now takes the note's text as written in `query`, and smia reads
+# it: parentheses are extra information and ignored (`ta (på)` -> `ta`), a
+# leading `å` marks a verb, a leading `en`/`ei`/`et` marks a noun and *is*
+# the gender hint (D2b — there is no `gender` request field), and a trailing
+# particle or `seg` marks a verb whose particle is carried through every
+# form. An inflected form is NEVER resolved to its lemma here (X1).
+
+from typing import NamedTuple  # noqa: E402
+
+_PARENS_RE = re.compile(r"\([^)]*\)")
+
+
+class ParsedQuery(NamedTuple):
+    """`base`  — what a provider is asked for: parentheses, the infinitive
+                 marker and the article removed, a trailing particle kept
+                 (`å stille om` -> `stille om`).
+    `head`   — `base` without its trailing particle (`stille`).
+    `particle` — that particle, or None.
+    `article` — `en`/`ei`/`et` read off the front of the query: the gender
+                 hint, display-only everywhere else.
+    `pos`    — the part of speech the *text* asserts (`verb` for `å …` or a
+                 particle verb, `substantiv` for an article), else None. An
+                 explicit `pos` request hint beats it (IF2).
+    """
+
+    base: str
+    head: str
+    particle: str | None
+    article: str | None
+    pos: str | None
+
+
+def parse_query(query: str) -> ParsedQuery:
+    cleaned = " ".join(_PARENS_RE.sub(" ", query or "").split())
+    article: str | None = None
+    pos: str | None = None
+
+    tokens = cleaned.split()
+    if len(tokens) > 1 and tokens[0].lower() in _PREFIXES:
+        first = tokens[0].lower()
+        tokens = tokens[1:]
+        if first == "å":
+            pos = "verb"
+        else:
+            article = first
+            pos = "substantiv"
+
+    particle = None
+    if len(tokens) > 1 and tokens[-1].lower() in TRAILING_PARTICLES:
+        particle = tokens[-1].lower()
+        pos = "verb"
+
+    base = " ".join(tokens)
+    head = " ".join(tokens[:-1]) if particle else base
+    return ParsedQuery(base=base, head=head, particle=particle, article=article, pos=pos)

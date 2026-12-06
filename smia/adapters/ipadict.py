@@ -11,7 +11,7 @@ from registry import registry
 
 class IpaDictAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word = input_dict["text"]
+        word = input_dict["query"]
         with session_scope() as db:
             rows = db.execute(
                 text("SELECT ipa FROM ipa_dict_entry WHERE wordform = :word"), {"word": word}

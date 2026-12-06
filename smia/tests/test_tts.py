@@ -78,7 +78,7 @@ def test_filmot_url_phrase_carries_percent22_at_both_ends():
 
 def test_manual_link_adapter_returns_empty_candidates_and_url():
     adapter = ManualLinkAdapter(lambda text, lang: f"https://example.com/{text}/{lang}")
-    result = adapter.lookup({"text": "hus", "lang": "nb"})
+    result = adapter.lookup({"query": "hus", "lang": "nb"})
     assert result == {"candidates": [], "url": "https://example.com/hus/nb"}
 
 

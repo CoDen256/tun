@@ -142,18 +142,18 @@ def test_translate_parses_best_match():
     # context (intentional — e.g. "[verb] å spille" after a noun sense),
     # not just the entry type.
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_KALV_RESPONSE)):
-        result = DictccApiTranslateAdapter().lookup({"text": "kalv", "from": "nb", "to": "en"})
+        result = DictccApiTranslateAdapter().lookup({"query": "kalv", "lang_from": "nb", "lang_to": "en"})
     assert result == {"candidates": [{"text": "calf", "context": "[noun] kalv {m}"}]}
 
 
 def test_translate_unsupported_pair_raises():
     with pytest.raises(UnsupportedPairError):
-        DictccApiTranslateAdapter().lookup({"text": "hus", "from": "nb", "to": "fr"})
+        DictccApiTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "fr"})
 
 
 def test_translate_no_match_returns_empty_candidates():
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_NO_TABLE_RESPONSE)):
-        result = DictccApiTranslateAdapter().lookup({"text": "zzz", "from": "nb", "to": "en"})
+        result = DictccApiTranslateAdapter().lookup({"query": "zzz", "lang_from": "nb", "lang_to": "en"})
     assert result == {"candidates": []}
 
 
@@ -171,7 +171,7 @@ def test_translate_untyped_phrase_entry_gets_source_phrase_as_context():
         "dir": 2, "inflections": "", "inflections_repl": "", "inflections_info": "",
     }
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(response)):
-        result = DictccApiTranslateAdapter().lookup({"text": "igjen", "from": "nb", "to": "en"})
+        result = DictccApiTranslateAdapter().lookup({"query": "igjen", "lang_from": "nb", "lang_to": "en"})
     assert result == {
         "candidates": [
             {"text": "again", "context": "[adv] igjen"},
@@ -192,7 +192,7 @@ def test_translate_groups_same_entry_type_into_one_candidate():
         "dir": 2, "inflections": "", "inflections_repl": "", "inflections_info": "",
     }
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(response)):
-        result = DictccApiTranslateAdapter().lookup({"text": "calf", "from": "en", "to": "nb"})
+        result = DictccApiTranslateAdapter().lookup({"query": "calf", "lang_from": "en", "lang_to": "nb"})
     assert result == {"candidates": [{"text": "kalv {m}/kalve {m}", "context": "[noun] calf"}]}
 
 
@@ -222,7 +222,7 @@ def test_translate_separates_distinct_phrasal_verb_senses():
     # (marker stripped, since it differs from the query) so it's clear
     # what's being translated.
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_KOMME_RESPONSE)):
-        result = DictccApiTranslateAdapter().lookup({"text": "komme", "from": "nb", "to": "en"})
+        result = DictccApiTranslateAdapter().lookup({"query": "komme", "lang_from": "nb", "lang_to": "en"})
     assert result == {
         "candidates": [
             {"text": "to come", "context": "[verb] å komme"},
@@ -235,7 +235,7 @@ def test_translate_separates_distinct_phrasal_verb_senses():
 
 def test_inflect_noun_full_four_slot_shape():
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_KALV_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"word": "kalv", "lang": "nb"})
+        result = DictccApiInflectAdapter().lookup({"query": "kalv", "lang": "nb"})
     assert result["candidates"] == [{
         "lemma": "kalv", "pos": "substantiv",
         "paradigm": {"article": "en", "sg_indef": "kalv", "sg_def": "kalven", "pl_indef": "kalver", "pl_def": "kalvene"},
@@ -244,7 +244,7 @@ def test_inflect_noun_full_four_slot_shape():
 
 def test_inflect_noun_two_slot_shape_omits_def_keys():
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_HAUS_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"word": "Haus", "lang": "de"})
+        result = DictccApiInflectAdapter().lookup({"query": "Haus", "lang": "de"})
     candidate = result["candidates"][0]
     assert candidate["paradigm"] == {"article": "das", "sg_indef": "Haus", "pl_indef": "Häuser"}
     assert "sg_def" not in candidate["paradigm"]
@@ -253,7 +253,7 @@ def test_inflect_noun_two_slot_shape_omits_def_keys():
 
 def test_inflect_multiple_pos_blocks_are_separate_candidates():
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_GEHEN_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"word": "gehen", "lang": "de"})
+        result = DictccApiInflectAdapter().lookup({"query": "gehen", "lang": "de"})
     poses = {c["pos"] for c in result["candidates"]}
     assert poses == {"substantiv", "verb"}
     verb = next(c for c in result["candidates"] if c["pos"] == "verb")
@@ -267,20 +267,20 @@ def test_inflect_cell_with_slash_alternates_keeps_both():
     # an extra untagged segment beyond the label count — a strict
     # 1-segment-per-label read silently dropped "husene".
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_HUS_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"word": "hus", "lang": "nb"})
+        result = DictccApiInflectAdapter().lookup({"query": "hus", "lang": "nb"})
     candidate = result["candidates"][0]
     assert candidate["paradigm"]["pl_def"] == "husa / husene"
 
 
 def test_inflect_no_table_returns_empty_candidates():
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_NO_TABLE_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"word": "zzz", "lang": "nb"})
+        result = DictccApiInflectAdapter().lookup({"query": "zzz", "lang": "nb"})
     assert result == {"candidates": []}
 
 
 def test_inflect_unsupported_language_raises():
     with pytest.raises(UnsupportedPairError):
-        DictccApiInflectAdapter().lookup({"word": "chat", "lang": "fr"})
+        DictccApiInflectAdapter().lookup({"query": "chat", "lang": "fr"})
 
 
 def test_inflect_nb_merges_both_norwegian_pairs(monkeypatch):
@@ -294,7 +294,7 @@ def test_inflect_nb_merges_both_norwegian_pairs(monkeypatch):
         return _mock_response(_NO_TABLE_RESPONSE if params["lp"] == "DENO" else _KALV_RESPONSE)
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiInflectAdapter().lookup({"word": "kalv", "lang": "nb"})
+        result = DictccApiInflectAdapter().lookup({"query": "kalv", "lang": "nb"})
 
     assert sorted(seen_lps) == ["DENO", "ENNO"]
     assert result["candidates"] == [{
@@ -310,7 +310,7 @@ def test_inflect_nb_one_pair_fails_other_succeeds(monkeypatch):
         return _mock_response(_KALV_RESPONSE)
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiInflectAdapter().lookup({"word": "kalv", "lang": "nb"})
+        result = DictccApiInflectAdapter().lookup({"query": "kalv", "lang": "nb"})
 
     assert len(result["candidates"]) == 1
 
@@ -321,7 +321,7 @@ def test_inflect_nb_both_pairs_fail_raises(monkeypatch):
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
         with pytest.raises(ProviderLookupError):
-            DictccApiInflectAdapter().lookup({"word": "kalv", "lang": "nb"})
+            DictccApiInflectAdapter().lookup({"query": "kalv", "lang": "nb"})
 
 
 def test_inflect_en_de_still_query_exactly_one_pair(monkeypatch):
@@ -332,7 +332,7 @@ def test_inflect_en_de_still_query_exactly_one_pair(monkeypatch):
         return _mock_response(_HAUS_RESPONSE)
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        DictccApiInflectAdapter().lookup({"word": "Haus", "lang": "de"})
+        DictccApiInflectAdapter().lookup({"query": "Haus", "lang": "de"})
     assert calls == ["DEEN"]
 
 
@@ -358,7 +358,7 @@ def test_tts_two_step_flow_is_human_only(monkeypatch):
         return resp
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTtsAdapter().lookup({"text": "kalv", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "kalv", "lang": "nb"})
 
     assert len(audio_calls) == 1  # one recording, shared by both pairs
     assert len(result["candidates"]) == 1
@@ -383,7 +383,7 @@ def test_tts_german_lookup_matches_the_german_lid(monkeypatch):
         return resp
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTtsAdapter().lookup({"text": "Haus", "lang": "de"})
+        result = DictccApiTtsAdapter().lookup({"query": "Haus", "lang": "de"})
 
     assert len(result["candidates"]) == 1
     assert result["candidates"][0]["source"] == "human"
@@ -391,7 +391,7 @@ def test_tts_german_lookup_matches_the_german_lid(monkeypatch):
 
 def test_tts_unsupported_language_raises():
     with pytest.raises(UnsupportedPairError):
-        DictccApiTtsAdapter().lookup({"text": "chat", "lang": "fr"})
+        DictccApiTtsAdapter().lookup({"query": "chat", "lang": "fr"})
 
 
 def test_tts_nb_merges_both_norwegian_pairs(monkeypatch):
@@ -409,7 +409,7 @@ def test_tts_nb_merges_both_norwegian_pairs(monkeypatch):
         return resp
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTtsAdapter().lookup({"text": "kalv", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "kalv", "lang": "nb"})
 
     assert len(result["candidates"]) > 0
 
@@ -429,7 +429,7 @@ def test_tts_nb_one_pair_fails_other_succeeds(monkeypatch):
         return resp
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTtsAdapter().lookup({"text": "kalv", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "kalv", "lang": "nb"})
 
     assert len(result["candidates"]) > 0
 
@@ -440,7 +440,7 @@ def test_tts_nb_both_pairs_fail_raises(monkeypatch):
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
         with pytest.raises(ProviderLookupError):
-            DictccApiTtsAdapter().lookup({"text": "kalv", "lang": "nb"})
+            DictccApiTtsAdapter().lookup({"query": "kalv", "lang": "nb"})
 
 
 def test_tts_en_de_still_query_exactly_one_pair(monkeypatch):
@@ -459,7 +459,7 @@ def test_tts_en_de_still_query_exactly_one_pair(monkeypatch):
         return resp
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        DictccApiTtsAdapter().lookup({"text": "Haus", "lang": "de"})
+        DictccApiTtsAdapter().lookup({"query": "Haus", "lang": "de"})
     assert calls == ["DEEN"]
 
 
@@ -509,7 +509,7 @@ def test_inflect_citation_form_issues_four_requests_and_resolves_bare_lemma():
         return _mock_response(_KALV_HTML_RESPONSE)
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiInflectAdapter().lookup({"word": "en kalv", "lang": "nb"})
+        result = DictccApiInflectAdapter().lookup({"query": "en kalv", "lang": "nb"})
 
     assert len(seen) == 4  # 2 pairs x 2 variants ("en kalv", "kalv")
     assert sorted(s for _lp, s in seen) == ["en kalv", "en kalv", "kalv", "kalv"]
@@ -527,14 +527,14 @@ def test_inflect_single_lowercase_word_still_issues_two_requests():
         return _mock_response(_KALV_HTML_RESPONSE)
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        DictccApiInflectAdapter().lookup({"word": "kalv", "lang": "nb"})
+        DictccApiInflectAdapter().lookup({"query": "kalv", "lang": "nb"})
 
     assert seen == ["kalv", "kalv"]
 
 
 def test_inflect_variants_resolving_to_same_paradigm_collapse_to_one_candidate():
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_KALV_HTML_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"word": "en kalv", "lang": "nb"})
+        result = DictccApiInflectAdapter().lookup({"query": "en kalv", "lang": "nb"})
     assert len(result["candidates"]) == 1
 
 
@@ -545,7 +545,7 @@ def test_inflect_variants_resolving_to_different_paradigms_both_survive():
         return _mock_response(_KALV_HTML_RESPONSE_DIFFERENT)
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiInflectAdapter().lookup({"word": "en kalv", "lang": "nb"})
+        result = DictccApiInflectAdapter().lookup({"query": "en kalv", "lang": "nb"})
     assert len(result["candidates"]) == 2
 
 
@@ -556,7 +556,7 @@ def test_inflect_one_triple_failing_others_succeed_still_returns_candidates():
         return _mock_response(_KALV_HTML_RESPONSE)
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiInflectAdapter().lookup({"word": "en kalv", "lang": "nb"})
+        result = DictccApiInflectAdapter().lookup({"query": "en kalv", "lang": "nb"})
     assert result["candidates"]
 
 
@@ -566,7 +566,7 @@ def test_inflect_every_triple_failing_raises():
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
         with pytest.raises(ProviderLookupError):
-            DictccApiInflectAdapter().lookup({"word": "en kalv", "lang": "nb"})
+            DictccApiInflectAdapter().lookup({"query": "en kalv", "lang": "nb"})
 
 
 _KOMME_DE_RESPONSE = {
@@ -586,7 +586,7 @@ def test_translate_infinitive_resolves_and_context_names_matched_phrase():
         return _mock_response(_KOMME_DE_RESPONSE)
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTranslateAdapter().lookup({"text": "å komme", "from": "nb", "to": "de"})
+        result = DictccApiTranslateAdapter().lookup({"query": "å komme", "lang_from": "nb", "lang_to": "de"})
 
     assert seen == ["å komme", "komme"]
     assert result["candidates"]
@@ -601,7 +601,7 @@ def test_translate_from_en_or_de_applies_no_variant_fan_out():
         return _mock_response(_KOMME_DE_RESPONSE)
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        DictccApiTranslateAdapter().lookup({"text": "komme", "from": "de", "to": "nb"})
+        DictccApiTranslateAdapter().lookup({"query": "komme", "lang_from": "de", "lang_to": "nb"})
 
     assert seen == ["komme"]
 
@@ -635,7 +635,7 @@ _DO_RESPONSE = {
 
 def test_inflect_two_gender_noun_keeps_both_articles_in_one_candidate():
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_DO_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"word": "do", "lang": "nb"})
+        result = DictccApiInflectAdapter().lookup({"query": "do", "lang": "nb"})
 
     # ONE candidate, never one per gender (design D1).
     assert len(result["candidates"]) == 1
@@ -655,7 +655,7 @@ def test_inflect_two_gender_noun_keeps_both_articles_in_one_candidate():
 def test_inflect_single_gender_noun_article_split_unchanged():
     # Byte-identical to the pre-change output for a one-article slot.
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_KALV_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"word": "kalv", "lang": "nb"})
+        result = DictccApiInflectAdapter().lookup({"query": "kalv", "lang": "nb"})
     assert result["candidates"] == [{
         "lemma": "kalv", "pos": "substantiv",
         "paradigm": {"article": "en", "sg_indef": "kalv", "sg_def": "kalven",
@@ -667,7 +667,7 @@ def test_inflect_german_two_slot_table_byte_identical_to_pre_change():
     # The German 2-slot path: each slot carries its own article word, only
     # the first slot's is kept as canonical.
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_HAUS_RESPONSE)):
-        result = DictccApiInflectAdapter().lookup({"word": "Haus", "lang": "de"})
+        result = DictccApiInflectAdapter().lookup({"query": "Haus", "lang": "de"})
     assert result["candidates"] == [{
         "lemma": "Haus", "pos": "substantiv",
         "paradigm": {"article": "das", "sg_indef": "Haus", "pl_indef": "Häuser"},
@@ -689,7 +689,7 @@ def test_inflect_unidentifiable_article_run_leaves_whole_segment_and_no_article(
         "inflections_repl": "", "inflections_info": "",
     }
     with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(response)):
-        result = DictccApiInflectAdapter().lookup({"word": "ting", "lang": "nb"})
+        result = DictccApiInflectAdapter().lookup({"query": "ting", "lang": "nb"})
     paradigm = result["candidates"][0]["paradigm"]
     assert paradigm["sg_indef"] == "sju ting"
     assert "article" not in paradigm
@@ -734,7 +734,7 @@ def test_tts_walks_every_entry_so_a_later_entry_audio_is_reachable():
         return _audio_response(f"mp3-{params['id']}".encode())
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTtsAdapter().lookup({"text": "do", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "do", "lang": "nb"})
 
     assert {p["id"] for p in audio_calls} == {"100010"}  # entry 200's recording
     humans = [c for c in result["candidates"] if c["source"] == "human"]
@@ -751,7 +751,7 @@ def test_tts_candidates_carry_their_entry_context():
         return _audio_response(f"mp3-{params['lp']}-{params['id']}-{params['lang']}".encode())
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTtsAdapter().lookup({"text": "do", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "do", "lang": "nb"})
 
     contexts = {c["context"] for c in result["candidates"]}
     # The bracketed part-of-speech tag leads, same convention as
@@ -778,7 +778,7 @@ def test_tts_identical_bytes_across_entries_dedupe_to_one_candidate():
         return _audio_response(b"identical-mp3")
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTtsAdapter().lookup({"text": "do", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "do", "lang": "nb"})
 
     assert len(result["candidates"]) == 1
 
@@ -794,7 +794,7 @@ def test_tts_one_failing_entry_is_skipped_not_fatal():
         return _audio_response(f"mp3-{params['lp']}-{params['lang']}".encode())
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTtsAdapter().lookup({"text": "do", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "do", "lang": "nb"})
 
     assert result["candidates"]
 
@@ -807,7 +807,7 @@ def test_tts_every_entry_failing_raises():
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
         with pytest.raises(ProviderLookupError):
-            DictccApiTtsAdapter().lookup({"text": "do", "lang": "nb"})
+            DictccApiTtsAdapter().lookup({"query": "do", "lang": "nb"})
 
 
 def test_tts_no_pos_filtering_is_applied():
@@ -825,9 +825,9 @@ def test_tts_no_pos_filtering_is_applied():
         return _audio_response(f"mp3-{params['lp']}-{params['id']}-{params['lang']}".encode())
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        filtered = DictccApiTtsAdapter().lookup({"text": "do", "lang": "nb", "pos": "substantiv"})
+        filtered = DictccApiTtsAdapter().lookup({"query": "do", "lang": "nb", "pos": "substantiv"})
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        unfiltered = DictccApiTtsAdapter().lookup({"text": "do", "lang": "nb"})
+        unfiltered = DictccApiTtsAdapter().lookup({"query": "do", "lang": "nb"})
 
     assert filtered == unfiltered
     assert all("pos" not in p for p in seen_params)
@@ -1054,7 +1054,7 @@ def test_tts_stille_returns_far_more_than_the_first_entrys_audio():
     # entry's human + synthetic); the operator counted 22 real recordings.
     calls = []
     with patch("adapters.dictcc_api.requests.get", side_effect=_stille_fake_get(calls)):
-        result = DictccApiTtsAdapter().lookup({"text": "stille", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "stille", "lang": "nb"})
 
     assert len(result["candidates"]) > 15
 
@@ -1065,7 +1065,7 @@ def test_tts_every_candidate_is_human_and_no_voice_is_ever_requested():
     # dict.cc SPEAKER (tts-candidate-matching), never a synthesiser voice.
     calls = []
     with patch("adapters.dictcc_api.requests.get", side_effect=_stille_fake_get(calls)):
-        result = DictccApiTtsAdapter().lookup({"text": "stille", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "stille", "lang": "nb"})
 
     assert result["candidates"]
     assert {c["source"] for c in result["candidates"]} == {"human"}
@@ -1082,7 +1082,7 @@ def test_tts_entry_recorded_only_in_the_other_language_is_skipped_unfetched():
 
     calls = []
     with patch("adapters.dictcc_api.requests.get", side_effect=_stille_fake_get(calls)):
-        result = DictccApiTtsAdapter().lookup({"text": "stille", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "stille", "lang": "nb"})
 
     fetched_ids = {p["id"] for p in _audio_calls(calls)}
     for entry_id in (2240021, 2266223, 1223599, 1849840):  # + the operator's other three
@@ -1099,7 +1099,7 @@ def test_tts_en_no_only_recording_is_returned():
     # EN<->NO pair, which `dir=1` made unreachable entirely.
     calls = []
     with patch("adapters.dictcc_api.requests.get", side_effect=_stille_fake_get(calls)):
-        result = DictccApiTtsAdapter().lookup({"text": "stille", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "stille", "lang": "nb"})
 
     assert "1388320" in {p["id"] for p in _audio_calls(calls)}  # 2016116's recording
     contexts = {c.get("context") for c in result["candidates"]}
@@ -1111,7 +1111,7 @@ def test_tts_recordings_endpoint_is_called_once_per_pair_not_per_entry():
     # Criterion 13. 43 entries across the two pairs, two batched calls.
     calls = []
     with patch("adapters.dictcc_api.requests.get", side_effect=_stille_fake_get(calls)):
-        DictccApiTtsAdapter().lookup({"text": "stille", "lang": "nb"})
+        DictccApiTtsAdapter().lookup({"query": "stille", "lang": "nb"})
 
     rec_calls = [(url, p) for url, p in calls if _is_recordings(url)]
     assert len(rec_calls) == 2, rec_calls
@@ -1135,7 +1135,7 @@ def test_tts_misaligned_recordings_response_raises_rather_than_mispairing():
     fake = _stille_fake_get(calls, recordings_text="0 1334012_mtbboy1993_no_lid81_v ")
     with patch("adapters.dictcc_api.requests.get", side_effect=fake):
         with pytest.raises(ProviderLookupError) as exc:
-            DictccApiTtsAdapter().lookup({"text": "stille", "lang": "nb"})
+            DictccApiTtsAdapter().lookup({"query": "stille", "lang": "nb"})
 
     assert "refusing to align" in str(exc.value)
     assert not _audio_calls(calls)
@@ -1148,7 +1148,7 @@ def test_tts_context_names_the_phrase_actually_read_plus_the_pos_tag():
     # one place the two kinds deliberately differ.
     calls = []
     with patch("adapters.dictcc_api.requests.get", side_effect=_stille_fake_get(calls)):
-        result = DictccApiTtsAdapter().lookup({"text": "stille", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "stille", "lang": "nb"})
 
     contexts = {c.get("context") for c in result["candidates"]}
     assert "[verb] å stille krav" in contexts
@@ -1163,7 +1163,7 @@ def test_translations_context_keeps_its_stripped_convention():
     with patch("adapters.dictcc_api.requests.get",
                side_effect=lambda url, **kw: _stille_response_for(kw["params"])):
         result = DictccApiTranslateAdapter().lookup(
-            {"text": "stille", "from": "nb", "to": "de"}
+            {"query": "stille", "lang_from": "nb", "lang_to": "de"}
         )
 
     contexts = {c.get("context") for c in result["candidates"]}
@@ -1194,7 +1194,7 @@ def test_tts_two_different_recordings_of_one_phrase_both_survive():
         return _audio_response(f"mp3-take-{params['id']}".encode())
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTtsAdapter().lookup({"text": "stille", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "stille", "lang": "nb"})
 
     assert len(result["candidates"]) == 2
     assert len({c["sha256"] for c in result["candidates"]}) == 2
@@ -1231,7 +1231,7 @@ def test_tts_lid_is_matched_as_a_language_not_as_a_user_id():
         return _audio_response(f"mp3-hus-{params['id']}".encode())
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTtsAdapter().lookup({"text": "hus", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "hus", "lang": "nb"})
 
     # tts-candidate-matching: each Norwegian recording is its own candidate,
     # fetched by recording id and named by its speaker; the lid1 one is not.
@@ -1261,7 +1261,7 @@ def test_tts_single_recording_entry_names_its_speaker():
     # Norwegian recording, by mtbboy1993.
     calls = []
     with patch("adapters.dictcc_api.requests.get", side_effect=_stille_fake_get(calls)):
-        result = DictccApiTtsAdapter().lookup({"text": "stille", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "stille", "lang": "nb"})
 
     krav = [c for c in result["candidates"] if c.get("context") == "[verb] å stille krav"]
     assert [(c["source"], c["voice"]) for c in krav] == [("human", "mtbboy1993")]
@@ -1273,7 +1273,7 @@ def test_tts_each_recording_is_fetched_once_even_when_entries_share_it():
     # take, fetched once.
     calls = []
     with patch("adapters.dictcc_api.requests.get", side_effect=_stille_fake_get(calls)):
-        DictccApiTtsAdapter().lookup({"text": "stille", "lang": "nb"})
+        DictccApiTtsAdapter().lookup({"query": "stille", "lang": "nb"})
 
     ids = [p["id"] for p in _audio_calls(calls)]
     assert ids.count("1334012") == 1
@@ -1291,7 +1291,7 @@ def test_inflect_nb_queries_both_norwegian_pairs_with_dir_2():
         return _mock_response(_NO_TABLE_RESPONSE)
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        DictccApiInflectAdapter().lookup({"word": "stille", "lang": "nb"})
+        DictccApiInflectAdapter().lookup({"query": "stille", "lang": "nb"})
 
     assert {lp for lp, _ in seen} == {"DENO", "ENNO"}
     assert all(dir_ == 2 for _lp, dir_ in seen), seen
@@ -1319,7 +1319,7 @@ def test_tts_recording_failing_in_one_pair_is_retried_in_the_other():
         return _audio_response(b"mp3-kalv")
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTtsAdapter().lookup({"text": "kalv", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "kalv", "lang": "nb"})
 
     assert audio_calls == [("DENO", "100000"), ("ENNO", "100000")]
     assert [c["voice"] for c in result["candidates"]] == ["rec0"]
@@ -1335,7 +1335,7 @@ def test_tts_recording_failing_everywhere_raises_rather_than_empty():
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
         with pytest.raises(ProviderLookupError):
-            DictccApiTtsAdapter().lookup({"text": "kalv", "lang": "nb"})
+            DictccApiTtsAdapter().lookup({"query": "kalv", "lang": "nb"})
 
 
 def test_tts_every_fetch_answered_with_text_raises_rather_than_empty():
@@ -1352,7 +1352,7 @@ def test_tts_every_fetch_answered_with_text_raises_rather_than_empty():
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
         with pytest.raises(ProviderLookupError, match="text error"):
-            DictccApiTtsAdapter().lookup({"text": "do", "lang": "nb"})
+            DictccApiTtsAdapter().lookup({"query": "do", "lang": "nb"})
     # a text reply does not mark the recording seen: the other pair retried it
     assert sorted(audio_calls) == ["100000", "100000", "100010", "100010"]
 
@@ -1366,7 +1366,7 @@ def test_tts_partial_text_errors_still_return_the_audio_that_came_back():
         return _audio_response(None if params["id"] == "100000" else b"mp3-200")
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTtsAdapter().lookup({"text": "do", "lang": "nb"})
+        result = DictccApiTtsAdapter().lookup({"query": "do", "lang": "nb"})
     assert len(result["candidates"]) == 1
 
 
@@ -1382,5 +1382,5 @@ def test_tts_no_norwegian_recording_at_all_is_a_genuine_empty_result():
         return _audio_response(b"never")
 
     with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        assert DictccApiTtsAdapter().lookup({"text": "do", "lang": "nb"}) == {"candidates": []}
+        assert DictccApiTtsAdapter().lookup({"query": "do", "lang": "nb"}) == {"candidates": []}
     assert audio_calls == []

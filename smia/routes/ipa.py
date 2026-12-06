@@ -32,15 +32,26 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from db.models import LookupCache
 from db.session import session_scope
-from norwegian import query_variants, tokenize
+from norwegian import parse_query, query_variants, tokenize
+from ordering import order_payload
+from pos import InvalidPosHintError, parse_pos_hint
 from registry import ProviderRequiredError, UnknownProviderError, registry
 
 
 def _post():
     body = request.get_json(silent=True) or {}
-    if "text" not in body or "lang" not in body:
-        return jsonify({"error": "text and lang are required"}), 400
-    text, lang = body["text"], body["lang"]
+    if "gender" in body:
+        return jsonify({
+            "error": "unknown field: gender — a gender hint is the article inside query (en/ei/et)"
+        }), 400
+    if "query" not in body or "lang" not in body:
+        return jsonify({"error": "query and lang are required"}), 400
+    text, lang = body["query"], body["lang"]
+    try:
+        pos_hint = parse_pos_hint(body.get("pos"))
+    except InvalidPosHintError as exc:
+        return jsonify({"error": str(exc)}), 400
+    article = parse_query(text).article
     requested_provider = body.get("provider")
     force_refresh = bool(body.get("forceRefresh", False))
 
@@ -52,14 +63,14 @@ def _post():
         except UnknownProviderError as exc:
             return jsonify({"error": "unknown provider", "available": exc.available}), 400
 
-        own_input = {"text": text, "lang": lang}
+        own_input = {"query": text, "lang": lang}
         ihash = input_hash(own_input)
         rid = resource_id("ipa", provider, ihash)
 
         if not force_refresh:
             cached = fetch_by_id(db, "ipa", rid)
             if cached is not None:
-                response = jsonify(cached)
+                response = jsonify(order_payload(cached, pos_hint, article))
                 response.headers["Location"] = f"/ipa/{rid}"
                 return response, 200
 
@@ -83,7 +94,7 @@ def _post():
         )
         db.commit()
 
-        response = jsonify(result)
+        response = jsonify(order_payload(result, pos_hint, article))
         response.headers["Location"] = f"/ipa/{rid}"
         return response, 200
 
@@ -122,7 +133,7 @@ def _resolve(db, provider: str, text: str, lang: str, force_refresh: bool) -> di
     phrase_candidates = None
     for i, variant in enumerate(query_variants(text)):
         payload, _rid, _cached = run_lookup(
-            db, "ipa", provider, {"text": variant, "lang": lang}, force_refresh=force_refresh
+            db, "ipa", provider, {"query": variant, "lang": lang}, force_refresh=force_refresh
         )
         candidates = _merge_candidates(payload["candidates"])
         if i == 0:
@@ -144,7 +155,7 @@ def _resolve(db, provider: str, text: str, lang: str, force_refresh: bool) -> di
     token_entries = []
     for token in tokens:
         tok_payload, _rid, _cached = run_lookup(
-            db, "ipa", provider, {"text": token, "lang": lang}, force_refresh=force_refresh
+            db, "ipa", provider, {"query": token, "lang": lang}, force_refresh=force_refresh
         )
         token_entries.append({"text": token, "candidates": _merge_candidates(tok_payload["candidates"])})
 

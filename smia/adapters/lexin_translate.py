@@ -36,12 +36,12 @@ def _dedupe(candidates: list[dict]) -> list[dict]:
 
 class LexinTranslateAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        pair = (input_dict["from"], input_dict["to"])
+        pair = (input_dict["lang_from"], input_dict["lang_to"])
         select_lang = _PAIRS.get(pair)
         if select_lang is None:
             raise UnsupportedPairError(f"lexin does not support the {pair} pair")
 
-        entries = find(input_dict["text"], select_lang)
+        entries = find(input_dict["query"], select_lang)
 
         candidates: list[dict] = []
         for entry in entries:

@@ -12,7 +12,7 @@ from adapters.wikipron import WikipronAdapter
 
 
 def test_nst_standard_and_dialect_candidates_are_deduplicated():
-    result = NstAdapter().lookup({"text": "hus", "lang": "nb"})
+    result = NstAdapter().lookup({"query": "hus", "lang": "nb"})
     candidates = result["candidates"]
     assert sum(1 for c in candidates if c["variety"] == "standard") == 1
     varieties = [c["variety"] for c in candidates]
@@ -22,23 +22,23 @@ def test_nst_standard_and_dialect_candidates_are_deduplicated():
 
 
 def test_nst_unknown_word_is_empty():
-    result = NstAdapter().lookup({"text": "qzxnotaword999", "lang": "nb"})
+    result = NstAdapter().lookup({"query": "qzxnotaword999", "lang": "nb"})
     assert result == {"candidates": []}
 
 
 def test_kaikki_ipa_candidate_has_ipa():
-    result = KaikkiIpaAdapter().lookup({"text": "fable", "lang": "nb"})
+    result = KaikkiIpaAdapter().lookup({"query": "fable", "lang": "nb"})
     assert result["candidates"]
     assert result["candidates"][0]["ipa"] == "/fɑːblə/"
 
 
 def test_ipadict_thin_lookup():
-    result = IpaDictAdapter().lookup({"text": "abort", "lang": "nb"})
+    result = IpaDictAdapter().lookup({"query": "abort", "lang": "nb"})
     assert result["candidates"] == [{"ipa": "ɑˈbɔʈ"}]
 
 
 def test_wikipron_multiple_candidates():
-    result = WikipronAdapter().lookup({"text": "A", "lang": "nb"})
+    result = WikipronAdapter().lookup({"query": "A", "lang": "nb"})
     ipas = {c["ipa"] for c in result["candidates"]}
     assert "a" in ipas
     assert "ɑː" in ipas

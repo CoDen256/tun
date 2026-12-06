@@ -68,10 +68,35 @@ import adapters  # noqa: F401,E402  (imported for registration side-effects only
 from routes.generic import register_lookup_routes  # noqa: E402
 
 
+# One request vocabulary for every kind (provider-contract-unify D2c):
+# the identifying field is `query`, /translations names its languages
+# `lang_from`/`lang_to`, and NO kind accepts a `gender` field — a gender
+# hint is the article inside `query` (D2b). The old names (`text`, `word`,
+# `from`, `to`) are REJECTED, never aliased: a caller still sending them
+# would otherwise silently get a differently-shaped answer.
+#
+# The rename also key-versions the lookup cache for free: `input_hash`
+# hashes the extracted input dict, so every pre-change row is unreachable
+# under the new field names and no stale shape can be served.
+
+
+def _reject_retired_fields(body: dict) -> None:
+    if "gender" in body:
+        raise ValueError(
+            "unknown field: gender — a gender hint is the article inside query (en/ei/et)"
+        )
+
+
+def _require(body: dict, *fields: str) -> None:
+    _reject_retired_fields(body)
+    missing = [f for f in fields if f not in body]
+    if missing:
+        raise ValueError(f"{' and '.join(fields)} are required")
+
+
 def _extract_inflections_input(body: dict) -> dict:
-    if "word" not in body or "lang" not in body:
-        raise ValueError("word and lang are required")
-    return {"word": body["word"], "lang": body["lang"]}
+    _require(body, "query", "lang")
+    return {"query": body["query"], "lang": body["lang"]}
 
 
 register_lookup_routes(app, "inflections", _extract_inflections_input)
@@ -83,9 +108,8 @@ register_ipa_routes(app)
 
 
 def _extract_tts_input(body: dict) -> dict:
-    if "text" not in body or "lang" not in body:
-        raise ValueError("text and lang are required")
-    return {"text": body["text"], "lang": body["lang"]}
+    _require(body, "query", "lang")
+    return {"query": body["query"], "lang": body["lang"]}
 
 
 # /tts has its own GET: the tts-api spec's `GET /tts/{sha256}` (raw audio
@@ -111,17 +135,19 @@ def get_tts(key):
 
 
 def _extract_translations_input(body: dict) -> dict:
-    if "text" not in body or "from" not in body or "to" not in body:
-        raise ValueError("text, from, and to are required")
-    return {"text": body["text"], "from": body["from"], "to": body["to"]}
+    _require(body, "query", "lang_from", "lang_to")
+    return {
+        "query": body["query"],
+        "lang_from": body["lang_from"],
+        "lang_to": body["lang_to"],
+    }
 
 
 register_lookup_routes(app, "translations", _extract_translations_input)
 
 
 def _extract_examples_input(body: dict) -> dict:
-    if "text" not in body:
-        raise ValueError("text is required")
+    _require(body, "query")
     lang = body.get("lang", "nb")
     if lang != "nb":
         raise ValueError("lang must be 'nb' — /examples only supports Norwegian Bokmål")
@@ -134,7 +160,7 @@ def _extract_examples_input(body: dict) -> dict:
     # `limit` stays inside the extracted input dict (design D6) so it
     # participates in the cache key — a limit=3 and limit=10 request for
     # the same word are distinct cache resources holding different payloads.
-    return {"text": body["text"], "lang": lang, "limit": limit}
+    return {"query": body["query"], "lang": lang, "limit": limit}
 
 
 # Response-boundary normalisation (examples-sentence-normalisation D2): the

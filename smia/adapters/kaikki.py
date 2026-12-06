@@ -113,7 +113,7 @@ _BUILDERS = {
 
 class KaikkiAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word = input_dict["word"]
+        word = input_dict["query"]
         variants = query_variants(word)
         # Reverse lookup must match either the headword itself or any
         # inflected surface form kaikki lists under it — kaikki only

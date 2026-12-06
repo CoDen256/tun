@@ -15,7 +15,22 @@ from flask import jsonify, request
 
 from cache import ProviderLookupError, fetch_by_id, run_lookup
 from db.session import session_scope
+from norwegian import parse_query
+from ordering import order_payload
+from pos import InvalidPosHintError, parse_pos_hint
 from registry import ProviderRequiredError, UnknownProviderError
+
+
+def request_hints(body: dict) -> tuple[list[str], str | None]:
+    """The two ordering hints every kind takes, read off the request body:
+    the optional `pos` field (validated against the thirteen canonical
+    values) and the article inside `query` (D2b — there is no `gender`
+    request field). Neither is part of the cache identity: both are applied
+    after the cache read (D3)."""
+    pos_hint = parse_pos_hint(body.get("pos"))
+    query = body.get("query")
+    article = parse_query(query).article if isinstance(query, str) else None
+    return pos_hint, article
 
 
 def register_lookup_routes(
@@ -26,6 +41,7 @@ def register_lookup_routes(
     force_refresh_param: str = "forceRefresh",
     register_get: bool = True,
     transform_payload=None,
+    order=order_payload,
 ):
     """`extract_input(body: dict) -> dict` returns the normalized input dict
     (everything the cache hashes on, i.e. the request body minus `provider`
@@ -40,8 +56,13 @@ def register_lookup_routes(
     normalisation D2).
     """
 
-    def _out(payload):
-        return payload if transform_payload is None else transform_payload(payload)
+    def _out(payload, body=None):
+        if transform_payload is not None:
+            payload = transform_payload(payload)
+        if order is not None:
+            pos_hint, article = request_hints(body or {})
+            payload = order(payload, pos_hint, article)
+        return payload
 
     def _post():
         body = request.get_json(silent=True) or {}
@@ -49,7 +70,8 @@ def register_lookup_routes(
         force_refresh = bool(body.get(force_refresh_param, False))
         try:
             input_dict = extract_input(body)
-        except ValueError as exc:
+            parse_pos_hint(body.get("pos"))
+        except (ValueError, InvalidPosHintError) as exc:
             return jsonify({"error": str(exc)}), 400
 
         with session_scope() as db:
@@ -61,7 +83,7 @@ def register_lookup_routes(
                 return jsonify({"error": "unknown provider", "available": exc.available}), 400
             except ProviderLookupError as exc:
                 return jsonify({"error": str(exc)}), 502
-            response = jsonify(_out(payload))
+            response = jsonify(_out(payload, body))
             response.headers["Location"] = f"/{kind}/{rid}"
             return response, 200
 

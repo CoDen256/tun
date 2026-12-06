@@ -110,7 +110,7 @@ def _pos_for(ordklasse: str) -> str:
 
 class OrdbankAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word = input_dict["word"]
+        word = input_dict["query"]
         variants = query_variants(word)
         with session_scope() as db:
             pairs = db.execute(

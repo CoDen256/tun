@@ -42,14 +42,14 @@ class DeeplAdapter:
         if not api_key:
             raise ProviderLookupError("deepl is not configured yet: needs a DEEPL_TOKEN")
 
-        target_lang = input_dict["to"].upper()
+        target_lang = input_dict["lang_to"].upper()
         target_lang = _TARGET_LANG_OVERRIDES.get(target_lang, target_lang)
 
         translator = deepl.Translator(api_key)
         try:
             result = translator.translate_text(
-                input_dict["text"],
-                source_lang=input_dict["from"].upper(),
+                input_dict["query"],
+                source_lang=input_dict["lang_from"].upper(),
                 target_lang=target_lang,
             )
         except deepl.DeepLException as exc:

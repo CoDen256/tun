@@ -4,8 +4,8 @@
 
 ## 1. Cross-type candidate contract
 
-- [ ] 1.1 Canonical PoS mapping helper (source tags → six Norwegian values, else absent) shared by all kinds
-- [ ] 1.2 Optional `pos` request field: validated against the six values, part of cache identity, rejected otherwise
+- [x] 1.1 Canonical PoS mapping helper (source tags → the thirteen Norwegian values, else absent) shared by all kinds — `smia/pos.py`
+- [x] 1.2 Optional `pos` request field: validated against the thirteen values, rejected otherwise; **not** part of the cache identity (D3 as amended 2026-12-06 — applied after the cache read)
 - [ ] 1.3 ~~`best: true` marking~~ — dropped (X1 amended to order-only): assert no kind emits `best`
 - [ ] 1.4 Amend `smia/CLAUDE.md`'s "Part of speech is an ordering signal" section: ordering moves into smia, never-a-filter stays
 

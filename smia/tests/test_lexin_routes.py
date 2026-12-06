@@ -54,7 +54,7 @@ def serve(monkeypatch):
 
 def test_translations_nb_nb(client, serve):
     serve("nb_nb_avlyse.json")
-    resp = client.post("/translations", json={"text": "avlyse", "from": "nb", "to": "nb", "provider": "lexin"}, headers=AUTH)
+    resp = client.post("/translations", json={"query": "avlyse", "lang_from": "nb", "lang_to": "nb", "provider": "lexin"}, headers=AUTH)
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["provider"] == "lexin"
@@ -63,20 +63,20 @@ def test_translations_nb_nb(client, serve):
 
 def test_translations_nb_en(client, serve):
     serve("nb_en_hand.json")
-    resp = client.post("/translations", json={"text": "hånd", "from": "nb", "to": "en", "provider": "lexin"}, headers=AUTH)
+    resp = client.post("/translations", json={"query": "hånd", "lang_from": "nb", "lang_to": "en", "provider": "lexin"}, headers=AUTH)
     assert resp.status_code == 200
     assert sum(1 for c in resp.get_json()["candidates"] if c["text"] == "hand") == 3
 
 
 def test_translations_unsupported_pair_is_a_gateway_error(client, serve):
     serve("nb_nb_avlyse.json")
-    resp = client.post("/translations", json={"text": "avlyse", "from": "nb", "to": "de", "provider": "lexin"}, headers=AUTH)
+    resp = client.post("/translations", json={"query": "avlyse", "lang_from": "nb", "lang_to": "de", "provider": "lexin"}, headers=AUTH)
     assert resp.status_code == 502
 
 
 def test_ipa(client, serve):
     serve("nb_nb_avlyse.json")
-    resp = client.post("/ipa", json={"text": "avlyse", "lang": "nb", "provider": "lexin"}, headers=AUTH)
+    resp = client.post("/ipa", json={"query": "avlyse", "lang": "nb", "provider": "lexin"}, headers=AUTH)
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["provider"] == "lexin"
@@ -85,7 +85,7 @@ def test_ipa(client, serve):
 
 def test_examples(client, serve):
     serve("nb_nb_avlyse.json")
-    resp = client.post("/examples", json={"text": "avlyse", "provider": "lexin"}, headers=AUTH)
+    resp = client.post("/examples", json={"query": "avlyse", "provider": "lexin"}, headers=AUTH)
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["provider"] == "lexin"
@@ -98,9 +98,9 @@ def test_examples(client, serve):
 @pytest.mark.parametrize(
     "path, payload",
     [
-        ("/translations", {"text": "avlyse", "from": "nb", "to": "nb", "provider": "lexin"}),
-        ("/ipa", {"text": "avlyse", "lang": "nb", "provider": "lexin"}),
-        ("/examples", {"text": "avlyse", "provider": "lexin"}),
+        ("/translations", {"query": "avlyse", "lang_from": "nb", "lang_to": "nb", "provider": "lexin"}),
+        ("/ipa", {"query": "avlyse", "lang": "nb", "provider": "lexin"}),
+        ("/examples", {"query": "avlyse", "provider": "lexin"}),
     ],
 )
 def test_a_refused_lookup_is_a_gateway_error_and_is_not_cached(client, serve, path, payload):
