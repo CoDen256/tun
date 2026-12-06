@@ -37,13 +37,29 @@ class ProviderLookupError(Exception):
     per the 'no fallback or fan-out' requirement."""
 
 
-def run_lookup(db, kind: str, requested_provider: str | None, input_dict: dict, *, force_refresh: bool = False):
+def run_lookup(
+    db,
+    kind: str,
+    requested_provider: str | None,
+    input_dict: dict,
+    *,
+    force_refresh: bool = False,
+    canonical_payload=None,
+):
     """Resolves the provider, checks the cache, invokes the adapter on a
     miss, stores the result, and returns `(payload, resource_id, was_cached)`.
 
     `payload` always includes a top-level `provider` key (provider
     provenance requirement) in addition to whatever shape the adapter
     returns.
+
+    `canonical_payload(payload, input_dict) -> payload` is an optional pure
+    function applied to the adapter's payload **before it is written**, so
+    that a row of this `(kind, provider, input)` has ONE shape whichever
+    route path wrote it. It is for work a kind does to a provider answer
+    that belongs to the row itself (`/ipa` merges identical transcriptions
+    and stamps `query`), never for hint-dependent ordering — that is
+    applied after the cache read (D3) by the route, on the way out.
     """
     provider = registry.resolve_provider(kind, requested_provider)
     ihash = input_hash(input_dict)
@@ -63,6 +79,8 @@ def run_lookup(db, kind: str, requested_provider: str | None, input_dict: dict, 
         raise
     health.record_success(db, kind, provider)
     payload = {"provider": provider, **result}
+    if canonical_payload is not None:
+        payload = canonical_payload(payload, input_dict)
 
     # UPSERT, not check-then-insert. The previous shape was
     # `db.get(...)` -> `db.add(...)`, which is a race with a loud failure

@@ -21,6 +21,12 @@ one, then region-wide before place-tagged, then the provider's own order.
 There is no `best` flag — the order IS the priority, and the caller takes
 the first candidate of the dialect it prefers.
 
+That order is applied **on the way out**, after the cache read (D3): what
+a row holds is the provider's own answer in the canonical row shape
+(`canonical_ipa_payload` — merged, hint-free), so one caller's `pos` hint
+can never reach the next hint-free caller, and a word's row written by the
+phrase loop is the same row a direct lookup of that word writes.
+
 A `ProviderLookupError` at any stage propagates as a 502.
 """
 
@@ -110,6 +116,44 @@ def _merge_candidates(candidates: list[dict]) -> list[dict]:
     return [merged[key] for key in order]
 
 
+def canonical_ipa_payload(payload: dict, input_dict: dict | None = None) -> dict:
+    """The ONE shape an `/ipa` cache row ever holds, whichever path wrote
+    it — a direct single-word `POST /ipa`, or the per-word loop of a phrase
+    that had to be assembled.
+
+    Identical transcriptions inside a dialect are merged (P2), the
+    candidates are put in the hint-FREE P2 order, and `query` is stamped
+    from the row's own input. Everything here is structural; nothing here
+    depends on the caller's `pos` hint, which is applied after the cache
+    read (D3) on the way out.
+
+    It is applied before anything is persisted, so a word's row written by
+    the phrase path and the row written by a direct lookup of that word are
+    the same row — which is what makes the phrase path's rows reusable
+    (task 5.2) instead of a half-built shape poisoning later callers.
+    Idempotent: merging a merged list and re-sorting a sorted one change
+    nothing, so it is safe to run again on the way out.
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get("candidates"), list):
+        return payload
+    out = {**payload, "candidates": order_ipa_candidates(_merge_candidates(payload["candidates"]), [])}
+    if input_dict is not None and "query" in input_dict:
+        out["query"] = input_dict["query"]
+    return out
+
+
+def _out(payload: dict, pos_hint: list[str], query: str | None = None) -> dict:
+    """The response, built from a payload that may have just come out of
+    the cache: the canonical shape (idempotent, and it repairs a row
+    written before this was applied on write), then P2's hint ordering —
+    AFTER the cache read, exactly as `routes/generic.py:_out` does it."""
+    out = canonical_ipa_payload(payload)
+    out = order_ipa_payload(out, pos_hint)
+    if query is not None:
+        out = {**out, "query": query}
+    return out
+
+
 # --- phrase assembly (design P3) -------------------------------------------
 
 _SEGMENT_RE = re.compile(r"\(([^)]*)\)|([^\s()]+)")
@@ -193,33 +237,34 @@ def _resolve(db, provider: str, text: str, lang: str, pos_hint: list[str], force
     first_variant: list[dict] | None = None
     for index, variant in enumerate(query_variants(text)):
         payload, _rid, _cached = run_lookup(
-            db, "ipa", provider, {"query": variant, "lang": lang}, force_refresh=force_refresh
+            db, "ipa", provider, {"query": variant, "lang": lang},
+            force_refresh=force_refresh, canonical_payload=canonical_ipa_payload,
         )
-        candidates = _merge_candidates(payload["candidates"])
+        candidates = payload["candidates"]
         if index == 0:
             first_variant = candidates
         if candidates:
-            return {"provider": provider, "query": text,
-                    "candidates": order_ipa_candidates(candidates, pos_hint)}
+            return {"provider": provider, "query": text, "candidates": candidates}
 
     segments = _segments(text)
     if len(segments) <= 1:
         # A single-token input never splits (P3): whatever the phrase
         # attempt on the caller's own text produced, including nothing.
-        return {"provider": provider, "query": text,
-                "candidates": order_ipa_candidates(first_variant or [], pos_hint)}
+        return {"provider": provider, "query": text, "candidates": first_variant or []}
 
-    # 2. Per word, in each dialect independently.
+    # 2. Per word, in each dialect independently. Each word's row is
+    #    written through `canonical_ipa_payload`, so it is indistinguishable
+    #    from the row a direct lookup of that word writes.
     word_candidates = []
     for word, inside in segments:
         payload, _rid, _cached = run_lookup(
-            db, "ipa", provider, {"query": word, "lang": lang}, force_refresh=force_refresh
+            db, "ipa", provider, {"query": word, "lang": lang},
+            force_refresh=force_refresh, canonical_payload=canonical_ipa_payload,
         )
-        word_candidates.append((word, inside, _merge_candidates(payload["candidates"])))
+        word_candidates.append((word, inside, payload["candidates"]))
 
     assembled = _assemble(word_candidates, pos_hint)
-    return {"provider": provider, "query": text,
-            "candidates": order_ipa_candidates(assembled, pos_hint)}
+    return {"provider": provider, "query": text, "candidates": assembled}
 
 
 def _post():
@@ -261,7 +306,7 @@ def _post():
             if cached is not None:
                 # The hint is applied AFTER the cache read (D3), so a
                 # different hint never re-hits the provider.
-                response = jsonify(order_ipa_payload(cached, pos_hint))
+                response = jsonify(_out(cached, pos_hint, text))
                 response.headers["Location"] = f"/ipa/{rid}"
                 return response, 200
 
@@ -270,20 +315,26 @@ def _post():
         except ProviderLookupError as exc:
             return jsonify({"error": str(exc)}), 502
 
+        # What is PERSISTED is the provider's own answer in the canonical
+        # row shape — never the hint-ordered one (candidate-contract: "the
+        # cached payload is the provider's unordered answer"). Ordering is
+        # applied below, on the way out.
+        stored = canonical_ipa_payload(result, own_input)
+
         # Same upsert as cache.py, for the same reason: check-then-insert
         # is a race, and two concurrent identical lookups made one of them
         # 500 on `lookup_cache_pkey`.
         db.execute(
             pg_insert(LookupCache.__table__)
-            .values(id=rid, kind="ipa", provider=provider, input_hash=ihash, payload=result)
+            .values(id=rid, kind="ipa", provider=provider, input_hash=ihash, payload=stored)
             .on_conflict_do_update(
                 index_elements=[LookupCache.__table__.c.id],
-                set_={"payload": result},
+                set_={"payload": stored},
             )
         )
         db.commit()
 
-        response = jsonify(order_ipa_payload(result, pos_hint))
+        response = jsonify(_out(stored, pos_hint, text))
         response.headers["Location"] = f"/ipa/{rid}"
         return response, 200
 
@@ -293,7 +344,9 @@ def _get(rid):
         payload = fetch_by_id(db, "ipa", rid)
     if payload is None:
         return jsonify({"error": "not found"}), 404
-    return jsonify(payload), 200
+    # `routes/generic.py:_get` runs its `_out` too: a GET of a resource and
+    # a POST that hits it must answer the same body.
+    return jsonify(_out(payload, [])), 200
 
 
 def _normalize():
