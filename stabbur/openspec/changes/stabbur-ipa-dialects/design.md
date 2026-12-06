@@ -51,6 +51,13 @@ layout is set by the pending mockup.
 ### S4 — Display (locked 2026-12-06)
 - The transcription is shown exactly as stored, without the added `/…/`.
 - Each candidate's `pos` list and `place` are visible to the operator.
+- **`notation` is never displayed** (operator, 2026-12-06). The field stays in
+  smia's response and still orders a phonetic transcription ahead of a phonemic
+  one inside a dialect (ipa-api), but the words "phonetic"/"phonemic" appear
+  nowhere in the panel — the operator reads the IPA itself, and the label only
+  adds noise to a row. This narrows the backlog item "let's provide the type of
+  ipa, phonetic or phonemic, providers differ on it": smia provides it, stabbur
+  does not show it.
 - **Provider-major** (operator's choice over dialect-major and over
   dialect-major-with-a-provider-filter): one box per provider, as in every other
   sheet, with **dialect sections inside each box**. The existing per-provider

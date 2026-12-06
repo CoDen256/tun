@@ -21,6 +21,9 @@ smia's `smia-provider-unification` built and NST imported.
   leaves the field holding exactly `'tɑː 'poː`, not the two values joined.
 - **S4:** The stored transcription `'tɑː 'poː` is displayed as `'tɑː 'poː`, with no
   surrounding `/`.
+- **S4a:** No candidate row anywhere in the transcription panel shows the word
+  `phonetic` or `phonemic`; on note `tømmer` with nst, the standard section's two
+  rows still appear in smia's order with neither labelled.
 - **S4b:** Using any candidate row **replaces** the transcription field's whole
   value, and the row it came from then shows as used.
 - **S5:** No transcription panel offers a per-word "use this token" action or an

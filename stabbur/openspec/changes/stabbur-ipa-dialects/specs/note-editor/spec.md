@@ -18,7 +18,9 @@ row SHALL be labelled with a list of the dialects it covers. Dialects a provider
 no data for SHALL be named together on one muted line rather than shown as empty
 sections.
 
-A candidate's `pos` list and its `place` SHALL be visible. A `pos` list that does not
+A candidate's `pos` list and its `place` SHALL be visible. A candidate's
+`notation` SHALL NOT be displayed — it orders candidates inside a dialect and is
+not shown to the operator. A `pos` list that does not
 contain the note's part of speech SHALL still be shown, muted rather than
 highlighted — part of speech orders candidates and never filters them. A `partial`
 candidate SHALL carry a visible partial marker. smia's `tokens` breakdown SHALL be
@@ -32,6 +34,10 @@ read-only, with no per-token action.
 #### Scenario: A provider's gaps are one line
 - **WHEN** a provider has data for three of the dialects that are on
 - **THEN** its box shows three sections and names the other dialects together on one muted line
+
+#### Scenario: Notation is not shown
+- **WHEN** a dialect section holds a phonetic and a phonemic transcription
+- **THEN** both rows are shown in smia's order and neither is labelled `phonetic` or `phonemic`
 
 #### Scenario: Using a candidate replaces the field
 - **WHEN** the operator uses any candidate row

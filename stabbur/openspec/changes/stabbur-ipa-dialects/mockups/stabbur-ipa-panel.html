@@ -833,7 +833,7 @@ const WORDS = {
       ],
     },
     notes: {
-      nst: 'The <b>standard</b> section holds two candidates, phonetic before phonemic, because smia orders inside a dialect and stabbur never re-sorts. The PoS badge carries the whole <b>list</b> — <i>verb · subst</i> — and is accent-coloured on the first row because the note is a verb. The second row is kept and shown quiet: part of speech <b>orders</b>, it never filters.',
+      nst: 'The <b>standard</b> section holds two candidates in the order smia sent them — stabbur never re-sorts. (smia ranks a phonetic transcription ahead of a phonemic one, but that label is never shown.) The PoS badge carries the whole <b>list</b> — <i>verb · subst</i> — and is accent-coloured on the first row because the note is a verb. The second row is kept and shown quiet: part of speech <b>orders</b>, it never filters.',
       kaikki: 'kaikki knows this word only from a Fredrikstad speaker, so its one candidate is <b>east</b>, with the place kept on the candidate. It stays in kaikki’s box — a dialect section never pools two providers.',
     },
   },
@@ -936,7 +936,10 @@ function tokRows(c) {
 function candRow(p, c, i) {
   const u = used(c);
   const label = u ? 'Used' : 'Use';
-  const sub = [c.notation, c.place].filter(Boolean).join(' · ');
+  // `notation` is never displayed (operator, 2026-12-06): it still rides in
+  // smia's response and still orders phonetic before phonemic inside a
+  // dialect, but the label says nothing the operator reads the IPA for.
+  const sub = [c.place].filter(Boolean).join(' · ');
   const pt = c.partial ? `<span class="pt" title="smia could not find every word — never auto-picked by Prefill">… partial</span>` : '';
   return `<div class="cd ${c.partial ? 'part' : ''}"><div class="v"><b class="ipa">${esc(c.ipa)}</b>${posBadge(c)}${pt}<small>${esc(sub)}</small></div>
     <button class="use ${u ? 'done' : ''}" data-act="use" data-p="${esc(p)}" data-i="${i}" ${u ? 'disabled' : ''}>${label}</button></div>`
