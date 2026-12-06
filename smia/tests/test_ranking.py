@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from adapters._ranking import rank_candidates
+from adapters._ranking import rank_candidates, rank_rows
 
 
 def test_short_complete_sentence_outranks_long_one():
@@ -60,3 +60,44 @@ def test_limit_is_respected():
     rows = [(i, "tatoeba", f"Kalven løper fort i dag {i}.", 5) for i in range(10)]
     result = rank_candidates(rows, "kalv", limit=3)
     assert len(result) == 3
+
+
+def test_prefer_short_puts_a_very_short_complete_sentence_first():
+    """The spec's ranking requirement reads "strongly preferring short
+    ones", with the scenario "a short complete sentence outranks a long
+    one". The symmetric length curve inverted that below five words:
+    `Du har rett.` scored -15 and came 54th of 89 live for `rett`,
+    behind every eight-word sentence (acceptance T01)."""
+    rows = [
+        (1, "tatoeba", "Jeg skal begynne å jobbe rett etter skolen.", 8),
+        (2, "tatoeba", "Du har rett.", 3),
+    ]
+    ranked = rank_rows(rows, "rett", {"rett"}, prefer_short=True)
+    assert [r[2] for r in ranked][0] == "Du har rett."
+    # The default is unchanged — a scraped corpus's short lines are
+    # fragments and captions, not sentences.
+    ranked = rank_rows(rows, "rett", {"rett"})
+    assert [r[2] for r in ranked][0] == "Jeg skal begynne å jobbe rett etter skolen."
+
+
+def test_prefer_short_still_rejects_junk_and_still_demotes_long_lines():
+    rows = [
+        (1, "tatoeba", "Du har rett.", 3),
+        (2, "tatoeba", "Foto: Du har rett.", 4),
+        (3, "tatoeba", "Han hadde rett i at det ikke var mulig å gjøre noe som helst med saken nå.", 18),
+    ]
+    ranked = [r[2] for r in rank_rows(rows, "rett", {"rett"}, prefer_short=True)]
+    assert ranked[0] == "Du har rett."
+    assert "Foto: Du har rett." not in ranked
+    assert ranked[-1].startswith("Han hadde rett")
+
+
+def test_the_exact_form_still_leads_whatever_the_length():
+    """T03: no sentence lacking the whole word precedes one containing it,
+    and the short-sentence bonus must not overturn that."""
+    rows = [
+        (1, "tatoeba", "Rettene var gode.", 3),
+        (2, "tatoeba", "Jeg hadde rett til å si det.", 7),
+    ]
+    ranked = [r[2] for r in rank_rows(rows, "rett", {"rett"}, prefer_short=True)]
+    assert ranked[0] == "Jeg hadde rett til å si det."

@@ -15,7 +15,10 @@ T1-T5.
 - **T4 — no PoS**: the corpus has none, so the hint has no effect here.
 - **T5 — order**: expressions first; within each type the exact queried
   form before other Ordbank forms; within that, the existing corpus
-  length/quality ranking and its stable hash tie-break.
+  length/quality ranking (in its `prefer_short` form — every Tatoeba line
+  is a complete sentence, so the spec's "strongly preferring short ones"
+  holds all the way down; the symmetric curve put `Du har rett.` 54th of
+  89 for `rett`) and its stable hash tie-break.
 
 Query shape is otherwise identical to `adapters/leipzig.py`'s — the two
 differ only in which `corpus` values they filter to.
@@ -60,7 +63,10 @@ class TatoebaAdapter:
 
         expressions: list[dict] = []
         sentences: list[dict] = []
-        for row in rank_rows(rows, base, exact_forms):
+        # `prefer_short`: every Tatoeba line is a hand-written complete
+        # sentence, so the spec's "strongly preferring short ones" applies
+        # without the fragment risk the scraped corpora have (T5/T01).
+        for row in rank_rows(rows, base, exact_forms, prefer_short=True):
             _id, corpus, sentence, _wc, translation, tags = row
             tag_values = {t.strip() for t in (tags or "").split(",") if t.strip()}
             candidate: dict = {

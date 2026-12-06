@@ -72,10 +72,33 @@ def _is_excluded(text: str) -> bool:
     return bool(_URL_RE.search(text) or _INTERNAL_BOUNDARY_RE.search(text)) or is_junk(text)
 
 
-def _length_score(word_count: int) -> float:
+def _length_score(word_count: int, prefer_short: bool = False) -> float:
     # Peaks at 8 words; a mild slope inside the 5-15 "usable" band, a much
     # steeper one outside it — this is what separates a 7-word sentence
     # from a 19-29 word one, the gap design D5 measured as decisive.
+    #
+    # `prefer_short` makes the curve one-sided: no penalty at all below the
+    # peak, and a small bonus for being shorter still. The examples-api
+    # spec's ranking requirement reads "sentences of a card-usable length,
+    # **strongly preferring short ones**", with the scenario "a short
+    # complete sentence outranks a long one" — which the symmetric curve
+    # inverts below 5 words: `Du har rett.` (3 words) scored -15 and came
+    # 54th of 89 for `rett`, behind every 8-word sentence (acceptance T01).
+    #
+    # It is a per-corpus switch rather than the global rule because the
+    # corpora differ in what a short line IS. Tatoeba is 18,898
+    # hand-written complete sentences, so three words is a model card
+    # example. Leipzig is scraped news/web, where a short line is usually
+    # a fragment or caption — measured on `stille`, turning this on for
+    # leipzig promoted `Fantastisk nydelig stille.` and
+    # `Eh ((leser oppgaveteksten stille)).` over eight-word sentences.
+    # Hence: tatoeba on, leipzig off.
+    if prefer_short:
+        if word_count <= 8:
+            return (8 - word_count) * 0.5
+        if word_count <= 15:
+            return -(word_count - 8) * 1.0
+        return -(word_count - 8) * 3.0
     if 5 <= word_count <= 15:
         return -abs(word_count - 8) * 1.0
     return -abs(word_count - 8) * 3.0
@@ -101,18 +124,21 @@ def _tie_break(sentence_id: int, query: str) -> str:
     return hashlib.sha256(f"{sentence_id}:{query}".encode("utf-8")).hexdigest()
 
 
-def rank_rows(rows, query: str, exact_forms: set[str]):
+def rank_rows(rows, query: str, exact_forms: set[str], *, prefer_short: bool = False):
     """`rows` is an iterable of `(id, corpus, text, word_count, …)`.
     Returns the surviving rows, best first, with the EXACT queried form
     ranked before other inflections (Z1/T5, the operator: "match the
-    different inflections, but rank them lower")."""
+    different inflections, but rank them lower").
+
+    `prefer_short` — see `_length_score`: on for a curated corpus whose
+    every line is a complete sentence, off for scraped text."""
     scored = []
     for row in rows:
         sentence_id, corpus, text, word_count = row[:4]
         if _is_excluded(text):
             continue
         exact = _contains_form(text, exact_forms)
-        score = _length_score(word_count) + _shape_score(text) + _penalty_score(text)
+        score = _length_score(word_count, prefer_short) + _shape_score(text) + _penalty_score(text)
         scored.append((not exact, -score, _tie_break(sentence_id, query), row))
     scored.sort(key=lambda c: (c[0], c[1], c[2]))
     return [row for _exact, _score, _tie, row in scored]
