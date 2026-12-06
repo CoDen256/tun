@@ -52,11 +52,41 @@ def test_word_outside_ordbank_still_answers():
     assert result == {"candidates": []}
 
 
-def test_no_candidate_carries_a_translation_field():
-    result = TatoebaAdapter().lookup({"query": "kalv", "limit": 5})
+def test_tatoeba_carries_its_english_link_as_translations_en():
+    # T1, reversing "candidates carry no translation": Tatoeba publishes a
+    # linked English version for 75% of the Norwegian sentences.
+    result = TatoebaAdapter().lookup({"query": "mann", "limit": 10})
     for candidate in result["candidates"]:
         assert "translation" not in candidate
-        assert set(candidate.keys()) <= {"text", "source"}
+        assert set(candidate.keys()) <= {"example", "type", "source", "translations"}
+    assert any("translations" in c for c in result["candidates"])
+
+
+def test_a_tagged_idiom_or_proverb_is_an_expression_and_leads():
+    # T2/T5.
+    result = TatoebaAdapter().lookup({"query": "mann", "limit": 10})
+    expressions = [c for c in result["candidates"] if c["type"] == "expression"]
+    assert expressions
+    assert result["candidates"][0]["type"] == "expression"
+
+
+def test_leipzig_collocations_become_expressions_with_their_own_examples():
+    # Z3: `stille opp`, `stille krav`, `stille spørsmål`.
+    result = LeipzigAdapter().lookup({"query": "stille", "limit": 3})
+    expressions = [c for c in result["candidates"] if c["type"] == "expression"]
+    assert 0 < len(expressions) <= 5
+    assert all(len(c["expression_examples"]) <= 3 for c in expressions)
+    assert all(len(c["example"].split()) == 2 for c in expressions)
+    # Z4: expressions, then sentences.
+    types = [c["type"] for c in result["candidates"]]
+    assert types.index("sentence") > max(i for i, t in enumerate(types) if t == "expression")
+
+
+def test_leipzig_drops_a_function_word_partner():
+    result = LeipzigAdapter().lookup({"query": "stille", "limit": 3})
+    phrases = {c["example"] for c in result["candidates"] if c["type"] == "expression"}
+    assert "å stille" not in phrases
+    assert "kan stille" not in phrases
 
 
 def test_leipzig_registered_once_spans_multiple_corpora():
@@ -64,12 +94,12 @@ def test_leipzig_registered_once_spans_multiple_corpora():
 
     assert registry.providers_for("examples").count("leipzig") == 1
     result = LeipzigAdapter().lookup({"query": "kalv", "limit": 10})
-    sources = {c["source"] for c in result["candidates"]}
+    sources = {c["source"] for c in result["candidates"] if "source" in c}
     assert sources  # at least one corpus answered
     assert sources <= {"web_2020", "news_2013", "wikipedia_2014"}
 
 
 def test_leipzig_can_return_candidates_from_more_than_one_corpus():
     result = LeipzigAdapter().lookup({"query": "kalv", "limit": 10})
-    sources = {c["source"] for c in result["candidates"]}
+    sources = {c["source"] for c in result["candidates"] if "source" in c}
     assert len(sources) >= 2

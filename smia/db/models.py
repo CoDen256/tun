@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import datetime
 
-from sqlalchemy import DateTime, Index, Integer, LargeBinary, Text, UniqueConstraint, func
+from sqlalchemy import DateTime, Float, Index, Integer, LargeBinary, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -237,6 +237,12 @@ class CorpusSentence(Base):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     word_count: Mapped[int] = mapped_column(Integer, nullable=False)
     tsv: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)
+    # tatoeba only (T1/T2): every linked English version joined `/` in
+    # link order, and the sentence's own tags. 75% of the Norwegian
+    # sentences have an English link; `idiom`/`proverb` make the sentence
+    # an `expression` candidate.
+    translation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tags: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class DictccStaticEntry(Base):
@@ -354,3 +360,24 @@ class KaikkiExample(Base):
     # `example` (K2).
     kind: Mapped[str] = mapped_column(Text, nullable=False, default="example")
     tsv: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)
+
+
+class CorpusCollocation(Base):
+    """Leipzig's `co_n` — adjacent-word collocations with a significance
+    score — imported from all three corpora (smia-provider-unification Z3).
+
+    `/examples` turns the pairs involving the queried word into
+    `expression` candidates (`stille opp`, `stille seg`, `stille krav`),
+    with corpus sentences containing the pair as their
+    `expression_examples`. The operator chose this over "boost sentences"
+    and over "not used".
+    """
+
+    __tablename__ = "corpus_collocation"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    corpus: Mapped[str] = mapped_column(Text, nullable=False)
+    word_a: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    word_b: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    freq: Mapped[int] = mapped_column(Integer, nullable=False)
+    significance: Mapped[float] = mapped_column(Float, nullable=False)

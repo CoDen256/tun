@@ -1,40 +1,53 @@
 """
 adapters/tatoeba.py — the `tatoeba` `/examples` provider: a corpus lookup
-(examples-api design, "CORPUS half") against the imported Tatoeba Norwegian
-Bokmål sentence export (`corpus_sentence` rows with `corpus='tatoeba'`).
+against the imported Tatoeba Norwegian Bokmål export, rebuilt on design
+T1-T5.
 
-Query shape is identical to `adapters/leipzig.py`'s (shared form expansion
-+ ranking helpers) — the two differ only in which `corpus` values they
-filter to, per `CorpusSentence`'s "one table, one discriminator" design.
+- **T1 — translation**: `translations.en` is every linked English version
+  of the sentence, joined `/` in link order. Tatoeba publishes the links
+  and the English sentences for the same ids; 14,353 of the 18,898
+  Norwegian sentences (75%) have one.
+- **T2 — type**: a sentence tagged `idiom` or `proverb` is an
+  `expression` (with no `sense` — Tatoeba gives none); everything else is
+  a `sentence`.
+- **T3 — every other tag is ignored**, `@needs native check` included:
+  the operator asked for it to be treated like any other sentence.
+- **T4 — no PoS**: the corpus has none, so the hint has no effect here.
+- **T5 — order**: expressions first; within each type the exact queried
+  form before other Ordbank forms; within that, the existing corpus
+  length/quality ranking and its stable hash tie-break.
+
+Query shape is otherwise identical to `adapters/leipzig.py`'s — the two
+differ only in which `corpus` values they filter to.
 """
 
 from __future__ import annotations
 
 from sqlalchemy import text
 
+from adapters._examples import EXPRESSION, SENTENCE, finish, join_translations
 from adapters._form_expansion import surface_forms, to_tsquery_or
-from adapters._ranking import PRE_RANK_FETCH_CAP, rank_candidates
+from adapters._ranking import PRE_RANK_FETCH_CAP, rank_rows
 from db.session import session_scope
+from norwegian import parse_query, query_variants
 from registry import registry
+
+_EXPRESSION_TAGS = {"idiom", "proverb"}
 
 
 class TatoebaAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        word = input_dict["query"]
+        query = input_dict["query"]
         limit = input_dict.get("limit", 3)
+        base = parse_query(query).base or query
+        exact_forms = {v.lower() for v in query_variants(base)}
 
         with session_scope() as db:
-            forms = surface_forms(db, word)
-            tsquery = to_tsquery_or(forms)
-
-            # Pre-fetch ordered by a hash of (id, query), not row order —
-            # the corpus is roughly alphabetically ordered, and sampling
-            # by row order would bias the bounded fetch the same way
-            # unbiased tie-breaking guards against downstream (design D5).
+            forms = surface_forms(db, base)
             rows = db.execute(
                 text(
                     """
-                    SELECT id, corpus, text, word_count
+                    SELECT id, corpus, text, word_count, translation, tags
                     FROM corpus_sentence
                     WHERE corpus = 'tatoeba'
                       AND tsv @@ to_tsquery('simple', :tsquery)
@@ -42,11 +55,25 @@ class TatoebaAdapter:
                     LIMIT :cap
                     """
                 ),
-                {"tsquery": tsquery, "word": word, "cap": PRE_RANK_FETCH_CAP},
+                {"tsquery": to_tsquery_or(forms), "word": base, "cap": PRE_RANK_FETCH_CAP},
             ).all()
 
-        candidates = rank_candidates(rows, word, limit)
-        return {"candidates": candidates}
+        expressions: list[dict] = []
+        sentences: list[dict] = []
+        for row in rank_rows(rows, base, exact_forms):
+            _id, corpus, sentence, _wc, translation, tags = row
+            tag_values = {t.strip() for t in (tags or "").split(",") if t.strip()}
+            candidate: dict = {
+                "example": sentence,
+                "type": EXPRESSION if tag_values & _EXPRESSION_TAGS else SENTENCE,
+                "source": corpus,
+            }
+            joined = join_translations([translation] if translation else [])
+            if joined:
+                candidate["translations"] = {"en": joined}
+            (expressions if candidate["type"] == EXPRESSION else sentences).append(candidate)
+
+        return finish(expressions + sentences, limit)
 
 
 def _tatoeba_count(db) -> int:

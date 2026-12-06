@@ -33,6 +33,33 @@ import re
 PRE_RANK_FETCH_CAP = 2000
 
 _URL_RE = re.compile(r"https?://|www\.", re.IGNORECASE)
+
+# --- Z2: junk the corpora carry that the two-sentence check misses --------
+#
+# Measured on the official 10K samples (design Z2): per 10,000 news
+# sentences, 514 `Foto:`/`Illustrasjon:` captions, 90 `Av X Y` bylines, 42
+# `Kopier lenkeadresse`, 18 leading date stamps and 67 lines of site
+# boilerplate. A headline or caption glued to the sentence without a full
+# stop evades `_INTERNAL_BOUNDARY_RE` entirely.
+_JUNK_MARKERS = (
+    "foto:", "illustrasjon:", "arkivfoto:", "kopier lenkeadresse",
+    "cookies", "klikk her", "les mer", "logg inn", "handlekurv",
+)
+_BYLINE_RE = re.compile(r".\s+Av [A-ZÆØÅ][\wæøå]+ [A-ZÆØÅ][\wæøå]+")
+_DATE_STAMP_RE = re.compile(
+    r"^\d{1,2}\.?\s+(januar|februar|mars|april|mai|juni|juli|august|september|"
+    r"oktober|november|desember)\s+\d{4}\s+\d{1,2}[:.]\d{2}",
+    re.IGNORECASE,
+)
+
+
+def is_junk(text: str) -> bool:
+    lowered = text.lower()
+    if any(marker in lowered for marker in _JUNK_MARKERS):
+        return True
+    if _DATE_STAMP_RE.match(text):
+        return True
+    return bool(_BYLINE_RE.search(text))
 # "internal sentence boundary": [.!?] + whitespace + a capital letter,
 # indicating the line actually holds more than one sentence. A sentence's
 # own trailing punctuation never matches this (nothing follows it).
@@ -42,7 +69,7 @@ _DIGIT_RE = re.compile(r"\d")
 
 
 def _is_excluded(text: str) -> bool:
-    return bool(_URL_RE.search(text) or _INTERNAL_BOUNDARY_RE.search(text))
+    return bool(_URL_RE.search(text) or _INTERNAL_BOUNDARY_RE.search(text)) or is_junk(text)
 
 
 def _length_score(word_count: int) -> float:
@@ -74,15 +101,32 @@ def _tie_break(sentence_id: int, query: str) -> str:
     return hashlib.sha256(f"{sentence_id}:{query}".encode("utf-8")).hexdigest()
 
 
-def rank_candidates(rows, query: str, limit: int) -> list[dict]:
-    """`rows` is an iterable of `(id, corpus, text, word_count)`. Returns at
-    most `limit` `{text, source}` candidates, highest-ranked first."""
+def rank_rows(rows, query: str, exact_forms: set[str]):
+    """`rows` is an iterable of `(id, corpus, text, word_count, …)`.
+    Returns the surviving rows, best first, with the EXACT queried form
+    ranked before other inflections (Z1/T5, the operator: "match the
+    different inflections, but rank them lower")."""
     scored = []
-    for sentence_id, corpus, text, word_count in rows:
+    for row in rows:
+        sentence_id, corpus, text, word_count = row[:4]
         if _is_excluded(text):
             continue
+        exact = _contains_form(text, exact_forms)
         score = _length_score(word_count) + _shape_score(text) + _penalty_score(text)
-        scored.append((score, _tie_break(sentence_id, query), corpus, text))
+        scored.append((not exact, -score, _tie_break(sentence_id, query), row))
+    scored.sort(key=lambda c: (c[0], c[1], c[2]))
+    return [row for _exact, _score, _tie, row in scored]
 
-    scored.sort(key=lambda c: (-c[0], c[1]))
-    return [{"text": text, "source": corpus} for _score, _tie, corpus, text in scored[:limit]]
+
+def _contains_form(text: str, forms: set[str]) -> bool:
+    lowered = text.lower()
+    for form in forms:
+        if form and re.search(rf"(?<!\w){re.escape(form.lower())}(?!\w)", lowered):
+            return True
+    return False
+
+
+def rank_candidates(rows, query: str, limit: int, exact_forms: set[str] | None = None) -> list[dict]:
+    """Back-compatible wrapper: at most `limit` `{text, source}`."""
+    ranked = rank_rows(rows, query, exact_forms or set())
+    return [{"text": row[2], "source": row[1]} for row in ranked[:limit]]

@@ -25,31 +25,34 @@ def delete_corpus_partitions(conn, corpora: list[str]) -> None:
         cur.execute("DELETE FROM corpus_sentence WHERE corpus = ANY(%s)", (corpora,))
 
 
+_INSERT = (
+    "INSERT INTO corpus_sentence "
+    "(corpus, ext_id, text, word_count, translation, tags, tsv) VALUES %s"
+)
+_TEMPLATE = "(%s, %s, %s, %s, %s, %s, to_tsvector('simple', %s))"
+
+
 def insert_sentences(conn, rows, *, batch_size: int = 5000) -> int:
-    """`rows` yields `(corpus, ext_id, text, word_count)` tuples. `tsv` is
+    """`rows` yields `(corpus, ext_id, text, word_count)` or, for tatoeba,
+    `(corpus, ext_id, text, word_count, translation, tags)`. `tsv` is
     computed in SQL (`to_tsvector('simple', text)`) rather than in Python,
     per design D3's `simple`-config decision."""
     total = 0
     batch = []
     with conn.cursor() as cur:
-        for corpus, ext_id, sentence_text, word_count in rows:
-            batch.append((corpus, ext_id, sentence_text, word_count, sentence_text))
+        for row in rows:
+            corpus, ext_id, sentence_text, word_count = row[:4]
+            translation = row[4] if len(row) > 4 else None
+            tags = row[5] if len(row) > 5 else None
+            batch.append(
+                (corpus, ext_id, sentence_text, word_count, translation, tags, sentence_text)
+            )
             if len(batch) >= batch_size:
-                execute_values(
-                    cur,
-                    "INSERT INTO corpus_sentence (corpus, ext_id, text, word_count, tsv) VALUES %s",
-                    batch,
-                    template="(%s, %s, %s, %s, to_tsvector('simple', %s))",
-                )
+                execute_values(cur, _INSERT, batch, template=_TEMPLATE)
                 total += len(batch)
                 batch.clear()
         if batch:
-            execute_values(
-                cur,
-                "INSERT INTO corpus_sentence (corpus, ext_id, text, word_count, tsv) VALUES %s",
-                batch,
-                template="(%s, %s, %s, %s, to_tsvector('simple', %s))",
-            )
+            execute_values(cur, _INSERT, batch, template=_TEMPLATE)
             total += len(batch)
     return total
 

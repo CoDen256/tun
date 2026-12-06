@@ -44,6 +44,7 @@ from scripts import (
     import_kaikki,
     import_kaikki_examples,
     import_leipzig,
+    import_leipzig_collocations,
     import_nst,
     import_ordbank,
     import_pygmalion,
@@ -117,6 +118,16 @@ _IMPORTS = [
     (
         _corpus_partition_empty(["web_2020", "news_2013", "wikipedia_2014"]),
         import_leipzig.run,
+        [
+            "providers/leipzig/nob-no_web_2020_1M.tar.gz",
+            "providers/leipzig/nob_news_2013_1M.tar.gz",
+            "providers/leipzig/nob_wikipedia_2014_1M.tar.gz",
+        ],
+    ),
+    (
+        # Leipzig's co_n collocations (Z3), from the same three archives.
+        "corpus_collocation",
+        import_leipzig_collocations.run,
         [
             "providers/leipzig/nob-no_web_2020_1M.tar.gz",
             "providers/leipzig/nob_news_2013_1M.tar.gz",

@@ -15,7 +15,7 @@
 - [x] 2.2 Pass-through of display-only `translations {en?, de?}`/`pos`/`sense`/`type`/`expression_examples`/`audio` where a provider has them; no field named `translation` (E2 amended)
 - [x] 2.3 `type` required on every candidate from the shared vocabulary (expression/example/quotation/sentence); no `best` on `/examples`
 - [x] 2.5 `limit` counts non-expression candidates only; expressions returned in full, capped at 10 (design E5)
-- [ ] 2.4 Invalidate pre-change `/examples` lookup-cache rows (purge or key version); note the one-time step for OPERATOR-CHECKLIST
+- [x] 2.4 Invalidate pre-change `/examples` lookup-cache rows (purge or key version); note the one-time step for OPERATOR-CHECKLIST
 
 ## 3. /examples — kaikki
 
@@ -44,16 +44,16 @@
 
 ## 3d. /examples — tatoeba
 
-- [ ] 3d.1 Import nob→eng links, the linked English sentences and the `idiom`/`proverb` tags alongside `nob_sentences` (design T1/T2)
-- [ ] 3d.2 `translations.en` = all linked English joined `/`; `type` expression/sentence (T1/T2, amended)
-- [ ] 3d.3 Order: expressions, then exact-form before other-form, then corpus ranking (T5)
+- [x] 3d.1 Import nob→eng links, the linked English sentences and the `idiom`/`proverb` tags alongside `nob_sentences` (design T1/T2)
+- [x] 3d.2 `translations.en` = all linked English joined `/`; `type` expression/sentence (T1/T2, amended)
+- [x] 3d.3 Order: expressions, then exact-form before other-form, then corpus ranking (T5)
 
 ## 3e. /examples — leipzig
 
-- [ ] 3e.1 Rejection rules for captions, bylines, share text, date stamps, boilerplate (design Z2)
-- [ ] 3e.2 Exact-form-first ordering for both corpus providers (Z1)
-- [ ] 3e.3 Import `co_n` from the three archives; collocation filter + top-5 `expression` candidates with `expression_examples` (Z3); record cut-offs as tier-2
-- [ ] 3e.4 Order expressions, then sentences (Z4)
+- [x] 3e.1 Rejection rules for captions, bylines, share text, date stamps, boilerplate (design Z2)
+- [x] 3e.2 Exact-form-first ordering for both corpus providers (Z1)
+- [x] 3e.3 Import `co_n` from the three archives; collocation filter + top-5 `expression` candidates with `expression_examples` (Z3); record cut-offs as tier-2
+- [x] 3e.4 Order expressions, then sentences (Z4)
 
 ## 3f. /examples — dictcc_api (design DC1–DC8)
 
@@ -67,7 +67,7 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Unit tests for repair rules, tiers and hint invariance
+- [x] 4.1 Unit tests for repair rules, tiers and hint invariance
 - [ ] 4.2 Verify acceptance.md C01–C04, E01–E03, K01–K10, O01–O09, L01–L07, T01–T06, Z01–Z06, DC01–DC08, I01, P01–P09, N01–N08, KI01–KI08, W01–W02, D01–D02, P10, R01–R03, P11, IF01–IF16 against the rebuilt dev stack
 
 ## 5. /ipa — type-wide contract
@@ -129,7 +129,7 @@
 - [x] 14.2 Text parsing (`norwegian.py`): strip parentheses, `å`, article → gender class; trailing particle / `seg` → verb + carried particle; multi-word headword first (IF2)
 - [x] 14.3 Response `detected:{pos, gender, lemma}`; ladder ranking (IF3), stable inside a rung, never filtering
 - [x] 14.4 Amend the candidate-contract vocabulary everywhere it is enforced (`/ipa`, `/examples` pos validation and mapping) to the thirteen values
-- [ ] 14.5 Invalidate pre-change `/inflections` cache rows (same mechanism as 2.4); note it for OPERATOR-CHECKLIST
+- [x] 14.5 Invalidate pre-change `/inflections` cache rows (same mechanism as 2.4); note it for OPERATOR-CHECKLIST
 
 ## 15. /inflections — shapes and providers (design IF4–IF7)
 
