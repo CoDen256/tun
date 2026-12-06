@@ -141,7 +141,7 @@ svg.i.s{width:13px;height:13px}
 
 <header class="mhead">
   <h1>stabbur <i>·</i> Translations Suggest sheet</h1>
-  <p>One row per smia candidate, one candidate per sense, stored as its full text with the sense label. PoS and gender share one badge. Alternatives like “Typ/Kerl” stay one unit. Prefill appends every pick from the first provider; which candidates are picks is not shown in the sheet. Example data, no backend.</p>
+  <p>One row per smia candidate, one candidate per sense, stored as its full text with the sense label. The PoS list and the gender (spelled as the article) share one badge. Alternatives like “Typ/Kerl” stay one unit. Prefill appends every pick from the first provider; which candidates are picks is not shown in the sheet. Example data, no backend.</p>
   <div class="ctl">
     <div><span class="lb">Note</span><span class="seg" id="noteSeg"><button id="n-fyr" data-note="fyr" aria-pressed="true">en fyr<span class="pv">subst</span></button><button id="n-stille" data-note="stille" aria-pressed="false">stille<span class="pv">adj</span></button></span></div>
     <div><span class="lb">Width</span><span class="seg" id="vpSeg"><button id="vp-phone" data-vp="phone" aria-pressed="true">Phone</button><button id="vp-desk" data-vp="desk" aria-pressed="false">Desktop</button></span></div>
@@ -152,7 +152,7 @@ svg.i.s{width:13px;height:13px}
 <div class="stage"><div class="frame" id="frame"></div></div>
 
 <div class="legend">
-    <span><span class="pm">subst · m</span>PoS and gender, matching the note</span>
+    <span><span class="pm">subst · en</span>PoS list and gender (as the article), matching the note</span>
   <span><span class="ps">verb</span>PoS differs</span>
   <span><span class="use done" style="height:auto;padding:0">Used</span>already on the note</span>
 </div>
@@ -169,25 +169,25 @@ svg.i.s{width:13px;height:13px}
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const POSAB = { substantiv: 'subst', adjektiv: 'adj', verb: 'verb', adverb: 'adv', preposisjon: 'prep', konjunksjon: 'konj' };
 
-  // smia's per-provider answer: one candidate per sense, {text, pos, gender?, context?, pick?}.
+  // smia's per-provider answer: one candidate per sense, {text, pos[], gender?, context?}.
   // `pick` drives Prefill only and is never shown in the sheet.
   const NOTES = {
     fyr: {
       text: 'en fyr', q: 'fyr', pos: 'substantiv', seed: [{ lang: 'en', text: 'guy' }],
       prov: [
         { p: 'dict.cc', langs: ['en', 'de'], c: {
-          en: [{ text: 'guy', pos: 'substantiv', gender: 'm', context: 'coll.', pick: true },
-               { text: 'lighthouse', pos: 'substantiv', gender: 'n' }],
-          de: [{ text: 'Typ/Kerl [mann]', pos: 'substantiv', gender: 'm', context: 'ugs.', pick: true },
-               { text: 'Feuer [brann]', pos: 'substantiv', gender: 'm', context: 'auch fig.', pick: true },
-               { text: 'Bursche [ung mann]', pos: 'substantiv', gender: 'm', pick: true },
-               { text: 'Feuerzeug [fyrtøy]', pos: 'substantiv', gender: 'm', pick: true },
-               { text: 'Leuchtturm', pos: 'substantiv', gender: 'n' }],
+          en: [{ text: 'guy', pos: ['substantiv'], gender: 'en', context: 'coll.', pick: true },
+               { text: 'lighthouse', pos: ['substantiv'], gender: 'et' }],
+          de: [{ text: 'Typ/Kerl [mann]', pos: ['substantiv'], gender: 'en', context: 'ugs.', pick: true },
+               { text: 'Feuer [brann]', pos: ['substantiv'], gender: 'en', context: 'auch fig.', pick: true },
+               { text: 'Bursche [ung mann]', pos: ['substantiv'], gender: 'en', pick: true },
+               { text: 'Feuerzeug [fyrtøy]', pos: ['substantiv'], gender: 'en', pick: true },
+               { text: 'Leuchtturm', pos: ['substantiv'], gender: 'et' }],
         } },
         { p: 'google', langs: ['en'], c: {
-          en: [{ text: 'guy', pos: 'substantiv', pick: true },
-               { text: 'fellow', pos: 'substantiv', pick: true },
-               { text: 'lighthouse', pos: 'substantiv', pick: true }],
+          en: [{ text: 'guy', pos: ['substantiv'], pick: true },
+               { text: 'fellow', pos: ['substantiv'], pick: true },
+               { text: 'lighthouse', pos: ['substantiv'], pick: true }],
         } },
       ],
     },
@@ -195,8 +195,8 @@ svg.i.s{width:13px;height:13px}
       text: 'stille', q: 'stille', pos: 'adjektiv', seed: [],
       prov: [
         { p: 'dict.cc', langs: ['en'], c: {
-          en: [{ text: 'quiet/still/silent', pos: 'adjektiv', pick: true },
-               { text: 'to ask [et spørsmål]', pos: 'verb' }],
+          en: [{ text: 'quiet/still/silent', pos: ['adjektiv'], pick: true },
+               { text: 'to ask [et spørsmål]', pos: ['verb'] }],
         } },
       ],
     },
@@ -215,10 +215,11 @@ svg.i.s{width:13px;height:13px}
 
   function candRow(lang, c) {
     const u = isUsed(lang, c.text);
-    // Gender rides inside the PoS badge: "subst · m".
-    const posL = c.pos ? `${POSAB[c.pos] || c.pos}${c.gender ? ` · ${c.gender}` : ''}` : '';
-    const posTitle = `${c.pos || ''}${c.gender ? `, ${c.gender}` : ''}`;
-    const posT = c.pos ? (c.pos === N().pos
+    // `pos` is always a list; gender rides inside the badge as an article: "subst · en".
+    const posList = Array.isArray(c.pos) ? c.pos : (c.pos ? [c.pos] : []);
+    const posL = posList.length ? `${posList.map((x) => POSAB[x] || x).join(' / ')}${c.gender ? ` · ${c.gender}` : ''}` : '';
+    const posTitle = `${posList.join(', ')}${c.gender ? `, ${c.gender}` : ''}`;
+    const posT = posList.length ? (posList.includes(N().pos)
       ? `<span class="pm" title="${esc(posTitle)} — matches the note">${esc(posL)}</span>`
       : `<span class="ps" title="${esc(posTitle)}">${esc(posL)}</span>`) : '';
     const ctx = c.context ? `<small class="ctx">${esc(c.context)}</small>` : '';
