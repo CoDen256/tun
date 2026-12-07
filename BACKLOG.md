@@ -1,6 +1,17 @@
 # System-Wide Master Backlog
 
 ## Quick Log (Manual Dump)
+smia
+smia playground try it yourself should prefill "pos" field and provide some dropdown for me to select or remove
+- examples pos list makes no sense, its always one PoS
+-kaikii: "rett" gives senses with no noun as examples, but what about other types, it should have some other type like occurence or sentence i guess? like free text search, should propbably not give out sense, since the sense is for the headword, not the
+- it gives "examples" for Opplysningene satte politiet på rett spor., no PoS, sense is wrong ( "sense": "to lead, guide, or direct someone to a particular place, path, subject, occupation, or target"), i mean the sense is right probably for "sett paa rett spur", but not for "rett", or idk, what was the headword, it actually fills like expression and not occurence(sentence)
+- same goes for {"example": "Kunden har alltid rett.","sense": "a customer","translations": {"en": "the customer is always right"},"type": "example"},, which has correct translation and example is fine, but it was probably free text search, where it got the sense, but the sense has nothing to do with "rett"
+- dict_cc examples are way long loading
+- dict_cc query:lys, no example "stille sitt lys under en skjeppe"
+- all expressions should be without dot at the end and starting with small letter
+- also for"stille" there is no "stille om til noe", also "stille vann har dypest grup", also "a sta stille i lufta"
+
 
 ## Triage & Planned Packages
 

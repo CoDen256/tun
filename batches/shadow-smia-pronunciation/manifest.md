@@ -24,6 +24,7 @@ Batch opened 2026-11-24 from three triaged packages.
 | package | status |
 |---|---|
 | smia provider data, PoS ownership & responses | **smia built, tested, reviewed, fixed — awaiting operator review** (2026-12-07). smia: `smia-provider-unification` + `provider-contract-unify` implemented in 9 commits, 13 review/test findings fixed in 5 more; 438 pytest pass; NOT archived, deliberately — the operator reviews the contract before the five stabbur halves and hover-translate build on it. Queued, in order: `smia-pure-client` → `stabbur-ipa-dialects` → `stabbur-inflections` → `stabbur-examples-types` → `stabbur-tts-audio`, then hover-translate `smia-request-rename`. One tier-3 open (N07 over-mark ceiling, below) |
+| smia afterfixes /inflections | pending|
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur small fixes | archived — `stabbur/openspec/changes/archive/2026-12-01-stabbur-small-fixes` (pytest-verified only, no browser check by operator direction; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | stabbur ui | archived — `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
@@ -33,6 +34,18 @@ Batch opened 2026-11-24 from three triaged packages.
 
 ## Packages
 
+### smia afterfixes /inflections
+/inflections
+- perfektum should have "har" always
+- pos of list makes no sense, remove
+- perfektum and presens partisipp of particle verbs is wrong, it should not have the particle or the form at all, if it is not provided by the dictionary, since "seende opp" i am not sure that is gramatically correct
+- no need for gender as a separate field?
+- lemma should be returned with "å" for verbs always, also rename "lemma" to "headword"
+- detected should split into article, particle and optional preposition that it has detected and lemma, only the bare verb/substantiv
+- order the paradigm output in the different order, for substantive: article, sg_indef, sg_def, pl_indef, pl_def
+- for adjektiv: positiv, noytrum, flertall, komparativ, superlativ
+- for verb: infinitiv, presens, preteritum, perfektum, preteritum_partisipp, perfektum_partisipp, perfektum_partisipp_{noytrum,flertall}
+- also why for ordbank for query "stille" it returns 2 identical adjectives and 2 different verbs
 
 ### CALST clone
 [idea] copy calst exercises, just better ui, navigation, every manifest is there. A new completly project, a clone of existing pygmalion/calst, using their data but with our ui for us.
