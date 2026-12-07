@@ -12,6 +12,14 @@ smia playground try it yourself should prefill "pos" field and provide some drop
 - all expressions should be without dot at the end and starting with small letter
 - also for"stille" there is no "stille om til noe", also "stille vann har dypest grup", also "a sta stille i lufta"
 
+if /inflections returns headword without complement, then how the mjolnir is going to display that complement, if ideally it has to take the lemma as its first headword
+
+/ipa
+- should we include particles, articles, complements?
+- tanken (the thought vs the tank)
+- vannet (verb vs substantiv)
+- does ipa correctly responds to the inflected forms and do not return the base form?
+- why there is sometimes no pos?, like for stillet first candidate has no pos
 
 ## Triage & Planned Packages
 
