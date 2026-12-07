@@ -331,3 +331,14 @@ Live checks on `/smia/`:
 ## smia afterfixes /inflections — `inflections-afterfixes` (smia)
 
 - `/inflections` rows cached before this change are not served (the cache key now carries a version, AF9): the first call per query goes back to the provider, nothing to clear by hand.
+- **Deploy:** standard pull/build/restart of `smia-backend` (no schema change, no migration). Order: after the smia pair, **before** `stabbur-inflections`, which must be amended to this contract first. Not archived (operator direction, 2026-12-07): `inflections-afterfixes` stays open under `smia/openspec/changes/`, delta specs not synced.
+- **Dev-only note:** the dev DB was missing `dictcc_recording`; the rebuild applied the migration. On prod, migrations run at boot as usual.
+- **Live flows** (curl `POST /smia/inflections`, `lang:"nb"`, with the operator/internal credential; or the `/smia/` try-it page):
+  1. `bil` / ordbank: candidates are `{headword, pos, paradigm}`, `pos` a string, no `lemma`/`gender`.
+  2. `kastet` / ordbank: headwords `å kaste` and `et kast`, never `kastet`; `detected` is exactly `{"lemma":"kastet"}`.
+  3. `å stille opp (med)`: `detected` = `{pos:verb, lemma:stille, particle:opp, complement:med}`; `å ta opp`: `infinitiv "å ta opp"`, `perfektum "har tatt opp"`, no participle slots.
+  4. `kaste`: `infinitiv "å kaste"`, `perfektum "har kastet/kasta"`; key order is `infinitiv, presens, preteritum, perfektum, presens_partisipp, perfektum_partisipp, …` — also on the second (cached) call.
+  5. `bok`: noun keys `article, sg_indef, sg_def, pl_indef, pl_def`; still two noun candidates.
+  6. `en stor bil` stays a noun reading; `god morgen` gives no adjective with carried forms; `(med)` doesn't error.
+- **Open, needs your call — AF18 (BLOCKED, tier 3):** acceptance says `stille` / ordbank has exactly one adjective. Real ordbank data has two *different* adjective lemmas, `stille` and `still` (form `stille`; nøytrum `stilt`), so they don't collapse, and merging them would break AF4 (a query form never becomes the headword). Options: reword AF18 to "no two identical candidates" (current behaviour), or define a rule to drop the form-matched `still`.
+- **Known/accepted:** `god morgen`-style article-less multi-word queries read as a verb (AF5's stated cost; `/ipa` gets a verb hint for them). `GET /inflections/{old_id}` can still serve a pre-change cache row by id. `app.json.sort_keys=False` is global. Pre-existing smia test failures (8 re-verified identical on the pre-change commit: corpus/pygmalion; others kaikki/NST/leipzig/tatoeba dev-data) are unrelated; the full suite was not cleanly run once end-to-end after the last fix.
