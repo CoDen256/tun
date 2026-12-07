@@ -92,20 +92,28 @@ def test_gender_is_an_article():
 
 
 @pytest.mark.parametrize(
-    "query,base,article,pos,particle",
+    "query,base,article,pos,particle,complement",
     [
-        ("ta (på)", "ta", None, None, None),
-        ("å stille", "stille", None, "verb", None),
-        ("ei jente", "jente", "ei", "substantiv", None),
-        ("et ting", "ting", "et", "substantiv", None),
-        ("stille om", "stille om", None, "verb", "om"),
-        ("glede seg", "glede seg", None, "verb", "seg"),
-        ("kastet", "kastet", None, None, None),
+        ("ta (på)", "ta", None, None, None, "på"),
+        ("å stille", "stille", None, "verb", None, None),
+        ("ei jente", "jente", "ei", "substantiv", None, None),
+        ("en/ei bok", "bok", "en/ei", "substantiv", None, None),
+        ("et ting", "ting", "et", "substantiv", None, None),
+        ("stille om", "stille om", None, "verb", "om", None),
+        ("glede seg", "glede seg", None, "verb", "seg", None),
+        ("å legge seg ned", "legge seg ned", None, "verb", "seg ned", None),
+        ("å stille opp (med)", "stille opp", None, "verb", "opp", "med"),
+        ("glad (i)", "glad", None, None, None, "i"),
+        # a particle outside the old TRAILING_PARTICLES list still reads
+        ("stikke innom", "stikke innom", None, "verb", "innom", None),
+        ("kastet", "kastet", None, None, None, None),
     ],
 )
-def test_parse_query_reads_the_note_text(query, base, article, pos, particle):
+def test_parse_query_reads_the_note_text(query, base, article, pos, particle, complement):
     parsed = parse_query(query)
-    assert (parsed.base, parsed.article, parsed.pos, parsed.particle) == (base, article, pos, particle)
+    assert (parsed.base, parsed.article, parsed.pos, parsed.particle, parsed.complement) == (
+        base, article, pos, particle, complement,
+    )
 
 
 def _cands():

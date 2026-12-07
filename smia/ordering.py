@@ -104,60 +104,70 @@ def make_groups_contiguous(candidates: list) -> list:
     return [c for key in order for c in groups[key]]
 
 
-# --- /inflections: the ladder (design IF3) ---------------------------------
+# --- /inflections: the ladder (design IF3, amended by AF2-AF5, AF7) -------
+
+_DETECTED_ORDER = ("pos", "lemma", "article", "particle", "complement")
+_CANDIDATE_ORDER = ("headword", "pos", "paradigm")
 
 
-def _is_same_lemma(candidate_lemma: str, looked_up: str) -> bool:
-    """"The looked-up word IS the lemma" — comparing the lemma with its
-    article/infinitive marker removed, since IF5 spells a noun's lemma
-    `en bok` and a verb's `kaste`."""
-    tokens = (candidate_lemma or "").split()
+def _is_same_lemma(headword: str, looked_up: str) -> bool:
+    """"The looked-up word IS the lemma" — comparing the headword with its
+    article/infinitive marker removed, since AF4 spells a noun's headword
+    `en bok` and a verb's `å kaste`."""
+    tokens = (headword or "").split()
     if len(tokens) > 1 and tokens[0].lower() in ("en", "ei", "et", "en/ei", "å"):
-        candidate_lemma = " ".join(tokens[1:])
-    return candidate_lemma.casefold() == (looked_up or "").casefold()
+        headword = " ".join(tokens[1:])
+    return headword.casefold() == (looked_up or "").casefold()
+
+
+def _canonical_candidate(candidate: dict) -> dict:
+    """AF7: a candidate's keys and its paradigm's slots in canonical order.
+    The cache column is JSONB and keeps no key order, so this runs on every
+    way out (hit or miss); the response is not key-sorted by Flask."""
+    from adapters._paradigms import canonical_paradigm
+
+    out = {k: candidate[k] for k in _CANDIDATE_ORDER if k in candidate}
+    out.update({k: v for k, v in candidate.items() if k not in out})
+    if isinstance(out.get("paradigm"), dict):
+        out["paradigm"] = canonical_paradigm(out.get("pos"), out["paradigm"])
+    return out
 
 
 def order_inflections_payload(payload: dict, pos_hint: list[str], article: str | None) -> dict:
-    """`detected` + the IF3 ladder, applied after the cache read.
+    """The IF3 ladder, applied after the cache read, plus the AF7 key order.
 
-    The adapter caches the candidates in its own order with `detected.pos`
-    read from the TEXT; the hint — which beats the text (IF2) — and the
-    article in `query` are applied here, so a different hint never re-hits
-    the provider.
+    The adapter caches the candidates in the provider's order with
+    `detected` read from the TEXT only (AF5). The hint and the article in
+    `query` are applied here, so a different hint never re-hits the
+    provider — and neither is ever written into `detected`.
 
     The ladder only ORDERS. A dimension the request gives no signal for is
-    neutral: it neither promotes nor demotes.
+    neutral: it neither promotes nor demotes. The gender class the ladder
+    uses is the candidate's `paradigm.article` (AF3: no `gender` key).
     """
     if not isinstance(payload, dict) or not isinstance(payload.get("candidates"), list):
         return payload
 
     detected = dict(payload.get("detected") or {})
-    if pos_hint:
-        detected["pos"] = pos_hint[0]
-    wanted_pos = detected.get("pos")
+    wanted_pos = pos_hint[0] if pos_hint else detected.get("pos")
     looked_up = detected.get("lemma") or ""
 
     def rank(item):
         index, candidate = item
-        values = candidate.get("pos") or []
-        values = list(values) if isinstance(values, (list, tuple)) else [values]
-        pos_ok = not wanted_pos or wanted_pos in values
-        gender = candidate.get("gender")
-        gender_ok = not article or not gender or gender_matches(article, gender)
-        return (not pos_ok, not gender_ok, not _is_same_lemma(candidate.get("lemma", ""), looked_up), index)
+        pos_ok = not wanted_pos or candidate.get("pos") == wanted_pos
+        cand_article = (candidate.get("paradigm") or {}).get("article")
+        gender_ok = not article or not cand_article or gender_matches(article, cand_article)
+        return (
+            not pos_ok,
+            not gender_ok,
+            not _is_same_lemma(candidate.get("headword", ""), looked_up),
+            index,
+        )
 
-    candidates = [c for _i, c in sorted(enumerate(payload["candidates"]), key=rank)]
-
-    # IF3: `detected.pos` falls back to the first candidate's, and a noun's
-    # `detected.lemma` carries its article — the lemma of the candidate the
-    # caller is about to take, when that candidate IS the looked-up word.
-    if not detected.get("pos") and candidates:
-        values = candidates[0].get("pos") or []
-        if values:
-            detected["pos"] = values[0] if isinstance(values, (list, tuple)) else values
-    if candidates and _is_same_lemma(candidates[0].get("lemma", ""), looked_up):
-        detected["lemma"] = candidates[0]["lemma"]
-
+    candidates = [
+        _canonical_candidate(c) for _i, c in sorted(enumerate(payload["candidates"]), key=rank)
+    ]
+    detected = {k: detected[k] for k in _DETECTED_ORDER if k in detected}
     return {**payload, "detected": detected, "candidates": candidates}
 
 

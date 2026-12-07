@@ -327,3 +327,7 @@ Live checks on `/smia/`:
   `substantiv`, `adverb`, `adjektiv` in `pos`.
 - `/examples {query:"mannen", lang:"nb", provider:"kaikki"}` is no longer
   empty.
+
+## smia afterfixes /inflections — `inflections-afterfixes` (smia)
+
+- `/inflections` rows cached before this change are not served (the cache key now carries a version, AF9): the first call per query goes back to the provider, nothing to clear by hand.

@@ -15,11 +15,16 @@ The slot names are fixed here, because stabbur stores exactly these keys:
 
   substantiv  article, sg_indef, sg_def, pl_indef, pl_def
   verb        infinitiv, presens, preteritum, perfektum,
-              perfektum_partisipp, perfektum_partisipp_nøytrum,
-              perfektum_partisipp_flertall, presens_partisipp
+              presens_partisipp, perfektum_partisipp,
+              perfektum_partisipp_nøytrum, perfektum_partisipp_flertall
   adjektiv    positiv, nøytrum, flertall, komparativ, superlativ
   adverb      form, komparativ, superlativ
   everything else: `{}` — an empty paradigm, not a guess.
+
+Since `inflections-afterfixes` the paradigm is a guaranteed ORDER (AF7) and
+a candidate is `{headword, pos, paradigm}` with a scalar `pos` and no
+`gender` (AF2-AF4): `infinitiv` carries `å`, `perfektum` carries `har`
+(AF1), and a noun's gender lives only in `paradigm.article`.
 
 A slot the source has no form for is ABSENT, never copied from another
 slot: kaikki has a single past participle, so it fills
@@ -31,9 +36,12 @@ from __future__ import annotations
 SUBSTANTIV_SLOTS = ("article", "sg_indef", "sg_def", "pl_indef", "pl_def")
 VERB_SLOTS = (
     "infinitiv", "presens", "preteritum", "perfektum",
-    "perfektum_partisipp", "perfektum_partisipp_nøytrum",
-    "perfektum_partisipp_flertall", "presens_partisipp",
+    "presens_partisipp", "perfektum_partisipp",
+    "perfektum_partisipp_nøytrum", "perfektum_partisipp_flertall",
 )
+# The slots a smia-carried particle reaches (AF6): the finite forms only.
+# The participles of `ta opp` are compounds (`opptatt`), not `tatt opp`.
+VERB_FINITE_SLOTS = VERB_SLOTS[:4]
 ADJEKTIV_SLOTS = ("positiv", "nøytrum", "flertall", "komparativ", "superlativ")
 ADVERB_SLOTS = ("form", "komparativ", "superlativ")
 
@@ -101,10 +109,14 @@ class ParadigmBuilder:
             return EN_EI
         return kept[0]
 
-    def paradigm(self) -> dict:
+    def paradigm(self, particle: str | None = None) -> dict:
         allowed = SLOTS.get(self.pos or "")
         if allowed is None:
             return {}
+        if particle and self.pos == "verb":
+            # AF6: the carried particle stops at the finite forms; the four
+            # participle slots are absent, not suffixed into non-words.
+            allowed = VERB_FINITE_SLOTS
         out = {}
         for slot in allowed:
             if slot == "article":
@@ -112,29 +124,50 @@ class ParadigmBuilder:
                     out["article"] = self.article
                 continue
             values = self.slots.get(slot)
-            if values:
-                out[slot] = join_variants(values)
+            if not values:
+                continue
+            if particle:
+                values = [f"{v} {particle}" for v in dict.fromkeys(values)]
+            value = join_variants(values)
+            if slot == "infinitiv":
+                value = f"å {value}"
+            elif slot == "perfektum":
+                value = f"har {value}"
+            out[slot] = value
         return out
 
     def candidate(self, particle: str | None = None) -> dict:
-        paradigm = self.paradigm()
-        if particle:
-            # IF2's particle carry: `ta på` -> `tar på`, `tok på`, …, and
-            # the lemma is `ta på`.
-            paradigm = {
-                slot: value if slot == "article" else f"{value} {particle}"
-                for slot, value in paradigm.items()
-            }
-        lemma = f"{self.lemma} {particle}" if particle else self.lemma
-        if self.pos == "substantiv" and self.article:
-            lemma = f"{self.article} {lemma}"
-        candidate: dict = {"lemma": lemma}
+        paradigm = self.paradigm(particle)
+        headword = f"{self.lemma} {particle}" if particle else self.lemma
+        if self.pos == "verb":
+            headword = f"å {headword}"
+        elif self.pos == "substantiv" and self.article:
+            headword = f"{self.article} {headword}"
+        candidate: dict = {"headword": headword}
         if self.pos:
-            candidate["pos"] = [self.pos]
-        if self.pos == "substantiv" and self.article:
-            # A list of articles, like every other kind's (candidate-
-            # contract: "it is a list, and every element is one of en, ei,
-            # et, en/ei"); a one-element list for a single-gender noun.
-            candidate["gender"] = [self.article]
+            candidate["pos"] = self.pos
         candidate["paradigm"] = paradigm
         return candidate
+
+
+def collapse_candidates(candidates: list[dict]) -> list[dict]:
+    """AF8: candidates with identical `headword` + `pos` + `paradigm` are
+    one, keeping the first one's position. Homographs whose forms differ
+    stay apart (IF4)."""
+    seen: list[dict] = []
+    for candidate in candidates:
+        if candidate not in seen:
+            seen.append(candidate)
+    return seen
+
+
+def canonical_paradigm(pos: str | None, paradigm: dict) -> dict:
+    """AF7: the paradigm re-emitted in its canonical slot order. Applied
+    after the cache read, because Flask used to sort keys alphabetically
+    and the cache column is JSONB, which keeps no key order either."""
+    slots = SLOTS.get(pos or "")
+    if not slots or not isinstance(paradigm, dict):
+        return paradigm
+    out = {slot: paradigm[slot] for slot in slots if slot in paradigm}
+    out.update({k: v for k, v in paradigm.items() if k not in out})
+    return out

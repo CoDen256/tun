@@ -54,6 +54,10 @@ Three things make that safe to rely on:
   of its own, and a candidate reports gender as a **list of articles**
   (`["en"]`, `["en", "et"]`) — never a pre-joined `"en / et"`, which is
   outside the article vocabulary and matches no hint.
+- **The one exception is `/inflections`** (`inflections-afterfixes`, AF2-AF3):
+  a candidate there is one lemma x PoS x gender class, so its `pos` is a
+  **scalar** and it carries **no `gender`** at all — the article lives in
+  `paradigm.article`. Every other kind keeps the lists.
 
 Do not "improve" this into a filter, and do not move the ordering back
 into the caller.

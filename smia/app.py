@@ -57,6 +57,7 @@ app = Flask(__name__, static_folder="ui", static_url_path="/static")
 # the caller did not already have. It is a documentation defect, recorded
 # rather than silently left: two CORS policies with a comment claiming one.
 CORS(app)
+app.json.sort_keys = False  # key order is part of /inflections' contract (AF7); jsonify sorted alphabetically
 app.json.ensure_ascii = False  # IPA/Norwegian characters as literal UTF-8, not \uXXXX escapes
 register_auth(app)
 
@@ -95,9 +96,15 @@ def _require(body: dict, *fields: str) -> None:
         raise ValueError(f"{' and '.join(fields)} are required")
 
 
+INFLECTIONS_CACHE_VERSION = 2  # 1 = smia-provider-unification's shape
+
+
 def _extract_inflections_input(body: dict) -> dict:
     _require(body, "query", "lang")
-    return {"query": body["query"], "lang": body["lang"]}
+    # `v` key-versions the cache (AF9, the same trick IF9 got for free from
+    # the field rename): it is part of the hashed input, so every pre-change
+    # row — old `lemma`/`gender`/list-`pos` shape — is unreachable.
+    return {"query": body["query"], "lang": body["lang"], "v": INFLECTIONS_CACHE_VERSION}
 
 
 register_lookup_routes(

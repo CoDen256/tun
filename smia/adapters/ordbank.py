@@ -32,9 +32,9 @@ from __future__ import annotations
 
 from sqlalchemy import text
 
-from adapters._paradigms import ParadigmBuilder, gender_class
+from adapters._paradigms import ParadigmBuilder, collapse_candidates, gender_class
 from db.session import session_scope
-from norwegian import parse_query, query_variants
+from norwegian import detected_from, parse_query, query_variants
 from pos import canonical_pos
 from registry import registry
 
@@ -135,11 +135,8 @@ class OrdbankAdapter:
             for lemma_id, paradigme_id in pairs:
                 self._collect(db, builders, order, lemma_id, paradigme_id)
 
-        candidates = [builders[key].candidate(particle) for key in order]
-        return {
-            "detected": {"pos": parsed.pos, "lemma": parsed.base},
-            "candidates": candidates,
-        }
+        candidates = collapse_candidates([builders[key].candidate(particle) for key in order])
+        return {"detected": detected_from(parsed), "candidates": candidates}
 
     def _has_form(self, db, word: str) -> bool:
         return bool(

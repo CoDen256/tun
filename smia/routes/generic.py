@@ -30,6 +30,7 @@ def request_hints(body: dict) -> tuple[list[str], str | None]:
     pos_hint = parse_pos_hint(body.get("pos"))
     query = body.get("query")
     article = parse_query(query).article if isinstance(query, str) else None
+    article = article.lower() if article else None
     return pos_hint, article
 
 

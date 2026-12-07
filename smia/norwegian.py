@@ -157,31 +157,36 @@ def strip_trailing_particles(key: str) -> str:
     return " ".join(tokens)
 
 
-# --- the one query parser (provider-contract-unify X1, IF2) -----------------
+# --- the one query parser (provider-contract-unify X1, IF2; AF5) -----------
 #
-# Every kind now takes the note's text as written in `query`, and smia reads
-# it: parentheses are extra information and ignored (`ta (på)` -> `ta`), a
-# leading `å` marks a verb, a leading `en`/`ei`/`et` marks a noun and *is*
-# the gender hint (D2b — there is no `gender` request field), and a trailing
-# particle or `seg` marks a verb whose particle is carried through every
-# form. An inflected form is NEVER resolved to its lemma here (X1).
+# Every kind takes the note's text as written in `query`, and smia reads it
+# (the stabbur note-text convention): a parenthesised part is the
+# COMPLEMENT (a preposition or any optional extra, never used for lookup); a
+# leading `å` marks a verb; a leading `en`/`ei`/`et`/`en/ei` marks a noun and
+# *is* the gender hint (D2b — there is no `gender` request field); everything
+# after the first word outside parentheses is the PARTICLE (`seg ned`), and
+# since only verbs take an unparenthesised tail, a multi-word query reads as
+# a verb with or without `å`. An inflected form is NEVER resolved to its
+# lemma here (X1).
 
 from typing import NamedTuple  # noqa: E402
 
-_PARENS_RE = re.compile(r"\([^)]*\)")
+_PARENS_RE = re.compile(r"\(([^)]*)\)")
 
 
 class ParsedQuery(NamedTuple):
     """`base`  — what a provider is asked for: parentheses, the infinitive
-                 marker and the article removed, a trailing particle kept
-                 (`å stille om` -> `stille om`).
-    `head`   — `base` without its trailing particle (`stille`).
-    `particle` — that particle, or None.
-    `article` — `en`/`ei`/`et` read off the front of the query: the gender
-                 hint, display-only everywhere else.
+                 marker and the article removed, the particle kept
+                 (`å stille opp (med)` -> `stille opp`).
+    `head`   — the first word, without its particle (`stille`).
+    `particle` — everything after the head outside parentheses
+                 (`opp`, `seg ned`), or None.
+    `article` — `en`/`ei`/`et`/`en/ei` read off the front of the query, as
+                 typed: the gender hint, display-only everywhere else.
     `pos`    — the part of speech the *text* asserts (`verb` for `å …` or a
-                 particle verb, `substantiv` for an article), else None. An
-                 explicit `pos` request hint beats it (IF2).
+                 particle, `substantiv` for an article), else None. An
+                 explicit `pos` request hint beats it for ordering (IF2).
+    `complement` — the parenthesised part(s), or None.
     """
 
     base: str
@@ -189,28 +194,50 @@ class ParsedQuery(NamedTuple):
     particle: str | None
     article: str | None
     pos: str | None
+    complement: str | None = None
 
 
 def parse_query(query: str) -> ParsedQuery:
-    cleaned = " ".join(_PARENS_RE.sub(" ", query or "").split())
+    query = query or ""
+    complements = [c.strip() for c in _PARENS_RE.findall(query) if c.strip()]
+    complement = " ".join(complements) or None
+    cleaned = " ".join(_PARENS_RE.sub(" ", query).split())
     article: str | None = None
     pos: str | None = None
 
     tokens = cleaned.split()
-    if len(tokens) > 1 and tokens[0].lower() in _PREFIXES:
-        first = tokens[0].lower()
+    if len(tokens) > 1 and tokens[0].lower() in _PREFIXES | {"en/ei"}:
+        first = tokens[0]
         tokens = tokens[1:]
-        if first == "å":
+        if first.lower() == "å":
             pos = "verb"
         else:
             article = first
             pos = "substantiv"
 
     particle = None
-    if len(tokens) > 1 and tokens[-1].lower() in TRAILING_PARTICLES:
-        particle = tokens[-1].lower()
+    if len(tokens) > 1:
+        particle = " ".join(tokens[1:])
         pos = "verb"
 
+    head = tokens[0] if tokens else ""
     base = " ".join(tokens)
-    head = " ".join(tokens[:-1]) if particle else base
-    return ParsedQuery(base=base, head=head, particle=particle, article=article, pos=pos)
+    return ParsedQuery(
+        base=base, head=head, particle=particle, article=article, pos=pos, complement=complement
+    )
+
+
+def detected_from(parsed: ParsedQuery) -> dict:
+    """`/inflections`' `detected` (AF5): what the TEXT says and nothing
+    else — absent keys are omitted, never null."""
+    out: dict = {}
+    if parsed.pos:
+        out["pos"] = parsed.pos
+    out["lemma"] = parsed.head
+    if parsed.article:
+        out["article"] = parsed.article
+    if parsed.particle:
+        out["particle"] = parsed.particle
+    if parsed.complement:
+        out["complement"] = parsed.complement
+    return out
