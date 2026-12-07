@@ -74,9 +74,13 @@ conflict (`lemma`→`headword`, `pos` scalar, no `gender`, `detected`, `har`/`å
 
 ## Collapse (AF8)
 
-- **AF18** `{query:"stille", provider:"ordbank"}`: exactly one candidate has
-  `pos:"adjektiv"`; at least two have `pos:"verb"`, and those verbs' paradigms
-  differ; no two candidates are equal as JSON.
+- **AF18** `{query:"stille", provider:"ordbank"}`: no two candidates are equal as
+  JSON (same headword, pos and paradigm collapse into one); at least two
+  candidates have `pos:"verb"` and those verbs' paradigms differ. The adjectives
+  `stille` and `still` (matched via its form `stille`) are different lemmas and
+  stay as two candidates. *(Reworded 2026-12-07 by the operator: the original
+  "exactly one adjective" was a false premise — they are not homographs of one lemma.)*
+
 - **AF19** `{query:"bok", provider:"ordbank"}`: still exactly two substantiv
   candidates (`bøker` and `boker`) — collapse does not merge differing homographs.
 
