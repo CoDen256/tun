@@ -15,9 +15,9 @@ smia playground try it yourself should prefill "pos" field and provide some drop
 if /inflections returns headword without complement, then how the mjolnir is going to display that complement, if ideally it has to take the lemma as its first headword
 
 /ipa
+- assuming that ipa takes as query what headword gets in the /inflection + PoS
 - should we include particles, articles, complements?
-- tanken (the thought vs the tank)
-- vannet (verb vs substantiv)
+- tanken (the thought vs the tank) vannet (verb vs substantiv) is it resolved correctly?
 - does ipa correctly responds to the inflected forms and do not return the base form?
 - (ordbank) why there is sometimes no pos?, like for stillet first candidate has no pos
 
