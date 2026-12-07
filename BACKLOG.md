@@ -19,7 +19,7 @@ if /inflections returns headword without complement, then how the mjolnir is goi
 - tanken (the thought vs the tank)
 - vannet (verb vs substantiv)
 - does ipa correctly responds to the inflected forms and do not return the base form?
-- why there is sometimes no pos?, like for stillet first candidate has no pos
+- (ordbank) why there is sometimes no pos?, like for stillet first candidate has no pos
 
 ## Triage & Planned Packages
 
