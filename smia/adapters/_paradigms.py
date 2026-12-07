@@ -128,9 +128,9 @@ class ParadigmBuilder:
             values = self.slots.get(slot)
             if not values:
                 continue
-            if particle:
-                values = [f"{v} {particle}" for v in dict.fromkeys(values)]
             value = join_variants(values)
+            if particle:
+                value = f"{value} {particle}"  # the particle comes last, once
             if slot == "infinitiv":
                 value = f"å {value}"
             elif slot == "perfektum":

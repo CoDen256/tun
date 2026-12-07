@@ -97,6 +97,17 @@ def test_a_particle_verb_carries_its_particle_through_the_finite_forms_only(adap
     }
 
 
+def test_the_particle_comes_last_once_after_joined_variants():
+    from adapters._paradigms import ParadigmBuilder
+
+    b = ParadigmBuilder("glede", "verb")
+    b.slots["infinitiv"] = ["glede"]
+    b.slots["perfektum"] = ["gleda", "gledet", "gledd"]
+    para = b.paradigm("seg")
+    assert para["perfektum"] == "har gledet/gleda/gledd seg"
+    assert para["infinitiv"] == "å glede seg"
+
+
 def test_a_reflexive_particle_is_carried_and_the_complement_is_not(adapter):
     verb = _of_pos(_lookup(adapter, "å glede seg (over)"), "verb")[0]
     assert verb["paradigm"]["presens"] == "gleder seg"
