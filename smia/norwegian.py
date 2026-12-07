@@ -216,12 +216,16 @@ def parse_query(query: str) -> ParsedQuery:
             pos = "substantiv"
 
     particle = None
-    if len(tokens) > 1:
-        particle = " ".join(tokens[1:])
-        pos = "verb"
-
-    head = tokens[0] if tokens else ""
     base = " ".join(tokens)
+    head = tokens[0] if tokens else ""
+    if len(tokens) > 1:
+        if article:
+            # AF5: an article means substantiv. The rest is part of the
+            # noun phrase (`en stor bil`), never a verb particle.
+            head = base
+        else:
+            particle = " ".join(tokens[1:])
+            pos = "verb"
     return ParsedQuery(
         base=base, head=head, particle=particle, article=article, pos=pos, complement=complement
     )
@@ -233,7 +237,8 @@ def detected_from(parsed: ParsedQuery) -> dict:
     out: dict = {}
     if parsed.pos:
         out["pos"] = parsed.pos
-    out["lemma"] = parsed.head
+    if parsed.head:
+        out["lemma"] = parsed.head
     if parsed.article:
         out["article"] = parsed.article
     if parsed.particle:

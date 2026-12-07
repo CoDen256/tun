@@ -109,3 +109,58 @@ def test_strip_trailing_particles():
 
 def test_particle_list_holds_the_required_core():
     assert set("opp ned ut inn av på til med seg om fram frem bort igjen over".split()) <= TRAILING_PARTICLES
+
+
+# --- inflections-afterfixes review fixes ------------------------------------
+
+
+def test_article_phrase_is_a_noun_not_a_particle_verb():
+    from norwegian import detected_from, parse_query
+
+    p = parse_query("en stor bil")
+    assert p.pos == "substantiv" and p.article == "en" and p.particle is None
+    assert detected_from(p) == {"pos": "substantiv", "lemma": "stor bil", "article": "en"}
+
+
+def test_articleless_multiword_still_reads_as_verb():
+    from norwegian import parse_query
+
+    p = parse_query("stille opp")
+    assert p.pos == "verb" and p.particle == "opp"
+
+
+def test_parens_only_query_has_no_empty_lemma():
+    from norwegian import detected_from, parse_query
+
+    d = detected_from(parse_query("(med)"))
+    assert "lemma" not in d and d["complement"] == "med"
+
+
+def test_particle_carry_is_verb_only():
+    from adapters._paradigms import ParadigmBuilder, build_candidates
+
+    b = ParadigmBuilder("god", "adjektiv")
+    b.slots["positiv"] = ["god"]
+    assert b.candidate("morgen")["headword"] == "god"
+    assert b.candidate("morgen")["paradigm"].get("positiv") == "god"
+    assert build_candidates([b], "morgen") == []
+
+
+def test_lemma_tiebreak_matches_particle_verbs():
+    from ordering import order_inflections_payload
+
+    payload = {
+        "detected": {"pos": "verb", "lemma": "ta", "particle": "opp"},
+        "candidates": [
+            {"headword": "å ta", "pos": "verb", "paradigm": {}},
+            {"headword": "å ta opp", "pos": "verb", "paradigm": {}},
+        ],
+    }
+    out = order_inflections_payload(payload, [], None)
+    assert [c["headword"] for c in out["candidates"]][0] in ("å ta", "å ta opp")
+    payload["candidates"] = [
+        {"headword": "å tatt", "pos": "verb", "paradigm": {}},
+        {"headword": "å ta opp", "pos": "verb", "paradigm": {}},
+    ]
+    out = order_inflections_payload(payload, [], None)
+    assert out["candidates"][0]["headword"] == "å ta opp"

@@ -110,14 +110,16 @@ _DETECTED_ORDER = ("pos", "lemma", "article", "particle", "complement")
 _CANDIDATE_ORDER = ("headword", "pos", "paradigm")
 
 
-def _is_same_lemma(headword: str, looked_up: str) -> bool:
+def _is_same_lemma(headword: str, looked_up) -> bool:
     """"The looked-up word IS the lemma" — comparing the headword with its
     article/infinitive marker removed, since AF4 spells a noun's headword
     `en bok` and a verb's `å kaste`."""
     tokens = (headword or "").split()
     if len(tokens) > 1 and tokens[0].lower() in ("en", "ei", "et", "en/ei", "å"):
         headword = " ".join(tokens[1:])
-    return headword.casefold() == (looked_up or "").casefold()
+    if isinstance(looked_up, str):
+        looked_up = (looked_up,)
+    return headword.casefold() in {(w or "").casefold() for w in looked_up}
 
 
 def _canonical_candidate(candidate: dict) -> dict:
@@ -150,7 +152,11 @@ def order_inflections_payload(payload: dict, pos_hint: list[str], article: str |
 
     detected = dict(payload.get("detected") or {})
     wanted_pos = pos_hint[0] if pos_hint else detected.get("pos")
-    looked_up = detected.get("lemma") or ""
+    lemma = detected.get("lemma") or ""
+    # a particle query matches the bare head or head + particle (`ta opp`)
+    looked_up = [lemma]
+    if lemma and detected.get("particle"):
+        looked_up.append(f"{lemma} {detected['particle']}")
 
     def rank(item):
         index, candidate = item

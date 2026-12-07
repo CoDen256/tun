@@ -113,7 +113,9 @@ class ParadigmBuilder:
         allowed = SLOTS.get(self.pos or "")
         if allowed is None:
             return {}
-        if particle and self.pos == "verb":
+        if self.pos != "verb":
+            particle = None  # the carry is a verb thing (AF6)
+        if particle:
             # AF6: the carried particle stops at the finite forms; the four
             # participle slots are absent, not suffixed into non-words.
             allowed = VERB_FINITE_SLOTS
@@ -137,6 +139,8 @@ class ParadigmBuilder:
         return out
 
     def candidate(self, particle: str | None = None) -> dict:
+        if self.pos != "verb":
+            particle = None
         paradigm = self.paradigm(particle)
         headword = f"{self.lemma} {particle}" if particle else self.lemma
         if self.pos == "verb":
@@ -148,6 +152,15 @@ class ParadigmBuilder:
             candidate["pos"] = self.pos
         candidate["paradigm"] = paradigm
         return candidate
+
+
+def build_candidates(builders: list, particle: str | None) -> list[dict]:
+    """Candidates of the builders, collapsed. When a particle was split off
+    the query (head-word fallback), only verbs can be what was asked for —
+    non-verb candidates of the bare head are dropped."""
+    if particle:
+        builders = [b for b in builders if b.pos == "verb"]
+    return collapse_candidates([b.candidate(particle) for b in builders])
 
 
 def collapse_candidates(candidates: list[dict]) -> list[dict]:
