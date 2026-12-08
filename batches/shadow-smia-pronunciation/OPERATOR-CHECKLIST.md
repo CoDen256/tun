@@ -342,3 +342,45 @@ Live checks on `/smia/`:
   6. `en stor bil` stays a noun reading; `god morgen` gives no adjective with carried forms; `(med)` doesn't error.
 - **AF18 — resolved (operator, 2026-12-07):** ordbank has two *different* adjective lemmas for `stille` (`stille`, and `still` via its form), so they correctly stay two candidates; only identical headword+pos+paradigm collapse. Acceptance reworded, behaviour unchanged. Live check: `stille` / ordbank → two adjektiv candidates, two differing verbs, no JSON-identical pair.
 - **Known/accepted:** `god morgen`-style article-less multi-word queries read as a verb (AF5's stated cost; `/ipa` gets a verb hint for them). `GET /inflections/{old_id}` can still serve a pre-change cache row by id. `app.json.sort_keys=False` is global. Pre-existing smia test failures (8 re-verified identical on the pre-change commit: corpus/pygmalion; others kaikki/NST/leipzig/tatoeba dev-data) are unrelated; the full suite was not cleanly run once end-to-end after the last fix.
+
+## smia afterfixes /ipa — `ipa-afterfixes` (smia only)
+
+- **Deploy:** standard pull/build/restart of `smia-backend`. **No schema change, no migration, no NST re-import.** The retired `'`/`"` marks are translated to `¹`/`²` on read by `normalise()`, so the 1M-row `nst_lexicon` is untouched (and the 6 499 monosyllabic `²` circumflex rows in central/north are preserved by construction).
+- `/ipa` rows cached before this change are not served: the cache key carries `IPA_CACHE_VERSION = 2`, the same mechanism AF9 used. The first call per query goes back to the provider; **nothing to clear by hand.**
+- Order: after the smia pair, **before** `stabbur-ipa-dialects`. Not archived (operator direction, 2026-12-08) — `ipa-afterfixes` stays open under `smia/openspec/changes/`, delta specs not synced.
+
+### Owed to stabbur — NOT done here (operator: smia only, 2026-12-08)
+
+`stabbur/openspec/changes/stabbur-ipa-dialects` was written against the old `/ipa` contract and **must be amended before it builds.** Nothing under `stabbur/` was touched by this package. What it needs:
+
+1. **Tone marks are `¹`/`²`, not `'`/`"`.** Every expected literal in its acceptance (`"tœmːər`, `'tɑː 'poː`, `'seː`, the `' …` placeholder) is in the retired notation.
+2. **`tokens` no longer exists.** Its read-only per-token table (design S3/S4, task 1.6) has no data source. **Its accepted mockup `mockups/stabbur-ipa-panel.html` still draws that table** — deliberately NOT redrawn by an agent, because you accepted it. You decide what replaces that panel region, or whether it just disappears.
+3. **A phrase candidate now carries `pos`**, like every single-word candidate — the PoS badge logic applies to phrase rows too.
+4. **A parenthesised complement is absent from the transcription.** `ta (på)` is `¹tɑː`; the old `'tɑː (pɔ)` shape is gone, so nothing should expect parentheses inside an `ipa` string.
+5. **A phrase carries one computed accent that differs by dialect** — `ta opp` is `²tɑː ɔpː` in standard/east/central and `tɑː ˈɔpː` in west/southwest/north. That divergence is correct, not something to normalise away.
+6. **`lemma` is a rejected request field** (400) — never send it.
+
+### Live flows (curl `POST /smia/ipa`, `lang:"nb"`, provider `nst` unless noted; or the `/smia/` try-it page)
+
+Call each one **twice** — the whole defect class found in review was invisible on the first call.
+
+1. **Notation.** `tanken` → three standard candidates `²tɑːŋkən`, `¹tɑŋkən`, `²tɑŋkən`. No `'` or `"` anywhere in any response.
+2. **The distinction this package exists for.** `ta opp` + `pos:"verb"` → `²tɑː ɔpː`; `ta (på)` → `¹tɑː`. They must differ.
+3. **Dialect split.** The same `ta opp` call: west/southwest/north give `tɑː ˈɔpː` — accent on the particle, not the verb.
+4. **The `seg` fix.** `glede seg` + `pos:"verb"` → `²gleːdə sæ͡ɪ`, central `²gleːd sæ͡ɪ`. It must NOT contain `seːg` (NST's verb-tagged row for `seg`), and central must still say `²gleːd` on the second and third call.
+5. **Monosyllables and the circumflex.** `vann` → `¹vɑnː` (not `ˈvɑnː`). `sole` → central and north `²suːl` — one syllable carrying toneme 2. If either of these loses its mark, the apocope contrast has been flattened.
+6. **Proper names.** `Agersborg` and `Bergen` → `pos: ["egennavn"]`. Before this change every proper name in NST (~58 000 rows) came back with no PoS at all.
+7. **Blank PoS is still blank.** `stillet` → one standard candidate `²stɪlːət` with **no `pos` key** (NST's own row is empty there) and one `¹stɪlːət` with `["substantiv"]`. Never `pos: []`.
+8. **Compounds.** `sykkeltur` → `¹sʏkːəlˌtʉːr`, `vaskemaskin` → `²vɑskəmɑˌʃɪːn` — the `ˌ` must survive. `bokhyllestativ` → `{"candidates": []}`, never a transcription stitched from `bokhylle` + `stativ`.
+9. **Empty is a real answer.** `stille` with `provider:"kaikki"` → `{"candidates": []}` with `provider: "kaikki"` — no silent fallback to nst.
+10. **Rejected field.** `{query:"tanken", lemma:"tanke"}` → 400.
+
+### Known / accepted
+
+- **`god morgen`-style article-less multi-word queries read as a verb** and so get a particle-verb accent (`²goː mɔrgən`). This is AF5's stated cost, inherited by `/ipa` through the shared `parse_query`.
+- **A multi-word query that is NOT read as a particle verb** (`en stor bil`) gets no computed phrase accent at all, and its `pos` is the **head word's** (`stor` → `adjektiv`), which need not be the phrase's. Such queries are outside the headword contract stabbur calls under (PA5); smia answers them rather than erroring.
+- **`GET /ipa/{rid}` applies no `pos` hint**, like every kind. It therefore matches a hint-free POST exactly, but can differ from a *hinted* POST of an assembled phrase — the hint is a property of the request, not of the resource.
+- **`GET /ipa/{old_id}` can still serve a pre-change cache row by id** if you are holding an old `Location`. Same accepted limitation as `/inflections` (AF9).
+- **`tanken` stays unresolvable.** Three noun candidates, all `pos: ["substantiv"]` — NST has no lemma column and the two real ones have identical features. Query the headword (`tanke` / `tank`) instead; a `lemma` filter was explicitly not added.
+- **The phrase accent is a derived rule, not provider data** — no `/ipa` provider holds a multiword Norwegian entry. It is sourced in `smia/ipa_dialects.py`. The literature is explicit that no dialect is categorical, so this is the best single rule, not a law.
+- **Pre-existing, unrelated:** `tests/test_import_pygmalion.py::test_real_committed_corpus_imports_cleanly` fails (expects 7 160 rows, the committed manifest now has 33 350). Nothing to do with IPA; already noted for earlier packages. Excluded from the 590-pass run.
