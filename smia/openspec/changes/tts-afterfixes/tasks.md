@@ -30,9 +30,9 @@ empty table fails every pygmalion criterion for the wrong reason.
 ## 3. transcript and senses (TA4, TA5, TA6)
 
 - [ ] 3.1 `context` → `transcript` on every `/tts` provider; always present, equal to the text the recording speaks
-- [ ] 3.2 `sense` → `senses`, a **list**; each member `[sense] {article}` per dict.cc entry, built from the already-parsed `Term`
+- [ ] 3.2 `sense` → `senses`, a **list with one member per distinct gender**, grouped **per candidate over the entries THAT candidate is attached to** (never over every entry of the word — `fyr` has two recordings reading different subsets): group by mapped article ("no gender" its own group, first-appearance order), join each group's distinct sense labels with ` / ` inside one `[…]`, append `{article}`. Built from the already-parsed `Term`
 - [ ] 3.3 The gender mark goes through `article_for` (`m`→`en`, `f`→`ei`, `n`→`et`, `m/f`→`en/ei`). **No `{m}`/`{f}`/`{n}` reaches a payload** — D2b is unchanged and needs no exception
-- [ ] 3.4 Register labels (`uform.`, `også fig.`) are dropped; an entry with neither sense nor gender contributes `""`; identical members collapse
+- [ ] 3.4 Register labels (`uform.`, `også fig.`) are dropped; a group with neither sense nor gender contributes nothing, and `senses` is OMITTED when it would be empty — never `[]` (candidate-contract)
 - [ ] 3.5 Remove the `gender` field from every `/tts` candidate; keep deriving gender INTERNALLY for ordering (5.2)
 - [ ] 3.6 Grep smia for remaining `/tts` readers of `context`, `sense`, `gender` (UI, tests)
 

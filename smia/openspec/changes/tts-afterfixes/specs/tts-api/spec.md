@@ -53,30 +53,42 @@ query. The field `context` SHALL NOT be emitted by `/tts`.
 - **WHEN** any provider returns any candidate
 - **THEN** it carries `transcript`, and no candidate carries `context`
 
-### Requirement: Senses are a list in the provider's own notation
-A candidate MAY carry **`senses`**, a **list** of strings, one per source
-entry the recording is attached to, each written `[sense] {article}`:
+### Requirement: Senses are a list with one member per gender
+A candidate MAY carry **`senses`**, a **list** of strings with **one member
+per distinct gender** among **the source entries that candidate is attached
+to** — never over every entry of the word — each written
+`[sense / sense / …] {article}`:
 
-- the sense label goes in `[…]`; an entry with no sense label contributes no
-  bracket;
+- entries are grouped by their **mapped article**, "no gender" being its own
+  group. Groups keep first-appearance order;
+- within a group, every distinct sense label is joined with ` / ` inside one
+  `[…]`, in first-appearance order;
 - the gender mark goes in `{…}` **mapped to the article vocabulary**
   (`m`→`en`, `f`→`ei`, `n`→`et`, `m/f`→`en/ei`). A payload SHALL NOT contain
   `{m}`, `{f}` or `{n}` — D2b is unchanged and no exception to it exists;
 - **register labels are dropped** (`uform.`, `også fig.`): they describe how
   a word is used, not which sense it is;
-- an entry with neither sense nor gender contributes an empty string;
-- **identical members collapse** to one.
+- a group with **neither** sense nor gender contributes nothing, and `senses`
+  SHALL be **omitted entirely** when it would be empty — never `[]`.
 
 The singular `sense` field SHALL NOT be emitted.
 
-#### Scenario: One list per word, genders in the article vocabulary
-- **WHEN** audio is requested for `fyr`, which dict.cc holds as `fyr {m} [uform.] [mann]`, `fyr {m} [brann] [også fig.]`, `fyr {n}`, `fyr {m} [uform.] [ung mann]` and `fyr {m} [fyrtøy]`
-- **THEN** `senses` holds `[mann] {en}`, `[brann] {en}`, `{et}`, `[ung mann] {en}` and `[fyrtøy] {en}`
+#### Scenario: Entries sharing a gender merge into one member
+- **WHEN** audio is requested for `fyr`, whose two recordings are each attached to masculine and neuter dict.cc entries
+- **THEN** each candidate's `senses` has exactly one member ending `{en}` and one ending `{et}`, with that candidate's own masculine sense labels joined by ` / ` inside the `{en}` member
 - **AND** no member contains `uform.`, `også fig.`, `{m}` or `{n}`
 
-#### Scenario: Identical entries collapse
-- **WHEN** two source entries yield the same `[sense] {article}` string
-- **THEN** it appears once in `senses`
+#### Scenario: A candidate shows only its own entries' senses
+- **WHEN** two recordings of one word are attached to different subsets of its entries
+- **THEN** neither candidate's `senses` contains a label from an entry it is not attached to
+
+#### Scenario: The genderless group is its own member
+- **WHEN** audio is requested for `rett`, held as `rett`, `rett [direkte]`, `rett [riktig]`, `rett {m}` and `rett {m} [domstol]`
+- **THEN** `senses` is exactly `["[direkte / riktig]", "[domstol] {en}"]`
+
+#### Scenario: Nothing to say, no field
+- **WHEN** a recording's only entry carries neither a sense label nor a gender, as the bare `stille` does
+- **THEN** the candidate carries no `senses` key, not an empty list
 
 ### Requirement: /tts carries no gender field
 A `/tts` candidate SHALL NOT carry `gender`. It is derivable from what the
@@ -91,8 +103,8 @@ named `/tts` exception to the candidate-contract's gender requirement.
 - **THEN** it carries no `gender` key and no singular `sense` key
 
 #### Scenario: Gender remains readable
-- **WHEN** dict.cc returns the neuter and masculine entries of `fyr`
-- **THEN** `{et}` and `{en}` both appear in `senses`, distinguishing them
+- **WHEN** dict.cc returns a recording attached to both neuter and masculine entries of `fyr`
+- **THEN** `{et}` and `{en}` both appear in that candidate's `senses`, so the neuter reading is visible without a `gender` field
 
 ### Requirement: A recording that belongs to a dialect says so
 A candidate whose source attributes it to a Norwegian dialect SHALL carry

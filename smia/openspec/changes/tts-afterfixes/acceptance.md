@@ -69,20 +69,34 @@ These criteria supersede `provider-contract-unify`'s DT1 where they conflict.
   `context` key.**
 - **TT13** `{query:"bil", provider:"dictcc_api"}`: `transcript:"bil"` —
   present even when it equals the query.
-- **TT14** `{query:"fyr", provider:"dictcc_api"}`: the candidate's `senses`
-  is a **list** whose members include exactly `[mann] {en}`, `{et}`,
-  `[ung mann] {en}` and `[fyrtøy] {en}`. No member contains `uform.` or
-  `også fig.` (registers dropped), and no member contains `{m}`, `{f}` or
-  `{n}`.
-- **TT15** `{query:"rett", provider:"dictcc_api"}`: `senses` includes
-  `[direkte]`, `[riktig]`, `[domstol] {en}` and `{en}`. Identical members
-  appear **once** — `len(senses) == len(set(senses))`.
+- **TT14 (entries sharing a gender merge, per candidate)**
+  `{query:"fyr", provider:"dictcc_api"}` returns **two** candidates (two
+  recordings). For **each** of them: `senses` has **exactly one member per
+  distinct gender** — no two members end in the same `{…}` — and each
+  candidate has one member ending `{en}` and one ending `{et}`, because both
+  recordings are attached to entries of both genders. The `{en}` member
+  joins that candidate's own masculine sense labels with ` / ` inside one
+  `[…]`; one candidate's is `[mann / fyrtøy] {en}` and the other's is
+  `[mann / brann / ung mann / fyrtøy] {en}`. No member of any candidate
+  contains `uform.`, `også fig.`, `{m}`, `{f}` or `{n}`.
+  **Grouping is per candidate** — a candidate never shows a sense label from
+  an entry it is not attached to.
+- **TT15** `{query:"rett", provider:"dictcc_api"}`: `senses` is exactly
+  `["[direkte / riktig]", "[domstol] {en}"]` — the genderless entries merge
+  into one member, the `{en}` entries into another.
+- **TT15b** `{query:"stille", provider:"dictcc_api"}`: the candidate whose
+  `transcript` is `stille` carries **no `senses` key** (its only entry has
+  neither sense nor gender) — never `senses: []`. The candidate whose
+  `transcript` is `å stille` has `senses` exactly `["[et spørsmål]"]`.
+  `{query:"bil"}`: `senses` is exactly `["{en}"]`.
 - **TT16** No `/tts` candidate from any provider carries a `gender` key, and
   none carries a singular `sense` key.
 - **TT17 (gender is still readable)** For `{query:"fyr",
-  provider:"dictcc_api"}`, `{et}` and `{en}` both appear in `senses`, so the
-  neuter and masculine entries are distinguishable. For `{query:"avis",
-  provider:"pygmalion"}` the article is visible in `transcript` (`ei avis`).
+  provider:"dictcc_api"}`, each candidate shows both `{en}` and `{et}`
+  members, so the operator can see `fyr` has a neuter reading at all — the
+  information `gender` used to carry is not lost by dropping the field. For
+  `{query:"avis", provider:"pygmalion"}` the article is visible in
+  `transcript` (`ei avis`).
 
 ## Containment matching (TA7, TA12)
 
@@ -131,9 +145,16 @@ These criteria supersede `provider-contract-unify`'s DT1 where they conflict.
 - **TT29 (the text's own signal)** `{query:"å stille", provider:"dictcc_api"}`
   with **no** `pos` field: the first candidate's `pos` contains `verb`.
   Before this change the adjective came first.
-- **TT30** `{query:"et fyr", provider:"dictcc_api"}`: a candidate whose
-  `senses` contains `{et}` sorts before one whose senses are all `{en}`,
-  given equal pos and headword. With `{query:"en fyr"}` the order reverses.
+- **TT30 (gender is a tie-break, and may legitimately not break the tie)**
+  `{query:"et fyr", provider:"dictcc_api"}` and `{query:"en fyr",
+  provider:"dictcc_api"}` return the **same candidates in the same order** —
+  both `fyr` recordings are attached to entries of both genders, so the
+  gender key cannot separate them, and nothing is reordered on a signal that
+  does not discriminate. Candidate **counts are identical** to
+  `{query:"fyr"}`. Gender ordering is verified instead on a word where the
+  candidates differ in gender: pick any query whose dict.cc candidates carry
+  disjoint `{…}` members and confirm the one matching the query's article
+  sorts first, with pos and headword equal.
 
 ## Rejected field (TA11)
 

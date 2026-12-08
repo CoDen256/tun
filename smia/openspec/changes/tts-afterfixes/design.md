@@ -84,15 +84,36 @@ fyr {n}                          fyr {m} [uform.] [ung mann]
 fyr {m} [fyrtøy]
 ```
 
-The singular `sense` string becomes a **list**, one entry per dict.cc entry,
-each written `[sense] {article}`:
+The singular `sense` string becomes a **list, one member per distinct
+gender**, each written `[sense / sense / …] {article}`. Entries sharing a
+gender are merged: their sense labels join with ` / ` inside one bracket
+(operator amendment, 2026-12-08).
+
+**Grouping is per CANDIDATE, over the entries that candidate reads for** —
+not over every entry of the word. `fyr` returns two recordings, and each is
+attached to entries of both genders:
 
 ```
-fyr → senses: ["[mann] {en}", "[brann] {en}", "{et}",
-               "[ung mann] {en}", "[fyrtøy] {en}"]
-rett → senses: ["", "[direkte]", "[riktig]", "{en}", "[domstol] {en}"]
+fyr  sha fffbc511…  gender en+et  senses mann, fyrtøy
+fyr  sha 87c819f7…  gender en+et  senses mann, brann, ung mann, fyrtøy
 ```
 
+so each gets its own two-member list, e.g.
+`["[mann / fyrtøy] {en}", "{et}"]` and
+`["[mann / brann / ung mann / fyrtøy] {en}", "{et}"]`.
+
+Computed from the live dict.cc data, for the unambiguous single-candidate
+cases:
+
+```
+rett     → ["[direkte / riktig]", "[domstol] {en}"]
+å stille → ["[et spørsmål]"]
+bil      → ["{en}"]
+stille   → omitted (the bare entry says nothing)
+```
+
+- **Grouping key is the mapped article**, "no gender" being its own group.
+  Groups keep first-appearance order; sense labels keep theirs, deduplicated.
 - **The gender mark is mapped to the article vocabulary**, not left as
   dict.cc's `m`/`f`/`n` (operator, 2026-12-08). `article_for` already does
   this: `m`→`en`, `f`→`ei`, `n`→`et`, `m/f`→`en/ei`. So **D2b holds
@@ -100,11 +121,17 @@ rett → senses: ["", "[direkte]", "[riktig]", "{en}", "[domstol] {en}"]
   candidate-contract needs no exception.
 - **Register labels are dropped** (`uform.`, `også fig.`): they say how a
   word is used, not which sense it is. Accepted loss, operator's call.
-- An entry with neither sense nor gender contributes an empty string.
-- **Identical entries collapse** to one.
+- A group with **neither** sense nor gender contributes **nothing**, and
+  `senses` is **omitted entirely** when it would be empty — never `[]`, per
+  the candidate-contract.
+- ` / ` with spaces is the separator already used for the joined `sense`
+  string and by `merge_articles`; this keeps one convention.
 
-This is what makes `et fyr` and `en fyr` distinguishable on the dict.cc side:
-`{et}` and `{en}` sit in the list. Pygmalion cannot do it (TA12).
+This is what makes `et fyr` and `en fyr` **visible** on the dict.cc side:
+`{et}` and `{en}` are separate members, so the operator can see the word has
+a neuter reading at all. It does not *separate the recordings*: both `fyr`
+recordings are attached to entries of both genders, so gender — TA9's weakest
+key — cannot order them apart. Pygmalion cannot do either (TA12).
 
 ### TA6 — `/tts` carries no `gender` field
 
