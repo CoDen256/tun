@@ -51,17 +51,17 @@ def _marks(ipa: str):
     "wordform,nofabet,expected",
     [
         # short stressed vowel + one consonant + vowel
-        ("tømmer", "T OEH2 M AX0 R", '"tœ.mːər'),
+        ("tømmer", "T OEH2 M AX0 R", "²tœ.mːər"),
         # ... + word end
-        ("mann", "M AH1 N", "'mɑnː"),
-        ("full", "F UH1 L", "'fʉlː"),
+        ("mann", "M AH1 N", "¹mɑnː"),
+        ("full", "F UH1 L", "¹fʉlː"),
         # a long vowel is never followed by a long consonant
-        ("hus", "H UU1 S", "'hʉːs"),
+        ("hus", "H UU1 S", "¹hʉːs"),
         # compound seam: the spelling doubles the consonant
-        ("grillpølse", "G R IH1 L P OEH0 L S AX0", "'grɪlː.pœl.sə"),
+        ("grillpølse", "G R IH1 L P OEH0 L S AX0", "¹grɪlː.pœl.sə"),
         # the prefix guard (`sam-` + vowel) — the one wrong over-mark
         # pattern found while measuring
-        ("samarbeid", "S AH1 M AA0 R B AEJ0 D", "'sɑ.mɑːr.bæ͡ɪd"),
+        ("samarbeid", "S AH1 M AA0 R B AEJ0 D", "¹sɑ.mɑːr.bæ͡ɪd"),
     ],
 )
 def test_the_rule(wordform, nofabet, expected):

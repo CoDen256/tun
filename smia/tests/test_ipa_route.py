@@ -151,31 +151,84 @@ def test_the_old_text_field_is_rejected(client):
 # --- phrase assembly (P3) ---------------------------------------------------
 
 
-def test_a_phrase_is_assembled_per_dialect_with_a_token_breakdown(client):
+def test_a_phrase_is_assembled_once_per_dialect_without_tokens(client):
     body = _post(client, query="god morgen").get_json()
     assert body["candidates"]
     for candidate in body["candidates"]:
-        assert [t["text"] for t in candidate["tokens"]] == ["god", "morgen"]
-        assert candidate["ipa"] == " ".join(t["ipa"] for t in candidate["tokens"])
+        # PA6: `tokens` duplicated the joined string and is gone.
+        assert "tokens" not in candidate
+        assert " " in candidate["ipa"]
     # One assembled candidate per dialect, never the cartesian product.
     dialects = [c["dialect"] for c in body["candidates"]]
     assert len(dialects) == len(set(dialects))
 
 
-def test_a_word_in_parentheses_is_rendered_in_parentheses_and_unstressed(client):
-    body = _post(client, query="ta (på)").get_json()
+def test_a_parenthesised_complement_is_absent_from_the_transcription(client):
+    """PA5: the complement is dropped entirely, not rendered unstressed in
+    parentheses. `ta (på)` transcribes the bare head."""
+    body = _post(client, query="ta (på)", pos="verb").get_json()
     standard = next(c for c in body["candidates"] if c["dialect"] == "standard")
-    assert standard["tokens"][1]["ipa"].startswith("(")
-    assert "'" not in standard["tokens"][1]["ipa"]
-    assert '"' not in standard["tokens"][1]["ipa"]
-    # Outside the parentheses every word keeps its dictionary stress.
-    assert standard["tokens"][0]["ipa"][0] in ("'", '"', "ˈ")
+    assert standard["ipa"] == "¹tɑː"
+    assert "(" not in standard["ipa"] and ")" not in standard["ipa"]
+    # A dropped complement is not a gap.
+    assert "partial" not in standard
 
 
-def test_a_bare_particle_keeps_its_dictionary_stress(client):
-    body = _post(client, query="ta på").get_json()
+def test_a_particle_verb_differs_from_a_verb_with_a_complement(client):
+    """PA3: the distinction this package exists for. `ta opp` is one
+    prosodic word with compound accent; `ta (på)` is the bare verb."""
+    particle = _post(client, query="ta opp", pos="verb").get_json()
+    complement = _post(client, query="ta (på)", pos="verb").get_json()
+
+    def standard(body):
+        return next(c for c in body["candidates"] if c["dialect"] == "standard")["ipa"]
+
+    assert standard(particle) == "²tɑː ɔpː"
+    assert standard(complement) == "¹tɑː"
+    assert standard(particle) != standard(complement)
+
+
+def test_the_phrase_accent_follows_the_dialect(client):
+    """PA3: samansetjingsaksent in the lavtone dialects (² on the head),
+    partikkelaksent in the høytone ones (ˈ on the particle). Exactly one
+    accent mark either way — never a concatenation of citation accents."""
+    body = _post(client, query="ta opp", pos="verb").get_json()
+    by_dialect = {c["dialect"]: c["ipa"] for c in body["candidates"]}
+    for dialect in ("standard", "east", "central"):
+        assert by_dialect[dialect] == "²tɑː ɔpː", dialect
+    for dialect in ("west", "southwest", "north"):
+        assert by_dialect[dialect] == "tɑː ˈɔpː", dialect
+    for ipa in by_dialect.values():
+        assert sum(ipa.count(m) for m in ("¹", "²", "ˈ", "ˌ")) == 1, ipa
+
+
+def test_the_pos_hint_reaches_the_head_only(client):
+    """PA4: a `verb` hint applied per word made `seg` resolve to nst's
+    verb-tagged row (`¹seːg`) instead of the pronoun (`¹sæ͡ɪ`)."""
+    body = _post(client, query="glede seg", pos="verb").get_json()
     standard = next(c for c in body["candidates"] if c["dialect"] == "standard")
-    assert standard["tokens"][1]["ipa"][0] in ("'", '"', "ˈ")
+    assert standard["ipa"] == "²gleːdə sæ͡ɪ"
+    assert "seːg" not in standard["ipa"]
+    # PA4: the head's pos becomes the phrase's.
+    assert standard["pos"] == ["verb"]
+
+
+def test_a_reflexive_never_carries_the_particle_accent(client):
+    """PA3: `seg` is a clitic. `glede seg` is a reflexive verb, not a
+    particle verb, so the head keeps its own lexical accent in EVERY
+    dialect — including the høytone ones."""
+    body = _post(client, query="glede seg", pos="verb").get_json()
+    for candidate in body["candidates"]:
+        assert "ˈsæ͡ɪ" not in candidate["ipa"]
+        assert candidate["ipa"].startswith("²")
+
+
+def test_the_accent_lands_on_the_last_non_reflexive_particle_word(client):
+    body = _post(client, query="legge seg ned", pos="verb").get_json()
+    by_dialect = {c["dialect"]: c["ipa"] for c in body["candidates"]}
+    assert by_dialect["standard"] == "²lɛgːə sæ͡ɪ neː"
+    # høytone: the accent is on `ned`, never on the reflexive.
+    assert by_dialect["west"] == "lɛgːɑ sæ͡ɪ ˈneː"
 
 
 def test_a_missing_word_makes_the_candidate_partial(client):
@@ -302,7 +355,7 @@ def test_force_refresh_reinvokes_the_provider_for_every_word():
 def test_normalize_exposes_the_same_normaliser(client):
     resp = client.post("/ipa/normalize", json={"ipa": "/¹ʋatnə/"}, headers=AUTH)
     assert resp.status_code == 200
-    assert resp.get_json() == {"ipa": "'ʋatnə"}
+    assert resp.get_json() == {"ipa": "¹ʋatnə"}
 
 
 def test_normalize_without_an_ipa_field_is_a_400(client):
@@ -313,3 +366,45 @@ def test_normalize_creates_no_cache_row(client):
     before = _lookup_cache_row_count()
     client.post("/ipa/normalize", json={"ipa": "[ˈʋàtnə]"}, headers=AUTH)
     assert _lookup_cache_row_count() == before
+
+
+def test_pre_change_cache_rows_are_not_served(client):
+    """PA11: the cache identity carries a version, so a row written under
+    the old (`'`/`"`, `tokens`) shape is unreachable — including the
+    per-word rows a phrase is assembled from, which hold the old marks."""
+    from routes.ipa import IPA_CACHE_VERSION, _cache_input
+    from cache import input_hash
+
+    current = _cache_input("ta opp", "nb")
+    assert current["v"] == IPA_CACHE_VERSION
+    assert input_hash(current) != input_hash({"query": "ta opp", "lang": "nb"})
+
+
+def test_a_lemma_request_field_is_rejected(client):
+    """PA8: no lemma filter exists; accepting it silently would let a caller
+    believe it had narrowed the answer."""
+    resp = _post(client, query="tanken", lemma="tanke")
+    assert resp.status_code == 400
+    assert "lemma" in resp.get_json()["error"]
+
+
+def test_nst_proper_names_keep_their_part_of_speech(client):
+    """PA7: ~58 000 rows carry `PM|person|SUR`-style compound tags."""
+    body = _post(client, query="Agersborg").get_json()
+    standard = next(c for c in body["candidates"] if c["dialect"] == "standard")
+    assert standard["pos"] == ["egennavn"]
+
+
+def test_a_blank_provider_pos_is_omitted_not_empty(client):
+    """PA7: NST's own `pos` column is empty on 2 640 rows. `stillet` is one;
+    `pos` is omitted, never `[]` (candidate-contract)."""
+    body = _post(client, query="stillet").get_json()
+    standard = [c for c in body["candidates"] if c["dialect"] == "standard"]
+    assert any("pos" not in c for c in standard)
+    assert all(c.get("pos") != [] for c in body["candidates"])
+
+
+def test_a_compound_the_provider_lacks_is_not_decomposed(client):
+    """PA9: deriving a compound's toneme from its elements is unreliable
+    (`brannbil` is tone 1, `fjellrev` tone 2 from the same shape)."""
+    assert _post(client, query="bokhyllestativ").get_json()["candidates"] == []

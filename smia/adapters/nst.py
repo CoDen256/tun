@@ -50,7 +50,13 @@ _NST_POS = {
 
 
 def _pos_list(raw: str | None) -> list[str]:
-    value = _NST_POS.get((raw or "").strip().upper(), canonical_pos(raw))
+    """NST packs a subcategory into the tag for proper names —
+    `PM|person|SUR`, `PM|place|GEO`, `PM|group|COM`, `PM||UNS`. Keying on the
+    whole string missed every one of them, so ~58 000 rows silently lost
+    their part of speech; the leading field is the part of speech and the
+    subcategory is discarded (`ipa-afterfixes` PA7)."""
+    head = (raw or "").split("|")[0].strip().upper()
+    value = _NST_POS.get(head, canonical_pos(raw))
     return [value] if value else []
 
 

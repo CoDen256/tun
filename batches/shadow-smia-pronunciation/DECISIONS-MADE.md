@@ -92,3 +92,9 @@
 - [smia afterfixes /inflections] chose to turn Flask key sorting off globally (`app.json.sort_keys = False`) over a per-route Response — because the design says responses are not key-sorted; the full suite confirmed no other kind's test depended on sorted output.
 - [smia afterfixes /inflections] chose NOT to touch the smia UI — because `ui/ui.js` only posts a sample query and shows the raw JSON, it reads no `lemma`/`pos[]`/`gender`.
 - [smia afterfixes /inflections] operator override (2026-12-07): a carried particle comes last, once, after the joined variants (`har gleda/gledet/gledd seg`) — replaces the earlier per-variant suffixing.
+
+- [smia afterfixes /ipa] translated the retired `'`/`"` to `¹`/`²` inside `normalise()` on read rather than re-importing 1M NST rows — the adapters already normalise stored IPA, so no migration and the 6 499 circumflex rows are untouched
+- [smia afterfixes /ipa] rejected `lemma` with an explicit 400 like the existing `gender` guard rather than a strict field allowlist — matches the established precedent and avoids breaking unknown callers
+- [smia afterfixes /ipa] the phrase accent bearer is the last NON-REFLEXIVE particle word; a reflexive-only phrase (`glede seg`) gets no computed accent and the head keeps its own lexical one — the design named the rule, not the reflexive edge case
+- [smia afterfixes /ipa] corrected 9 expected IPA literals in `acceptance.md`/`design.md`/specs that contradicted PA2 and the provider's stored data (`ˈ` where nst gives `¹`; `iː`/`sæɪ` where nst stores `ɪː`/`sæ͡ɪ`) — leftovers from the monosyllable rule PA2 reversed; every correction makes a criterion stricter, none weaker
+- [smia afterfixes /ipa] amended `stabbur-ipa-dialects` with a banner rather than redrawing its operator-accepted mockup; the mockup's now-sourceless `tokens` table is marked void and left for the operator to decide

@@ -74,8 +74,8 @@ def test_kaikki_homographs_keep_their_own_toneme():
     # `"ʋatnə`.
     candidates = KaikkiIpaAdapter().lookup({"query": "vatnet", "lang": "nb"})["candidates"]
     by_pos = {tuple(c.get("pos", ())): c["ipa"] for c in candidates}
-    assert by_pos.get(("substantiv",), "").startswith("'")
-    assert by_pos.get(("verb",), "").startswith('"')
+    assert by_pos.get(("substantiv",), "").startswith("¹")
+    assert by_pos.get(("verb",), "").startswith("²")
 
 
 def test_kaikki_place_tags_become_a_dialect_and_a_place():
@@ -93,11 +93,11 @@ def test_kaikki_place_tags_become_a_dialect_and_a_place():
     [
         ("/hʉːs/", "hʉːs"),
         ("[hʉʷːs]", "hʉʷːs"),
-        ("/¹ʋatnə/", "'ʋatnə"),
-        ("/²ʋatnə/", '"ʋatnə'),
-        ("'ɑː.bəl", "'ɑːbəl"),
-        ("[ˈʋàtnə]", "'ʋatnə"),
-        ("[ˈʋâtnə]", '"ʋatnə'),
+        ("/¹ʋatnə/", "¹ʋatnə"),
+        ("/²ʋatnə/", "²ʋatnə"),
+        ("'ɑː.bəl", "¹ɑːbəl"),   # a retired ASCII mark is translated in place (PA1)
+        ("[ˈʋàtnə]", "¹ʋatnə"),
+        ("[ˈʋâtnə]", "²ʋatnə"),
         ("ɑˈbɔʈ", "ɑˈbɔʈ"),          # stress without tone keeps `ˈ` (P4)
         ("/sɔ(l)/", "sɔ(l)"),         # optional segments are kept (P6.4)
         ("", ""),
@@ -108,6 +108,38 @@ def test_normalise(raw, expected):
 
 
 def test_unstress_drops_only_the_stress_and_tone_marks():
-    assert unstress("'pɔː") == "pɔː"
-    assert unstress('"ʋatnə') == "ʋatnə"
+    assert unstress("¹pɔː") == "pɔː"
+    assert unstress("²ʋatnə") == "ʋatnə"
     assert unstress("ɑˌbɔʈ") == "ɑbɔʈ"
+    assert unstress("ɑˈbɔʈ") == "ɑbɔʈ"
+
+
+def test_a_monosyllable_keeps_its_toneme():
+    """PA2: toneme 1 on a one-syllable word is the correct neutralised
+    realisation, and toneme 2 on one is the apocope dialects' circumflex —
+    6 499 real rows. Nothing counts syllables."""
+    from adapters.nst import NstAdapter
+    standard = {
+        c["ipa"]
+        for c in NstAdapter().lookup({"query": "vann", "lang": "nb"})["candidates"]
+        if c["dialect"] == "standard"
+    }
+    assert "¹vɑnː" in standard
+
+    sole = {
+        c["dialect"]: c["ipa"]
+        for c in NstAdapter().lookup({"query": "sole", "lang": "nb"})["candidates"]
+    }
+    # `å sôl seg` — one syllable, toneme 2, in the two apocope dialects.
+    assert sole["central"] == "²suːl"
+    assert sole["north"] == "²suːl"
+
+
+def test_nst_compound_pos_tags_map_to_egennavn():
+    """PA7: NST packs a subcategory into the tag for ~58 000 proper names."""
+    from adapters.nst import _pos_list
+
+    for tag in ("PM|person|SUR", "PM|place|GEO", "PM|group|COM", "PM||UNS", "PM"):
+        assert _pos_list(tag) == ["egennavn"], tag
+    assert _pos_list("") == []
+    assert _pos_list("NN") == ["substantiv"]

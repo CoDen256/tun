@@ -1,5 +1,12 @@
 # Acceptance — ipa-afterfixes
 
+> **Corrected during build (2026-12-08).** Nine expected IPA literals were
+> wrong when written: seven wrote `ˈ` where the provider gives `¹` (a
+> leftover from the monosyllable→`ˈ` rule **PA2 reversed**), and the rest
+> used `iː`/`sæɪ` where NST stores `ɪː`/`sæ͡ɪ`. The criteria now carry the
+> values the provider actually holds. Nothing was weakened — every
+> correction makes a criterion *stricter* by naming the exact string.
+
 Verified against the dev stack by calling smia directly — `POST /ipa` with
 `lang:"nb"`, `Authorization: Bearer $INTERNAL_TOKEN`, against `smia-backend`
 rebuilt from this change's code. A unit test passing on its own is **not** a
@@ -17,10 +24,10 @@ conflict (notation marks, `tokens`, phrase assembly).
   `'` or `"` (U+0027 / U+0022). The three standard candidates' `ipa` values
   are exactly `²tɑːŋkən`, `¹tɑŋkən`, `²tɑŋkən`.
 - **PI02** `{query:"brannbil", provider:"nst"}`: the standard candidate's
-  `ipa` is exactly `ˈbrɑnːˌbiːl` — one `ˌ` for the second element, and `ˈ`
-  (not `¹`) because NOFABET wrote no tone digit here.
+  `ipa` is exactly `¹brɑnːˌbɪːl` — `¹` from NOFABET's `1`, and one `ˌ` for
+  the second element.
 - **PI03** `{query:"vaskemaskin", provider:"nst"}`: the standard candidate's
-  `ipa` is exactly `²vɑskəmɑˌʃiːn`.
+  `ipa` is exactly `²vɑskəmɑˌʃɪːn`.
 - **PI04** `{query:"sykkeltur", provider:"nst"}`: the standard candidate's
   `ipa` is exactly `¹sʏkːəlˌtʉːr` — the `¹` sits before the stressed
   syllable, not before the whole string, and `ˌ` is retained.
@@ -52,10 +59,11 @@ conflict (notation marks, `tokens`, phrase assembly).
 - **PI11 (the distinction the package exists for)**
   `{query:"ta opp", pos:"verb", provider:"nst"}` and
   `{query:"ta (på)", pos:"verb", provider:"nst"}` return **different**
-  standard `ipa` values: `²tɑː ɔpː` and `ˈtɑː` respectively.
+  standard `ipa` values: `²tɑː ɔpː` and `¹tɑː` respectively.
 - **PI12** `{query:"legge seg ned", pos:"verb", provider:"nst"}`: the standard
-  candidate's `ipa` is `²lɛgːə sæɪ neːd` — the accent is on the head, and
-  `sæɪ` and `neːd` carry no mark.
+  candidate's `ipa` is `²lɛgːə sæ͡ɪ neː` — the accent is on the head, and
+  `sæ͡ɪ` and `neː` carry no mark. The `west` candidate is `lɛgːɑ sæ͡ɪ ˈneː`:
+  the accent is on `ned`, never on the reflexive.
 - **PI13** `{query:"å ta opp", provider:"nst"}` and
   `{query:"ta opp", pos:"verb", provider:"nst"}` return byte-identical
   `candidates` arrays.
@@ -63,15 +71,15 @@ conflict (notation marks, `tokens`, phrase assembly).
 ## Hint scope and phrase pos (PA4)
 
 - **PI14 (the `seg` bug)** `{query:"glede seg", pos:"verb", provider:"nst"}`:
-  the standard candidate's `ipa` is `²gleːdə sæɪ`. It does **not** contain
-  `seːg`. The `central` candidate's `ipa` is `²gleːd sæɪ`.
+  the standard candidate's `ipa` is `²gleːdə sæ͡ɪ`. It does **not** contain
+  `seːg`. The `central` candidate's `ipa` is `²gleːd sæ͡ɪ`.
 - **PI15** `{query:"ta opp", pos:"verb", provider:"nst"}`: every candidate has
   `pos` equal to `["verb"]` — a JSON array, present on an assembled phrase.
 - **PI16** `{query:"ta opp", provider:"nst"}` with no `pos`: every candidate
   carries a `pos` array containing `"verb"` (the head `ta` is tagged `VB` in
   NST).
 - **PI17** `{query:"vannet", pos:"substantiv", provider:"nst"}`: the first
-  standard candidate's `ipa` is `ˈvɑnːə` and its `pos` is `["substantiv"]`.
+  standard candidate's `ipa` is `¹vɑnːə` and its `pos` is `["substantiv"]`.
   With `pos:"verb"` instead, the first standard candidate's `ipa` is
   `²vɑnːət` with `pos` containing `"verb"`. The two requests hit the **same**
   cache row (identical `Location` header), proving the hint is applied after
@@ -81,13 +89,13 @@ conflict (notation marks, `tokens`, phrase assembly).
 
 - **PI18** `{query:"en bil", provider:"nst"}` and
   `{query:"bil", pos:"substantiv", provider:"nst"}` return the same standard
-  `ipa` (`¹biːl`). No candidate's `ipa` contains `ən` or `(ən)`.
+  `ipa` (`¹bɪːl`). No candidate's `ipa` contains `ən` or `(ən)`.
 - **PI19** `{query:"glede seg (over)", pos:"verb", provider:"nst"}`: the
-  standard candidate's `ipa` is exactly `²gleːdə sæɪ`. It contains no `(`,
+  standard candidate's `ipa` is exactly `²gleːdə sæ͡ɪ`. It contains no `(`,
   no `)` and no `oːvər` — the complement is absent, not unstressed in
   parentheses.
 - **PI20** `{query:"ta (på)", pos:"verb", provider:"nst"}`: the standard
-  candidate's `ipa` is exactly `ˈtɑː`, and `partial` is absent (a dropped
+  candidate's `ipa` is exactly `¹tɑː`, and `partial` is absent (a dropped
   complement is not a gap).
 
 ## tokens removal (PA6)
@@ -128,7 +136,7 @@ conflict (notation marks, `tokens`, phrase assembly).
   `{query:"stille", provider:"nst"}` answers with candidates.
 - **PI30 (full-form lookup still works)** `{query:"vannet", provider:"nst"}`
   returns candidates whose `ipa` values are the definite/participle forms
-  (`ˈvɑnːə`, `²vɑnːət`), not the base form `¹vɑnː`.
+  (`¹vɑnːə`, `²vɑnːət`), not the base form `¹vɑnː`.
 
 ## Cache (PA11)
 

@@ -7,13 +7,22 @@ from its words, and each word is its own reusable cache row.
 The response shape is one flat list (design P1, as amended 2026-12-06):
 
     {provider, query, candidates: [{ipa, dialect, notation, pos?, place?,
-                                    partial?, tokens?}, ...]}
+                                    partial?}, ...]}
 
 - `dialect` is one of `standard, east, southwest, west, central, north`,
   and the candidates appear in that order. A dialect the provider has no
   data for contributes no candidate; dialects are never merged.
 - the `mode` / `tokens` / `joined` shapes and the `variety` string are
-  gone, along with `groups`.
+  gone, along with `groups`. `tokens` went with `ipa-afterfixes` PA6: it
+  duplicated the joined `ipa`, and a computed phrase accent would have made
+  it a second thing to keep consistent with the first.
+
+A phrase the provider has no whole entry for is assembled here, and the
+assembly is NOT a concatenation of citation forms (`ipa-afterfixes` PA3):
+every word's own accent is removed and exactly one computed accent is
+placed, chosen by the candidate's dialect. See `ipa_dialects.py` for the
+rule and its sources. The caller's `pos` hint reaches the head only (PA4),
+and the head's `pos` becomes the phrase's.
 
 Inside one dialect the order is (P2): the caller's `pos` hint first, then
 phonetic before phonemic, then a main pronunciation before an alternative
@@ -49,11 +58,28 @@ from cache import (
 )
 from db.models import LookupCache
 from db.session import session_scope
-from ipa_dialects import DIALECTS, DIALECT_ORDER
-from ipa_notation import normalise, unstress
+from ipa_dialects import (
+    COMPOUND_ACCENT,
+    DIALECT_PHRASE_ACCENT,
+    DIALECTS,
+    DIALECT_ORDER,
+)
+from ipa_notation import STRESS_UNKNOWN, TONE_2, normalise, unstress
 from norwegian import parse_query, query_variants
 from pos import InvalidPosHintError, parse_pos_hint
 from registry import ProviderRequiredError, UnknownProviderError, registry
+
+# PA11: every decision in `ipa-afterfixes` changes the stored string, so a
+# row written before it must be unreachable. Same mechanism AF9 used for
+# `/inflections` — the version is part of the cache INPUT, so the id differs
+# and nothing has to be purged by hand. It is carried by the per-word rows
+# too: those hold the old `'`/`"` marks as well.
+IPA_CACHE_VERSION = 2
+
+
+def _cache_input(query: str, lang: str) -> dict:
+    return {"query": query, "lang": lang, "v": IPA_CACHE_VERSION}
+
 
 _NOTATION_RANK = {"phonetic": 0, "phonemic": 1}
 _SOURCE_RANK = {"main": 0, "newwords": 1, "alt": 2}
@@ -163,76 +189,127 @@ def _out(payload: dict, pos_hint: list[str], query: str | None = None) -> dict:
     return out
 
 
-# --- phrase assembly (design P3) -------------------------------------------
+# --- phrase assembly (design P3, amended by `ipa-afterfixes` PA3-PA6) -----
 
-_SEGMENT_RE = re.compile(r"\(([^)]*)\)|([^\s()]+)")
-_UNSTRESSED_LEAD = {"å", "en", "ei", "et"}
+# Reflexive pronouns are clitics, never the accent bearer. `glede seg` is a
+# reflexive verb, not a particle verb: nothing in it can carry a particle
+# accent, so the head keeps its own lexical accent (PA3).
+_REFLEXIVES = {"seg", "meg", "deg", "oss", "dere"}
 
-
-def _segments(text: str) -> list[tuple[str, bool]]:
-    """`[(word, inside_parentheses)]`, following the operator's convention:
-    an optional preposition is written in parentheses (`se (på noe)`) and a
-    phrasal verb is written bare (`gi opp`)."""
-    out: list[tuple[str, bool]] = []
-    for match in _SEGMENT_RE.finditer(text or ""):
-        inside, bare = match.group(1), match.group(2)
-        if inside is not None:
-            out.extend((word, True) for word in inside.split())
-        elif bare:
-            out.append((bare.strip(".,;:!?\"'"), False))
-    return [(word, inside) for word, inside in out if word]
+_PRIMARY_MARKS = ("\u00b9", "\u00b2", STRESS_UNKNOWN)
 
 
-def _pick_for_dialect(candidates: list[dict], dialect: str, pos_hint: list[str], *, reduced: bool):
-    """The word's first candidate in that dialect under P2's order. With
-    `reduced`, the provider's own unstressed variant is preferred when it
-    lists one (P3.4)."""
+def _phrase_words(text: str) -> tuple[list[str], int | None]:
+    """`(words, accent_index)` for a query, read exactly as `/inflections`
+    reads it (PA5): the head and its particle are transcribed, while `\u00e5`, a
+    leading article and a parenthesised complement are absent entirely.
+
+    `accent_index` is the word that carries the one phrase accent (PA3) —
+    the last non-reflexive particle word, or the head when the particle is
+    only a reflexive (or there is no particle at all)."""
+    parsed = parse_query(text)
+    words = parsed.base.split()
+    if not words:
+        return [], None
+
+    accent_index = 0
+    if parsed.particle:
+        for offset, word in enumerate(words[1:], start=1):
+            if word.lower() not in _REFLEXIVES:
+                accent_index = offset
+    return words, accent_index
+
+
+def _place_accent(ipa: str, mark: str) -> str:
+    """`ipa` with every accent mark removed and `mark` put back where its
+    primary mark stood — so the computed phrase accent lands on the syllable
+    the provider marked as stressed, not at the front of the string."""
+    kept: list[str] = []
+    position: int | None = None
+    for char in ipa or "":
+        if char in _PRIMARY_MARKS:
+            if position is None:
+                position = len(kept)
+            continue
+        if char == "\u02cc":
+            continue
+        kept.append(char)
+    bare = "".join(kept)
+    index = 0 if position is None else position
+    return bare[:index] + mark + bare[index:]
+
+
+def _pick_for_dialect(candidates: list[dict], dialect: str, pos_hint: list[str]):
+    """The word's first candidate in that dialect under P2's order."""
     pool = [c for c in candidates if c.get("dialect") == dialect]
     if not pool:
         return None
-    ordered = order_ipa_candidates(pool, pos_hint)
-    if reduced:
-        for candidate in ordered:
-            if candidate.get("unstressed"):
-                return candidate
-    return ordered[0]
+    return order_ipa_candidates(pool, pos_hint)[0]
 
 
-def _assemble(word_candidates: list[tuple[str, bool, list]], pos_hint: list[str]) -> list[dict]:
+def _assemble(
+    word_candidates: list[tuple[str, list]],
+    pos_hint: list[str],
+    accent_index: int | None,
+) -> list[dict]:
     """One assembled candidate per dialect that has at least one word
-    (never the cartesian product of the per-word alternatives, P3.3)."""
+    (never the cartesian product of the per-word alternatives, P3.3).
+
+    The caller's `pos` hint reaches the HEAD only (PA4) — a particle or a
+    reflexive picked under a `verb` hint would otherwise resolve to the
+    provider's verb-tagged row (`seg` -> `\u00b9se\u02d0g` instead of `\u00b9s\u00e6\u0361\u026a`).
+
+    Every word's citation accent is removed and exactly ONE computed accent
+    is placed, chosen by the dialect (PA3). The candidate carries the head's
+    `pos`, narrowed to the hint when one was given (PA4), and no `tokens`
+    (PA6)."""
     assembled: list[dict] = []
     for dialect in DIALECTS:
+        # A real particle is what makes this a particle verb and triggers the
+        # dialect rule. Without one — a reflexive-only phrase like
+        # `glede seg` — there is no phrase accent to compute, so the head
+        # keeps the lexical accent the provider gave it (`mark = None`).
+        if accent_index:
+            if DIALECT_PHRASE_ACCENT.get(dialect, COMPOUND_ACCENT) == COMPOUND_ACCENT:
+                bearer, mark = 0, TONE_2
+            else:
+                bearer, mark = accent_index, STRESS_UNKNOWN
+        else:
+            bearer, mark = 0, None
+
         parts: list[str] = []
-        tokens: list[dict] = []
         partial = False
         any_hit = False
-        for word, inside, candidates in word_candidates:
-            lead = word.lower() in _UNSTRESSED_LEAD
-            picked = _pick_for_dialect(candidates, dialect, pos_hint, reduced=inside or lead)
+        head_pos: list[str] = []
+        for index, (word, candidates) in enumerate(word_candidates):
+            picked = _pick_for_dialect(
+                candidates, dialect, pos_hint if index == 0 else []
+            )
             if picked is None:
                 # P3.6: the gap is visible, the candidate is flagged, and
                 # nothing is filled from another dialect or provider.
                 partial = True
-                parts.append("(…)" if inside else "…")
-                tokens.append({"text": word, "ipa": None})
+                parts.append("\u2026")
                 continue
             any_hit = True
+            if index == 0:
+                head_pos = _pos_values(picked)
             ipa = picked["ipa"]
-            if inside or lead:
+            if index != bearer:
                 ipa = unstress(ipa)
-            if inside:
-                ipa = f"({ipa})"
+            elif mark is not None:
+                ipa = _place_accent(ipa, mark)
             parts.append(ipa)
-            tokens.append({"text": word, "ipa": ipa})
         if not any_hit:
             continue
         candidate = {
             "ipa": " ".join(parts),
             "dialect": dialect,
             "notation": "phonemic",
-            "tokens": tokens,
         }
+        pos_values = [p for p in head_pos if not pos_hint or p in pos_hint] or head_pos
+        if pos_values:
+            candidate["pos"] = pos_values
         if partial:
             candidate["partial"] = True
         assembled.append(candidate)
@@ -243,10 +320,16 @@ def _resolve(db, provider: str, text: str, lang: str, pos_hint: list[str], force
     # 1. A whole-phrase entry from the provider is used as is, and nothing
     #    is assembled (P3.1) — crossing the norwegian-input query variants,
     #    so `en kalv` tries `en kalv` then `kalv` as a phrase.
+    #    The query is read with the shared `parse_query` first (PA5), so the
+    #    provider is asked for the head and its particle only — `\u00e5`, a leading
+    #    article and a parenthesised complement never reach it.
+    words, accent_index = _phrase_words(text)
+    lookup_text = " ".join(words)
+
     first_variant: list[dict] | None = None
-    for index, variant in enumerate(query_variants(text)):
+    for index, variant in enumerate(query_variants(lookup_text)):
         payload, _rid, _cached = run_lookup(
-            db, "ipa", provider, {"query": variant, "lang": lang},
+            db, "ipa", provider, _cache_input(variant, lang),
             force_refresh=force_refresh, canonical_payload=canonical_ipa_payload,
         )
         candidates = payload["candidates"]
@@ -255,8 +338,7 @@ def _resolve(db, provider: str, text: str, lang: str, pos_hint: list[str], force
         if candidates:
             return {"provider": provider, "query": text, "candidates": candidates}
 
-    segments = _segments(text)
-    if len(segments) <= 1:
+    if len(words) <= 1:
         # A single-token input never splits (P3): whatever the phrase
         # attempt on the caller's own text produced, including nothing.
         return {"provider": provider, "query": text, "candidates": first_variant or []}
@@ -265,16 +347,16 @@ def _resolve(db, provider: str, text: str, lang: str, pos_hint: list[str], force
     #    written through `canonical_ipa_payload`, so it is indistinguishable
     #    from the row a direct lookup of that word writes.
     word_candidates = []
-    for word, inside in segments:
+    for word in words:
         payload, _rid, _cached = run_lookup(
-            db, "ipa", provider, {"query": word, "lang": lang},
+            db, "ipa", provider, _cache_input(word, lang),
             force_refresh=force_refresh, canonical_payload=canonical_ipa_payload,
         )
-        word_candidates.append((word, inside, payload["candidates"]))
+        word_candidates.append((word, payload["candidates"]))
 
     # A phrase is assembled TWICE, and the two copies have different jobs
-    # (2026-12-06). P3.2 applies the caller's `pos` hint to every word so it
-    # lands on the head; D3 and the candidate-contract require every cached
+    # (2026-12-06). PA4 applies the caller's `pos` hint to the head; D3 and
+    # the candidate-contract require every cached
     # row to be hint-free; and `lookup-cache` requires the request's own
     # assembled result to be cached and retrievable by `GET`. All three hold
     # only if the row and the response are assembled separately:
@@ -286,8 +368,8 @@ def _resolve(db, provider: str, text: str, lang: str, pos_hint: list[str], force
     # above are themselves cached.
     return {
         "provider": provider, "query": text,
-        "candidates": _assemble(word_candidates, pos_hint),
-        "_canonical_candidates": _assemble(word_candidates, []),
+        "candidates": _assemble(word_candidates, pos_hint, accent_index),
+        "_canonical_candidates": _assemble(word_candidates, [], accent_index),
     }
 
 
@@ -296,6 +378,13 @@ def _post():
     if "gender" in body:
         return jsonify({
             "error": "unknown field: gender — a gender hint is the article inside query (en/ei/et)"
+        }), 400
+    if "lemma" in body:
+        # PA8: homographs `pos` cannot separate are returned as they are. No
+        # lemma filter exists, and accepting the field silently would let a
+        # caller believe it had narrowed the answer.
+        return jsonify({
+            "error": "unknown field: lemma — /ipa does not filter by lemma; query the headword instead"
         }), 400
     if "query" not in body or "lang" not in body:
         return jsonify({"error": "query and lang are required"}), 400
@@ -321,7 +410,7 @@ def _post():
         except UnknownProviderError as exc:
             return jsonify({"error": "unknown provider", "available": exc.available}), 400
 
-        own_input = {"query": text, "lang": lang}
+        own_input = _cache_input(text, lang)
         ihash = input_hash(own_input)
         rid = resource_id("ipa", provider, ihash)
 

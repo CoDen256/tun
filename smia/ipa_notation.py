@@ -7,14 +7,25 @@ about: NST writes tone as `'`/`"` and syllables as `.`, kaikki writes
 circumflex on the stressed vowel, and both mark plain stress with `ˈ`.
 After this module there are exactly three primary marks:
 
-- `'`  toneme 1, before the stressed syllable
-- `"`  toneme 2, before the stressed syllable
+- `¹`  toneme 1, before the stressed syllable
+- `²`  toneme 2, before the stressed syllable
 - `ˈ`  **stressed, tone unknown** — a provider that marks stress without
        tone keeps it; the notation never asserts a tone the source did not
        give (P4, operator's option (a))
 
 plus `ˌ` for secondary stress. No `/…/` or `[…]` delimiters, and no
 syllable dots.
+
+`¹`/`²` replaced the ASCII `'`/`"` in `ipa-afterfixes` (PA1): `"` had to be
+JSON-escaped in every payload and `'` reads as an apostrophe, while `¹`/`²`
+are the Norwegian dictionary convention and are precomposed BMP characters.
+An ASCII mark from a source (NST stores them) is translated **in place**, so
+a mark the source already put on the right syllable does not move.
+
+A ONE-SYLLABLE transcription keeps whatever tone the source gives it (PA2).
+Toneme 1 on a monosyllable is the correct neutralised realisation, and
+toneme 2 on a monosyllable is the apocope dialects' circumflex (`å sôl seg`,
+`å vís`) — 6 499 real rows in `nst_dialect`. Nothing here counts syllables.
 
 `POST /ipa/normalize` exposes exactly this function, so a caller holding
 old stored IPA can migrate it without re-deriving the rules.
@@ -41,11 +52,15 @@ _TONE_DIACRITICS = (_GRAVE, _CIRCUMFLEX, "́", "̌")
 
 _STRESS = "ˈ"
 _SECONDARY = "ˌ"
-TONE_1 = "'"
-TONE_2 = '"'
+TONE_1 = "¹"
+TONE_2 = "²"
 STRESS_UNKNOWN = _STRESS
 
-_SUPERSCRIPT_TONE = {"¹": TONE_1, "²": TONE_2}
+# The ASCII marks this notation retired. A source that still writes them
+# (NST's stored strings, and any IPA a caller held before `ipa-afterfixes`)
+# has them ON the stressed syllable already, so they are translated in place
+# rather than extracted and re-placed.
+_LEGACY_TONE = {"'": TONE_1, '"': TONE_2}
 
 
 def strip_delimiters(ipa: str) -> tuple[str, str | None]:
@@ -78,20 +93,19 @@ def normalise(ipa: str) -> str:
 
     text = unicodedata.normalize("NFD", text)
 
-    # A `¹`/`²` digit becomes the tone mark; the mark is then placed at the
-    # `ˈ` position, or before the first syllable when the source wrote no
-    # `ˈ` at all (P6.2).
+    # A LEADING tone digit — kaikki's `/¹ʋatnə/`, superscript or ASCII — is
+    # lifted out and re-placed at the `ˈ` position below, or before the first
+    # syllable when the source wrote no `ˈ` at all (P6.2).
+    #
+    # Only a leading one. A superscript already sitting mid-string is on its
+    # own stressed syllable (`ɑ¹geːnɑ`), and lifting it would move the mark
+    # to the wrong syllable.
     tone: str | None = None
-    for digit, mark in _SUPERSCRIPT_TONE.items():
-        if digit in text:
-            tone = mark
-            text = text.replace(digit, "")
-    for digit, mark in (("1", TONE_1), ("2", TONE_2)):
-        # Only a LEADING ASCII digit is a tone number — a digit anywhere
-        # else is part of the string and is left alone.
+    for digit, mark in ((TONE_1, TONE_1), (TONE_2, TONE_2), ("1", TONE_1), ("2", TONE_2)):
         if text.startswith(digit):
             tone = mark
-            text = text[1:]
+            text = text[len(digit):]
+            break
 
     # A grave/circumflex on the stressed vowel is kaikki's phonetic tone
     # notation. Read it, then remove every tone diacritic (P6.2).
@@ -109,6 +123,12 @@ def normalise(ipa: str) -> str:
     # boundary in every source this service reads.
     text = text.replace(".", "")
 
+    # A retired ASCII mark the source still writes (NST stores `'`/`"`) is
+    # translated WHERE IT STANDS — the source already put it on the stressed
+    # syllable, and `ɑ'geːnɑ` must not become `¹ɑgeːnɑ` (PA1).
+    for legacy, mark in _LEGACY_TONE.items():
+        text = text.replace(legacy, mark)
+
     if tone is not None:
         if _STRESS in text:
             text = text.replace(_STRESS, tone, 1)
@@ -116,15 +136,14 @@ def normalise(ipa: str) -> str:
             text = tone + text[1:]
         else:
             text = tone + text
-    # An existing `'`/`"` from the source (NST writes them directly) is
-    # already in the target notation and is left where it is.
 
     return " ".join(text.split())
 
 
 def unstress(ipa: str) -> str:
-    """P3.4: inside parentheses a word is rendered unstressed — the tone
-    and stress marks are dropped, nothing else changes."""
+    """Every accent mark removed, nothing else changed. Used by the phrase
+    assembler (PA3) to clear each word's citation accent before placing the
+    one computed phrase accent."""
     out = ipa or ""
     for mark in (TONE_1, TONE_2, _STRESS, _SECONDARY):
         out = out.replace(mark, "")

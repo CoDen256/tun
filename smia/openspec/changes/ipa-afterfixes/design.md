@@ -33,7 +33,7 @@ position (`¹sʏkːəlˌtʉːr` vs `¹bɑnɑːn`), which the dictionary conventi
 loses.
 
 `ˌ` is already derived correctly from NOFABET's `3` and needs no work:
-`brannbil` → `ˈbrɑnːˌbiːl`, `vaskemaskin` → `²vɑskəmɑˌʃiːn`.
+`brannbil` → `¹brɑnːˌbɪːl`, `vaskemaskin` → `²vɑskəmɑˌʃɪːn`.
 
 `POST /ipa/normalize` emits the new marks, so a caller holding pre-change IPA
 can migrate it.
@@ -111,16 +111,20 @@ Worked results:
 ```
 ta opp      standard/east/central   ²tɑː ɔpː
             west/southwest/north     tɑː ˈɔpː
-ta (på)     all                      ˈtɑː          (complement dropped, PA5)
-glede seg   standard                ²gleːdə sæɪ
-            central                 ²gleːd sæɪ     (apocope, NST's own form)
-legge seg ned  standard             ²lɛgːə sæɪ neːd
+ta (på)     all                      ¹tɑː          (complement dropped, PA5;
+                                                   a single word keeps the
+                                                   provider's own mark)
+glede seg   all                     ²gleːdə sæ͡ɪ   (reflexive-only: no phrase
+                                                   accent, head keeps its own)
+            central                 ²gleːd sæ͡ɪ    (apocope, NST's own form)
+legge seg ned  standard             ²lɛgːə sæ͡ɪ neː
+               west                  lɛgːɑ sæ͡ɪ ˈneː
 ```
 
 Note the internal consistency with PA2: `ta` alone is monosyllabic and takes
-`ˈtɑː`, but `ta opp` is a disyllabic prosodic word, so toneme 2 becomes
+`¹tɑː` (accent 1, the neutralised realisation), but `ta opp` is a disyllabic prosodic word, so toneme 2 becomes
 available. The compound accent is precisely what makes the toneme appear, and
-`²tɑː ɔpː` vs `ˈtɑː` is the particle/preposition contrast the operator wanted
+`²tɑː ɔpː` vs `¹tɑː` is the particle/preposition contrast the operator wanted
 visible.
 
 **Deliberately not modelled:** `north` is given the høytone rule rather than
@@ -216,7 +220,7 @@ ambiguity never arises. Inflected-form lookup stays supported on a best-effort
 basis — NST is a full-form lexicon, so `tanken`, `vannet` and `stillet` all
 hit directly and never fall back to a base form — but it is not the contract.
 
-`vannet` is already resolved correctly and stays so: `ˈvɑnːə` `[substantiv]`
+`vannet` is already resolved correctly and stays so: `¹vɑnːə` `[substantiv]`
 (the silent definite `-t`) vs `²vɑnːət` `[verb]`.
 
 ### PA9 — no compound decomposition

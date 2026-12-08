@@ -87,13 +87,13 @@ compound absent from the provider SHALL NOT be decomposed into its elements.
 
 #### Scenario: The hint reaches the head only
 - **WHEN** nst is asked for `glede seg` with `pos: "verb"`
-- **THEN** the standard candidate is `²gleːdə sæɪ`
+- **THEN** the standard candidate is `²gleːdə sæ͡ɪ`
 - **AND** it does not contain `seːg`, nst's verb-tagged row for `seg`
 
 #### Scenario: Article and complement are absent
 - **WHEN** nst is asked for `en bil`, and separately for `glede seg (over)`
-- **THEN** the first standard candidate is `¹biːl`, containing no `ən`
-- **AND** the second is `²gleːdə sæɪ`, containing no `(`, `)` or `oːvər`
+- **THEN** the first standard candidate is `¹bɪːl`, containing no `ən`
+- **AND** the second is `²gleːdə sæ͡ɪ`, containing no `(`, `)` or `oːvər`
 
 #### Scenario: A compound the provider lacks
 - **WHEN** nst is asked for `bokhyllestativ`, which it has no entry for
@@ -132,11 +132,11 @@ A **single-word** query is unaffected and keeps the provider's own mark.
 
 #### Scenario: A particle verb is distinguishable from a verb with a preposition
 - **WHEN** nst is asked for `ta opp`, and separately for `ta (på)`
-- **THEN** the standard candidates differ: `²tɑː ɔpː` and `ˈtɑː`
+- **THEN** the standard candidates differ: `²tɑː ɔpː` and `¹tɑː`
 
 #### Scenario: A reflexive does not block the compound accent
 - **WHEN** nst is asked for `legge seg ned` with `pos: "verb"`
-- **THEN** the standard candidate is `²lɛgːə sæɪ neːd`, with `sæɪ` and `neːd`
+- **THEN** the standard candidate is `²lɛgːə sæ͡ɪ neː`, with `sæ͡ɪ` and `neː`
   carrying no mark
 
 ### Requirement: Homographs the part of speech cannot separate are returned as they are

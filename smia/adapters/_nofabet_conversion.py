@@ -80,8 +80,11 @@ NOFABET_TO_SAMPA_MAP["$"] = "$"
 
 NOFABET_TO_IPA_MAP = {x[1]: x[2] for y in PHONES.values() for x in y}
 NOFABET_TO_IPA_MAP["0"] = ""
-NOFABET_TO_IPA_MAP["1"] = "'"
-NOFABET_TO_IPA_MAP["2"] = '"'
+# `ipa-afterfixes` PA1: the tone marks are `¹`/`²`, not the ASCII `'`/`"`.
+# Rows imported before this still hold the ASCII marks; `ipa_notation.
+# normalise` translates them in place on read, so no re-import is needed.
+NOFABET_TO_IPA_MAP["1"] = "¹"
+NOFABET_TO_IPA_MAP["2"] = "²"
 NOFABET_TO_IPA_MAP["3"] = "ˌ"
 NOFABET_TO_IPA_MAP["_"] = "_"
 NOFABET_TO_IPA_MAP["$"] = "."

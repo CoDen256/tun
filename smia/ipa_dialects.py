@@ -64,3 +64,52 @@ def dialect_for_tags(tags) -> tuple[str, str | None]:
         elif tag in KAIKKI_REGION_TAGS:
             dialect = KAIKKI_REGION_TAGS[tag]
     return dialect, place
+
+
+# --- phrase accent (`ipa-afterfixes` PA3) ----------------------------------
+#
+# No `/ipa` provider holds a multiword Norwegian entry — `nst_lexicon` and
+# `nst_dialect` have ZERO wordforms containing a space, and kaikki's only
+# multiword entries with `sounds` are loanwords and names (`a cappella`,
+# `San Marino`). So every Norwegian phrasal verb is assembled by smia, and
+# the phrase accent is smia's own derived rule, not provider data.
+#
+# The literature describes three real patterns — samansetjingsaksent
+# (`ˈgå-ut`), partikkelaksent with a deaccented verb (`gå ˈut`), and double
+# stress (`ˈgå ˈut`, when an accented word intervenes or a part is
+# contrastive). The choice between the first two is DIALECTAL, and the split
+# coincides with the lavtone/høytone division of Norwegian:
+#
+#   lavtone  — Østlandet + Trøndelag  -> samansetjingsaksent
+#   høytone  — Vestlandet, Sørlandet, Nord-Norge -> partikkelaksent
+#
+# Sources: Tengesdal & Lundquist, "Trykkplasseringa i latinske lånord og
+# partikkelverb i tre norske dialektområde" (Novus) — «I austnorsk og
+# trøndsk vert verb og partikkel ofte realiserte med hovudtrykk på verbet og
+# samansetjingsaksent», «den typiske samansetjingsaksenten, som vert
+# realisert med tonelag 2 i austnorske og trøndske partikkelverb», and for
+# Trøndelag «trykk på partikkelen er uvanleg» (~80%); Tengesdal, Larsson &
+# Lundquist, "Prosodic Variation in Particle Constructions in Three
+# Norwegian Dialect Areas" (Maal og Minne 2024); Kristoffersen, "The
+# Phonology of Norwegian"; SNL *tonelag* / *trøndersk*.
+#
+# `north` gets the høytone rule rather than "no toneme": the study's
+# Finnmark material lacks the tonelag distinction, but NST's `northern` data
+# demonstrably has one (3 341 monosyllabic circumflex rows, PA2), so it is
+# Nordland/Troms, not Finnmark.
+#
+# Double stress is deliberately not modelled: it arises when an ACCENTED
+# word stands between verb and particle, which cannot happen here — `/ipa`
+# only ever transcribes a headword, where the two are adjacent.
+
+COMPOUND_ACCENT = "compound"   # samansetjingsaksent: the head carries it
+PARTICLE_ACCENT = "particle"   # partikkelaksent: the particle carries it
+
+DIALECT_PHRASE_ACCENT: dict[str, str] = {
+    "standard": COMPOUND_ACCENT,
+    "east": COMPOUND_ACCENT,
+    "central": COMPOUND_ACCENT,
+    "west": PARTICLE_ACCENT,
+    "southwest": PARTICLE_ACCENT,
+    "north": PARTICLE_ACCENT,
+}
