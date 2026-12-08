@@ -385,3 +385,46 @@ Call each one **twice** — the whole defect class found in review was invisible
 - **The phrase accent is a derived rule, not provider data** — no `/ipa` provider holds a multiword Norwegian entry. It is sourced in `smia/ipa_dialects.py`. The literature is explicit that no dialect is categorical, so this is the best single rule, not a law.
 - **A judgment call you may want to reverse (tier 2).** When a word of a phrase has no transcription, the candidate is flagged `partial` and shows `…`. Whether it ALSO carries the computed phrase accent depends on which word is the accent bearer: `ta blurfz` gives `tɑː …` in west/southwest/north (the missing particle was the bearer) but `²tɑː …` in standard/east/central (the head is the bearer and is present) — and that `²` overrides `ta`'s own lexical `¹`. I kept the mark, on the grounds that the particle-verb reading licenses it and does not depend on transcribing the particle. The conservative alternative — a `partial` candidate asserts no derived prosody at all — is equally defensible. Say the word and it flips.
 - **Pre-existing, unrelated:** `tests/test_import_pygmalion.py::test_real_committed_corpus_imports_cleanly` fails (expects 7 160 rows, the committed manifest now has 33 350). Nothing to do with IPA; already noted for earlier packages. Excluded from the 590-pass run.
+
+## smia afterfixes /tts — `tts-afterfixes` (smia only)
+
+- **Deploy:** pull/build/restart `smia-backend`. **One migration**, `c2f8a41d7b03` (`speaker_dialect`), applied automatically by the container's `alembic upgrade head` on boot — nothing to run by hand. It also runs `DELETE FROM lookup_cache WHERE kind = 'tts'`: those rows carry the old shape *and* the old pygmalion `voice: "Oslo"`, which would otherwise show up on the new Speakers page as speakers to assign. They are a cache; nothing is lost.
+- `/tts` rows cached after the migration are keyed with `TTS_CACHE_VERSION = 2`, the same mechanism IF9/AF9/PA11 used, so a pre-change key is unreachable even if a row survives.
+- **Breaking for stabbur** — see below. Order: after the smia pair, **before** `stabbur-tts-audio`.
+- Not archived (same reason as `/ipa`): the delta MODIFIES requirements the unarchived `provider-contract-unify` adds, so syncing it now would corrupt `specs/tts-api/`. Archive after the smia pair is archived.
+
+### Owed to stabbur — NOT done here (operator: smia only, 2026-12-08)
+
+`stabbur/openspec/changes/stabbur-tts-audio` was written against the old `/tts` contract and **must be amended before it builds.** Nothing under `stabbur/` was touched. What it needs:
+
+1. **`context` is gone; the field is `transcript`** — always present on every candidate from every provider, equal to the text the recording speaks.
+2. **`sense` (a joined string) is gone; the field is `senses`**, a LIST like `["[mann / fyrtøy] {en}", "{et}"]` — one member per distinct gender, the gender written as an ARTICLE. It is **omitted entirely** when empty, never `[]`.
+3. **There is no `gender` field on a `/tts` candidate.** Gender is read from `senses`' `{…}` marks, or from the article inside `transcript` (`ei avis`).
+4. **A candidate may carry no audio.** A superset match comes back with `audio: true` and **no `sha256`** — it must be displayed, and its bytes obtained by calling `/tts` again with that exact `transcript`. Any code that assumes `sha256` is present will break.
+5. **`dialect` and `place`** are new, in `/ipa`'s vocabulary. pygmalion carries both and **no `voice`**; dict.cc carries `voice` (the contributor) and a `dialect` only once you have assigned one.
+6. **`forvo` and `filmot` are no longer `/tts` providers** — they are `POST /links {query, lang}`, which takes **no provider** and returns both at once.
+7. **`lemma` is a rejected request field** (400).
+
+### Live flows (curl `POST /smia/tts`, `lang:"nb"`, or the `/smia/` try-it page)
+
+Call each **twice** — the defect class this ecosystem keeps producing is invisible on the first call.
+
+1. **The new kind.** `POST /smia/links {"query":"hygge","lang":"nb"}` → both forvo and filmot URLs in one response. Send a `provider` → 400. `POST /smia/tts` with `provider:"forvo"` → 400 naming `forvo`.
+2. **Dialects.** `{query:"led", provider:"pygmalion"}` → 16 candidates (2 takes × 8 towns), `dialect` + `place` on each, ordered east → southwest → west → central → north. No town in `voice`.
+3. **The page this package adds.** Open `/smia/` → **Speakers**. After a dict.cc `/tts` call, `mtbboy1993` is listed unassigned. Pick a dialect → it says "saved" → the next `/tts {query:"rett", provider:"dictcc_api"}` carries `dialect`. No restart. Picking "— unassigned —" removes it again. **If a save fails the dropdown snaps back and says why** — it must never show a value the server refused.
+4. **Senses.** `{query:"fyr", provider:"dictcc_api"}` → two candidates, each with `["… {en}", "{et}"]`. `{query:"rett"}` → `["[direkte / riktig]", "[domstol] {en}"]`. `{query:"stille"}`: the bare `stille` candidate has **no** `senses` key at all. No `uform.` / `også fig.` anywhere, and no `{m}`/`{f}`/`{n}`.
+5. **Containment, both directions.** `{query:"stille", provider:"dictcc_api"}` → ~21 candidates including `å stille om` and the other expressions. `{query:"stille opp", provider:"pygmalion"}` → `{"candidates": []}` — it must NOT answer with a recording of `stille`. `{query:"heter", provider:"pygmalion"}` → 8 candidates of `Hva heter du?`.
+6. **Supersets cost nothing.** Cold `{query:"rett", provider:"dictcc_api", forceRefresh:true}` → `rett og slett`, `å ha rett`, `rett vinkel` and `Kunden har alltid rett.` appear with `audio: true` and no `sha256`; the call is well under 3 s and downloads at most one clip. Then `{query:"å stille om"}` → one candidate WITH `sha256`, and `GET /smia/tts/<that sha>` plays.
+7. **Order.** `{query:"å stille", provider:"dictcc_api"}` with **no** `pos` → the first candidate is the verb (it used to be the adjective). `pos:"adjektiv"` on the same query → adjective first, **same number of candidates**.
+8. **Rejected field.** `{query:"bil", lemma:"bil"}` → 400.
+
+### Known / accepted
+
+- **Gender as a tie-break is unverified by observation.** TT30's second half asks for a word whose dict.cc candidates carry disjoint `{…}` sets; 45 gender-ambiguous nouns were probed and none exists in the data. The key is implemented and unit-tested, but no live query exercises it.
+- **A cold response and its cached replay differ in JSON KEY ORDER** (same keys, same values). Nothing reads `/tts` by byte identity today, but anything that hashes or diffs a raw body would see the first call as different from the rest.
+- **`transcript` is the corpus's own notation for pygmalion compounds** — `bok + handel`, `flagg  + stang` (two spaces). It is what the row stores; nobody says it aloud like that. It is the field stabbur will display.
+- **Interior punctuation defeats whole-word containment**: `Nei, det er stille.` tokenises as `nei,` + …, so a query for `nei` will not find it. Only leading/trailing punctuation is stripped.
+- **The Speakers list is as durable as the `/tts` cache.** An unassigned speaker is only listed while a cached `/tts` row still names them; assigned ones survive on their own row. The migration empties that cache, so the page is empty until you make some `/tts` calls.
+- **`GET /smia/tts/<sha256>` answers with `Access-Control-Allow-Origin: *`** (pre-existing, for hover-translate).
+- `tests/test_import_pygmalion.py::test_real_committed_corpus_imports_cleanly` was re-pinned from 7 160 to 33 350 rows — it had been failing on a stale number since the manifest grew. The earlier packages' notes calling it "pre-existing, excluded" no longer apply: the whole suite (610 tests) now passes.
+- **The dev-data hazard is unchanged:** the smia suite DELETES `pygmalion_audio`, `tts_audio`, `dictcc_recording` and `lookup_cache`. After any local pytest run, restore with `docker compose exec smia-backend python -c "from scripts import import_pygmalion; import_pygmalion.run('providers/pygmalion/audio/manifest.jsonl')"` and check the count is back to 33 350.
