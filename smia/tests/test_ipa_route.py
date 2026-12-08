@@ -408,3 +408,76 @@ def test_a_compound_the_provider_lacks_is_not_decomposed(client):
     """PA9: deriving a compound's toneme from its elements is unreliable
     (`brannbil` is tone 1, `fjellrev` tone 2 from the same shape)."""
     assert _post(client, query="bokhyllestativ").get_json()["candidates"] == []
+
+
+# --- found in review, 2026-12-08 ---------------------------------------
+
+
+def test_a_repeat_call_returns_the_same_phrase(client):
+    """The cache round-trip must not change the answer. A stored assembly
+    is hint-free (D3), but which candidate each word contributes depends on
+    the hint (PA4) — so an assembled phrase is re-assembled per request
+    instead of being served from its own row."""
+    def central(body):
+        return next(c for c in body["candidates"] if c["dialect"] == "central")["ipa"]
+
+    cold = _post(client, query="glede seg", pos="verb", forceRefresh=True).get_json()
+    assert central(cold) == "²gleːd sæ͡ɪ"
+    for _ in range(3):
+        again = _post(client, query="glede seg", pos="verb").get_json()
+        assert central(again) == "²gleːd sæ͡ɪ"
+
+
+def test_the_whole_phrase_probe_does_not_poison_the_request_row(client):
+    """smia's own assembly and the provider's (empty) whole-phrase answer
+    for the same string are different artifacts and must not share a cache
+    id — a `å ta opp` refresh used to leave an empty row that every later
+    `ta opp` call was served from."""
+    a = _post(client, query="å ta opp", forceRefresh=True).get_json()
+    b = _post(client, query="ta opp", pos="verb").get_json()
+    assert a["candidates"] == b["candidates"]
+    assert b["candidates"], "the phrase row was poisoned by the whole-phrase probe"
+
+
+def test_secondary_stress_survives_the_phrase_accent(client):
+    """PA1: `ˌ` is NOFABET-derived data about the word's own structure, not
+    the phrase accent, and is never stripped by the assembly step."""
+    from routes.ipa import _deaccent, _place_accent
+
+    assert _place_accent("²vɑskəmɑˌʃɪːn", "²") == "²vɑskəmɑˌʃɪːn"
+    assert _deaccent("²vɑskəmɑˌʃɪːn") == "vɑskəmɑˌʃɪːn"
+    body = _post(client, query="vaskemaskin").get_json()
+    assert "ˌ" in body["candidates"][0]["ipa"]
+
+
+def test_a_query_that_is_not_a_particle_verb_gets_no_computed_accent(client):
+    """PA3 is a rule about particle verbs. `en stor bil` is not one, so no
+    phrase prosody is asserted and no word is deaccented."""
+    from routes.ipa import _phrase_words
+
+    assert _phrase_words("en stor bil") == (["stor", "bil"], None)
+    body = _post(client, query="en stor bil").get_json()
+    ipa = next(c for c in body["candidates"] if c["dialect"] == "standard")["ipa"]
+    assert sum(ipa.count(m) for m in ("¹", "²", "ˈ")) == 2, ipa
+
+
+def test_no_accent_is_asserted_when_the_bearer_word_is_missing(client):
+    """The mark is never moved onto another word to fill the gap."""
+    from routes.ipa import _assemble
+
+    head_only = [
+        ("tulle", [{"ipa": "²tʉlːə", "dialect": "west", "notation": "phonemic"}]),
+        ("qzxnotaword999", []),
+    ]
+    candidate = _assemble(head_only, [], 1)[0]
+    assert candidate["partial"] is True
+    assert "…" in candidate["ipa"]
+    assert "ˈ" not in candidate["ipa"]
+
+
+def test_a_reciprocal_is_never_the_accent_bearer(client):
+    """`hverandre` is a reciprocal pronoun, not a particle (PA3)."""
+    from routes.ipa import _phrase_words
+
+    assert _phrase_words("hjelpe hverandre") == (["hjelpe", "hverandre"], 0)
+    assert _phrase_words("ta med seg") == (["ta", "med", "seg"], 1)

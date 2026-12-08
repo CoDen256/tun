@@ -43,8 +43,6 @@ not serve — as a 400.
 
 from __future__ import annotations
 
-import re
-
 from flask import jsonify, request
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -64,7 +62,7 @@ from ipa_dialects import (
     DIALECTS,
     DIALECT_ORDER,
 )
-from ipa_notation import STRESS_UNKNOWN, TONE_2, normalise, unstress
+from ipa_notation import SECONDARY_STRESS, STRESS_UNKNOWN, TONE_1, TONE_2, normalise
 from norwegian import parse_query, query_variants
 from pos import InvalidPosHintError, parse_pos_hint
 from registry import ProviderRequiredError, UnknownProviderError, registry
@@ -77,8 +75,21 @@ from registry import ProviderRequiredError, UnknownProviderError, registry
 IPA_CACHE_VERSION = 2
 
 
-def _cache_input(query: str, lang: str) -> dict:
-    return {"query": query, "lang": lang, "v": IPA_CACHE_VERSION}
+def _cache_input(query: str, lang: str, *, assembled: bool = False) -> dict:
+    """The cache identity of a lookup.
+
+    An ASSEMBLED phrase is a different artifact from the provider's own
+    answer for the same string, and the two must not share an id. smia's
+    assembly of `glede seg` and nst's (empty) whole-phrase answer for
+    `glede seg` both key on that string; when they collided, the request's
+    own assembled row was found by the next request's whole-phrase probe and
+    returned as though the provider held the phrase — serving the hint-free
+    assembly and losing the dialect-reduced word forms (`²gleːd` -> `²gleːdə`
+    in central)."""
+    key = {"query": query, "lang": lang, "v": IPA_CACHE_VERSION}
+    if assembled:
+        key["assembled"] = True
+    return key
 
 
 _NOTATION_RANK = {"phonetic": 0, "phonemic": 1}
@@ -194,9 +205,9 @@ def _out(payload: dict, pos_hint: list[str], query: str | None = None) -> dict:
 # Reflexive pronouns are clitics, never the accent bearer. `glede seg` is a
 # reflexive verb, not a particle verb: nothing in it can carry a particle
 # accent, so the head keeps its own lexical accent (PA3).
-_REFLEXIVES = {"seg", "meg", "deg", "oss", "dere"}
+_REFLEXIVES = {"seg", "meg", "deg", "oss", "dere", "hverandre"}
 
-_PRIMARY_MARKS = ("\u00b9", "\u00b2", STRESS_UNKNOWN)
+_PRIMARY_MARKS = (TONE_1, TONE_2, STRESS_UNKNOWN)
 
 
 def _phrase_words(text: str) -> tuple[list[str], int | None]:
@@ -204,34 +215,59 @@ def _phrase_words(text: str) -> tuple[list[str], int | None]:
     reads it (PA5): the head and its particle are transcribed, while `\u00e5`, a
     leading article and a parenthesised complement are absent entirely.
 
-    `accent_index` is the word that carries the one phrase accent (PA3) —
-    the last non-reflexive particle word, or the head when the particle is
-    only a reflexive (or there is no particle at all)."""
+    `accent_index` is the word that carries the one computed phrase accent
+    (PA3), and it is `None` when NO phrase accent applies:
+
+    - a particle verb -> the last non-reflexive particle word (`ta opp`,
+      `legge seg ned`), and the dialect rule decides which end carries it;
+    - a reflexive-only verb (`glede seg`) -> `0`, the head, which keeps the
+      accent the provider gave it rather than being forced to `²`;
+    - anything else -> `None`. PA3 is a rule about PARTICLE VERBS. A
+      multi-word query that is not one (`en stor bil`, `god morgen`) has no
+      phrase accent we can derive, so every word keeps its own citation
+      mark and nothing is deaccented. Answering those confidently with a
+      verb-shaped accent would assert prosody we have no rule for; they are
+      outside the headword contract stabbur calls under (PA5)."""
     parsed = parse_query(text)
     words = parsed.base.split()
     if not words:
         return [], None
+    if len(words) == 1:
+        return words, None
+
+    if not parsed.particle:
+        return words, None
 
     accent_index = 0
-    if parsed.particle:
-        for offset, word in enumerate(words[1:], start=1):
-            if word.lower() not in _REFLEXIVES:
-                accent_index = offset
+    for offset, word in enumerate(words[1:], start=1):
+        if word.lower() not in _REFLEXIVES:
+            accent_index = offset
     return words, accent_index
 
 
+def _deaccent(ipa: str) -> str:
+    """Every PRIMARY accent mark removed. Secondary stress `ˌ` is kept: it
+    is NOFABET-derived data about the word's internal structure (PA1), not
+    the phrase accent this module computes, and a compound keeps it even
+    when the phrase accent sits elsewhere (`²jɛnːɔmˌføːrə`)."""
+    out = ipa or ""
+    for mark in _PRIMARY_MARKS:
+        out = out.replace(mark, "")
+    return out
+
+
 def _place_accent(ipa: str, mark: str) -> str:
-    """`ipa` with every accent mark removed and `mark` put back where its
-    primary mark stood — so the computed phrase accent lands on the syllable
-    the provider marked as stressed, not at the front of the string."""
+    """`ipa` with its primary accent replaced by `mark`, IN PLACE — so the
+    computed phrase accent lands on the syllable the provider marked as
+    stressed, not at the front of the string. `ˌ` is preserved (PA1)."""
+    if not ipa:
+        return ipa
     kept: list[str] = []
     position: int | None = None
-    for char in ipa or "":
+    for char in ipa:
         if char in _PRIMARY_MARKS:
             if position is None:
                 position = len(kept)
-            continue
-        if char == "\u02cc":
             continue
         kept.append(char)
     bare = "".join(kept)
@@ -266,16 +302,19 @@ def _assemble(
     assembled: list[dict] = []
     for dialect in DIALECTS:
         # A real particle is what makes this a particle verb and triggers the
-        # dialect rule. Without one — a reflexive-only phrase like
-        # `glede seg` — there is no phrase accent to compute, so the head
-        # keeps the lexical accent the provider gave it (`mark = None`).
+        # dialect rule. `accent_index == 0` is a reflexive-only phrase like
+        # `glede seg`: the head keeps the lexical accent the provider gave
+        # it (`mark = None`) and the clitic is deaccented. `accent_index is
+        # None` is not a particle verb at all — no word is touched.
         if accent_index:
             if DIALECT_PHRASE_ACCENT.get(dialect, COMPOUND_ACCENT) == COMPOUND_ACCENT:
                 bearer, mark = 0, TONE_2
             else:
                 bearer, mark = accent_index, STRESS_UNKNOWN
-        else:
+        elif accent_index == 0:
             bearer, mark = 0, None
+        else:
+            bearer, mark = None, None
 
         parts: list[str] = []
         partial = False
@@ -295,13 +334,19 @@ def _assemble(
             if index == 0:
                 head_pos = _pos_values(picked)
             ipa = picked["ipa"]
-            if index != bearer:
-                ipa = unstress(ipa)
+            if bearer is None:
+                pass                      # not a particle verb: nothing computed
+            elif index != bearer:
+                ipa = _deaccent(ipa)
             elif mark is not None:
                 ipa = _place_accent(ipa, mark)
             parts.append(ipa)
         if not any_hit:
             continue
+        # F4/PA3: when the bearer word itself is the missing one, no accent
+        # was placed. The candidate is already flagged `partial`, and
+        # putting the mark on some other word would assert a prosody the
+        # rule does not license.
         candidate = {
             "ipa": " ".join(parts),
             "dialect": dialect,
@@ -316,15 +361,17 @@ def _assemble(
     return assembled
 
 
-def _resolve(db, provider: str, text: str, lang: str, pos_hint: list[str], force_refresh: bool) -> dict:
+def _resolve(db, provider: str, text: str, lang: str, pos_hint: list[str], force_refresh: bool,
+             words: list[str] | None = None, accent_index: int | None = None) -> dict:
     # 1. A whole-phrase entry from the provider is used as is, and nothing
     #    is assembled (P3.1) — crossing the norwegian-input query variants,
     #    so `en kalv` tries `en kalv` then `kalv` as a phrase.
     #    The query is read with the shared `parse_query` first (PA5), so the
     #    provider is asked for the head and its particle only — `\u00e5`, a leading
     #    article and a parenthesised complement never reach it.
-    words, accent_index = _phrase_words(text)
-    lookup_text = " ".join(words)
+    if words is None:
+        words, accent_index = _phrase_words(text)
+    lookup_text = " ".join(words) or text
 
     first_variant: list[dict] | None = None
     for index, variant in enumerate(query_variants(lookup_text)):
@@ -410,11 +457,28 @@ def _post():
         except UnknownProviderError as exc:
             return jsonify({"error": "unknown provider", "available": exc.available}), 400
 
-        own_input = _cache_input(text, lang)
+        # The cache identity is the PARSED query, not the caller's spelling:
+        # `å ta opp`, `ta opp` and `Ta opp` are one lookup (PA5), so they
+        # share one row. Keying on the raw text let the whole-phrase probe
+        # for `ta opp` persist its empty result under the very id a plain
+        # `ta opp` request reads from, and an `å ta opp` request then left
+        # that empty row behind for every later caller.
+        words, accent_index = _phrase_words(text)
+        lookup_text = " ".join(words) or text
+        own_input = _cache_input(lookup_text, lang, assembled=len(words) > 1)
         ihash = input_hash(own_input)
         rid = resource_id("ipa", provider, ihash)
 
-        if not force_refresh:
+        # A MULTI-WORD query is always re-assembled, never served from its
+        # own stored candidates. Which candidate each word contributes
+        # depends on the caller's `pos` hint (PA4), and a stored row is
+        # required to be hint-free (D3) — so a stored assembly has one
+        # caller's hint baked into a per-word CHOICE that no later reorder
+        # can undo. `glede seg` with `pos:"verb"` picked central `²gleːd`
+        # cold and `²gleːdə` from the cache. Re-assembling costs no provider
+        # call: the per-word rows are themselves cached. The row is still
+        # written, so `GET /ipa/<rid>` keeps working.
+        if not force_refresh and len(words) <= 1:
             cached = fetch_by_id(db, "ipa", rid)
             if cached is not None:
                 # The hint is applied AFTER the cache read (D3), so a
@@ -424,7 +488,9 @@ def _post():
                 return response, 200
 
         try:
-            result = _resolve(db, provider, text, lang, pos_hint, force_refresh)
+            result = _resolve(
+                db, provider, text, lang, pos_hint, force_refresh, words, accent_index
+            )
         except UnsupportedPairError as exc:
             # 4xx: the caller asked a provider for a language it does not
             # serve. Before the 502 — it is a ProviderLookupError subclass.
@@ -472,8 +538,12 @@ def _get(rid):
         payload = fetch_by_id(db, "ipa", rid)
     if payload is None:
         return jsonify({"error": "not found"}), 404
-    # `routes/generic.py:_get` runs its `_out` too: a GET of a resource and
-    # a POST that hits it must answer the same body.
+    # `routes/generic.py:_get` runs its `_out` too, and like every kind a
+    # GET applies NO `pos` hint. So a GET matches a hint-free POST exactly;
+    # against a HINTED POST of an assembled phrase it can differ, because
+    # the hint there changes which candidate each word contributes (PA4) and
+    # the stored row is required to be hint-free (D3). The hint is a
+    # property of the request, not of the resource.
     return jsonify(_out(payload, [])), 200
 
 

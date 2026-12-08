@@ -103,9 +103,11 @@ compound absent from the provider SHALL NOT be decomposed into its elements.
 ## ADDED Requirements
 
 ### Requirement: An assembled phrase carries one computed accent, chosen per dialect
-An assembled candidate SHALL NOT concatenate its words' citation accents. Each
-word's own accent mark SHALL be removed, and exactly **one** accent mark SHALL
-be placed on the candidate, chosen by the candidate's dialect:
+This rule governs **particle verbs**. When a multi-word query is read as one
+(`parse_query` finds a particle), the assembled candidate SHALL NOT
+concatenate its words' citation accents: each word's own PRIMARY accent mark
+SHALL be removed and exactly **one** primary mark SHALL be placed, chosen by
+the candidate's dialect:
 
 | dialect | pattern | mark |
 |---|---|---|
@@ -118,17 +120,36 @@ split follows the lavtone/høytone division of Norwegian (Tengesdal &
 Lundquist; Tengesdal, Larsson & Lundquist 2024; Kristoffersen, *The Phonology
 of Norwegian*).
 
-A **single-word** query is unaffected and keeps the provider's own mark.
+Secondary stress `ˌ` is **not** an accent mark for this purpose and SHALL be
+preserved on every word, bearer or not: it describes the word's own internal
+structure and is NOFABET-derived data (PA1).
+
+Three cases carry **no computed accent**, and in each the words keep the
+marks the provider gave them:
+- a **single-word** query — there is no phrase;
+- a **reflexive-only** phrase (`glede seg`): the head keeps its own lexical
+  accent and the clitic is deaccented, because a reflexive verb is not a
+  particle verb and no reflexive is ever the accent bearer;
+- a multi-word query that is **not read as a particle verb** (`en stor bil`):
+  PA3 licenses no prosody for it, so none is asserted.
+
+When the accent-bearing word has no transcription in a dialect, that
+dialect's candidate SHALL carry no computed accent and SHALL be flagged
+`partial`; the mark SHALL NOT be moved to another word.
+
+An assembled phrase's `pos` is the head's (PA4). For a query that is not a
+particle verb this is the head word's part of speech, which need not be the
+phrase's — such queries are outside the headword contract (PA5).
 
 #### Scenario: Compound accent in the lavtone dialects
 - **WHEN** nst is asked for `ta opp` with `pos: "verb"`
 - **THEN** the standard, east and central candidates are `²tɑː ɔpː`
-- **AND** each contains exactly one accent mark, on the first word
+- **AND** each contains exactly one primary accent mark, on the first word
 
 #### Scenario: Particle accent in the høytone dialects
 - **WHEN** nst is asked for `ta opp` with `pos: "verb"`
 - **THEN** the west, southwest and north candidates are `tɑː ˈɔpː`
-- **AND** each contains exactly one accent mark, on the second word
+- **AND** each contains exactly one primary accent mark, on the second word
 
 #### Scenario: A particle verb is distinguishable from a verb with a preposition
 - **WHEN** nst is asked for `ta opp`, and separately for `ta (på)`
@@ -161,3 +182,17 @@ homographs are different strings.
 #### Scenario: The headword is unambiguous
 - **WHEN** nst is asked for `tanke`, and separately for `tank`
 - **THEN** each returns only that word's own transcriptions
+
+#### Scenario: Secondary stress survives the phrase accent
+- **WHEN** a compound word carrying `ˌ` is the head of a particle verb
+- **THEN** its `ˌ` is still present in the assembled candidate
+
+#### Scenario: A query that is not a particle verb gets no computed accent
+- **WHEN** nst is asked for `en stor bil`
+- **THEN** each word keeps the mark the provider gave it, and no word is
+  deaccented
+
+#### Scenario: The accent bearer is the missing word
+- **WHEN** the particle has no transcription in a dialect
+- **THEN** that dialect's candidate carries `partial: true` and no computed
+  accent mark, and the mark is not moved onto the head

@@ -10,7 +10,8 @@ What changed with smia-provider-unification:
   hint is what tells them apart;
 - tone is converted to the one notation (P6.2): a `¹`/`²` digit in a
   phonemic form and a grave/circumflex on the stressed vowel in a phonetic
-  one both become `'`/`"`, and every tone diacritic is then removed;
+  one both become `¹`/`²` (`ipa-afterfixes` PA1 retired the ASCII `'`/`"`),
+  and every tone diacritic is then removed;
 - a phonetic and a phonemic form that NORMALISE to the same string merge
   into one candidate, as `phonetic` (P6.3) — `[ˈʋàtnə̌]` and `/¹ʋatnə/`
   are one pronunciation written twice;

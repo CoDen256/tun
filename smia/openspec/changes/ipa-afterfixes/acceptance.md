@@ -48,11 +48,11 @@ conflict (notation marks, `tokens`, phrase assembly).
 
 - **PI08** `{query:"ta opp", pos:"verb", provider:"nst"}`: the `standard`,
   `east` and `central` candidates each have `ipa` whose joined form is
-  `²tɑː ɔpː` — exactly one accent mark in the string, it is `²`, and it is on
-  the first word.
+  `²tɑː ɔpː` — exactly one PRIMARY accent mark in the string (`¹`/`²`/`ˈ`;
+  `ˌ` is not one), it is `²`, and it is on the first word.
 - **PI09** The same request: the `west`, `southwest` and `north` candidates
-  each have `ipa` whose joined form is `tɑː ˈɔpː` — exactly one accent mark,
-  it is `ˈ`, and it is on the second word.
+  each have `ipa` whose joined form is `tɑː ˈɔpː` — exactly one primary
+  accent mark, it is `ˈ`, and it is on the second word.
 - **PI10** `{query:"ta opp", provider:"nst"}` (no `pos`): the standard
   candidate's `ipa` is still `²tɑː ɔpː` — `parse_query` supplies no verb hint
   here, but a bare multi-word query is read as verb + particle.
@@ -147,3 +147,30 @@ conflict (notation marks, `tokens`, phrase assembly).
 - **PI32** `GET /ipa/<rid>` of any resource created by this change returns a
   body whose `candidates` are identical to the `POST` that created it, except
   for hint ordering (the `GET` applies no hint).
+
+## Accent scope — found in review, 2026-12-08 (PA3)
+
+- **PI33 (secondary stress survives)** `{query:"vaskemaskin", provider:"nst"}`
+  is `²vɑskəmɑˌʃɪːn`; the SAME word used as the head of a particle verb
+  still contains `ˌ` in the assembled candidate. `ˌ` is never stripped by
+  the phrase-accent step, on the bearer or on a deaccented word.
+- **PI34 (not a particle verb -> no computed accent)**
+  `{query:"en stor bil", provider:"nst"}`: the standard candidate's `ipa`
+  contains **two** primary marks — each word keeps the provider's own —
+  and no word has been deaccented. smia asserts no phrase prosody for a
+  query PA3 does not cover.
+- **PI35 (the bearer is the missing word)** For a two-word query whose
+  PARTICLE has no transcription in a dialect, that dialect's candidate has
+  `partial: true`, its `ipa` contains `…`, and it contains **no** primary
+  accent mark — the mark is not moved onto the head.
+- **PI36 (reflexive-only phrase)** `{query:"glede seg", pos:"verb",
+  provider:"nst"}`: every dialect's candidate starts with `²` (the head's
+  own lexical accent, not a forced compound accent) and no candidate
+  contains `ˈsæ͡ɪ`. `{query:"hjelpe hverandre", provider:"nst"}` likewise
+  never places the accent on `hverandre`.
+- **PI37 (repeat-call stability)** Every criterion above that names an exact
+  string returns that SAME string on the 2nd and 3rd identical call, not
+  only on the cold one. Specifically `{query:"glede seg", pos:"verb"}`
+  returns central `²gleːd sæ͡ɪ` three times running, and a
+  `forceRefresh` of `{query:"å ta opp"}` does not change what
+  `{query:"ta opp"}` answers afterwards.

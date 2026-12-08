@@ -449,8 +449,12 @@ def convert_nofabet_with_length(nofabet_transcription: str, wordform: str = "", 
 # is a greedy longest-match over it.
 
 _SAMPA_TO_IPA = {x[0]: x[2] for y in PHONES.values() for x in y}
-_SAMPA_TO_IPA['""'] = '"'   # toneme 2
-_SAMPA_TO_IPA['"'] = "'"    # toneme 1
+# `ipa-afterfixes` PA1: the tone marks are `¹`/`²`. Kept in step with
+# NOFABET_TO_IPA_MAP above — a re-import must not write two different tone
+# notations into the same column depending on whether the row came from the
+# NOFABET or the X-SAMPA (alternative pronunciation) side.
+_SAMPA_TO_IPA['""'] = "²"   # toneme 2
+_SAMPA_TO_IPA['"'] = "¹"    # toneme 1
 _SAMPA_TO_IPA["%"] = "ˌ"    # secondary stress
 _SAMPA_TO_IPA["$"] = "."    # syllable boundary (dropped by the normaliser)
 _SAMPA_TO_IPA["_"] = "_"
