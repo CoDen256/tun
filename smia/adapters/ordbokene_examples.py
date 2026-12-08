@@ -31,93 +31,22 @@ ordbokene resolves inflection itself (`stilte` → both `stille` verbs,
 
 from __future__ import annotations
 
-import re
-
-import requests
-
 from adapters._examples import EXAMPLE, EXPRESSION, finish
+from adapters._ordbokene import (
+    DICT_FOR_LANG as _DICT_FOR_LANG,
+)
+from adapters._ordbokene import (
+    POS_SWITCH_RE as _POS_SWITCH_RE,
+)
+from adapters._ordbokene import article as _article
+from adapters._ordbokene import article_pos as _article_pos
+from adapters._ordbokene import collapse as _collapse
+from adapters._ordbokene import resolve as _resolve
+from adapters._ordbokene import search as _search
 from adapters.kaikki_examples import form_match
-from cache import ProviderLookupError
 from norwegian import parse_query, query_variants
 from pos import canonical_pos
 from registry import registry
-
-_BASE_URL = "https://ord.uib.no"
-_DICT_FOR_LANG = {"nb": "bm", "nn": "nn"}
-
-# ordbokene's `entity` ids, expanded (O2). Unknown ids fall back to the id
-# itself rather than being dropped — a visible gap, never a guess.
-_ENTITIES = {
-    "adv": "adverb",
-    "s_adv": "adverb",
-    "subst": "substantiv",
-    "s_subst": "substantiv",
-    "adj": "adjektiv",
-    "s_adj": "adjektiv",
-    "verb": "verb",
-    "s_verb": "verb",
-    "prep": "preposisjon",
-    "konj": "konjunksjon",
-    "pron": "pronomen",
-    "det": "determinativ",
-    "interj": "interjeksjon",
-}
-
-_PARADIGM_POS = {
-    "VERB": "verb",
-    "NOUN": "substantiv",
-    "ADJ": "adjektiv",
-    "ADV": "adverb",
-    "PREP": "preposisjon",
-    "CCONJ": "konjunksjon",
-    "SCONJ": "subjunksjon",
-    "PRON": "pronomen",
-    "DET": "determinativ",
-    "INTJ": "interjeksjon",
-    "PROPN": "egennavn",
-    "NUM": "tallord",
-}
-
-# `brukt som adverb:` / `brukt som $:` / `brukt $:` — a PoS-switch note.
-_POS_SWITCH_RE = re.compile(r"^brukt( som)?\s+(.+):$", re.IGNORECASE)
-
-
-def _collapse(text: str) -> str:
-    return " ".join((text or "").split())
-
-
-def _resolve(content: str, items: list[dict]) -> str | None:
-    """`$` placeholders filled in order from `items[]` (O2/O4). A count
-    mismatch returns None — the example is skipped rather than emitted
-    with a literal `$`."""
-    parts = (content or "").split("$")
-    placeholders = len(parts) - 1
-    if placeholders == 0:
-        return content
-    texts = []
-    for item in items or ():
-        if item.get("type_") == "entity":
-            texts.append(_ENTITIES.get(item.get("id"), item.get("id") or ""))
-        else:
-            texts.append(item.get("text") or item.get("lemmas", [{}])[0].get("lemma", "")
-                         if item.get("lemmas") else item.get("text") or "")
-    if len(texts) != placeholders:
-        return None
-    resolved = parts[0]
-    for text, tail in zip(texts, parts[1:]):
-        resolved += text + tail
-    return resolved
-
-
-def _article_pos(article: dict) -> str | None:
-    for lemma in article.get("lemmas") or ():
-        for paradigm in lemma.get("paradigm_info") or ():
-            tags = paradigm.get("tags") or []
-            if tags:
-                mapped = _PARADIGM_POS.get(tags[0]) or canonical_pos(tags[0])
-                if mapped:
-                    return mapped
-    return None
 
 
 def _examples_of(elements: list[dict]) -> list[tuple[str, list[str]]]:
@@ -193,49 +122,36 @@ class OrdbokeneExamplesAdapter:
         base = parse_query(query).base or query
         wanted_forms = {v.lower() for v in query_variants(base)}
 
-        try:
-            resp = requests.get(
-                f"{_BASE_URL}/api/articles",
-                params={"w": base, "dict": dict_code, "include": "e"},
-                timeout=5,
-            )
-            resp.raise_for_status()
-            article_ids = resp.json().get("articles", {}).get(dict_code, [])
+        article_ids = _search(base, dict_code, include="e")
 
-            expressions: list[dict] = []
-            matched: list[dict] = []
-            other: list[dict] = []
-            for article_id in article_ids:
-                article_resp = requests.get(
-                    f"{_BASE_URL}/{dict_code}/article/{article_id}.json", timeout=5
+        expressions: list[dict] = []
+        matched: list[dict] = []
+        other: list[dict] = []
+        for article_id in article_ids:
+            article = _article(article_id, dict_code)
+            pos = _article_pos(article)
+            body = article.get("body") or {}
+
+            collected: list[tuple] = []
+            for definition in body.get("definitions") or ():
+                _walk(definition.get("elements") or [], None, pos, collected)
+            for example, forms, sense, example_pos in collected:
+                candidate: dict = {"example": example, "type": EXAMPLE}
+                if example_pos:
+                    candidate["pos"] = [example_pos]
+                if sense:
+                    candidate["sense"] = sense
+                hit = (
+                    any(f.lower() in wanted_forms for f in forms)
+                    if forms
+                    else form_match(example, wanted_forms)
                 )
-                article_resp.raise_for_status()
-                article = article_resp.json()
-                pos = _article_pos(article)
-                body = article.get("body") or {}
+                (matched if hit else other).append(candidate)
 
-                collected: list[tuple] = []
-                for definition in body.get("definitions") or ():
-                    _walk(definition.get("elements") or [], None, pos, collected)
-                for example, forms, sense, example_pos in collected:
-                    candidate: dict = {"example": example, "type": EXAMPLE}
-                    if example_pos:
-                        candidate["pos"] = [example_pos]
-                    if sense:
-                        candidate["sense"] = sense
-                    hit = (
-                        any(f.lower() in wanted_forms for f in forms)
-                        if forms
-                        else form_match(example, wanted_forms)
-                    )
-                    (matched if hit else other).append(candidate)
-
-                subs: list[dict] = []
-                _sub_articles(body, subs)
-                for sub in subs:
-                    expressions.append(self._expression(sub, pos))
-        except requests.RequestException as exc:
-            raise ProviderLookupError(f"ordbokene.no request failed: {exc}") from exc
+            subs: list[dict] = []
+            _sub_articles(body, subs)
+            for sub in subs:
+                expressions.append(self._expression(sub, pos))
 
         return finish(expressions + matched + other, limit)
 

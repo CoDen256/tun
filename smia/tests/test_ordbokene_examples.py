@@ -4,11 +4,27 @@ round trip mirrors the network-skip pattern used elsewhere."""
 
 from __future__ import annotations
 
+import json
+import pathlib
+
 import pytest
 
+from adapters import _ordbokene
 from adapters._examples import EXAMPLE, EXPRESSION
 from adapters.ordbokene_examples import OrdbokeneExamplesAdapter, _resolve, _walk
 from cache import ProviderLookupError
+
+_CONCEPTS = pathlib.Path(__file__).parent / "fixtures" / "ordbokene" / "concepts_bm.json"
+
+
+@pytest.fixture(autouse=True)
+def seeded_concepts(monkeypatch):
+    """`ordbokene-definitions` OB9 — abbreviation expansion now comes from
+    ordbokene's published concepts table instead of a 12-entry map written
+    by hand here. Seeding it from a recording keeps these pure-function
+    tests offline, as they were when the map was local."""
+    table = json.loads(_CONCEPTS.read_text())["concepts"]
+    monkeypatch.setitem(_ordbokene._CONCEPTS, "bm", table)
 
 
 def test_placeholder_resolved_from_single_item():
@@ -31,6 +47,28 @@ def test_mismatched_placeholder_count_is_skipped():
 def test_an_entity_placeholder_is_expanded():
     # O2: `$` with an `entity` item is the word class, not a lemma.
     assert _resolve("brukt som $:", [{"type_": "entity", "id": "adv"}]) == "brukt som adverb:"
+
+
+def test_abbreviations_outside_the_old_hand_map_are_expanded():
+    # The defect `ordbokene-definitions` OB9 fixes: the map this adapter used
+    # to carry held the 12 part-of-speech ids and fell back to the RAW ID on
+    # a miss, so sense text read `t_forsk_f` and `e_l` literally.
+    assert _resolve("$", [{"type_": "entity", "id": "t_forsk_f"}]) == "til forskjell fra"
+    assert _resolve("$", [{"type_": "entity", "id": "e_l"}]) == "eller lignende"
+    assert _resolve("$", [{"type_": "entity", "id": "overf"}]) == "i overført betydning"
+
+
+def test_an_unknown_abbreviation_still_degrades_to_the_id():
+    # A visible gap, never a guess — and never a failed lookup.
+    assert _resolve("$", [{"type_": "entity", "id": "zzz_not_a_concept"}]) == "zzz_not_a_concept"
+
+
+def test_an_article_reference_resolves_to_the_lemma_alone():
+    # The `hgno`/`definition_order` fields ordbokene publishes beside a
+    # reference are never read (OB2) — on either kind.
+    item = {"type_": "article_ref", "article_id": 1, "definition_order": 2,
+            "lemmas": [{"type_": "lemma", "hgno": 2, "lemma": "stanse"}]}
+    assert _resolve("$", [item]) == "stanse"
 
 
 def test_all_explanations_of_a_definition_join_into_the_sense():

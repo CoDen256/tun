@@ -485,7 +485,7 @@ def test_a_machine_translation_provider_is_not_a_definitions_provider(client):
     assert resp.status_code == 400
     body = resp.get_json()
     assert "bing" in body["error"]
-    assert body["available"] == ["dictcc_api", "dictcc_static", "google", "lexin"]
+    assert body["available"] == ["dictcc_api", "dictcc_static", "google", "lexin", "ordbokene"]
 
 
 def test_a_dictionary_provider_is_not_a_translations_provider(client):
@@ -511,7 +511,7 @@ def test_translations_refuses_the_pos_hint(client):
 
 def test_the_catalog_lists_both_kinds_and_google_under_each(client):
     catalog = client.get("/providers", headers=AUTH).get_json()
-    assert catalog["definitions"] == ["dictcc_api", "dictcc_static", "google", "lexin"]
+    assert catalog["definitions"] == ["dictcc_api", "dictcc_static", "google", "lexin", "ordbokene"]
     assert catalog["translations"] == ["bing", "deepl", "google"]
 
 

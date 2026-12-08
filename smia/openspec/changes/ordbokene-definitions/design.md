@@ -157,6 +157,24 @@ The split happens **after** `$` resolution — 12 of the 34 prefixes are
 themselves a placeholder (`"$: strøm av $ stråling som et menneskeøye kan
 registrere"`), so splitting first would cut the wrong string.
 
+**Narrowed when built (2026-12-08).** The two sources above turned out to be
+one. Across 30 words, every `domain`/`rhetoric` abbreviation appearing in a
+definition — 19 of them — is already colon-terminated:
+
+```
+ [lys]  '$: strøm av $ stråling som et menneskeøye kan registrere'   fys   → i fysikk
+ [rot]  '$: tall i forhold til et annet tall som blir likt …'        i_mat → i matematikk
+ [nøkkel] 'i $: tegn som settes først på et linjesystem …'           mus   → musikk
+ [land] '$: komme i normal sinnstilstand etter en sterk opplevelse'  overf → i overført betydning
+```
+
+So the colon rule already lifts them, and a second branch routing on `class`
+would have been dead code. The concepts table still does the work that
+matters — it supplies the *expansion* that the colon rule then splits on —
+but it is not consulted for which text is a label. An abbreviation that is
+NOT colon-terminated stays inline, which is the right answer anyway: `i
+fysikk` in the middle of a sentence is not a label.
+
 Residual risk, recorded and accepted: an explanation whose definition text
 legitimately contains a colon would lose its head to the bracket. None was
 observed. A length guard was considered and rejected — it would be a

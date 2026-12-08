@@ -1,0 +1,3319 @@
+{
+ "ids": [
+  57186,
+  57187,
+  57184,
+  57185,
+  99031,
+  57178
+ ],
+ "articles": {
+  "57186": {
+   "article_id": 57186,
+   "submitted": "2024-09-27 11:23:12",
+   "lemmas": [
+    {
+     "added_norm": true,
+     "final_lexeme": "stille",
+     "hgno": 4,
+     "id": 84094,
+     "inflection_class": "verb",
+     "is_standard": true,
+     "lemma": "stille",
+     "mo_link": 4,
+     "paradigm_info": [
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "stiller"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "stilles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "stilles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "stilte"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "stilt"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "stilt"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "stilt"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "stilte"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "stilte"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "stillende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "still"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 17,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      },
+      {
+       "from": "2005-07-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "stiller"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "stilles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "stilles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "stillet"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "stillet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "stillet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "stillet"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "stillede"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "stillede"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "stillende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "still"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 7,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      },
+      {
+       "from": "2005-07-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "stiller"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "stilles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "stilles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "stillet"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "stillet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "stillet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "stillet"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "stillete"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "stillete"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "stillende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "still"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 6,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false,
+     "stress_vowel": 4
+    }
+   ],
+   "body": {
+    "etymology": [
+     {
+      "type_": "etymology_reference",
+      "content": "$ $",
+      "items": [
+       {
+        "type_": "entity",
+        "id": "norr."
+       },
+       {
+        "type_": "usage",
+        "text": "stilla"
+       }
+      ]
+     }
+    ],
+    "definitions": [
+     {
+      "type_": "definition",
+      "elements": [
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "$, $",
+          "items": [
+           {
+            "type_": "article_ref",
+            "article_id": 56694,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 2,
+              "id": 65198,
+              "lemma": "stanse"
+             }
+            ],
+            "definition_id": 6,
+            "definition_order": 2
+           },
+           {
+            "type_": "article_ref",
+            "article_id": 56580,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 0,
+              "id": 65086,
+              "lemma": "stagge"
+             }
+            ],
+            "definition_id": 4,
+            "definition_order": 2
+           }
+          ],
+          "attest": []
+         },
+         {
+          "type_": "explanation",
+          "content": "$",
+          "items": [
+           {
+            "type_": "article_ref",
+            "article_id": 60765,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 0,
+              "id": 69503,
+              "lemma": "tilfredsstille"
+             }
+            ],
+            "definition_id": 3,
+            "definition_order": 0
+           }
+          ],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "$ sulten",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 2,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "$, $",
+          "items": [
+           {
+            "type_": "article_ref",
+            "article_id": 9719,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 0,
+              "id": 11437,
+              "lemma": "dempe"
+             }
+            ],
+            "definition_id": 2,
+            "definition_order": 1
+           },
+           {
+            "type_": "article_ref",
+            "article_id": 35281,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 0,
+              "id": 41051,
+              "lemma": "lindre"
+             }
+            ]
+           }
+          ],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "tablettene $ de verste smertene",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stilte"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 3,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "$",
+          "items": [
+           {
+            "type_": "article_ref",
+            "article_id": 56970,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 3,
+              "id": 65518,
+              "lemma": "stemme"
+             }
+            ],
+            "definition_id": 2,
+            "definition_order": 1
+           }
+          ],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "det ble sagt at hun kunne $ blod",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 130358,
+          "lemmas": [
+           "stille seg"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 130358,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 2874084,
+             "lemma": "stille seg"
+            }
+           ],
+           "body": {
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "gå forsiktig",
+                "items": []
+               },
+               {
+                "type_": "explanation",
+                "content": "liste seg",
+                "items": []
+               },
+               {
+                "type_": "explanation",
+                "content": "stiltre seg",
+                "items": []
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "de $ seg fram",
+                 "items": [
+                  {
+                   "type_": "usage",
+                   "items": [],
+                   "text": "stiller"
+                  }
+                 ]
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "hun klarte å stille seg innpå ham",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               }
+              ],
+              "id": 1,
+              "sub_definition": false
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "17",
+           "batches": [],
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "no_lemmas": [],
+           "owner": "17",
+           "properties": null,
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 57186,
+             "hgno": 4,
+             "word_form": "stille"
+            }
+           ],
+           "updated": null,
+           "version": 1,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         }
+        ],
+        "id": 1,
+        "sub_definition": false
+       }
+      ],
+      "id": 4,
+      "sub_definition": false
+     }
+    ]
+   },
+   "author": "Bente Selback",
+   "edit_state": "Eksisterende",
+   "mo_article_ids": [
+    478111
+   ],
+   "referers": [
+    {
+     "article_id": 6513,
+     "hgno": 0,
+     "lemma": "blodstillende"
+    },
+    {
+     "article_id": 40555,
+     "hgno": 0,
+     "lemma": "nedstilt"
+    },
+    {
+     "article_id": 43079,
+     "hgno": 0,
+     "lemma": "oppstilt"
+    },
+    {
+     "article_id": 56964,
+     "hgno": 0,
+     "lemma": "stelle"
+    },
+    {
+     "article_id": 63105,
+     "hgno": 0,
+     "lemma": "tverrstille"
+    }
+   ],
+   "status": 8,
+   "updated": "2025-11-11 11:38:20"
+  },
+  "57187": {
+   "article_id": 57187,
+   "submitted": "2026-03-11 14:26:38",
+   "lemmas": [
+    {
+     "added_norm": true,
+     "final_lexeme": "stille",
+     "hgno": 5,
+     "id": 84095,
+     "inflection_class": "verb",
+     "is_standard": true,
+     "lemma": "stille",
+     "mo_link": 5,
+     "paradigm_info": [
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "stiller"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "stilles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "stilles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "stilte"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "stilt"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "stilt"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "stilt"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "stilte"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "stilte"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "stillende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "still"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 17,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false
+    }
+   ],
+   "body": {
+    "etymology": [
+     {
+      "type_": "etymology_reference",
+      "content": "$ $, påvirket av $",
+      "items": [
+       {
+        "type_": "entity",
+        "id": "norr."
+       },
+       {
+        "type_": "usage",
+        "text": "stilla"
+       },
+       {
+        "type_": "entity",
+        "id": "ty"
+       }
+      ]
+     }
+    ],
+    "definitions": [
+     {
+      "type_": "definition",
+      "elements": [
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "legge, plassere eller sette noe på et visst sted eller en viss måte",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "explanation",
+          "content": "$",
+          "items": [
+           {
+            "type_": "article_ref",
+            "article_id": 1642,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 0,
+              "id": 2112,
+              "lemma": "anbringe"
+             }
+            ],
+            "definition_id": 2,
+            "definition_order": 1
+           }
+          ],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "de $ opp stigen langs veggen",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stiller"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "de $ ut varene sine",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stilte"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 2,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "gå inn på eller ta en viss plass",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "explanation",
+          "content": "sette i en viss situasjon",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "hun hadde $ seg i veien for dem",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stilt"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "han $ dem overfor et valg",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stilte"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "jeg $  som kandidat ved valget",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stiller"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "ledelsen $ representantene fritt ved avstemningen",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stilte"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "definition",
+          "elements": [
+           {
+            "type_": "explanation",
+            "content": "brukt som adjektiv:",
+            "items": [],
+            "attest": []
+           },
+           {
+            "type_": "example",
+            "quote": {
+             "content": "hun er godt stilt",
+             "items": []
+            },
+            "explanation": {
+             "content": "",
+             "items": []
+            },
+            "attest": []
+           }
+          ],
+          "id": 11,
+          "sub_definition": true
+         }
+        ],
+        "id": 5,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "innta det eller det standpunkt",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "jeg $ meg skeptisk til forslaget",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stiller"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 14,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "legge fram",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "$ et spørsmål",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "$ betingelser",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "legen har stilt en diagnose",
+           "items": []
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 4,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "skaffe til veie",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "vi $ mannskap og utstyr",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stiller"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "de $ lokale til disposisjon",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stiller"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "dere må $ sikkerhet",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "partiet klarer ikke å stille liste",
+           "items": []
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 7,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "møte opp",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "explanation",
+          "content": "innfinne seg",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "$ til start",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 10,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "arte seg",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "explanation",
+          "content": "ligge an",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "da $ saken seg annerledes",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stiller"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 130360,
+          "lemmas": [
+           "ha noe å stille opp med"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 130360,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 2874094,
+             "lemma": "ha noe å stille opp med"
+            }
+           ],
+           "body": {
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "ha noe å bruke som motvekt, hinder eller motargument",
+                "items": [],
+                "attest": []
+               },
+               {
+                "type_": "explanation",
+                "content": "ha noe å hjelpe seg med",
+                "items": [],
+                "attest": []
+               },
+               {
+                "type_": "explanation",
+                "content": "ha noe å by på eller fare med",
+                "items": [],
+                "attest": []
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "jeg har ikke noe å stille opp med mot henne",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                },
+                "attest": []
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "de har lite å stille opp med mot motstanderen",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                },
+                "attest": []
+               }
+              ],
+              "id": 1,
+              "sub_definition": false
+             }
+            ]
+           },
+           "a_h_id": null,
+           "article_type": "SUB_ARTICLE",
+           "author": "29",
+           "batches": [],
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "no_lemmas": [],
+           "owner": "29",
+           "properties": null,
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 57187,
+             "hgno": 5,
+             "word_form": "stille"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         }
+        ],
+        "id": 9,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "sette på et visst punkt",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "explanation",
+          "content": "$, $",
+          "items": [
+           {
+            "type_": "article_ref",
+            "article_id": 28059,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 0,
+              "id": 33249,
+              "lemma": "justere"
+             }
+            ]
+           },
+           {
+            "type_": "article_ref",
+            "article_id": 47857,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 0,
+              "id": 54974,
+              "lemma": "regulere"
+             }
+            ]
+           }
+          ],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "$ klokka",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "$ forgasseren",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 130384,
+          "lemmas": [
+           "stille klokka etter [noe|noen]"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 130384,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 2926878,
+             "lemma": "stille klokka etter [noe|noen]"
+            }
+           ],
+           "body": {
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "vite hvilket klokkeslett det er ut fra noe som skjer regelmessig eller på et fast tidspunkt",
+                "items": [],
+                "attest": []
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "jeg kan stille klokka etter toget",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                },
+                "attest": []
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "vi kan stille klokka etter når han står opp",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                },
+                "attest": []
+               }
+              ],
+              "id": 1,
+              "sub_definition": false
+             }
+            ]
+           },
+           "a_h_id": null,
+           "article_type": "SUB_ARTICLE",
+           "author": "17",
+           "batches": [],
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "no_lemmas": [],
+           "owner": "29",
+           "properties": null,
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 57187,
+             "hgno": 5,
+             "word_form": "stille"
+            }
+           ],
+           "updated": null,
+           "version": 3,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         }
+        ],
+        "id": 8,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "stemme instrument",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "$ fela",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 1,
+        "sub_definition": false
+       }
+      ],
+      "id": 6,
+      "sub_definition": false
+     }
+    ]
+   },
+   "a_h_id": null,
+   "author": "Margunn Rauset",
+   "edit_state": "Eksisterende",
+   "mo_article_ids": [
+    478111
+   ],
+   "referers": [
+    {
+     "article_id": 1642,
+     "hgno": 0,
+     "lemma": "anbringe"
+    },
+    {
+     "article_id": 4843,
+     "hgno": 0,
+     "lemma": "bedrestilt"
+    },
+    {
+     "article_id": 19553,
+     "hgno": 0,
+     "lemma": "gestalt"
+    },
+    {
+     "article_id": 26711,
+     "hgno": 0,
+     "lemma": "innstille"
+    },
+    {
+     "article_id": 43078,
+     "hgno": 0,
+     "lemma": "oppstilling"
+    },
+    {
+     "article_id": 56969,
+     "hgno": 2,
+     "lemma": "stemme"
+    },
+    {
+     "article_id": 57182,
+     "hgno": 0,
+     "lemma": "stillbar"
+    },
+    {
+     "article_id": 57192,
+     "hgno": 0,
+     "lemma": "stiller"
+    },
+    {
+     "article_id": 57201,
+     "hgno": 0,
+     "lemma": "stilling"
+    },
+    {
+     "article_id": 57209,
+     "hgno": 0,
+     "lemma": "stilleskrue"
+    },
+    {
+     "article_id": 62386,
+     "hgno": 0,
+     "lemma": "trollstille"
+    },
+    {
+     "article_id": 99031,
+     "hgno": 3,
+     "lemma": "stille"
+    },
+    {
+     "article_id": 113064,
+     "hgno": 1,
+     "lemma": "finstilt"
+    }
+   ],
+   "status": 8,
+   "updated": "2026-03-11 14:31:31"
+  },
+  "57184": {
+   "article_id": 57184,
+   "submitted": "2023-12-05 12:24:26",
+   "lemmas": [
+    {
+     "added_norm": true,
+     "final_lexeme": "stille",
+     "hgno": 1,
+     "id": 84092,
+     "inflection_class": "m1, f1",
+     "is_standard": true,
+     "lemma": "stille",
+     "mo_link": 1,
+     "paradigm_info": [
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Sing",
+          "Ind"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [
+          "Sing",
+          "Def"
+         ],
+         "word_form": "stilla"
+        },
+        {
+         "tags": [
+          "Plur",
+          "Ind"
+         ],
+         "word_form": "stiller"
+        },
+        {
+         "tags": [
+          "Plur",
+          "Def"
+         ],
+         "word_form": "stillene"
+        }
+       ],
+       "inflection_group": "NOUN_regular",
+       "paradigm_id": 762,
+       "standardisation": "STANDARD",
+       "tags": [
+        "NOUN",
+        "Fem"
+       ],
+       "to": null
+      },
+      {
+       "from": "2005-07-01",
+       "inflection": [
+        {
+         "tags": [
+          "Sing",
+          "Ind"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [
+          "Sing",
+          "Def"
+         ],
+         "word_form": "stillen"
+        },
+        {
+         "tags": [
+          "Plur",
+          "Ind"
+         ],
+         "word_form": "stiller"
+        },
+        {
+         "tags": [
+          "Plur",
+          "Def"
+         ],
+         "word_form": "stillene"
+        }
+       ],
+       "inflection_group": "NOUN_regular",
+       "paradigm_id": 566,
+       "standardisation": "STANDARD",
+       "tags": [
+        "NOUN",
+        "Masc"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false,
+     "stress_vowel": 1
+    }
+   ],
+   "body": {
+    "etymology": [
+     {
+      "type_": "etymology_reference",
+      "content": "av $",
+      "items": [
+       {
+        "type_": "article_ref",
+        "article_id": 57185,
+        "lemmas": [
+         {
+          "type_": "lemma",
+          "hgno": 2,
+          "id": 84093,
+          "lemma": "stille"
+         }
+        ],
+        "definition_id": null
+       }
+      ]
+     }
+    ],
+    "definitions": [
+     {
+      "type_": "definition",
+      "elements": [
+       {
+        "type_": "explanation",
+        "content": "stille vær",
+        "items": []
+       },
+       {
+        "type_": "explanation",
+        "content": "$",
+        "items": [
+         {
+          "type_": "article_ref",
+          "article_id": 68462,
+          "lemmas": [
+           {
+            "type_": "lemma",
+            "hgno": 1,
+            "id": 83512,
+            "lemma": "vindstille"
+           }
+          ],
+          "definition_id": null
+         }
+        ]
+       },
+       {
+        "type_": "example",
+        "quote": {
+         "content": "i storm og $",
+         "items": [
+          {
+           "type_": "usage",
+           "items": [],
+           "text": "stille"
+          }
+         ]
+        },
+        "explanation": {
+         "content": "",
+         "items": []
+        }
+       },
+       {
+        "type_": "example",
+        "quote": {
+         "content": "ligge og drive i stilla",
+         "items": []
+        },
+        "explanation": {
+         "content": "",
+         "items": []
+        }
+       }
+      ],
+      "id": 2,
+      "sub_definition": false
+     }
+    ]
+   },
+   "author": "Bente Selback",
+   "edit_state": "Eksisterende",
+   "mo_article_ids": [
+    478132
+   ],
+   "referers": [
+    {
+     "article_id": 68462,
+     "hgno": 1,
+     "lemma": "vindstille"
+    }
+   ],
+   "status": 8,
+   "updated": "2025-11-11 11:38:20"
+  },
+  "57185": {
+   "article_id": 57185,
+   "submitted": "2023-11-30 09:59:05",
+   "lemmas": [
+    {
+     "added_norm": true,
+     "final_lexeme": "stille",
+     "hgno": 2,
+     "id": 84093,
+     "inflection_class": "a3",
+     "is_standard": true,
+     "lemma": "stille",
+     "mo_link": 2,
+     "paradigm_info": [
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Pos",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [
+          "Pos",
+          "Plur"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [
+          "Pos",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [
+          "Pos",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [
+          "Cmp"
+         ],
+         "word_form": "stillere"
+        },
+        {
+         "tags": [
+          "Sup",
+          "Ind"
+         ],
+         "word_form": "stillest"
+        },
+        {
+         "tags": [
+          "Sup",
+          "Def"
+         ],
+         "word_form": "stilleste"
+        }
+       ],
+       "inflection_group": "ADJ_regular",
+       "paradigm_id": 448,
+       "standardisation": "STANDARD",
+       "tags": [
+        "ADJ"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false,
+     "stress_vowel": 2
+    }
+   ],
+   "body": {
+    "etymology": [
+     {
+      "type_": "etymology_reference",
+      "content": "$ fra $",
+      "items": [
+       {
+        "type_": "entity",
+        "id": "trol"
+       },
+       {
+        "type_": "entity",
+        "id": "l.ty."
+       }
+      ]
+     }
+    ],
+    "definitions": [
+     {
+      "type_": "definition",
+      "elements": [
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "som er i ro",
+          "items": []
+         },
+         {
+          "type_": "explanation",
+          "content": "som ikke beveger seg",
+          "items": []
+         },
+         {
+          "type_": "explanation",
+          "content": "$",
+          "items": [
+           {
+            "type_": "article_ref",
+            "article_id": 48780,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 0,
+              "id": 56018,
+              "lemma": "rolig"
+             }
+            ],
+            "definition_id": 2,
+            "definition_order": 1
+           }
+          ]
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "et stille hav",
+           "items": []
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "definition",
+          "elements": [
+           {
+            "type_": "explanation",
+            "content": "brukt som adverb:",
+            "items": []
+           },
+           {
+            "type_": "example",
+            "quote": {
+             "content": "fjorden lå blikk $",
+             "items": [
+              {
+               "type_": "usage",
+               "items": [],
+               "text": "stille"
+              }
+             ]
+            },
+            "explanation": {
+             "content": "",
+             "items": []
+            }
+           }
+          ],
+          "id": 1,
+          "sub_definition": true
+         }
+        ],
+        "id": 2,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "uten bråk og uro",
+          "items": []
+         },
+         {
+          "type_": "explanation",
+          "content": "$",
+          "items": [
+           {
+            "type_": "article_ref",
+            "article_id": 36214,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 0,
+              "id": 42041,
+              "lemma": "lydløs"
+             },
+             {
+              "type_": "lemma",
+              "hgno": 0,
+              "id": 42036,
+              "lemma": "lydlaus"
+             }
+            ],
+            "definition_id": null
+           }
+          ]
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "det er et $ og fredelig sted",
+           "items": [
+            {
+             "type_": "usage",
+             "items": [],
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "politiet har hatt en $ helg",
+           "items": [
+            {
+             "type_": "usage",
+             "items": [],
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "definition",
+          "elements": [
+           {
+            "type_": "explanation",
+            "content": "brukt som adverb:",
+            "items": []
+           },
+           {
+            "type_": "example",
+            "quote": {
+             "content": "snøen falt tett og $",
+             "items": [
+              {
+               "type_": "usage",
+               "items": [],
+               "text": "stille"
+              }
+             ]
+            },
+            "explanation": {
+             "content": "",
+             "items": []
+            }
+           },
+           {
+            "type_": "example",
+            "quote": {
+             "content": "jeg prøvde å gå $ i trappa",
+             "items": [
+              {
+               "type_": "usage",
+               "items": [],
+               "text": "stille"
+              }
+             ]
+            },
+            "explanation": {
+             "content": "",
+             "items": []
+            }
+           },
+           {
+            "type_": "example",
+            "quote": {
+             "content": "de lever $ og rolig",
+             "items": [
+              {
+               "type_": "usage",
+               "items": [],
+               "text": "stille"
+              }
+             ]
+            },
+            "explanation": {
+             "content": "",
+             "items": []
+            }
+           }
+          ],
+          "id": 7,
+          "sub_definition": true
+         }
+        ],
+        "id": 5,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "$, $",
+          "items": [
+           {
+            "type_": "article_ref",
+            "article_id": 59978,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 2,
+              "id": 68647,
+              "lemma": "taus"
+             }
+            ],
+            "definition_id": null
+           },
+           {
+            "type_": "article_ref",
+            "article_id": 59548,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 0,
+              "id": 68176,
+              "lemma": "tagal"
+             }
+            ],
+            "definition_id": null
+           }
+          ]
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "han har vært $ og fortenkt i det siste",
+           "items": [
+            {
+             "type_": "usage",
+             "items": [],
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "jeg bad en $ bønn om at det måtte gå bra",
+           "items": [
+            {
+             "type_": "usage",
+             "items": [],
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          }
+         }
+        ],
+        "id": 3,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "$",
+          "items": [
+           {
+            "type_": "article_ref",
+            "article_id": 6627,
+            "lemmas": [
+             {
+              "type_": "lemma",
+              "hgno": 0,
+              "id": 7797,
+              "lemma": "blyg"
+             }
+            ],
+            "definition_id": null
+           }
+          ]
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "han er så $ og beskjeden",
+           "items": [
+            {
+             "type_": "usage",
+             "items": [],
+             "text": "stille"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "den stilleste jenta i klassen",
+           "items": []
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 105484,
+          "lemmas": [
+           "den stille uke"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 105484,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1142464,
+             "lemma": "den stille uke"
+            }
+           ],
+           "body": {
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "uka fra palmesøndag til påskeaften (da musikk og andre tegn på glede var borte fra gudstjenesten i eldre tid)",
+                "items": [],
+                "attest": []
+               }
+              ],
+              "id": 2,
+              "sub_definition": false
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "17",
+           "batches": [],
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "no_lemmas": [],
+           "owner": "17",
+           "properties": {
+            "edit_state": "Eksisterende"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 44332,
+             "hgno": 0,
+             "word_form": "pasjonsuke"
+            },
+            {
+             "art_id": 47121,
+             "hgno": 0,
+             "word_form": "påskeuke"
+            },
+            {
+             "art_id": 57185,
+             "hgno": 2,
+             "word_form": "stille"
+            }
+           ],
+           "updated": null,
+           "version": 4,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          },
+          "status": null
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 130314,
+          "lemmas": [
+           "stå stille for noen"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 130314,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 2874003,
+             "lemma": "stå stille for noen"
+            }
+           ],
+           "body": {
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "ikke klare å tenke klart",
+                "items": []
+               },
+               {
+                "type_": "explanation",
+                "content": "ikke klare å komme på noe",
+                "items": []
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "på eksamen stod det plutselig helt stille for meg",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               }
+              ],
+              "id": 1,
+              "sub_definition": false
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "17",
+           "batches": [],
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "no_lemmas": [],
+           "owner": "17",
+           "properties": null,
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 57185,
+             "hgno": 2,
+             "word_form": "stille"
+            }
+           ],
+           "updated": null,
+           "version": 1,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          },
+          "status": null
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 130315,
+          "lemmas": [
+           "stille vann har dypest grunn"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 130315,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 2874005,
+             "lemma": "stille vann har dypest grunn"
+            }
+           ],
+           "body": {
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "den som sier lite, kan ofte være den mest dyptenkte eller den som har mest gjemt i seg",
+                "items": [],
+                "attest": []
+               }
+              ],
+              "id": 1,
+              "sub_definition": false
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "17",
+           "batches": [],
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "no_lemmas": [],
+           "owner": "17",
+           "properties": null,
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 57185,
+             "hgno": 2,
+             "word_form": "stille"
+            },
+            {
+             "art_id": 66433,
+             "hgno": 1,
+             "word_form": "vann"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          },
+          "status": null
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 101505,
+          "lemmas": [
+           "gå stille i dørene"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 101505,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1145464,
+             "lemma": "gå stille i dørene"
+            }
+           ],
+           "body": {
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "fare varsomt fram",
+                "items": []
+               },
+               {
+                "type_": "explanation",
+                "content": "tie",
+                "items": []
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "her er det best å gå stille i dørene",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               }
+              ],
+              "id": 2,
+              "sub_definition": false
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "17",
+           "batches": [],
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "no_lemmas": [],
+           "owner": "17",
+           "properties": {
+            "edit_state": "Eksisterende"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 11557,
+             "hgno": 0,
+             "word_form": "dør"
+            },
+            {
+             "art_id": 57185,
+             "hgno": 2,
+             "word_form": "stille"
+            }
+           ],
+           "updated": null,
+           "version": 3,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          },
+          "status": null
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 105487,
+          "lemmas": [
+           "stille interessent"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 105487,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1147044,
+             "lemma": "stille interessent"
+            }
+           ],
+           "body": {
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "person som skyter inn penger i en virksomhet uten å ta aktivt del i driften",
+                "items": [],
+                "attest": []
+               },
+               {
+                "type_": "explanation",
+                "content": "$",
+                "items": [
+                 {
+                  "type_": "article_ref",
+                  "article_id": 54333,
+                  "lemmas": [
+                   {
+                    "type_": "lemma",
+                    "hgno": 0,
+                    "id": 62619,
+                    "lemma": "sleeping partner"
+                   }
+                  ]
+                 }
+                ],
+                "attest": []
+               }
+              ],
+              "id": 2,
+              "sub_definition": false
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "17",
+           "batches": [],
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "no_lemmas": [],
+           "owner": "17",
+           "properties": {
+            "edit_state": "Eksisterende"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 54333,
+             "hgno": 0,
+             "word_form": "sleeping partner"
+            },
+            {
+             "art_id": 57185,
+             "hgno": 2,
+             "word_form": "stille"
+            }
+           ],
+           "updated": null,
+           "version": 4,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          },
+          "status": null
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 105486,
+          "lemmas": [
+           "stille mobilisering"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 105486,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1143359,
+             "lemma": "stille mobilisering"
+            }
+           ],
+           "body": {
+            "pronunciation": [],
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "mobilisering uten offentlig kunngjøring",
+                "items": []
+               }
+              ],
+              "id": 2
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "162",
+           "batches": [],
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "no_lemmas": [],
+           "owner": "17",
+           "properties": {
+            "edit_state": "Eksisterende"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 57185,
+             "hgno": 2,
+             "word_form": "stille"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          },
+          "status": null
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 105485,
+          "lemmas": [
+           "i det stille"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 105485,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1142465,
+             "lemma": "i det stille"
+            }
+           ],
+           "body": {
+            "pronunciation": [],
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "i all hemmelighet",
+                "items": []
+               }
+              ],
+              "id": 2
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "162",
+           "batches": [],
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "no_lemmas": [],
+           "owner": "17",
+           "properties": {
+            "edit_state": "Eksisterende"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 57185,
+             "hgno": 2,
+             "word_form": "stille"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          },
+          "status": null
+         }
+        ],
+        "id": 6,
+        "sub_definition": false
+       }
+      ],
+      "id": 4,
+      "sub_definition": false
+     }
+    ]
+   },
+   "author": "Bente Selback",
+   "edit_state": "Eksisterende",
+   "mo_article_ids": [
+    478078
+   ],
+   "referers": [
+    {
+     "article_id": 11499,
+     "hgno": 0,
+     "lemma": "dødsstille"
+    },
+    {
+     "article_id": 111711,
+     "hgno": 0,
+     "lemma": "dryppstille"
+    },
+    {
+     "article_id": 17680,
+     "hgno": 0,
+     "lemma": "fredelig"
+    },
+    {
+     "article_id": 32862,
+     "hgno": 2,
+     "lemma": "kurr"
+    },
+    {
+     "article_id": 33025,
+     "hgno": 0,
+     "lemma": "kvar"
+    },
+    {
+     "article_id": 48780,
+     "hgno": 0,
+     "lemma": "rolig"
+    },
+    {
+     "article_id": 57178,
+     "hgno": 2,
+     "lemma": "still"
+    },
+    {
+     "article_id": 57184,
+     "hgno": 1,
+     "lemma": "stille"
+    },
+    {
+     "article_id": 57189,
+     "hgno": 0,
+     "lemma": "stillegående"
+    },
+    {
+     "article_id": 57193,
+     "hgno": 0,
+     "lemma": "stillesittende"
+    },
+    {
+     "article_id": 134956,
+     "hgno": 0,
+     "lemma": "stillesitting"
+    },
+    {
+     "article_id": 57195,
+     "hgno": 0,
+     "lemma": "stillestående"
+    },
+    {
+     "article_id": 57200,
+     "hgno": 0,
+     "lemma": "stillhet"
+    },
+    {
+     "article_id": 57210,
+     "hgno": 0,
+     "lemma": "stillstand"
+    },
+    {
+     "article_id": 65170,
+     "hgno": 0,
+     "lemma": "utdødd"
+    },
+    {
+     "article_id": 68463,
+     "hgno": 2,
+     "lemma": "vindstille"
+    },
+    {
+     "article_id": 11449,
+     "hgno": 2,
+     "lemma": "død"
+    },
+    {
+     "article_id": 112552,
+     "hgno": 0,
+     "lemma": "dørgstill"
+    }
+   ],
+   "status": 8,
+   "updated": "2025-11-11 11:38:20"
+  },
+  "99031": {
+   "article_id": 99031,
+   "submitted": "2024-09-26 15:31:34",
+   "lemmas": [
+    {
+     "added_norm": true,
+     "final_lexeme": "stille",
+     "hgno": 3,
+     "id": 159341,
+     "inflection_class": "n2",
+     "is_standard": true,
+     "lemma": "stille",
+     "mo_link": 3,
+     "paradigm_info": [
+      {
+       "from": "2004-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Sing",
+          "Ind"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [
+          "Sing",
+          "Def"
+         ],
+         "word_form": "stillet"
+        },
+        {
+         "tags": [
+          "Plur",
+          "Ind"
+         ],
+         "word_form": "stiller"
+        },
+        {
+         "tags": [
+          "Plur",
+          "Def"
+         ],
+         "word_form": "stilla"
+        }
+       ],
+       "inflection_group": "NOUN_regular",
+       "paradigm_id": 671,
+       "standardisation": "STANDARD",
+       "tags": [
+        "NOUN",
+        "Neuter"
+       ],
+       "to": null
+      },
+      {
+       "from": "2004-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Sing",
+          "Ind"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [
+          "Sing",
+          "Def"
+         ],
+         "word_form": "stillet"
+        },
+        {
+         "tags": [
+          "Plur",
+          "Ind"
+         ],
+         "word_form": "stiller"
+        },
+        {
+         "tags": [
+          "Plur",
+          "Def"
+         ],
+         "word_form": "stillene"
+        }
+       ],
+       "inflection_group": "NOUN_regular",
+       "paradigm_id": 681,
+       "standardisation": "STANDARD",
+       "tags": [
+        "NOUN",
+        "Neuter"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false,
+     "stress_vowel": 3
+    }
+   ],
+   "body": {
+    "etymology": [
+     {
+      "type_": "etymology_reference",
+      "content": "$ $",
+      "items": [
+       {
+        "type_": "entity",
+        "id": "jf"
+       },
+       {
+        "type_": "article_ref",
+        "article_id": 57187,
+        "lemmas": [
+         {
+          "type_": "lemma",
+          "hgno": 5,
+          "id": 84095,
+          "lemma": "stille"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "definitions": [
+     {
+      "type_": "definition",
+      "elements": [
+       {
+        "type_": "explanation",
+        "content": "i $ folkemusikk: måte å stemme en fele på",
+        "items": [
+         {
+          "type_": "entity",
+          "id": "no"
+         }
+        ],
+        "attest": []
+       },
+       {
+        "type_": "example",
+        "quote": {
+         "content": "slåtten går på et spesielt $",
+         "items": [
+          {
+           "type_": "usage",
+           "text": "stille"
+          }
+         ]
+        },
+        "explanation": {
+         "content": "",
+         "items": []
+        },
+        "attest": []
+       }
+      ],
+      "id": 2,
+      "sub_definition": false
+     }
+    ]
+   },
+   "author": "Bente Selback",
+   "edit_state": "Eksisterende",
+   "mo_article_ids": [
+    null
+   ],
+   "referers": [
+    {
+     "article_id": 57179,
+     "hgno": 0,
+     "lemma": "still-"
+    }
+   ],
+   "status": 8,
+   "updated": "2025-11-11 11:38:20"
+  },
+  "57178": {
+   "article_id": 57178,
+   "submitted": "2023-12-05 11:32:54",
+   "lemmas": [
+    {
+     "added_norm": true,
+     "final_lexeme": "still",
+     "hgno": 2,
+     "id": 84088,
+     "is_standard": true,
+     "lemma": "still",
+     "mo_link": 2,
+     "paradigm_info": [
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Pos",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "still"
+        },
+        {
+         "tags": [
+          "Pos",
+          "Plur"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [
+          "Pos",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "stille"
+        },
+        {
+         "tags": [
+          "Pos",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "stilt"
+        },
+        {
+         "tags": [
+          "Cmp"
+         ],
+         "word_form": "stillere"
+        },
+        {
+         "tags": [
+          "Sup",
+          "Ind"
+         ],
+         "word_form": "stillest"
+        },
+        {
+         "tags": [
+          "Sup",
+          "Def"
+         ],
+         "word_form": "stilleste"
+        }
+       ],
+       "inflection_group": "ADJ_regular",
+       "paradigm_id": 458,
+       "standardisation": "STANDARD",
+       "tags": [
+        "ADJ"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false,
+     "stress_vowel": 2
+    }
+   ],
+   "body": {
+    "etymology": [
+     {
+      "type_": "etymology_reference",
+      "content": "$ $",
+      "items": [
+       {
+        "type_": "entity",
+        "id": "sm_o_s"
+       },
+       {
+        "type_": "article_ref",
+        "article_id": 57185,
+        "lemmas": [
+         {
+          "type_": "lemma",
+          "hgno": 2,
+          "id": 84093,
+          "lemma": "stille"
+         }
+        ],
+        "definition_id": null
+       }
+      ]
+     }
+    ],
+    "definitions": [
+     {
+      "type_": "definition",
+      "elements": [
+       {
+        "type_": "explanation",
+        "content": "$",
+        "items": [
+         {
+          "type_": "article_ref",
+          "article_id": 57185,
+          "lemmas": [
+           {
+            "type_": "lemma",
+            "hgno": 2,
+            "id": 84093,
+            "lemma": "stille"
+           }
+          ],
+          "definition_id": null
+         }
+        ]
+       },
+       {
+        "type_": "example",
+        "quote": {
+         "content": "det var helt stilt ute",
+         "items": []
+        },
+        "explanation": {
+         "content": "",
+         "items": []
+        }
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "brukt som adverb:",
+          "items": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "hun har problem med å sitte $",
+           "items": [
+            {
+             "type_": "usage",
+             "items": [],
+             "text": "still"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "de farer stilt fram",
+           "items": []
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          }
+         }
+        ],
+        "id": 1,
+        "sub_definition": true
+       }
+      ],
+      "id": 2,
+      "sub_definition": false
+     }
+    ]
+   },
+   "author": "Bente Selback",
+   "edit_state": "Eksisterende",
+   "mo_article_ids": [
+    478078
+   ],
+   "referers": [
+    {
+     "article_id": 57216,
+     "hgno": 0,
+     "lemma": "stilne"
+    }
+   ],
+   "status": 8,
+   "updated": "2025-11-11 11:38:20"
+  }
+ }
+}

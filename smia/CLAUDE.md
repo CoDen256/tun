@@ -85,7 +85,12 @@ Three things make that safe to rely on:
   stays exact-headword-only there: `stille` is never answered with
   `stille om`, because the translation of a longer phrase is not a
   translation of the word inside it — whereas a recording of it still
-  teaches you how the word sounds.
+  teaches you how the word sounds. `ordbokene`, the second true `nb→nb`
+  source beside `lexin` (`ordbokene-definitions`), follows the same rule,
+  which costs it something real: ordbokene resolves inflection server-side,
+  so it would answer `stilte` and would drag `fyre` into a lookup of `fyr`.
+  Both are dropped, and its sub-articles (`ta fyr`) stay on `/examples`,
+  where `expression` is a shape that can carry them.
 - **`/tts` carries no `gender` field either** (`tts-afterfixes` TA6): it is
   derivable from what the candidate already shows — dict.cc's `{article}`
   inside `senses`, pygmalion's article inside `transcript` — so a separate

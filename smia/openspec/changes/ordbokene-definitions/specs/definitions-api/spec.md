@@ -110,15 +110,22 @@ paradigm gives `en`, a feminine `ei`, a neuter `et`, and a lemma carrying both
 a feminine and a masculine paradigm gives `en/ei`. Duplicate paradigms of one
 gender SHALL yield one article. A non-noun SHALL yield none.
 
-A `[…]` label SHALL be either:
-- an abbreviation whose class in ordbokene's published concepts table is
-  `domain` or `rhetoric`, written as that table's own expansion; or
-- the leading `… :` prefix of an explanation, read **after** placeholder
-  resolution and written in ordbokene's own wording.
+A `[…]` label SHALL be the leading `… :` prefix of an explanation, read
+**after** placeholder resolution and written in ordbokene's own wording. An
+abbreviation inside that prefix SHALL be written as the expansion published by
+ordbokene's concepts table.
 
-An abbreviation of any other class SHALL remain inline in the definition text.
-`senses` SHALL be omitted entirely when it would carry neither a label nor an
-article.
+*(Narrowed during implementation, 2026-12-08. This requirement was drafted
+with two label sources — the colon prefix, and separately any abbreviation of
+class `domain` or `rhetoric`. All 19 such abbreviations found live across 30
+words are themselves colon-terminated (`$: strøm av …` with `fys`, `i $:`
+with `mus`), so the class-routed branch would never have fired. The concepts
+table is still what supplies the expansion; it is no longer consulted for
+which text is a label. The scenarios below are unchanged and all still hold.)*
+
+An abbreviation that is not inside such a prefix SHALL remain inline in the
+definition text. `senses` SHALL be omitted entirely when it would carry
+neither a label nor an article.
 
 #### Scenario: Gender from the paradigm
 - **WHEN** `ordbokene` is asked for `fyr` (nb→nb)
