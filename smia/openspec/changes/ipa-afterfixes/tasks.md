@@ -51,7 +51,7 @@ pending.
 
 - [x] 8.1 `docs/06-smia.md`: the `/ipa` response shape — new marks, no `tokens`, `pos` on phrase candidates, the phrase-accent rule and its dialect table
 - [x] 8.2 `smia/CLAUDE.md`: any line describing `'`/`"` as the tone marks
-- [x] 8.3 **Amend `stabbur/openspec/changes/stabbur-ipa-dialects`** — proposal, specs and acceptance — to this contract before it builds: `¹`/`²` instead of `'`/`"`, no `tokens`, `pos` present on phrase candidates, complement absent from the transcription
+- [ ] 8.3 **DEFERRED — operator direction, 2026-12-08: this package stays smia-only.** `stabbur/openspec/changes/stabbur-ipa-dialects` must still be amended to this contract **before it builds**, but not here. What it needs is spelled out in OPERATOR-CHECKLIST.md under "owed to stabbur". A banner amendment was written and then reverted; nothing under `stabbur/` is touched by this change
 - [x] 8.4 Update the batch manifest's build-order note so `stabbur-ipa-dialects` is recorded as depending on this change
 
 ## 9. Verification

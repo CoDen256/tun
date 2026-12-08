@@ -74,6 +74,8 @@ contract can still change cheaply.
 - **stabbur:** the queued, unbuilt `stabbur-ipa-dialects` (package *smia
   provider data, PoS ownership & responses*) must be amended to this
   contract — no `tokens`, `¹`/`²` marks, `pos` on phrase candidates —
-  before it builds.
+  before it builds. **This change does not make that amendment** (operator:
+  smia only, 2026-12-08); nothing under `stabbur/` is edited here. The owed
+  work is listed in the batch's OPERATOR-CHECKLIST.md.
 - `hover-translate` does not call `/ipa`.
 - No device-plane surface is touched (`docs/11`).

@@ -1,33 +1,5 @@
 ## Why
 
-> ## AMENDED 2026-12-08 by smia's `ipa-afterfixes` — read before building
->
-> `/ipa`'s contract changed after this change was written. Every point below
-> overrides what this change says; see
-> `smia/openspec/changes/ipa-afterfixes/` for the rationale.
->
-> 1. **Tone marks are `¹` and `²`, not `'` and `"`** (PA1). Every expected
->    literal in this change's acceptance (`"tœmːər`, `'tɑː 'poː`, `'seː`,
->    the `' …` placeholder) must be re-read in the new notation.
-> 2. **`tokens` no longer exists** (PA6). The read-only per-token table in
->    S3/S4 and task 1.6 has **no data source** and must not be built. The
->    accepted mockup `mockups/stabbur-ipa-panel.html` still draws it — that
->    part of the mockup is void. **Nothing else in the mockup changes**, and
->    it was deliberately NOT redrawn by an agent: the operator accepted it,
->    so the operator decides what replaces that panel region (or whether it
->    simply disappears).
-> 3. **A phrase candidate now carries `pos`** (PA4), like every single-word
->    candidate. The PoS badge logic applies to phrase rows too.
-> 4. **A parenthesised complement is absent from the transcription** (PA5).
->    `ta (på)` yields `¹tɑː` — the old `'tɑː (pɔ)` shape is gone, so no
->    display path should expect parentheses inside an `ipa` string.
-> 5. **A phrase carries one computed accent, per dialect** (PA3):
->    `ta opp` is `²tɑː ɔpː` in standard/east/central and `tɑː ˈɔpː` in
->    west/southwest/north. Candidates across dialects legitimately differ in
->    where the mark sits; this is not a bug to normalise away.
-> 6. **`lemma` is a rejected request field** (PA8) — never send it.
-
-
 stabbur's `ui.js` compensates for smia provider quirks:
 - it strips and assembles IPA;
 - it parses PoS tags out of context strings;
