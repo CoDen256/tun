@@ -15,6 +15,7 @@ Batch opened 2026-11-24 from three triaged packages.
   using and rewrites `stabbur/CLAUDE.md`'s PoS section). `hover-translate`'s
   `smia-request-rename` builds any time after the smia pair; it must be
   deployed after smia, never before.
+- `smia afterfixes /tts` (`tts-afterfixes`) builds **after** the smia pair and **before** `stabbur-tts-audio`. It adds a **new `links` kind** and removes `forvo`/`filmot` from `/tts`; **reverses `provider-contract-unify`'s DT1** (exact-headword-only becomes containment: supersets offered, subsets never); renames `context`→`transcript` and `sense`→`senses` (a list of `[sense] {article}`, registers dropped, identical collapsed); **drops the `gender` field** from `/tts`; adds `dialect`/`place` from `/ipa`'s shared table plus a `speaker_dialect` table and a `/smia/` page to assign dict.cc contributors a dialect; lists superset recordings without downloading them (`audio: true`, no `sha256`); orders by pos→headword→gender; reads the text's own PoS signal; rejects `lemma`; and removes pygmalion's tier-3 particle-stripping match. **`stabbur-tts-audio` must be amended to that contract before it builds** — not done here (operator: smia only, 2026-12-08); see OPERATOR-CHECKLIST.md. Shares `parse_query` with the other two afterfixes packages.
 - `smia afterfixes /ipa` (`ipa-afterfixes`) builds **after** the smia pair and **before** `stabbur-ipa-dialects`. It changes the `/ipa` response that `stabbur-ipa-dialects` was written against (`¹`/`²` replace `'`/`"`, `tokens` removed, `pos` present on assembled phrase candidates, a parenthesised complement absent from the transcription, and a computed per-dialect phrase accent instead of concatenated citation marks). **`stabbur-ipa-dialects`' proposal/specs/acceptance must be amended to that contract before it builds** — the operator kept this package smia-only (2026-12-08), so the amendment is **NOT** made here and nothing under `stabbur/` is touched; what it needs is written up in OPERATOR-CHECKLIST.md under "owed to stabbur" (task 8.3, deferred). It is independent of `inflections-afterfixes` except that both touch `parse_query`'s callers.
 - `smia afterfixes /inflections` (`inflections-afterfixes`) builds **after** the smia pair (`smia-provider-unification`, `provider-contract-unify`) and **before** `stabbur-inflections`. It changes the `/inflections` response that `stabbur-inflections` was written against (`lemma`→`headword` with `å`, `pos` scalar, no `gender`, text-only `detected` with `particle`/`complement`, `har`/`å` in perfektum/infinitiv, no participles on carried particle verbs, `presens_partisipp` moved up). **`stabbur-inflections`' proposal/specs/acceptance must be amended to that contract before it builds** — the operator kept this package smia-only (2026-12-07), so the amendment is the *smia provider data…* package's job (tier 1 from `inflections-afterfixes/design.md`, not a guess).
 - `stabbur ui` before `smia provider data, PoS ownership & responses` and before `Pronunciation, tonelag & minimal-pair exercise notes` (operator decision, 2026-11-30 design) — all three edit `stabbur/ui/ui.js`; the UI package lands first and the other two rebase on it.
@@ -26,7 +27,8 @@ Batch opened 2026-11-24 from three triaged packages.
 | package | status |
 |---|---|
 | smia provider data, PoS ownership & responses | **smia built, tested, reviewed, fixed — awaiting operator review** (2026-12-07). smia: `smia-provider-unification` + `provider-contract-unify` implemented in 9 commits, 13 review/test findings fixed in 5 more; 438 pytest pass; NOT archived, deliberately — the operator reviews the contract before the five stabbur halves and hover-translate build on it. Queued, in order: `smia-pure-client` → `stabbur-ipa-dialects` → `stabbur-inflections` → `stabbur-examples-types` → `stabbur-tts-audio`, then hover-translate `smia-request-rename`. One tier-3 open (N07 over-mark ceiling, below) |
-| smia afterfixes /ipa | **built, agent-verified (37/37 criteria), NOT archived (operator direction + blocked)** (2026-12-08) — `smia/openspec/changes/ipa-afterfixes`, smia only. 4 commits: implementation, a fix round for 2 tester + 6 reviewer findings, and 2 criterion corrections. 591 pytest pass. **Deliberately not archived:** archiving syncs delta specs, and this change MODIFIES requirements that the unarchived `smia-provider-unification` ADDs — they are absent from `smia/openspec/specs/ipa-api/`, so a sync would corrupt them. Archive only after the smia pair is archived. Builds before `stabbur-ipa-dialects`, whose amendment is **owed, not done** (see OPERATOR-CHECKLIST.md) — `smia/openspec/changes/ipa-afterfixes`. smia only. Builds after the smia pair (`smia-provider-unification`, `provider-contract-unify`) and **before** `stabbur-ipa-dialects`, whose proposal/specs/acceptance it amends (task 8.3) |
+| smia afterfixes /tts | **designed** (2026-12-08) — `smia/openspec/changes/tts-afterfixes`, smia only. Adds a **new `/links` kind** (forvo + filmot leave `/tts`), reverses DT1 to containment matching, and brings `/tts` onto `/ipa`'s dialect vocabulary. Builds after the smia pair and **before** `stabbur-tts-audio`, whose amendment is **owed, not done** (operator: smia only) |
+| smia afterfixes /ipa | **built, agent-verified (37/37 criteria), NOT archived (operator direction + blocked)** (2026-12-08) — `smia/openspec/changes/ipa-afterfixes`, smia only. 4 commits: implementation, a fix round for 2 tester + 6 reviewer findings, and 2 criterion corrections. 591 pytest pass. **Deliberately not archived:** archiving syncs delta specs, and this change MODIFIES requirements that the unarchived `smia-provider-unification` ADDs — they are absent from `smia/openspec/specs/ipa-api/`, so a sync would corrupt them. Archive only after the smia pair is archived. Builds before `stabbur-ipa-dialects`, whose amendment is **owed, not done** (see OPERATOR-CHECKLIST.md) |
 | smia afterfixes /inflections | **built, agent-verified (20/20 criteria; AF18 reworded by the operator 2026-12-07), NOT archived (operator direction)** — review findings fixed (720761360, 0d97eedbc); see OPERATOR-CHECKLIST.md. Was: designed the same day — `smia/openspec/changes/inflections-afterfixes`. smia only, by operator choice; it amends the unarchived `smia-provider-unification` /inflections contract (IF2/IF3/IF5/IF6) and must build **before** `stabbur-inflections` |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur small fixes | archived — `stabbur/openspec/changes/archive/2026-12-01-stabbur-small-fixes` (pytest-verified only, no browser check by operator direction; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
@@ -36,6 +38,16 @@ Batch opened 2026-11-24 from three triaged packages.
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 
 ## Packages
+
+### smia afterfixes /tts
+/ tts
+kaikki, dict_cc and pygmalion, probably should follow the ipa standard of the dialects specification , but we need a way to provide dict_cc users with dialects in realtime, so i can select myself what dialect each user relates to
+dict_cc should also provide much more audios(but still take hint from PoS and gender encoded in en/ei/et to sort the results), so its not like in the translations and not like in examples, its more like everything it can find on it, everything that dict_cc is returning. the only problem, it is slow and we need to solve it somehow, not loading all audios?
+- pygmalion if posible should also correctly differentiate between et fyr and en fyr, and provide correct order, but of course it doesn't have the pos to differentiate by
+- also let's revise difference between sense and context and what to put where? Maybe here its much more easier to just put context there, with what dict_cc is providing
+- gender is derivable from context
+- all providers of tts are currently so different in the responses so i want to unify them, maybe we should move filmot and forvo out of the tts to their own endpoint which will return web pages where i could manually find it, so that it doesn't sit under tts, which really return the audio
+
 
 ### smia afterfixes /ipa
 /ipa
@@ -217,6 +229,15 @@ this will:automatically read sentence by sentence of the whole chapter, just as 
   - smia: whether the smia UI's `/ipa` view needs adapting to the new marks
     and the removal of `tokens`.
   No mockup: the package has no UI.
+
+- *smia afterfixes /tts*:
+  - smia: how pre-change `/tts` cache rows are invalidated (TA14, as IF9/AF9/PA11);
+  - smia: where the shared place→dialect table lives now that `/tts` reads it too (it is `ipa_dialects.KAIKKI_PLACE_TAGS` today, which is `/ipa`-shaped naming);
+  - smia: the `speaker_dialect` table's exact columns and how the "speakers seen" list is derived from the `/tts` cache rows;
+  - smia: the `/smia/` speakers page's layout — the operator fixed the behaviour (list every speaker seen, assign without restart), not the visuals;
+  - smia: how containment is expressed per provider — dict.cc filters its own entry list, pygmalion queries `match_key` — provided both use the one shared headword-equality helper;
+  - smia: whether the smia UI's `/tts` view needs adapting to `transcript`/`senses`/`dialect` and the audio-less candidate.
+  No mockup: the operator did not ask for one, and the only new UI is the speakers page.
 
 - *smia afterfixes /inflections*:
   - smia: how pre-change `/inflections` cache rows are invalidated (AF9, as IF9);
