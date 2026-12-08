@@ -1,0 +1,141 @@
+# Acceptance — ipa-afterfixes
+
+Verified against the dev stack by calling smia directly — `POST /ipa` with
+`lang:"nb"`, `Authorization: Bearer $INTERNAL_TOKEN`, against `smia-backend`
+rebuilt from this change's code. A unit test passing on its own is **not** a
+pass; each criterion names an observable response body. Unless a criterion
+says otherwise, "the standard candidate" means the first candidate whose
+`dialect` is `"standard"`, and criteria are checked once on a cold call
+(`forceRefresh:true`) and once on the repeat served from the cache.
+
+These criteria supersede `smia-provider-unification`'s P-series where they
+conflict (notation marks, `tokens`, phrase assembly).
+
+## Notation (PA1, PA2)
+
+- **PI01** `{query:"tanken", provider:"nst"}`: no candidate's `ipa` contains
+  `'` or `"` (U+0027 / U+0022). The three standard candidates' `ipa` values
+  are exactly `²tɑːŋkən`, `¹tɑŋkən`, `²tɑŋkən`.
+- **PI02** `{query:"brannbil", provider:"nst"}`: the standard candidate's
+  `ipa` is exactly `ˈbrɑnːˌbiːl` — one `ˌ` for the second element, and `ˈ`
+  (not `¹`) because NOFABET wrote no tone digit here.
+- **PI03** `{query:"vaskemaskin", provider:"nst"}`: the standard candidate's
+  `ipa` is exactly `²vɑskəmɑˌʃiːn`.
+- **PI04** `{query:"sykkeltur", provider:"nst"}`: the standard candidate's
+  `ipa` is exactly `¹sʏkːəlˌtʉːr` — the `¹` sits before the stressed
+  syllable, not before the whole string, and `ˌ` is retained.
+- **PI05** `POST /ipa/normalize {"ipa":"/²bœnːər/"}` answers
+  `{"ipa":"²bœnːər"}`; `{"ipa":"\"stɪ.lːət"}` answers `{"ipa":"²stɪlːət"}`;
+  `{"ipa":"'tɑː"}` answers `{"ipa":"¹tɑː"}`. No response contains `'` or `"`.
+- **PI06 (monosyllables keep `¹`)** `{query:"vann", provider:"nst"}`: the
+  standard candidate's `ipa` is exactly `¹vɑnː`. `{query:"opp",
+  provider:"nst"}`: a standard candidate's `ipa` is exactly `¹ɔpː`.
+  Neither is `ˈvɑnː` / `ˈɔpː`, and neither drops the mark.
+- **PI07 (the circumflex survives)** `{query:"sole", provider:"nst"}`: the
+  candidate with `dialect:"central"` has `ipa` exactly `²suːl`, and so does
+  the one with `dialect:"north"`. `{query:"vise", provider:"nst"}`: the
+  `central` candidate's `ipa` is exactly `²vɪːs`. A one-syllable `²` is
+  emitted, never downgraded to `ˈ`.
+
+## Phrase accent (PA3)
+
+- **PI08** `{query:"ta opp", pos:"verb", provider:"nst"}`: the `standard`,
+  `east` and `central` candidates each have `ipa` whose joined form is
+  `²tɑː ɔpː` — exactly one accent mark in the string, it is `²`, and it is on
+  the first word.
+- **PI09** The same request: the `west`, `southwest` and `north` candidates
+  each have `ipa` whose joined form is `tɑː ˈɔpː` — exactly one accent mark,
+  it is `ˈ`, and it is on the second word.
+- **PI10** `{query:"ta opp", provider:"nst"}` (no `pos`): the standard
+  candidate's `ipa` is still `²tɑː ɔpː` — `parse_query` supplies no verb hint
+  here, but a bare multi-word query is read as verb + particle.
+- **PI11 (the distinction the package exists for)**
+  `{query:"ta opp", pos:"verb", provider:"nst"}` and
+  `{query:"ta (på)", pos:"verb", provider:"nst"}` return **different**
+  standard `ipa` values: `²tɑː ɔpː` and `ˈtɑː` respectively.
+- **PI12** `{query:"legge seg ned", pos:"verb", provider:"nst"}`: the standard
+  candidate's `ipa` is `²lɛgːə sæɪ neːd` — the accent is on the head, and
+  `sæɪ` and `neːd` carry no mark.
+- **PI13** `{query:"å ta opp", provider:"nst"}` and
+  `{query:"ta opp", pos:"verb", provider:"nst"}` return byte-identical
+  `candidates` arrays.
+
+## Hint scope and phrase pos (PA4)
+
+- **PI14 (the `seg` bug)** `{query:"glede seg", pos:"verb", provider:"nst"}`:
+  the standard candidate's `ipa` is `²gleːdə sæɪ`. It does **not** contain
+  `seːg`. The `central` candidate's `ipa` is `²gleːd sæɪ`.
+- **PI15** `{query:"ta opp", pos:"verb", provider:"nst"}`: every candidate has
+  `pos` equal to `["verb"]` — a JSON array, present on an assembled phrase.
+- **PI16** `{query:"ta opp", provider:"nst"}` with no `pos`: every candidate
+  carries a `pos` array containing `"verb"` (the head `ta` is tagged `VB` in
+  NST).
+- **PI17** `{query:"vannet", pos:"substantiv", provider:"nst"}`: the first
+  standard candidate's `ipa` is `ˈvɑnːə` and its `pos` is `["substantiv"]`.
+  With `pos:"verb"` instead, the first standard candidate's `ipa` is
+  `²vɑnːət` with `pos` containing `"verb"`. The two requests hit the **same**
+  cache row (identical `Location` header), proving the hint is applied after
+  the cache read.
+
+## Query reading (PA5)
+
+- **PI18** `{query:"en bil", provider:"nst"}` and
+  `{query:"bil", pos:"substantiv", provider:"nst"}` return the same standard
+  `ipa` (`¹biːl`). No candidate's `ipa` contains `ən` or `(ən)`.
+- **PI19** `{query:"glede seg (over)", pos:"verb", provider:"nst"}`: the
+  standard candidate's `ipa` is exactly `²gleːdə sæɪ`. It contains no `(`,
+  no `)` and no `oːvər` — the complement is absent, not unstressed in
+  parentheses.
+- **PI20** `{query:"ta (på)", pos:"verb", provider:"nst"}`: the standard
+  candidate's `ipa` is exactly `ˈtɑː`, and `partial` is absent (a dropped
+  complement is not a gap).
+
+## tokens removal (PA6)
+
+- **PI21** `{query:"ta opp", pos:"verb", provider:"nst"}`: no candidate has a
+  `tokens` key. The same for `{query:"vann", provider:"nst"}` and for
+  `GET /ipa/<rid>` of the `ta opp` resource.
+- **PI22** `{query:"tenke på", pos:"verb", provider:"kaikki"}`: a candidate
+  has `partial: true` and its `ipa` contains `…` for the word kaikki has no
+  transcription for. No `tokens` key is present.
+
+## NST part of speech (PA7)
+
+- **PI23** `{query:"Agersborg", provider:"nst"}`: the standard candidate's
+  `pos` is `["egennavn"]`. The same for `{query:"Bergen", provider:"nst"}`.
+- **PI24** A SQL check against the rebuilt service's own mapping: for every
+  distinct `pos` value in `nst_lexicon` beginning `PM`, `/ipa` returns
+  `["egennavn"]` for at least one wordform carrying it — specifically
+  `PM|person|SUR`, `PM|place|GEO`, `PM|group|COM` and `PM||UNS` each have one
+  verified wordform.
+- **PI25** `{query:"stillet", provider:"nst"}`: one standard candidate has
+  `ipa` `²stɪlːət` and **no `pos` key at all** (NST's own row is blank); the
+  other has `ipa` `¹stɪlːət` with `pos` `["substantiv"]`. No candidate carries
+  `pos: []`.
+
+## Unchanged behaviour (PA8, PA9, PA10)
+
+- **PI26** `{query:"tanken", provider:"nst"}`: exactly three standard
+  candidates are returned, all with `pos` `["substantiv"]`, and none is
+  dropped or collapsed. No candidate carries a `lemma` or `feats` key.
+- **PI27** `POST /ipa {query:"tanken", lemma:"tanke", lang:"nb"}` answers
+  `400` with an unknown-field error — no `lemma` request field exists.
+- **PI28** `{query:"bokhyllestativ", provider:"nst"}` answers
+  `{candidates: []}`. The response contains no transcription assembled from
+  `bokhylle` and `stativ`.
+- **PI29** `{query:"stille", provider:"kaikki"}` answers `{candidates: []}`,
+  and the response's `provider` is `"kaikki"` — no fallback to nst.
+  `{query:"stille", provider:"nst"}` answers with candidates.
+- **PI30 (full-form lookup still works)** `{query:"vannet", provider:"nst"}`
+  returns candidates whose `ipa` values are the definite/participle forms
+  (`ˈvɑnːə`, `²vɑnːət`), not the base form `¹vɑnː`.
+
+## Cache (PA11)
+
+- **PI31** With a `lookup_cache` row for kind `ipa` written before this change
+  (`'tɑː 'ɔpː` in its payload) present in the database, `POST /ipa
+  {query:"ta opp", pos:"verb", provider:"nst"}` answers `²tɑː ɔpː` — the stale
+  row is not served.
+- **PI32** `GET /ipa/<rid>` of any resource created by this change returns a
+  body whose `candidates` are identical to the `POST` that created it, except
+  for hint ordering (the `GET` applies no hint).

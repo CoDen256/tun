@@ -15,6 +15,7 @@ Batch opened 2026-11-24 from three triaged packages.
   using and rewrites `stabbur/CLAUDE.md`'s PoS section). `hover-translate`'s
   `smia-request-rename` builds any time after the smia pair; it must be
   deployed after smia, never before.
+- `smia afterfixes /ipa` (`ipa-afterfixes`) builds **after** the smia pair and **before** `stabbur-ipa-dialects`. It changes the `/ipa` response that `stabbur-ipa-dialects` was written against (`¹`/`²` replace `'`/`"`, `tokens` removed, `pos` present on assembled phrase candidates, a parenthesised complement absent from the transcription, and a computed per-dialect phrase accent instead of concatenated citation marks). **`stabbur-ipa-dialects`' proposal/specs/acceptance must be amended to that contract before it builds** — the operator kept this package smia-only (2026-12-08), so the amendment is this change's task 8.3. It is independent of `inflections-afterfixes` except that both touch `parse_query`'s callers.
 - `smia afterfixes /inflections` (`inflections-afterfixes`) builds **after** the smia pair (`smia-provider-unification`, `provider-contract-unify`) and **before** `stabbur-inflections`. It changes the `/inflections` response that `stabbur-inflections` was written against (`lemma`→`headword` with `å`, `pos` scalar, no `gender`, text-only `detected` with `particle`/`complement`, `har`/`å` in perfektum/infinitiv, no participles on carried particle verbs, `presens_partisipp` moved up). **`stabbur-inflections`' proposal/specs/acceptance must be amended to that contract before it builds** — the operator kept this package smia-only (2026-12-07), so the amendment is the *smia provider data…* package's job (tier 1 from `inflections-afterfixes/design.md`, not a guess).
 - `stabbur ui` before `smia provider data, PoS ownership & responses` and before `Pronunciation, tonelag & minimal-pair exercise notes` (operator decision, 2026-11-30 design) — all three edit `stabbur/ui/ui.js`; the UI package lands first and the other two rebase on it.
 - `stabbur small fixes` — edits `stabbur/ui/ui.js` and the merge in `stabbur/routes/notes.py`; build it on its own (not in parallel with the smia or Pronunciation packages), ideally before them.
@@ -25,6 +26,7 @@ Batch opened 2026-11-24 from three triaged packages.
 | package | status |
 |---|---|
 | smia provider data, PoS ownership & responses | **smia built, tested, reviewed, fixed — awaiting operator review** (2026-12-07). smia: `smia-provider-unification` + `provider-contract-unify` implemented in 9 commits, 13 review/test findings fixed in 5 more; 438 pytest pass; NOT archived, deliberately — the operator reviews the contract before the five stabbur halves and hover-translate build on it. Queued, in order: `smia-pure-client` → `stabbur-ipa-dialects` → `stabbur-inflections` → `stabbur-examples-types` → `stabbur-tts-audio`, then hover-translate `smia-request-rename`. One tier-3 open (N07 over-mark ceiling, below) |
+| smia afterfixes /ipa | **designed** (2026-12-08) — `smia/openspec/changes/ipa-afterfixes`. smia only. Builds after the smia pair (`smia-provider-unification`, `provider-contract-unify`) and **before** `stabbur-ipa-dialects`, whose proposal/specs/acceptance it amends (task 8.3) |
 | smia afterfixes /inflections | **built, agent-verified (20/20 criteria; AF18 reworded by the operator 2026-12-07), NOT archived (operator direction)** — review findings fixed (720761360, 0d97eedbc); see OPERATOR-CHECKLIST.md. Was: designed the same day — `smia/openspec/changes/inflections-afterfixes`. smia only, by operator choice; it amends the unarchived `smia-provider-unification` /inflections contract (IF2/IF3/IF5/IF6) and must build **before** `stabbur-inflections` |
 | Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur small fixes | archived — `stabbur/openspec/changes/archive/2026-12-01-stabbur-small-fixes` (pytest-verified only, no browser check by operator direction; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
@@ -34,6 +36,15 @@ Batch opened 2026-11-24 from three triaged packages.
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 
 ## Packages
+
+### smia afterfixes /ipa
+/ipa
+- assuming that ipa takes as query what headword gets in the /inflection + PoS
+- should we include particles, articles, complements? How important is it for getting the pronounciation right? Im always scared i will forget the difference in pronounciation of ta pa(preposition) and ta pa(particale), maybe ignore the preposition and article, but particle is the part of the word always has the same stress, and do our assumption what tonenme the particle gets really matches the phononlogy of norwegian?
+- tanken (the thought vs the tank) vannet (verb vs substantiv) is it resolved correctly?
+- does ipa correctly responds to the inflected forms and do not return the base form?
+- (ordbank) why there is sometimes no pos?, like for stillet first candidate has no pos
+- change the "/' to upper script numbers, if that doesn't mess up with encoding or display or anything, i mean ipa already contains a lot of encoded symbols? Also what could we display for a second stress?
 
 ### smia afterfixes /inflections
 /inflections
@@ -193,6 +204,19 @@ this will:automatically read sentence by sentence of the whole chapter, just as 
   - stabbur: the sample strings in the IPA mockup are invented filler — the real transcriptions come from nst/kaikki;
 
   Everything visible in the stabbur Examples sheet/Settings is fixed by `stabbur/openspec/changes/stabbur-examples-types/mockups/stabbur-examples-types.html` (v4), to be implemented **1-1** (its floating switcher/phone frame are mockup chrome only).
+
+- *smia afterfixes /ipa*:
+  - smia: how pre-change `/ipa` cache rows are invalidated (PA11, as IF9/AF9);
+  - smia: whether the new `¹`/`²` marks are produced by re-running the NST
+    import or by migrating `nst_lexicon.ipa` / `nst_dialect.ipa` in place
+    (task 1.6) — either is fine provided the 6 499 monosyllabic `²` circumflex
+    rows survive;
+  - smia: where the one phrase accent is placed in the pipeline (inside
+    `_assemble` vs a post-step), and how the head's stressed syllable is
+    located in an already-normalised string;
+  - smia: whether the smia UI's `/ipa` view needs adapting to the new marks
+    and the removal of `tokens`.
+  No mockup: the package has no UI.
 
 - *smia afterfixes /inflections*:
   - smia: how pre-change `/inflections` cache rows are invalidated (AF9, as IF9);
