@@ -59,10 +59,9 @@ from adapters._dictcc_terms import (
     Row,
     build_translation_candidates,
     entry_pos_list,
-    normalise_phrase,
     parse_term,
 )
-from norwegian import parse_query, query_variants
+from norwegian import contains_headword, normalise_phrase, parse_query, query_variants
 from registry import registry
 
 _APP_VERSION_CODE = "260804"
@@ -277,6 +276,30 @@ class DictccApiTranslateAdapter:
         return {"candidates": build_translation_candidates(rows, query_base)}
 
 
+def _render_senses(by_gender: dict, gender_order: list) -> list[str]:
+    """TA5: one member per distinct gender, `[sense / sense / …] {article}`.
+
+    Entries sharing a gender merge — their sense labels join with ` / `
+    inside one bracket. The gender mark is ALREADY the article vocabulary
+    (`parse_term` maps `{m}`->`en` at the source, D2b), so no payload ever
+    spells it `m`/`f`/`n`. Register labels never reach here: `parse_term`
+    keeps them separate from senses, and they describe how a word is used,
+    not which sense it is.
+
+    A group with neither a sense nor a gender contributes nothing, and the
+    caller omits `senses` entirely when the list is empty — never `[]`
+    (candidate-contract)."""
+    members: list[str] = []
+    for key in gender_order:
+        labels = by_gender.get(key) or []
+        bracket = f"[{' / '.join(labels)}]" if labels else ""
+        brace = f"{{{key}}}" if key else ""
+        member = " ".join(part for part in (bracket, brace) if part)
+        if member and member not in members:
+            members.append(member)
+    return members
+
+
 class DictccApiTtsAdapter:
     """`/tts` for dict.cc, rebuilt on DT1-DT5.
 
@@ -342,8 +365,11 @@ class DictccApiTtsAdapter:
                     continue
                 seen_entries.add(entry_key)
                 term = parse_term(entry.get(source_field) or "")
-                # DT1 — exact headword only, BEFORE any audio fetch.
-                if normalise_phrase(term.phrase) != wanted:
+                # TA7, replacing DT1: containment, decided BEFORE any audio
+                # fetch. A transcript CONTAINING the query's headword
+                # survives; a subset of it never does. The exact ones get
+                # their audio; the rest are listed without it (TA8).
+                if not contains_headword(term.phrase, wanted):
                     continue
                 kept.append((entry, term))
 
@@ -364,72 +390,88 @@ class DictccApiTtsAdapter:
                     group = groups.get(rec.rec_id)
                     if group is None:
                         group = groups[rec.rec_id] = {
-                            "rec": rec, "lp": lp, "pos": [], "gender": [],
-                            "sense": [], "context": None, "usage": 0,
+                            "rec": rec, "lp": lp, "pos": [],
+                            # TA5: sense labels grouped by their mapped
+                            # article, PER CANDIDATE — over the entries THIS
+                            # recording is attached to, never over every
+                            # entry of the word.
+                            "by_gender": {}, "gender_order": [],
+                            "transcript": None, "usage": 0,
                             "order": len(order),
                         }
                         order.append(rec.rec_id)
                     usage = entry.get("vt_usage") or 0
                     group["usage"] = max(group["usage"], usage)
-                    if group["context"] is None:
-                        # The phrase READ ALOUD, in dict.cc's own form —
-                        # infinitive marker included (`å stille`) — with
-                        # only its {…}/[…] annotation groups removed, since
-                        # those are notation and not sound.
-                        group["context"] = term.phrase
+                    if group["transcript"] is None:
+                        # TA4 — the phrase READ ALOUD, in dict.cc's own form
+                        # (infinitive marker included, `å stille`), with only
+                        # its {…}/[…] annotation groups removed: those are
+                        # notation, not sound.
+                        group["transcript"] = term.phrase
                     for value in entry_pos_list(entry.get("entry_type")):
                         group["pos"].append((-usage, value))
-                    if term.gender:
-                        group["gender"].append(term.gender)
+                    key = term.gender  # already the article vocabulary (D2b)
+                    if key not in group["by_gender"]:
+                        group["by_gender"][key] = []
+                        group["gender_order"].append(key)
                     for sense in term.senses:
-                        if sense not in group["sense"]:
-                            group["sense"].append(sense)
+                        if sense not in group["by_gender"][key]:
+                            group["by_gender"][key].append(sense)
 
         if errors and len(errors) == len(triples):
             raise errors[0]
 
         candidates: list[dict] = []
         fetch_failures: list[ProviderLookupError] = []
+        exact_count = 0
         with session_scope() as db:
             for rec_id in order:
                 group = groups[rec_id]
-                try:
-                    sha256 = self._recording_sha(db, group["rec"], group["lp"])
-                except ProviderLookupError as exc:
-                    fetch_failures.append(exc)
-                    continue
-                if sha256 is None:
-                    fetch_failures.append(ProviderLookupError(
-                        f"dict.cc audio for recording {rec_id} came back as a text error"
-                    ))
-                    continue
+                transcript = group["transcript"] or ""
+                # TA8: only an EXACT headword match pays for its audio. A
+                # superset is listed with `audio: true` and no `sha256`, so
+                # the containment rule (TA7) does not undo the slowness fix
+                # DT1 was written for — `rett` downloaded 20 clips.
+                is_exact = normalise_phrase(transcript) == wanted
                 candidate = {
-                    "sha256": sha256,
                     "source": "human",      # X4: every /tts candidate carries it
                     "voice": group["rec"].user,
                 }
-                if group["context"]:
-                    candidate["context"] = group["context"]
+                if is_exact:
+                    try:
+                        sha256 = self._recording_sha(db, group["rec"], group["lp"])
+                    except ProviderLookupError as exc:
+                        fetch_failures.append(exc)
+                        continue
+                    if sha256 is None:
+                        fetch_failures.append(ProviderLookupError(
+                            f"dict.cc audio for recording {rec_id} came back as a text error"
+                        ))
+                        continue
+                    candidate["sha256"] = sha256
+                    exact_count += 1
+                else:
+                    candidate["audio"] = True
+                # TA4: always present, even when it equals the query.
+                candidate["transcript"] = transcript
                 pos_values = [v for _u, v in sorted(group["pos"], key=lambda item: item[0])]
                 pos_values = list(dict.fromkeys(pos_values))
                 if pos_values:
                     candidate["pos"] = pos_values
-                # DT4/X3: a LIST of articles, never a pre-joined string.
-                # `" / ".join(...)` produced values like `"en / et"`, which
-                # are outside the article vocabulary — so no article hint
-                # could ever match them and DT5's gender tiebreak never
-                # fired. Joining for display is the caller's job.
-                genders = list(dict.fromkeys(group["gender"]))
-                if genders:
-                    candidate["gender"] = genders
-                if group["sense"]:
-                    candidate["sense"] = " / ".join(group["sense"])
+                # TA5/TA6: no `gender` field — it is derivable from the
+                # `{article}` marks below, so a separate one would repeat it.
+                senses = _render_senses(group["by_gender"], group["gender_order"])
+                if senses:
+                    candidate["senses"] = senses
                 candidates.append((group["usage"], group["order"], candidate))
 
-        # Empty because recordings existed but could not be fetched is a
-        # failure, not a result; `cache.run_lookup` would store the empty
-        # success and serve it forever.
-        if not candidates and fetch_failures:
+        # A recording that existed but could not be fetched is a failure,
+        # not a result; `cache.run_lookup` would store the success and serve
+        # it forever. Only EXACT matches fetch (TA8), so the test is whether
+        # ANY of them came back: a response whose supersets were listed but
+        # whose exact audio all failed is still a failure, even though
+        # `candidates` is not empty.
+        if fetch_failures and not exact_count:
             raise fetch_failures[0]
 
         # DT5: hint ordering happens after the cache read (ordering.py);

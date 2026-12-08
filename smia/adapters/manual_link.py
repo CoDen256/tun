@@ -1,13 +1,14 @@
 """
-adapters/manual_link.py — the `forvo` and `filmot` `/tts` providers
+adapters/manual_link.py — the `forvo` and `filmot` `/links` providers
 (task 3.3/3.4, `provider-tokens-and-manual-link-fallback`), replacing the
 `not_configured.py` stubs they shipped as in `smia-service-foundation`.
 
 Neither Forvo nor filmot.com has a free, accessible API (confirmed
 earlier), and that's permanent — not a temporary gap a future key fills.
 Rather than erroring forever, these adapters always "succeed" with
-`{candidates: [], url}` (D-T3): a link to that provider's own site with
-the word/language pre-filled, for the caller to open and check by hand.
+`{url}` (D-T3): a link to that provider's own site with the word/language
+pre-filled, for the caller to open and check by hand. They moved off `/tts`
+onto their own `/links` kind in `tts-afterfixes` (TA13).
 This is cached normally per `lookup-cache` like any other result, since the
 URL is a pure function of `(text, lang)` — no network call happens here at
 all.
@@ -75,8 +76,13 @@ class ManualLinkAdapter:
 
     def lookup(self, input_dict: dict) -> dict:
         url = self._url_fn(input_dict["query"], input_dict["lang"])
-        return {"candidates": [], "url": url}
+        return {"url": url}
 
 
-registry.register("tts", "forvo", ManualLinkAdapter(_forvo_url))
-registry.register("tts", "filmot", ManualLinkAdapter(_filmot_url))
+# `tts-afterfixes` TA13: these are `links` providers, NOT `/tts` providers.
+# They answered `/tts` with `{candidates: [], url}` — always empty, forever —
+# which is what made `/tts` providers all differently shaped. `/tts` now
+# means "audio bytes exist", so its empty `candidates` is a real answer about
+# a real word instead of a permanent property of the provider.
+registry.register("links", "forvo", ManualLinkAdapter(_forvo_url))
+registry.register("links", "filmot", ManualLinkAdapter(_filmot_url))

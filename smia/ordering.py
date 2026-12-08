@@ -67,7 +67,7 @@ def order_candidates(candidates: list, pos_hint: list[str], article: str | None)
     return out
 
 
-def order_payload(payload: dict, pos_hint: list[str], article: str | None) -> dict:
+def order_payload(payload: dict, pos_hint: list[str], article: str | None, _body=None) -> dict:
     """Reorder a `{provider, candidates: [...]}` payload in place-safe
     fashion (a new dict; the cached one is never mutated)."""
     if not isinstance(payload, dict):
@@ -135,7 +135,9 @@ def _canonical_candidate(candidate: dict) -> dict:
     return out
 
 
-def order_inflections_payload(payload: dict, pos_hint: list[str], article: str | None) -> dict:
+def order_inflections_payload(
+    payload: dict, pos_hint: list[str], article: str | None, _body=None
+) -> dict:
     """The IF3 ladder, applied after the cache read, plus the AF7 key order.
 
     The adapter caches the candidates in the provider's order with
@@ -180,7 +182,7 @@ def order_inflections_payload(payload: dict, pos_hint: list[str], article: str |
 # --- /examples: expressions lead, the hint orders inside a type ------------
 
 
-def order_examples_payload(payload: dict, pos_hint: list[str], _article=None) -> dict:
+def order_examples_payload(payload: dict, pos_hint: list[str], article: str | None, _body=None) -> dict:
     """The `pos` hint orders `/examples` too, but it never breaks the two
     structural rules the caller depends on: **every `expression` leads**
     (the operator: "expressions are much more valuable than
@@ -208,3 +210,70 @@ def order_examples_payload(payload: dict, pos_hint: list[str], _article=None) ->
         return (band.get(candidate.get("type"), 1), not any(p in pos_hint for p in values), index)
 
     return {**payload, "candidates": [c for _i, c in sorted(enumerate(candidates), key=rank)]}
+
+
+# --- /tts (tts-afterfixes TA9) ---------------------------------------------
+
+def _tts_headword(text: str | None) -> str:
+    """The comparison form TA7 defines: `å` and a leading article removed,
+    the particle KEPT, casefolded. `stille` != `stille om`."""
+    from norwegian import normalise_phrase
+
+    return normalise_phrase(text or "")
+
+
+def _tts_derived_gender(candidate: dict) -> tuple:
+    """`/tts` emits no `gender` field (TA6), so the ordering key is derived
+    from what the candidate does show: the `{article}` marks inside
+    `senses`, or the article leading `transcript`."""
+    from gender import ARTICLES
+
+    found = []
+    for member in candidate.get("senses") or ():
+        if not isinstance(member, str):
+            continue
+        start = member.find("{")
+        end = member.find("}", start + 1)
+        if start != -1 and end != -1:
+            value = member[start + 1:end].strip()
+            if value in ARTICLES and value not in found:
+                found.append(value)
+    if not found:
+        first = (candidate.get("transcript") or "").split(" ")[:1]
+        if first and first[0].lower() in ARTICLES:
+            found.append(first[0].lower())
+    return tuple(found)
+
+
+def order_tts_payload(payload: dict, pos_hint: list[str], article: str | None, body=None) -> dict:
+    """TA9: part of speech, then headword, then gender — major key first.
+
+    Unlike `order_payload` this does NOT group by `(pos, gender)`: a `/tts`
+    candidate has no `gender` field, and the second key is a property of the
+    candidate against the QUERY, which a group key cannot express. Nothing
+    is ever removed; the result is a permutation."""
+    if not isinstance(payload, dict):
+        return payload
+    candidates = payload.get("candidates")
+    if not isinstance(candidates, list) or not candidates:
+        return payload
+
+    wanted = _tts_headword((body or {}).get("query"))
+    if not pos_hint and not article and not wanted:
+        return payload
+
+    def key(item):
+        index, candidate = item
+        if not isinstance(candidate, dict):
+            return (1, 1, 1, index)
+        pos_values = _pos_list(candidate)
+        pos_miss = bool(pos_hint) and not any(p in pos_hint for p in pos_values)
+        headword_miss = bool(wanted) and _tts_headword(candidate.get("transcript")) != wanted
+        genders = _tts_derived_gender(candidate)
+        gender_miss = bool(article) and not any(gender_matches(article, g) for g in genders)
+        return (pos_miss, headword_miss, gender_miss, index)
+
+    ordered = [c for _i, c in sorted(enumerate(candidates), key=key)]
+    if ordered == candidates:
+        return payload
+    return {**payload, "candidates": ordered}

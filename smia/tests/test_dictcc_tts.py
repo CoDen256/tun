@@ -117,19 +117,34 @@ def _lookup(backend, query="rett", lang="nb"):
 
 
 def test_only_the_exact_headword_is_fetched():
-    # DT1 — `rett` goes from twenty downloads to one.
+    """TA8, keeping DT1's win while TA7 reverses DT1's rule: `rett` offers
+    its four containing phrases but still downloads exactly one clip."""
     backend = _Backend(_RETT_ENTRIES)
     result = _lookup(backend)
-    assert len(result["candidates"]) == 1
+    assert len(result["candidates"]) == 5
     assert backend.audio_ids == [_RETT_REC]
 
 
-def test_no_phrase_recording_is_offered():
-    result = _lookup(_Backend(_RETT_ENTRIES))
-    contexts = {c.get("context") for c in result["candidates"]}
-    assert contexts == {"rett"}
+def test_a_superset_is_listed_without_its_audio():
+    """TA7/TA8: a transcript CONTAINING the query's headword is offered as
+    metadata — `audio: true`, no `sha256`, nothing downloaded."""
+    candidates = _lookup(_Backend(_RETT_ENTRIES))["candidates"]
+    by_transcript = {c["transcript"]: c for c in candidates}
+    assert set(by_transcript) == {
+        "rett", "rett og slett", "å ha rett", "rett vinkel",
+        "Kunden har alltid rett.",
+    }
+    exact = by_transcript["rett"]
+    assert exact["sha256"] and "audio" not in exact
     for phrase in ("rett og slett", "å ha rett", "rett vinkel", "Kunden har alltid rett."):
-        assert phrase not in contexts
+        assert by_transcript[phrase]["audio"] is True
+        assert "sha256" not in by_transcript[phrase]
+
+
+def test_a_subset_is_never_offered():
+    """TA7's other half: `rett vinkel` must not be answered with `rett`."""
+    candidates = _lookup(_Backend(_RETT_ENTRIES), query="rett vinkel")["candidates"]
+    assert [c["transcript"] for c in candidates] == ["rett vinkel"]
 
 
 def test_one_candidate_carries_every_part_of_speech_it_reads_for():
@@ -137,10 +152,21 @@ def test_one_candidate_carries_every_part_of_speech_it_reads_for():
     candidate = _lookup(_Backend(_RETT_ENTRIES))["candidates"][0]
     assert set(candidate["pos"]) == {"substantiv", "adverb", "adjektiv"}
     assert candidate["pos"][0] == "substantiv"  # highest vt_usage first
-    assert candidate["gender"] == ["en"]
-    assert candidate["sense"] == "riktig / direkte / domstol"
     assert candidate["source"] == "human"
     assert candidate["voice"] == "mtbboy1993"
+    # TA6: no `gender` field anywhere on /tts — it is readable from the
+    # `{article}` marks inside `senses`.
+    assert "gender" not in candidate and "sense" not in candidate
+    # TA5: one member per distinct gender, the genderless entries merged
+    # into one and the masculine one mapped to its ARTICLE (D2b holds).
+    assert candidate["senses"] == ["[riktig / direkte]", "[domstol] {en}"]
+
+
+def test_a_candidate_with_neither_sense_nor_gender_omits_senses():
+    """TA5: never `senses: []` — the key is absent (candidate-contract)."""
+    candidates = _lookup(_Backend(_STILLE_ENTRIES), query="stille")["candidates"]
+    phrase = next(c for c in candidates if c["transcript"] == "å stille ut")
+    assert "senses" not in phrase
 
 
 def test_the_recording_id_is_the_identity_not_the_content_hash():
@@ -200,13 +226,19 @@ def test_a_particle_verb_query_matches_the_particle_entry():
     # `å stille om` — and only that one.
     result = _lookup(_Backend(_STILLE_ENTRIES), query="stille om")
     assert len(result["candidates"]) == 1
-    assert result["candidates"][0]["context"] == "å stille om"
+    assert result["candidates"][0]["transcript"] == "å stille om"
+    # TA7: the bare `stille` recording is a SUBSET and is never offered.
+    assert "stille" not in [c["transcript"] for c in result["candidates"][1:]]
 
 
 def test_an_infinitive_marker_in_the_query_changes_nothing():
     bare = _lookup(_Backend(_STILLE_ENTRIES), query="stille")["candidates"]
     marked = _lookup(_Backend(_STILLE_ENTRIES), query="å stille")["candidates"]
-    assert [c["context"] for c in bare] == [c["context"] for c in marked] == ["stille"]
+    # TA7: `å` is ignored on both sides, so the two queries are one query —
+    # the exact hit plus every recording containing it.
+    assert [c["transcript"] for c in bare] == [c["transcript"] for c in marked] == [
+        "stille", "å stille om", "å stille ut", "Sitt stille!",
+    ]
 
 
 def test_an_inflected_form_is_never_resolved_to_its_lemma():

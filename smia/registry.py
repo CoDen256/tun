@@ -11,7 +11,11 @@ and to enforce "provider required unless exactly one is configured".
 
 from __future__ import annotations
 
-KINDS = ("inflections", "ipa", "tts", "translations", "stt", "examples")
+# `links` (tts-afterfixes TA13) is the one kind whose providers return a URL
+# for a human to open rather than data: forvo and filmot have no accessible
+# API and never will (D-T3), so they do not belong under `/tts`, which means
+# "audio bytes exist".
+KINDS = ("inflections", "ipa", "tts", "translations", "stt", "examples", "links")
 
 
 class UnknownKindError(Exception):

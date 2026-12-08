@@ -20,7 +20,11 @@ in the project README.**
   not a store of record — stabbur owns canonical audio.
 - **The caller names exactly one provider per call** — no chains, no
   fallback, no fan-out (D-S1; the old "declarative provider chains" model is
-  gone). `GET /providers` is the live catalog.
+  gone). `GET /providers` is the live catalog. **One named exception:
+  `POST /links`** (`tts-afterfixes` TA13) takes no `provider` and answers for
+  every link provider at once, because it returns places for a human to open
+  rather than an answer to choose between. It is not a precedent for any kind
+  that returns data.
 - **`/inflections` returns candidates, never one answer.** Norwegian surface
   forms are ambiguous (`skinner` = verb or noun plural); triage picks.
 - Always record **which provider answered**; quality varies a lot — a
@@ -49,7 +53,8 @@ Three things make that safe to rely on:
 - `pos` is **data on the candidate**, a list of canonical values
   (`smia/pos.py`), not a `[tag]` prefix parsed out of a string. The
   `[noun] phrase` convention stabbur used to regex-parse is gone;
-  `context` is human-readable text only.
+  human-readable text is human-readable text only. *(On `/tts` that field is
+  now `transcript` — the text the recording speaks, `tts-afterfixes` TA4.)*
 - A gender hint is the **article inside `query`**, never a request field
   of its own, and a candidate reports gender as a **list of articles**
   (`["en"]`, `["en", "et"]`) — never a pre-joined `"en / et"`, which is
@@ -58,6 +63,12 @@ Three things make that safe to rely on:
   a candidate there is one lemma x PoS x gender class, so its `pos` is a
   **scalar** and it carries **no `gender`** at all — the article lives in
   `paradigm.article`. Every other kind keeps the lists.
+- **`/tts` carries no `gender` field either** (`tts-afterfixes` TA6): it is
+  derivable from what the candidate already shows — dict.cc's `{article}`
+  inside `senses`, pygmalion's article inside `transcript` — so a separate
+  field would repeat it. smia still derives gender INTERNALLY to order
+  candidates (`pos` -> headword -> gender); it is simply not emitted. The
+  `pos` list stays.
 
 Do not "improve" this into a filter, and do not move the ordering back
 into the caller.

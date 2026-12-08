@@ -35,6 +35,17 @@
   </section>
 
   <section>
+    <h2>Speakers</h2>
+    <p class="muted">Which dialect a named speaker speaks. dict.cc names its contributor but says nothing about dialect, so this is yours to assign — pick one and <code>/tts</code> carries it from the next request, no restart. Unassigned speakers simply carry no <code>dialect</code>. Every speaker smia has heard is listed, derived from the <code>/tts</code> cache.</p>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th>Provider</th><th>Speaker</th><th>Dialect</th></tr></thead>
+      <tbody id="speakers"></tbody>
+    </table>
+    </div>
+  </section>
+
+  <section>
     <h2>Manual try-it</h2>
     <p class="muted">Body is prefilled with a ready-to-send example when you change "Kind" — edit it freely. Check "Force refresh" to bypass the cache (provider-catalog spec), e.g. to confirm a provider is actually live rather than just serving a cached answer; leave it unchecked to see normal cache-hit behavior on a repeat send.</p>
     <form id="tryForm">

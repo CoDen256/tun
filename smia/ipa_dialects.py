@@ -41,7 +41,12 @@ KAIKKI_REGION_TAGS = {
     "Northern": "north",
 }
 
-KAIKKI_PLACE_TAGS = {
+# The ONE place -> dialect table in smia (`tts-afterfixes` TA1). It started
+# as kaikki's `/ipa` tag map; `/tts` reads the same table rather than keeping
+# a second copy of the vocabulary — pygmalion's eight recording towns are all
+# already in it, so carrying dialects on `/tts` is a lookup, not new
+# linguistics. `KAIKKI_PLACE_TAGS` stays as the name kaikki's adapter uses.
+PLACE_DIALECT = {
     "Oslo": "east",
     "Elverum": "east",
     "Fredrikstad": "east",
@@ -52,6 +57,8 @@ KAIKKI_PLACE_TAGS = {
     "Tromsø": "north",
     "Sandnessjøen": "north",
 }
+
+KAIKKI_PLACE_TAGS = PLACE_DIALECT
 
 
 def dialect_for_tags(tags) -> tuple[str, str | None]:

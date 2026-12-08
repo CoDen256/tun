@@ -76,14 +76,57 @@ def test_filmot_url_phrase_carries_percent22_at_both_ends():
     assert "hideDeleted" not in url
 
 
-def test_manual_link_adapter_returns_empty_candidates_and_url():
+def test_manual_link_adapter_returns_only_a_url():
+    """TA13: a link provider returns a URL, not candidates. It never could
+    return audio, which is why it is no longer a `/tts` provider."""
     adapter = ManualLinkAdapter(lambda text, lang: f"https://example.com/{text}/{lang}")
     result = adapter.lookup({"query": "hus", "lang": "nb"})
-    assert result == {"candidates": [], "url": "https://example.com/hus/nb"}
+    assert result == {"url": "https://example.com/hus/nb"}
 
 
-def test_providers_catalog_still_lists_forvo_and_filmot_for_tts(monkeypatch):
+def test_forvo_and_filmot_are_links_providers_not_tts(monkeypatch):
+    """TA13: `/tts` means 'audio bytes exist', so its empty `candidates` is
+    a real answer about a real word rather than a permanent property of the
+    provider."""
     monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
     resp = real_app.test_client().get("/providers", headers={"Authorization": "Bearer test-token"})
     assert resp.status_code == 200
-    assert {"forvo", "filmot"} <= set(resp.get_json()["tts"])
+    body = resp.get_json()
+    assert {"forvo", "filmot"} <= set(body["links"])
+    assert not ({"forvo", "filmot"} & set(body["tts"]))
+    assert set(body["tts"]) == {"dictcc_api", "kaikki", "pygmalion"}
+
+
+def test_links_answers_for_every_provider_at_once(monkeypatch):
+    """TA13: the ONE kind that takes no `provider` — it returns places to
+    look, not an answer to choose between."""
+    monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
+    client = real_app.test_client()
+    resp = client.post(
+        "/links", json={"query": "hygge", "lang": "nb"},
+        headers={"Authorization": "Bearer test-token"},
+    )
+    assert resp.status_code == 200
+    body = resp.get_json()
+    by_provider = {link["provider"]: link["url"] for link in body["links"]}
+    assert by_provider["forvo"] == "https://forvo.com/word/hygge/#no"
+    assert by_provider["filmot"] == "https://filmot.com/search/hygge/1?gridView=1&lang=no"
+
+
+def test_links_rejects_a_provider_field(monkeypatch):
+    monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
+    resp = real_app.test_client().post(
+        "/links", json={"query": "hygge", "lang": "nb", "provider": "forvo"},
+        headers={"Authorization": "Bearer test-token"},
+    )
+    assert resp.status_code == 400
+    assert "provider" in resp.get_json()["error"]
+
+
+def test_tts_refuses_a_link_provider(monkeypatch):
+    monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
+    resp = real_app.test_client().post(
+        "/tts", json={"query": "hygge", "lang": "nb", "provider": "forvo"},
+        headers={"Authorization": "Bearer test-token"},
+    )
+    assert resp.status_code == 400

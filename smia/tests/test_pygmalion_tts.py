@@ -1,8 +1,12 @@
-"""The `pygmalion` /tts adapter (pygmalion-tts-provider tasks 4.x, 5.3-5.8):
-exact casefolded lookup, one `{sha256, source, voice}` candidate per recording,
-Oslo first; plus the fuzzy tiers 2/3 of tts-candidate-matching, whose
-candidates add `context` = the stored word. Seeds `pygmalion_audio` itself,
-so no real corpus is required; the end-to-end tests go through the real app."""
+"""The `pygmalion` /tts adapter, on the `tts-afterfixes` contract: one
+`{sha256, source, transcript, dialect, place}` candidate per recording, in the
+fixed DIALECT order (TA1/TA2/TA4) with every take kept. `voice` means the
+SPEAKER, which this corpus does not name, so it is never emitted. Matching is
+containment (TA7): the exact/`match_key` tiers find the rows, and a transcript
+that is a SUBSET of the query is dropped — the old tier 3, which answered
+`stille opp` with a recording of `stille`, is gone.
+Seeds `pygmalion_audio` itself, so no real corpus is required; the end-to-end
+tests go through the real app."""
 
 from __future__ import annotations
 
@@ -54,19 +58,30 @@ def _lookup(text, lang="nb"):
     return PygmalionTtsAdapter().lookup({"query": text, "lang": lang})["candidates"]
 
 
-def test_one_candidate_per_recording_ordered_oslo_first_with_exact_keys():
+def test_one_candidate_per_recording_in_dialect_order_with_exact_keys():
     o0, o1, b0 = _seed(
         ("led", "Oslo", 0, b"o0"), ("led", "Oslo", 1, b"o1"), ("led", "Bergen", 0, b"b0")
     )
     cands = _lookup("led")
-    assert [(c["voice"], c["sha256"]) for c in cands] == [("Oslo", o0), ("Oslo", o1), ("Bergen", b0)]
+    # TA2: east before west, and BOTH Oslo takes are kept.
+    assert [(c["place"], c["sha256"]) for c in cands] == [
+        ("Oslo", o0), ("Oslo", o1), ("Bergen", b0),
+    ]
+    assert [c["dialect"] for c in cands] == ["east", "east", "west"]
     for c in cands:
-        assert set(c) == {"sha256", "source", "voice"} and c["source"] == "human"  # no invented field
+        # TA1: no `voice` — the corpus names no speaker. TA4: `transcript`
+        # is always present.
+        assert set(c) == {"sha256", "source", "transcript", "dialect", "place"}
+        assert c["source"] == "human" and c["transcript"] == "led"
 
 
-def test_oslo_leads_even_when_it_sorts_after_other_dialects():
-    _seed(("hus", "Elverum", 0, b"e"), ("hus", "Oslo", 0, b"o"), ("hus", "Bergen", 0, b"b"))
-    assert [c["voice"] for c in _lookup("hus")] == ["Oslo", "Bergen", "Elverum"]
+def test_the_fixed_dialect_order_is_used_not_the_place_name():
+    _seed(("hus", "Trondheim", 0, b"c"), ("hus", "Oslo", 0, b"o"),
+          ("hus", "Tromsø", 0, b"n"), ("hus", "Stavanger", 0, b"sw"))
+    # TA2: DIALECTS order — east, southwest, west, central, north — not
+    # alphabetical and not Oslo-first-then-arbitrary.
+    assert [c["dialect"] for c in _lookup("hus")] == ["east", "southwest", "central", "north"]
+    assert [c["place"] for c in _lookup("hus")] == ["Oslo", "Stavanger", "Trondheim", "Tromsø"]
 
 
 def test_recordings_within_a_dialect_keep_take_order():
@@ -114,85 +129,110 @@ def test_other_languages_get_no_candidates():
 # ───────────── fuzzy tiers (tts-candidate-matching spec scenarios) ─────────────
 
 def test_article_stored_word_found_by_its_bare_form():
+    # TA7: `normalize_match_key` ignores the article on both sides, so
+    # `avis` finding `ei avis` is an EXACT match, not a subset.
     o, b = _seed(("ei avis", "Oslo", 0, b"o"), ("ei avis", "Bergen", 0, b"b"))
     assert _lookup("avis") == [
-        {"sha256": o, "source": "human", "voice": "Oslo", "context": "ei avis"},
-        {"sha256": b, "source": "human", "voice": "Bergen", "context": "ei avis"},
+        {"sha256": o, "source": "human", "transcript": "ei avis",
+         "dialect": "east", "place": "Oslo"},
+        {"sha256": b, "source": "human", "transcript": "ei avis",
+         "dialect": "west", "place": "Bergen"},
     ]
+    assert _lookup("ei avis") == _lookup("avis")
 
 
 def test_article_in_the_query():
     # X1: smia reduces `query` to its base form before the provider sees
-    # it, so an article in the query is an EXACT hit of the stored word —
-    # tier 1, no `context` — and the two queries answer identically.
+    # it, so an article in the query is an exact hit of the stored word and
+    # the two queries answer identically.
     (sha,) = _seed(("bil", "Oslo", 0, b"x"))
-    expected = [{"sha256": sha, "source": "human", "voice": "Oslo"}]
+    expected = [{"sha256": sha, "source": "human", "transcript": "bil",
+                 "dialect": "east", "place": "Oslo"}]
     assert _lookup("en bil") == expected
     assert _lookup("bil") == expected
 
 
 def test_infinitive_marker_in_the_query():
     (sha,) = _seed(("stille", "Oslo", 0, b"x"))
-    expected = [{"sha256": sha, "source": "human", "voice": "Oslo"}]
+    expected = [{"sha256": sha, "source": "human", "transcript": "stille",
+                 "dialect": "east", "place": "Oslo"}]
     assert _lookup("å stille") == expected
     assert _lookup("stille") == expected
 
 
 def test_compound_written_with_plus():
     _seed(("bok + handel", "Oslo", 0, b"x"), ("flagg  + stang", "Oslo", 0, b"y"))
-    assert [c["context"] for c in _lookup("bokhandel")] == ["bok + handel"]
-    assert [c["context"] for c in _lookup("flaggstang")] == ["flagg  + stang"]
+    assert [c["transcript"] for c in _lookup("bokhandel")] == ["bok + handel"]
+    assert [c["transcript"] for c in _lookup("flaggstang")] == ["flagg  + stang"]
 
 
-def test_punctuation_and_case_context_is_verbatim():
+def test_punctuation_and_case_transcript_is_verbatim():
     _seed(("Hallo!", "Oslo", 0, b"x"), ("Hva heter du?", "Oslo", 0, b"y"))
-    assert [c["context"] for c in _lookup("hallo")] == ["Hallo!"]
-    assert [c["context"] for c in _lookup("Hva heter du")] == ["Hva heter du?"]
+    assert [c["transcript"] for c in _lookup("hallo")] == ["Hallo!"]
+    assert [c["transcript"] for c in _lookup("Hva heter du")] == ["Hva heter du?"]
 
 
-def test_exact_casefold_hit_of_a_punctuated_word_has_no_context():
+def test_an_exact_hit_carries_its_transcript_too():
+    # TA4: `transcript` is ALWAYS present, even when it equals the query.
     _seed(("Hallo!", "Oslo", 0, b"x"))
-    assert "context" not in _lookup("hallo!")[0]  # tier 1: casefolded text == word
+    assert _lookup("hallo!")[0]["transcript"] == "Hallo!"
 
 
-def test_trailing_particle_dropped_only_as_a_last_resort():
+def test_a_subset_recording_is_never_offered():
+    """TA7, replacing the old tier 3: `stille opp` answered with a
+    recording of `stille` is the WRONG word, not a last resort."""
     _seed(("stille", "Oslo", 0, b"x"))
-    assert [c["context"] for c in _lookup("stille opp")] == ["stille"]
-    assert _lookup("stille på") != [] and _lookup("roe seg") == []  # `roe` not stored
+    assert _lookup("stille opp") == []
+    assert _lookup("stille på") == []
+    assert _lookup("roe seg") == []  # `roe` not stored
 
 
-def test_tier_2_beats_tier_3():
-    # `stille opp` stored as a phrase: tier 2 answers, tier 3's `stille` is not mixed in.
+def test_a_phrase_recording_answers_its_own_query():
+    # The stored phrase is an exact match for the phrase query; the bare
+    # `stille` recording is a subset and is not mixed in.
     _seed(("å stille opp", "Oslo", 0, b"phrase"), ("stille", "Oslo", 0, b"bare"))
-    assert [(c["sha256"], c["context"]) for c in _lookup("stille opp")] == [(_sha(b"phrase"), "å stille opp")]
+    assert [(c["sha256"], c["transcript"]) for c in _lookup("stille opp")] == [
+        (_sha(b"phrase"), "å stille opp"),
+    ]
 
 
 def test_exact_hit_is_not_diluted():
     (exact,) = _seed(("avis", "Oslo", 0, b"exact"))
     _seed(("ei avis", "Oslo", 0, b"fuzzy"))
-    assert _lookup("avis") == [{"sha256": exact, "source": "human", "voice": "Oslo"}]
+    assert _lookup("avis") == [{"sha256": exact, "source": "human",
+                                "transcript": "avis", "dialect": "east",
+                                "place": "Oslo"}]
 
 
 def test_lone_article_is_not_stripped_to_nothing():
     _seed(("en", "Oslo", 0, b"x"))
-    assert _lookup("en") and "context" not in _lookup("en")[0]
+    assert [c["transcript"] for c in _lookup("en")] == ["en"]
     assert _lookup("å") == []
 
 
-def test_rows_without_verbatim_text_fall_back_to_word_as_context():
+def test_rows_without_verbatim_text_fall_back_to_word_as_transcript():
     # Rows migrated before the re-import have match_key but no text.
     with get_sessionmaker()() as db:
         sha = store(db, b"x", "audio/mpeg")
         db.add(PygmalionAudio(word="ei avis", dialect="Oslo", take=0, sha256=sha,
                               match_key="avis", text=None))
         db.commit()
-    assert [c["context"] for c in _lookup("avis")] == ["ei avis"]
+    assert [c["transcript"] for c in _lookup("avis")] == ["ei avis"]
 
 
 def test_identical_audio_is_deduplicated_by_sha256():
     _seed(("led", "Oslo", 0, b"same"), ("led", "Bergen", 0, b"same"))
     cands = _lookup("led")
-    assert len(cands) == 1 and cands[0]["voice"] == "Oslo"
+    assert len(cands) == 1 and cands[0]["place"] == "Oslo"
+
+
+def test_an_unmapped_place_still_answers_without_a_dialect():
+    """TA1 never guesses: a town outside the shared place table carries no
+    `dialect` key rather than a made-up one, and sorts last."""
+    _seed(("led", "Oslo", 0, b"o"), ("led", "Narvik", 0, b"n"))
+    cands = _lookup("led")
+    assert [c["place"] for c in cands] == ["Oslo", "Narvik"]
+    assert "dialect" not in cands[1]
 
 
 # ───────────────────────── through the real app ─────────────────────────
@@ -209,7 +249,10 @@ def test_post_tts_returns_candidates_and_get_serves_the_bytes(client):
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["provider"] == "pygmalion"
-    assert body["candidates"] == [{"sha256": sha, "source": "human", "voice": "Oslo"}]
+    assert body["candidates"] == [{
+        "sha256": sha, "source": "human", "transcript": "led",
+        "dialect": "east", "place": "Oslo",
+    }]
 
     audio = client.get(f"/tts/{sha}", headers=AUTH)
     assert audio.status_code == 200

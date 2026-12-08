@@ -19,7 +19,7 @@ Rebuilt on design KT1-KT4:
   the sound item's `tags` when present, else the speaker name parsed out
   of an `LL-…` filename, else absent (KT3). A boilerplate filename
   (`NB - Pronunciation of Norwegian Bokmål «abort».ogg`, `nb-abort.ogg`)
-  yields neither `voice` nor `context` — it says nothing a candidate row
+  yields neither `voice` nor `transcript` — it says nothing a candidate row
   should repeat.
 - Matching is the X1 base form, **case-insensitively** (KT4; the old
   lookup was exact and case-sensitive). No form resolution: `husene`
@@ -71,26 +71,37 @@ class KaikkiTtsAdapter:
 
         with session_scope() as db:
             rows = db.execute(
-                text("SELECT sounds FROM kaikki_entry WHERE lower(word) = lower(:word)"),
+                text("SELECT word, sounds FROM kaikki_entry WHERE lower(word) = lower(:word)"),
                 {"word": base},
             ).all()
 
-            # KT1: dedupe across the word's PoS rows BEFORE fetching.
-            by_url: dict[str, dict] = {}
-            for (sounds,) in rows:
+            # KT1: dedupe across the word's PoS rows BEFORE fetching. The
+            # STORED word travels with the sound: TA4's `transcript` is what
+            # the recording speaks, which is kaikki's own spelling of the
+            # entry — not the query's casing, which would make `Akt` and
+            # `akt` answer differently.
+            by_url: dict[str, tuple[str, dict]] = {}
+            for word, sounds in rows:
                 for sound in sounds or ():
                     mp3_url = sound.get("mp3_url")
                     if mp3_url and mp3_url not in by_url:
-                        by_url[mp3_url] = sound
+                        by_url[mp3_url] = (word, sound)
 
             candidates = []
-            for mp3_url, sound in by_url.items():
+            for mp3_url, (word, sound) in by_url.items():
                 try:
                     resp = requests.get(mp3_url, timeout=10, headers=_HEADERS)
                     resp.raise_for_status()
                 except requests.RequestException as exc:
                     raise ProviderLookupError(f"failed to fetch {mp3_url}: {exc}") from exc
-                candidate = {"sha256": store(db, resp.content, "audio/mpeg"), "source": "human"}
+                # TA4: `transcript` is what the recording speaks. kaikki's
+                # recordings are word-level by construction, so it is the
+                # matched entry's own word.
+                candidate = {
+                    "sha256": store(db, resp.content, "audio/mpeg"),
+                    "source": "human",
+                    "transcript": word,
+                }
                 voice = _voice_for(sound, mp3_url)
                 if voice:
                     candidate["voice"] = voice

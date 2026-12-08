@@ -22,6 +22,7 @@ from pyservice.prefix import forwarded_prefix, render_page
 
 import audio_cache
 import cache
+from ipa_dialects import DIALECTS
 from example_text import normalise_examples_payload
 from db.session import session_scope
 
@@ -66,7 +67,11 @@ register_auth(app)
 register_icon(app, "smia")
 
 import adapters  # noqa: F401,E402  (imported for registration side-effects only)
-from ordering import order_examples_payload, order_inflections_payload  # noqa: E402
+from ordering import (  # noqa: E402
+    order_examples_payload,
+    order_inflections_payload,
+    order_tts_payload,
+)
 from routes.generic import register_lookup_routes  # noqa: E402
 
 
@@ -117,9 +122,23 @@ from routes.ipa import register_ipa_routes  # noqa: E402
 register_ipa_routes(app)
 
 
+# TA14: every decision in `tts-afterfixes` changes the stored shape, so a
+# row written before it must be unreachable. Same mechanism IF9/AF9/PA11
+# used — the version is part of the cache INPUT, so the id differs and
+# nothing has to be purged by hand.
+TTS_CACHE_VERSION = 2
+
+
 def _extract_tts_input(body: dict) -> dict:
     _require(body, "query", "lang")
-    return {"query": body["query"], "lang": body["lang"]}
+    if "lemma" in body:
+        # TA11, mirroring /ipa's PA8 guard: no lemma filter exists, and
+        # accepting the field silently would let a caller believe it had
+        # narrowed the answer.
+        raise ValueError(
+            "unknown field: lemma — /tts does not filter by lemma; query the headword instead"
+        )
+    return {"query": body["query"], "lang": body["lang"], "v": TTS_CACHE_VERSION}
 
 
 # /tts has its own GET: the tts-api spec's `GET /tts/{sha256}` (raw audio
@@ -128,7 +147,53 @@ def _extract_tts_input(body: dict) -> dict:
 # *request's* resource id) — register_get=False skips the generic GET so
 # this single handler can serve both: resource-id metadata if it matches a
 # cached /tts lookup, else raw bytes if it matches a cached audio clip.
-register_lookup_routes(app, "tts", _extract_tts_input, register_get=False)
+def _attach_speaker_dialect(payload):
+    """TA3, applied on the way OUT (after the cache read) so a newly
+    assigned dialect shows up on the very next request without the
+    recording being fetched again. An unassigned speaker is left with no
+    `dialect` key."""
+    if not isinstance(payload, dict):
+        return payload
+    candidates = payload.get("candidates")
+    provider = payload.get("provider")
+    if not isinstance(candidates, list) or not provider:
+        return payload
+    voices = {c["voice"] for c in candidates if isinstance(c, dict) and c.get("voice")}
+    if not voices:
+        return payload
+
+    from sqlalchemy import text as sa_text
+
+    with session_scope() as db:
+        assigned = {
+            row.speaker: row.dialect
+            for row in db.execute(
+                sa_text(
+                    "SELECT speaker, dialect FROM speaker_dialect "
+                    "WHERE provider = :p AND speaker = ANY(:s)"
+                ),
+                {"p": provider, "s": list(voices)},
+            ).all()
+        }
+    if not assigned:
+        return payload
+    return {**payload, "candidates": [
+        {**c, "dialect": assigned[c["voice"]]}
+        if isinstance(c, dict) and c.get("voice") in assigned and "dialect" not in c
+        else c
+        for c in candidates
+    ]}
+
+
+register_lookup_routes(
+    app,
+    "tts",
+    _extract_tts_input,
+    register_get=False,
+    order=order_tts_payload,
+    read_text_pos=True,
+    transform_payload=_attach_speaker_dialect,
+)
 
 
 @app.route("/tts/<key>", methods=["GET"])
@@ -142,6 +207,120 @@ def get_tts(key):
             data, content_type = audio
             return Response(data, mimetype=content_type)
     return jsonify({"error": "not found"}), 404
+
+
+# --- speakers (tts-afterfixes TA3) -----------------------------------------
+#
+# dict.cc names its contributor and says nothing about dialect, so which
+# dialect a speaker speaks is the operator's own call. They assign one here;
+# `/tts` carries it from the next request. An unassigned speaker has no row
+# and its candidates carry no `dialect` — never a guessed one.
+@app.route("/speakers", methods=["GET"])
+def get_speakers():
+    """Every speaker smia has heard, assigned or not.
+
+    The "heard" list is DERIVED from the `/tts` cache rows — no extra
+    bookkeeping table, and a speaker appears the moment a lookup returns
+    them."""
+    from sqlalchemy import text as sa_text
+
+    with session_scope() as db:
+        seen = db.execute(sa_text(
+            """
+            SELECT DISTINCT provider, candidate->>'voice' AS speaker
+            FROM lookup_cache,
+                 LATERAL jsonb_array_elements(payload->'candidates') AS candidate
+            WHERE kind = 'tts' AND candidate->>'voice' IS NOT NULL
+            """
+        )).all()
+        assigned = {
+            (row.provider, row.speaker): row.dialect
+            for row in db.execute(sa_text(
+                "SELECT provider, speaker, dialect FROM speaker_dialect"
+            )).all()
+        }
+
+    keys = {(p, s) for p, s in seen} | set(assigned)
+    speakers = [
+        {"provider": p, "speaker": sp, "dialect": assigned.get((p, sp))}
+        for p, sp in sorted(keys)
+    ]
+    return jsonify({"speakers": speakers, "dialects": list(DIALECTS)}), 200
+
+
+@app.route("/speakers/<provider>/<speaker>", methods=["PUT"])
+def put_speaker(provider, speaker):
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+    from db.models import SpeakerDialect
+
+    body = request.get_json(silent=True) or {}
+    dialect = body.get("dialect")
+    if dialect is not None and dialect not in DIALECTS:
+        return jsonify({
+            "error": f"unknown dialect {dialect!r}", "available": list(DIALECTS)
+        }), 400
+
+    with session_scope() as db:
+        if dialect is None:
+            db.execute(
+                SpeakerDialect.__table__.delete().where(
+                    (SpeakerDialect.provider == provider)
+                    & (SpeakerDialect.speaker == speaker)
+                )
+            )
+        else:
+            db.execute(
+                pg_insert(SpeakerDialect.__table__)
+                .values(provider=provider, speaker=speaker, dialect=dialect)
+                .on_conflict_do_update(
+                    index_elements=["provider", "speaker"], set_={"dialect": dialect}
+                )
+            )
+        db.commit()
+    return jsonify({"provider": provider, "speaker": speaker, "dialect": dialect}), 200
+
+
+# --- /links (tts-afterfixes TA13) ------------------------------------------
+#
+# The ONE kind that takes no `provider`: it returns places for a human to
+# open, not an answer to choose between, so there is nothing to select. A
+# named exception to "the caller names exactly one provider per call"
+# (smia/CLAUDE.md), and NOT a precedent for any kind that returns data.
+@app.route("/links", methods=["POST"])
+def post_links():
+    from registry import registry
+
+    body = request.get_json(silent=True) or {}
+    try:
+        _require(body, "query", "lang")
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if body.get("provider"):
+        return jsonify({
+            "error": "unknown field: provider — /links answers for every link provider at once"
+        }), 400
+
+    query, lang = body["query"], body["lang"]
+    force_refresh = bool(body.get("forceRefresh", False))
+    input_dict = {"query": query, "lang": lang}
+
+    links = []
+    with session_scope() as db:
+        for name in registry.providers_for("links"):
+            try:
+                payload, _rid, _cached = cache.run_lookup(
+                    db, "links", name, input_dict, force_refresh=force_refresh
+                )
+            except cache.ProviderLookupError:
+                # A link is a pure function of (query, lang) and makes no
+                # network call, so this cannot really fail — but one broken
+                # provider must never cost the others their URL.
+                continue
+            url = payload.get("url")
+            if url:
+                links.append({"provider": name, "url": url})
+    return jsonify({"query": query, "links": links}), 200
 
 
 def _extract_translations_input(body: dict) -> dict:

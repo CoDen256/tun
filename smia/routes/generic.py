@@ -21,15 +21,23 @@ from pos import InvalidPosHintError, parse_pos_hint
 from registry import ProviderRequiredError, UnknownProviderError
 
 
-def request_hints(body: dict) -> tuple[list[str], str | None]:
+def request_hints(body: dict, *, read_text_pos: bool = False) -> tuple[list[str], str | None]:
     """The two ordering hints every kind takes, read off the request body:
     the optional `pos` field (validated against the thirteen canonical
     values) and the article inside `query` (D2b — there is no `gender`
     request field). Neither is part of the cache identity: both are applied
-    after the cache read (D3)."""
+    after the cache read (D3).
+
+    `read_text_pos` backs the explicit hint up with the one the TEXT asserts
+    (`å stille` is a verb), exactly as `/inflections` reads it (IF2) and
+    `/ipa` does. Opt-in per kind: `/tts` takes it (`tts-afterfixes` TA10);
+    the kinds that never read it keep their behaviour unchanged."""
     pos_hint = parse_pos_hint(body.get("pos"))
     query = body.get("query")
-    article = parse_query(query).article if isinstance(query, str) else None
+    parsed = parse_query(query) if isinstance(query, str) else None
+    if not pos_hint and read_text_pos and parsed is not None and parsed.pos:
+        pos_hint = [parsed.pos]
+    article = parsed.article if parsed is not None else None
     article = article.lower() if article else None
     return pos_hint, article
 
@@ -43,6 +51,7 @@ def register_lookup_routes(
     register_get: bool = True,
     transform_payload=None,
     order=order_payload,
+    read_text_pos: bool = False,
 ):
     """`extract_input(body: dict) -> dict` returns the normalized input dict
     (everything the cache hashes on, i.e. the request body minus `provider`
@@ -61,8 +70,13 @@ def register_lookup_routes(
         if transform_payload is not None:
             payload = transform_payload(payload)
         if order is not None:
-            pos_hint, article = request_hints(body or {})
-            payload = order(payload, pos_hint, article)
+            body = body or {}
+            pos_hint, article = request_hints(body, read_text_pos=read_text_pos)
+            # The body is passed on because one kind's ordering needs the
+            # query itself, not just the hints read off it: `/tts` ranks a
+            # candidate by whether its transcript IS the query's headword
+            # (TA9's second key). Orders that do not care ignore it.
+            payload = order(payload, pos_hint, article, body)
         return payload
 
     def _post():

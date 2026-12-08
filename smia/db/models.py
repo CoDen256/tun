@@ -388,3 +388,24 @@ class CorpusCollocation(Base):
     word_b: Mapped[str] = mapped_column(Text, nullable=False, index=True)
     freq: Mapped[int] = mapped_column(Integer, nullable=False)
     significance: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class SpeakerDialect(Base):
+    """Which Norwegian dialect a named speaker speaks (`tts-afterfixes` TA3).
+
+    dict.cc names its contributor (`voice`) and says nothing about dialect,
+    so the mapping is the operator's own: they assign one from the `/smia/`
+    speakers page and `/tts` carries it from the next request onwards. An
+    UNASSIGNED speaker simply has no row, and its candidates carry no
+    `dialect` key — never a guessed one.
+
+    Keyed on `(provider, speaker)` rather than on dict.cc alone, so any
+    future provider that names its speakers uses the same table. `dialect`
+    holds one canonical value from `ipa_dialects.DIALECTS`.
+    """
+
+    __tablename__ = "speaker_dialect"
+
+    provider: Mapped[str] = mapped_column(Text, primary_key=True)
+    speaker: Mapped[str] = mapped_column(Text, primary_key=True)
+    dialect: Mapped[str] = mapped_column(Text, nullable=False)

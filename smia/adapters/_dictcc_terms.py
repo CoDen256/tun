@@ -94,14 +94,10 @@ def parse_term(raw: str) -> Term:
     return Term(phrase, gender, senses, registers)
 
 
-def normalise_phrase(phrase: str) -> str:
-    """T1's comparison form: the bare phrase, casefolded, with a leading
-    `å`/`en`/`ei`/`et` removed. Applied to BOTH sides of the match, so
-    `å stille` (dict.cc) and `stille` (the query) are the same phrase."""
-    tokens = " ".join((phrase or "").split()).casefold().split(" ")
-    if len(tokens) > 1 and tokens[0] in ("å", "en", "ei", "et"):
-        tokens = tokens[1:]
-    return " ".join(tokens).strip(" .!?")
+# Re-exported: the headword comparison form is shared by every `/tts`
+# provider now (`tts-afterfixes` TA7), not dict.cc's alone, so it lives in
+# `norwegian.py`. Imported here so existing callers keep working.
+from norwegian import normalise_phrase  # noqa: E402,F401
 
 
 def entry_pos_list(entry_type: object) -> list[str]:

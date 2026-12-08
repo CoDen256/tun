@@ -246,3 +246,44 @@ def detected_from(parsed: ParsedQuery) -> dict:
     if parsed.complement:
         out["complement"] = parsed.complement
     return out
+
+
+def normalise_phrase(phrase: str) -> str:
+    """The HEADWORD comparison form, shared by every `/tts` provider
+    (`tts-afterfixes` TA7): the bare phrase, casefolded, with a leading
+    `å`/`en`/`ei`/`et` removed and surrounding punctuation stripped.
+
+    A particle is **kept** — `stille` and `stille om` are different
+    headwords, which is what stops `stille opp` from being answered with a
+    recording of `stille`. Applied to BOTH sides of a match, so `å stille`
+    (dict.cc) and `stille` (the query) are the same phrase."""
+    tokens = " ".join((phrase or "").split()).casefold().split(" ")
+    if len(tokens) > 1 and tokens[0] in ("å", "en", "ei", "et"):
+        tokens = tokens[1:]
+    return " ".join(tokens).strip(" .!?")
+
+
+def contains_words(haystack: str, needle: str) -> bool:
+    """TA7's containment test between two ALREADY-normalised forms.
+
+    Compared on whole words, so `stille` matches `stille om` and never
+    `stillas`, and `stille om` never matches the bare `stille`. Which
+    normalisation the two sides share is the caller's choice: dict.cc
+    compares `normalise_phrase` forms, pygmalion compares the
+    `normalize_match_key` forms its rows are indexed on (so `bok + handel`
+    and `bokhandel` are still the same word).
+    """
+    if not needle or not haystack:
+        return False
+    hay = haystack.split(" ")
+    ndl = needle.split(" ")
+    if len(ndl) > len(hay):
+        return False
+    return any(hay[i:i + len(ndl)] == ndl for i in range(len(hay) - len(ndl) + 1))
+
+
+def contains_headword(transcript: str, wanted: str) -> bool:
+    """TA7's containment rule: a recording is offered when its transcript
+    CONTAINS the query's headword, never when it is a subset of it.
+    `wanted` is already a `normalise_phrase` form."""
+    return contains_words(normalise_phrase(transcript), wanted)

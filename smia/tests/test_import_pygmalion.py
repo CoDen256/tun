@@ -182,9 +182,13 @@ def test_real_committed_corpus_imports_cleanly():
     manifest row can never reach `status: "ok"`."""
     counts = import_pygmalion.run("providers/pygmalion/audio/manifest.jsonl")
     assert counts["mismatched"] == 0 and counts["skipped"] == 1
-    assert counts["imported"] == 7160
+    # Re-pinned 2026-12-08: the committed manifest grew to 54 180 rows
+    # (commit c89de1edc) long after this was pinned at the 7 160 of the
+    # Oslo-only corpus, so the count had been failing on the stale number.
+    assert counts["imported"] == 33350
     with get_sessionmaker()() as db:
-        assert db.query(PygmalionAudio).count() == 7160
+        assert db.query(PygmalionAudio).count() == 33350
         assert {r.dialect for r in db.query(PygmalionAudio).all()} == {
-            "Oslo", "Bergen", "Stavanger", "Trondheim", "Elverum", "Sandnessjøen", "Malm"
+            "Oslo", "Bergen", "Stavanger", "Trondheim", "Elverum",
+            "Sandnessjøen", "Malm", "Tromsø",
         }

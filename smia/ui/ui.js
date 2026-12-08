@@ -23,6 +23,9 @@ const EXAMPLE_BODIES = {
   tts: { query: "hus", lang: "nb" },
   translations: { query: "en fyr", lang_from: "nb", lang_to: "en" },
   examples: { query: "kalv", lang: "nb", limit: 3 },
+  // `/links` is the one kind that takes no provider (tts-afterfixes TA13):
+  // it answers for every link provider at once.
+  links: { query: "hygge", lang: "nb" },
 };
 
 // The in-browser MediaRecorder result, when the operator records instead
@@ -34,6 +37,70 @@ let mediaRecorder = null;
 // any future header is one edit. The credential itself is the browser's.
 function authHeaders() {
   return {};
+}
+
+// --- Speakers (tts-afterfixes TA3) ----------------------------------------
+//
+// dict.cc names its contributor and says nothing about dialect, so the
+// assignment is the operator's. Changing the dropdown PUTs immediately and
+// `/tts` carries the dialect on the next request — the mapping is joined on
+// the way out, so nothing is re-fetched from the provider.
+async function loadSpeakers() {
+  const body = document.getElementById("speakers");
+  if (!body) return;
+  let data;
+  try {
+    const resp = await fetch(`${API_BASE}/speakers`, { headers: authHeaders() });
+    data = await resp.json();
+  } catch (e) {
+    body.innerHTML = `<tr><td colspan="3" class="muted">Could not load speakers: ${e.message}</td></tr>`;
+    return;
+  }
+  const speakers = (data && data.speakers) || [];
+  const dialects = (data && data.dialects) || [];
+  if (!speakers.length) {
+    body.innerHTML = `<tr><td colspan="3" class="muted">No speakers heard yet — run a /tts lookup that returns a named voice.</td></tr>`;
+    return;
+  }
+  body.innerHTML = "";
+  for (const row of speakers) {
+    const tr = document.createElement("tr");
+    const provider = document.createElement("td");
+    provider.textContent = row.provider;
+    const speaker = document.createElement("td");
+    speaker.textContent = row.speaker;
+    const cell = document.createElement("td");
+    const select = document.createElement("select");
+    const unset = document.createElement("option");
+    unset.value = "";
+    unset.textContent = "— unassigned —";
+    select.appendChild(unset);
+    for (const name of dialects) {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      select.appendChild(option);
+    }
+    select.value = row.dialect || "";
+    select.addEventListener("change", async () => {
+      select.disabled = true;
+      try {
+        await fetch(
+          `${API_BASE}/speakers/${encodeURIComponent(row.provider)}/${encodeURIComponent(row.speaker)}`,
+          {
+            method: "PUT",
+            headers: { ...authHeaders(), "Content-Type": "application/json" },
+            body: JSON.stringify({ dialect: select.value || null }),
+          },
+        );
+      } finally {
+        select.disabled = false;
+      }
+    });
+    cell.appendChild(select);
+    tr.append(provider, speaker, cell);
+    body.appendChild(tr);
+  }
 }
 
 async function refreshAll() {
@@ -422,7 +489,9 @@ async function submitTryIt(event) {
       showPlain(`Invalid JSON body: ${e.message}`);
       return;
     }
-    body.provider = provider;
+    // `/links` takes NO provider and 400s on one (TA13) — every other
+    // kind requires exactly one.
+    if (kind !== "links") body.provider = provider;
     if (forceRefresh) body.forceRefresh = true;
     try {
       resp = await fetch(`${API_BASE}/${kind}`, {
@@ -467,4 +536,5 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("tryRecordBtn").addEventListener("click", toggleRecording);
   wireTryResult();
   refreshAll();
+  loadSpeakers();
 });
