@@ -27,6 +27,7 @@ Batch opened 2026-11-24 from three triaged packages.
 | package | status |
 |---|---|
 | smia provider data, PoS ownership & responses | **smia built, tested, reviewed, fixed — awaiting operator review** (2026-12-07). smia: `smia-provider-unification` + `provider-contract-unify` implemented in 9 commits, 13 review/test findings fixed in 5 more; 438 pytest pass; NOT archived, deliberately — the operator reviews the contract before the five stabbur halves and hover-translate build on it. Queued, in order: `smia-pure-client` → `stabbur-ipa-dialects` → `stabbur-inflections` → `stabbur-examples-types` → `stabbur-tts-audio`, then hover-translate `smia-request-rename`. One tier-3 open (N07 over-mark ceiling, below) |
+| smia afterfixes /translations | pending|
 | smia afterfixes /tts | **built, agent-verified (36/36 criteria), NOT archived (spec-sync hazard)** (2026-12-08) — `smia/openspec/changes/tts-afterfixes`, smia only (api + ui). 3 commits: implementation, a fix round for 1 tester + 4 reviewer findings, and the batch files. 610 pytest pass; `pygmalion_audio` restored to 33 350. Adds the **new `/links` kind** (forvo + filmot leave `/tts`), reverses DT1 to containment **for every provider** (pygmalion offers supersets too), and brings `/tts` onto `/ipa`'s dialect vocabulary with a `speaker_dialect` table and a `/smia/` Speakers page. **Deliberately not archived**, same reason as `/ipa`: this change MODIFIES `/tts` requirements that the unarchived `provider-contract-unify` ADDs (DT1 among them), which are absent from `smia/openspec/specs/tts-api/` — a delta sync would leave the superseded requirements standing. Archive only after the smia pair is archived. Builds **before** `stabbur-tts-audio`, whose amendment is **owed, not done** (operator: smia only) — see OPERATOR-CHECKLIST.md |
 | smia afterfixes /ipa | **built, agent-verified (37/37 criteria), NOT archived (operator direction + blocked)** (2026-12-08) — `smia/openspec/changes/ipa-afterfixes`, smia only. 4 commits: implementation, a fix round for 2 tester + 6 reviewer findings, and 2 criterion corrections. 591 pytest pass. **Deliberately not archived:** archiving syncs delta specs, and this change MODIFIES requirements that the unarchived `smia-provider-unification` ADDs — they are absent from `smia/openspec/specs/ipa-api/`, so a sync would corrupt them. Archive only after the smia pair is archived. Builds before `stabbur-ipa-dialects`, whose amendment is **owed, not done** (see OPERATOR-CHECKLIST.md) |
 | smia afterfixes /inflections | **built, agent-verified (20/20 criteria; AF18 reworded by the operator 2026-12-07), NOT archived (operator direction)** — review findings fixed (720761360, 0d97eedbc); see OPERATOR-CHECKLIST.md. Was: designed the same day — `smia/openspec/changes/inflections-afterfixes`. smia only, by operator choice; it amends the unarchived `smia-provider-unification` /inflections contract (IF2/IF3/IF5/IF6) and must build **before** `stabbur-inflections` |
@@ -38,6 +39,47 @@ Batch opened 2026-11-24 from three triaged packages.
 | Shadow playback, splitting & chapter reading | archived — `shadow/openspec/changes/archive/2026-11-24-shadow-playback-chapter-reading` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 
 ## Packages
+
+### smia afterfixes /translations
+
+/translations
+- pos and gender doesn't make sense to be a list, maybe encode gender somewhere else? like what exactly is being translated
+- revise difference between sense, context and the original, what is being translated, rename "text"?
+ follow the convention of /tts for dict_cc how to create a sense, introduce some field like "transcript" in audio, that just carries what is written there and for what is the translation, but the translations for dict_cc has to match the headword just as before, no superset, but we need to think how to join multiple entries and where to put the sense
+- somehow we need to not ask large text for dict_cc if we know that it's for machine translation. Like there is a difference between translating an idiom or phrase or word and translating live speech and we can ignore some providers, or differentiate between translation and dictionary lookup
+- maybe additional endpoint for machine translation vs /dictionary lookup?
+  lexin  forklaring -> nb always, match only the same headword, not inflected, ignoring å/en/ei/et, take hint from gender (derived from en/et/ei) and PoS to sort, strip away anything that doesn't match, ignore the parenthesis in oppslagsord, "stille opp (for)", so it matches "å stille opp" query, but ignore all other partial matches, particle included
+- check google api for dictionary and machine translation difference
+- Google — the dictionary data is real, and it's richer than the adapter admits
+  The adapter already hits the right endpoint. The whole dictionary surface is just extra dt params on the same call — no new auth, no new host, no extra request.
+
+GET translate.googleapis.com/translate_a/single
+?client=gtx&dj=1&sl=nb&tl=en&hl=nb
+&dt=t    → sentences[]               the MT rendering          ← all the adapter reads today
+&dt=bd   → dict[]                    THE DICTIONARY ENTRY
+&dt=at   → alternative_translations[] alternative renderings
+&dt=ss   → synsets[]                 source-language synonyms
+&dt=md   → definitions[]             (English source only — null for nb)
+&dt=ex   → examples[]                (English source only — null for nb)
+
+Live, lys nb→en:
+
+dict[
+{ pos: "adjective", base_form: "lys", terms: ["light","bright"],
+entry: [ {word:"light",  reverse_translation:["lys","lett"], score:0.561},
+{word:"bright", reverse_translation:["lys"],        score:0.048} ] },
+{ pos: "noun",      base_form: "lys", terms: ["light","candle"],
+entry: [ {word:"light",  reverse_translation:["lys"]},
+{word:"candle", reverse_translation:["lys"]} ] }
+]
+synsets[ { pos:"noun", base_form:"lys", entry:[{synonym:["stearinlys"]}] } ]
+alternative_translations[ {src_phrase:"lys", alternative:[{word_postproc:"light"},{word_postproc:"lights"}]} ]
+
+Three things that are worth more than they look:
+
+so google bing and deepl are the only machine translations
+dict_cc(static) and google and lexin can be run as dictionaries
+
 
 ### smia afterfixes /tts
 / tts

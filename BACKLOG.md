@@ -22,15 +22,6 @@ those are needed not to provide context and eaxpmles of uses but to understand t
 
 if /inflections returns headword without complement, then how the mjolnir is going to display that complement, if ideally it has to take the lemma as its first headword
 
-/translations
-- pos and gender doesn't make sense to be a list, maybe encode gender somewhere else? like what exactly is being translated
-- revise difference between sense, context and the original, what is being translated, rename "text"?
-- somehow we need to not ask large text for dict_cc if we know that it's for machine translation. Like there is a difference between translating an idiom or phrase or word and translating live speech and we can ignore some providers
-- maybe additional endpoint for machine translation vs /dictionary lookup?
-  lexin  forklaring -> nb always, match only the same headword, not inflected, ignoring å/en/ei/et, take hint from gender (derived from en/et/ei) and PoS to sort, strip away anything that doesn't match, ignore the parenthesis in oppslagsord, "stille opp (for)", so it matches "å stille opp" query, but ignore all other partial matches, particle included
-- check google api
-
-
 
 ## Triage & Planned Packages
 
