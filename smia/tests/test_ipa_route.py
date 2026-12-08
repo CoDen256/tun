@@ -481,3 +481,21 @@ def test_a_reciprocal_is_never_the_accent_bearer(client):
 
     assert _phrase_words("hjelpe hverandre") == (["hjelpe", "hverandre"], 0)
     assert _phrase_words("ta med seg") == (["ta", "med", "seg"], 1)
+
+
+def test_a_missing_particle_affects_only_the_dialects_that_accent_it(client):
+    """PI35: the rule is about the accent BEARER, not the particle. In the
+    høytone dialects the particle IS the bearer, so a missing one leaves no
+    mark; in the lavtone dialects the bearer is the head, which is present,
+    so the computed compound accent is still placed."""
+    body = _post(client, query="ta blurfz", pos="verb").get_json()
+    by_dialect = {c["dialect"]: c for c in body["candidates"]}
+    for dialect in ("west", "southwest", "north"):
+        candidate = by_dialect[dialect]
+        assert candidate["partial"] is True
+        assert "…" in candidate["ipa"]
+        assert sum(candidate["ipa"].count(m) for m in ("¹", "²", "ˈ")) == 0, candidate
+    for dialect in ("standard", "east", "central"):
+        candidate = by_dialect[dialect]
+        assert candidate["partial"] is True
+        assert candidate["ipa"].startswith("²"), candidate

@@ -40,9 +40,10 @@ conflict (notation marks, `tokens`, phrase assembly).
   Neither is `ˈvɑnː` / `ˈɔpː`, and neither drops the mark.
 - **PI07 (the circumflex survives)** `{query:"sole", provider:"nst"}`: the
   candidate with `dialect:"central"` has `ipa` exactly `²suːl`, and so does
-  the one with `dialect:"north"`. `{query:"vise", provider:"nst"}`: the
-  `central` candidate's `ipa` is exactly `²vɪːs`. A one-syllable `²` is
-  emitted, never downgraded to `ˈ`.
+  the one with `dialect:"north"`. `{query:"vise", provider:"nst"}`: **a**
+  `central` candidate has `ipa` exactly `²vɪːs` (central returns three; it
+  need not be the first). A one-syllable `²` is emitted, never downgraded
+  to `ˈ`.
 
 ## Phrase accent (PA3)
 
@@ -159,10 +160,22 @@ conflict (notation marks, `tokens`, phrase assembly).
   contains **two** primary marks — each word keeps the provider's own —
   and no word has been deaccented. smia asserts no phrase prosody for a
   query PA3 does not cover.
-- **PI35 (the bearer is the missing word)** For a two-word query whose
-  PARTICLE has no transcription in a dialect, that dialect's candidate has
-  `partial: true`, its `ipa` contains `…`, and it contains **no** primary
-  accent mark — the mark is not moved onto the head.
+- **PI35 (the bearer is the missing word)** The rule is about the accent
+  **bearer**, which differs by dialect — so a missing particle has
+  different consequences in the two dialect groups, and both halves are
+  pinned here. For `{query:"ta blurfz", pos:"verb", provider:"nst"}`
+  (`blurfz` has no NST entry), every candidate has `partial: true` and an
+  `ipa` containing `…`, and:
+  - `west`, `southwest`, `north` — the bearer IS the missing particle, so
+    the candidate carries **no** primary accent mark (`tɑː …`). The mark is
+    never moved onto the head to fill the gap.
+  - `standard`, `east`, `central` — the bearer is the HEAD, which is
+    present, so the computed compound accent IS placed (`²tɑː …`). Note
+    this overrides `ta`'s own lexical `¹`: the query is read as a particle
+    verb, and that reading does not depend on being able to transcribe the
+    particle. (Builder's call, tier 2, 2026-12-08 — the alternative, that a
+    `partial` candidate should assert no derived prosody at all, is
+    defensible and the operator may reverse it.)
 - **PI36 (reflexive-only phrase)** `{query:"glede seg", pos:"verb",
   provider:"nst"}`: every dialect's candidate starts with `²` (the head's
   own lexical accent, not a forced compound accent) and no candidate
