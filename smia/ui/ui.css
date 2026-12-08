@@ -89,6 +89,13 @@ input[type=checkbox] { width:auto; }
 .play.playing::before { content:"\25A0"; padding-left:0; font-size:9px; }
 .play.loading { background:transparent; border:2px solid var(--border); border-top-color:var(--accent); animation:spin .8s linear infinite; cursor:progress; }
 .play.loading::before { content:""; }
+/* A LISTED candidate (tts-afterfixes TA8): smia offered it without
+   downloading it, so its control shows a download glyph and only fetches
+   when clicked. It becomes an ordinary play control once resolved. */
+.play.listed { background:transparent; border:1px solid var(--border); color:var(--muted); font-size:11px; }
+.play.listed::before { content:"\2193"; padding-left:0; }
+.play.listed:hover { border-color:var(--accent); color:var(--accent); }
+#tryResult .ln.sha.listed { background:rgba(126,184,247,.025); }
 .play.error { background:transparent; color:var(--bad); font-size:13px; cursor:help; }
 .play.error::before { content:"\26A0"; padding-left:0; }
 @keyframes spin { to { transform:translateY(-50%) rotate(360deg); } }

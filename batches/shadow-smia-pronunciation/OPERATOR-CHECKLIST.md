@@ -415,8 +415,9 @@ Call each **twice** — the defect class this ecosystem keeps producing is invis
 4. **Senses.** `{query:"fyr", provider:"dictcc_api"}` → two candidates, each with `["… {en}", "{et}"]`. `{query:"rett"}` → `["[direkte / riktig]", "[domstol] {en}"]`. `{query:"stille"}`: the bare `stille` candidate has **no** `senses` key at all. No `uform.` / `også fig.` anywhere, and no `{m}`/`{f}`/`{n}`.
 5. **Containment, both directions.** `{query:"stille", provider:"dictcc_api"}` → ~21 candidates including `å stille om` and the other expressions. `{query:"stille opp", provider:"pygmalion"}` → `{"candidates": []}` — it must NOT answer with a recording of `stille`. `{query:"heter", provider:"pygmalion"}` → 8 candidates of `Hva heter du?`.
 6. **Supersets cost nothing.** Cold `{query:"rett", provider:"dictcc_api", forceRefresh:true}` → `rett og slett`, `å ha rett`, `rett vinkel` and `Kunden har alltid rett.` appear with `audio: true` and no `sha256`; the call is well under 3 s and downloads at most one clip. Then `{query:"å stille om"}` → one candidate WITH `sha256`, and `GET /smia/tts/<that sha>` plays.
-7. **Order.** `{query:"å stille", provider:"dictcc_api"}` with **no** `pos` → the first candidate is the verb (it used to be the adjective). `pos:"adjektiv"` on the same query → adjective first, **same number of candidates**.
-8. **Rejected field.** `{query:"bil", lemma:"bil"}` → 400.
+7. **Previewing a listed candidate.** On the `/smia/` try-it page, run `/tts` for `rett` against dict.cc. The one exact candidate gets the usual ▶ (its audio is already loaded); every `audio: true` line gets a **↓** instead — nothing has been downloaded for it. Click one: it fetches that candidate's own `transcript` through `/tts`, turns into a ▶ and plays. It is the same two-step a caller does (TA8), just done for you.
+8. **Order.** `{query:"å stille", provider:"dictcc_api"}` with **no** `pos` → the first candidate is the verb (it used to be the adjective). `pos:"adjektiv"` on the same query → adjective first, **same number of candidates**.
+9. **Rejected field.** `{query:"bil", lemma:"bil"}` → 400.
 
 ### Known / accepted
 

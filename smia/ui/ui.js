@@ -353,19 +353,39 @@ function resetTryResult() {
   return token;
 }
 
+// `tts-afterfixes` TA8: a SUPERSET candidate carries `audio: true` and no
+// `sha256` — smia listed it without downloading anything. The bytes are one
+// `POST /tts` away, with that candidate's own `transcript` as the query, so
+// the control on such a line resolves first and plays second. Nothing is
+// fetched until it is clicked; that is the whole point of the audio-less
+// shape, and eagerly resolving them here would undo it.
+let ttsListed = [];   // the request context the resolve call needs
+
 function renderTtsResult(status, data, token) {
   const el = document.getElementById("tryResult");
   el.classList.add("lines");
+  // The Nth `"audio": true` LINE is the Nth listed candidate, because
+  // JSON.stringify preserves array order — which is how a control finds the
+  // transcript it has to ask for (they are different lines of one object).
+  const candidates = (data && data.candidates) || [];
+  ttsListed = candidates.filter((c) => c && c.audio === true && !c.sha256)
+    .map((c) => c.transcript || "");
+  let listedSeen = 0;
   const lines = [`HTTP ${status}`, ...JSON.stringify(data, null, 2).split("\n")];
   el.innerHTML = lines
     .map((l, i) => {
       const m = l.match(/"sha256": "([0-9a-f]{64})"/);
+      if (!m && /"audio": true/.test(l) && listedSeen < ttsListed.length) {
+        const idx = listedSeen++;
+        const label = `load and play ${ttsListed[idx]}`;
+        return `<div class="ln sha listed" data-listed="${idx}"><span class="play listed" role="button" tabindex="0" aria-label="${escHtml(label)}" title="${escHtml(label)}"></span>${highlightJsonLine(l)}<span class="prog"></span></div>`;
+      }
       if (!m) return `<div class="ln${i === 0 ? " status" : ""}">${i === 0 ? escHtml(l) : highlightJsonLine(l)}</div>`;
       return `<div class="ln sha" data-sha="${m[1]}"><span class="play loading" role="button" tabindex="-1" aria-label="loading audio"></span>${highlightJsonLine(l)}<span class="prog"></span></div>`;
     })
     .join("");
 
-  el.querySelectorAll(".ln.sha").forEach(async (ln) => {
+  el.querySelectorAll(".ln.sha:not(.listed)").forEach(async (ln) => {
     const btn = ln.querySelector(".play");
     const url = `${API_BASE}/tts/${ln.dataset.sha}`;
     let errorText = null;
@@ -422,9 +442,65 @@ function playTtsLine(ln) {
   tick();
 }
 
+async function resolveListedLine(ln, btn) {
+  // TA8's "the caller fetches one by calling POST /tts again with that
+  // exact transcript". The provider and language come from the form, as
+  // they did for the call that listed it.
+  const transcript = ttsListed[Number(ln.dataset.listed)];
+  const provider = document.getElementById("tryProvider").value;
+  let lang = "nb";
+  try {
+    const body = JSON.parse(document.getElementById("tryBody").value || "{}");
+    if (body.lang) lang = body.lang;
+  } catch (e) { /* keep nb — the body is the operator's to break */ }
+
+  const token = ttsRenderToken;
+  btn.classList.add("loading");
+  btn.classList.remove("listed");
+  const fail = (text) => {
+    if (token !== ttsRenderToken) return;
+    btn.classList.remove("loading");
+    btn.classList.add("error");
+    btn.title = text;
+    btn.setAttribute("aria-label", text);
+  };
+  try {
+    const resp = await fetch(`${API_BASE}/tts`, {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ query: transcript, lang, provider }),
+    });
+    const body = await resp.json();
+    if (!resp.ok) return fail(`${resp.status}: ${body && body.error ? body.error : "lookup failed"}`);
+    // The exact candidate is the one that came back WITH bytes. A provider
+    // may answer the transcript with several; the first with a sha256 is
+    // the recording this line names.
+    const hit = (body.candidates || []).find((c) => c && c.sha256);
+    if (!hit) return fail(`no audio came back for ${transcript!== "" ? transcript : "this candidate"}`);
+    const audioResp = await fetch(`${API_BASE}/tts/${hit.sha256}`, { headers: authHeaders() });
+    if (!audioResp.ok) return fail(`${audioResp.status} fetching ${hit.sha256}`);
+    const objectUrl = URL.createObjectURL(await audioResp.blob());
+    if (token !== ttsRenderToken) { URL.revokeObjectURL(objectUrl); return; }
+    ttsObjectUrls.push(objectUrl);
+    btn.classList.remove("loading");
+    ln.dataset.sha = hit.sha256;
+    btn.dataset.src = objectUrl;
+    btn.setAttribute("aria-label", "play candidate");
+    btn.title = "";
+    playTtsLine(ln);
+  } catch (e) {
+    fail(`request failed: ${e.message}`);
+  }
+}
+
 function activateTtsControl(btn) {
   if (btn.classList.contains("loading") || btn.classList.contains("error")) return;
   const ln = btn.closest(".ln");
+  if (btn.classList.contains("listed")) {
+    stopTtsPlayback();
+    resolveListedLine(ln, btn);
+    return;
+  }
   const wasThis = ttsPlaying && ttsPlaying.ln === ln;
   stopTtsPlayback();
   if (!wasThis) playTtsLine(ln);
