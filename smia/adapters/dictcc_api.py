@@ -465,13 +465,15 @@ class DictccApiTtsAdapter:
                     candidate["senses"] = senses
                 candidates.append((group["usage"], group["order"], candidate))
 
-        # A recording that existed but could not be fetched is a failure,
-        # not a result; `cache.run_lookup` would store the success and serve
-        # it forever. Only EXACT matches fetch (TA8), so the test is whether
-        # ANY of them came back: a response whose supersets were listed but
-        # whose exact audio all failed is still a failure, even though
-        # `candidates` is not empty.
-        if fetch_failures and not exact_count:
+        # A recording that existed but could not be fetched is a FAILURE,
+        # not a result — `cache.run_lookup` would store the short answer and
+        # serve it forever, and only `forceRefresh` would ever escape it.
+        # Any failed fetch raises, not merely all of them: since TA7 several
+        # exact matches per query is now normal (`stille` -> `stille` AND
+        # `å stille`), so "all failed" would let one flaky clip be cached
+        # away silently. A loud error the caller can retry beats a cache
+        # that is quietly missing a candidate.
+        if fetch_failures:
             raise fetch_failures[0]
 
         # DT5: hint ordering happens after the cache read (ordering.py);

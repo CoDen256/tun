@@ -82,22 +82,57 @@ async function loadSpeakers() {
       select.appendChild(option);
     }
     select.value = row.dialect || "";
-    select.addEventListener("change", async () => {
-      select.disabled = true;
+    const note = document.createElement("span");
+    note.className = "muted";
+    // A dropdown that keeps the value the server refused is the
+    // failure-reports-success shape this whole package is checked against:
+    // the operator would read "assigned" while /tts still carries no
+    // dialect. So a failed PUT puts the old value back and says why.
+    // Debounced, and the select is never disabled: a native select fires
+    // `change` on every arrow-key step, so saving each one would write the
+    // options the operator merely passed through — and disabling it
+    // mid-keystroke stole the focus that was still moving.
+    let saveTimer = null;
+    let saveSeq = 0;
+    select.addEventListener("change", () => {
+      const previous = row.dialect || "";
+      note.textContent = "…";
+      clearTimeout(saveTimer);
+      const seq = ++saveSeq;
+      saveTimer = setTimeout(() => save(seq, previous), 400);
+    });
+
+    async function save(seq, previous) {
+      const wanted = select.value;
       try {
-        await fetch(
+        const resp = await fetch(
           `${API_BASE}/speakers/${encodeURIComponent(row.provider)}/${encodeURIComponent(row.speaker)}`,
           {
             method: "PUT",
             headers: { ...authHeaders(), "Content-Type": "application/json" },
-            body: JSON.stringify({ dialect: select.value || null }),
+            body: JSON.stringify({ dialect: wanted || null }),
           },
         );
-      } finally {
-        select.disabled = false;
+        if (seq !== saveSeq) return;  // a later change already won
+        if (!resp.ok) {
+          let detail = `HTTP ${resp.status}`;
+          try {
+            const body = await resp.json();
+            if (body && body.error) detail = body.error;
+          } catch (e) { /* not JSON — the status is all there is */ }
+          select.value = previous;
+          note.textContent = ` not saved: ${detail}`;
+        } else {
+          row.dialect = wanted || null;
+          note.textContent = " saved";
+        }
+      } catch (e) {
+        if (seq !== saveSeq) return;
+        select.value = previous;
+        note.textContent = ` not saved: ${e.message}`;
       }
-    });
-    cell.appendChild(select);
+    }
+    cell.append(select, note);
     tr.append(provider, speaker, cell);
     body.appendChild(tr);
   }

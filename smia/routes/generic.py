@@ -95,7 +95,15 @@ def register_lookup_routes(
             except ProviderRequiredError as exc:
                 return jsonify({"error": "provider is required", "available": exc.available}), 400
             except UnknownProviderError as exc:
-                return jsonify({"error": "unknown provider", "available": exc.available}), 400
+                # Name the provider that was refused: "unknown provider"
+                # alone leaves the caller to guess which of the fields it
+                # sent was wrong — and since `tts-afterfixes` moved `forvo`
+                # and `filmot` to `/links`, being told WHICH name is no
+                # longer a /tts provider is the whole answer.
+                return jsonify({
+                    "error": f"unknown {kind} provider {exc.provider!r}",
+                    "available": exc.available,
+                }), 400
             except UnsupportedPairError as exc:
                 # A caller error, not a provider failure: 4xx, so a client
                 # can tell "this provider cannot do this" from "it is

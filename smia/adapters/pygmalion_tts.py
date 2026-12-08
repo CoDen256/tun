@@ -55,6 +55,16 @@ def _rows(db, column, value):
     return db.execute(select(*_COLUMNS).where(column == value)).all()
 
 
+def _contains_rows(db, key: str):
+    """Every row whose `match_key` mentions `key` anywhere (TA7's superset
+    half). `LIKE` is only the cheap pre-filter — `contains_words` makes the
+    whole-word decision, so `stillas` never answers `stille`."""
+    pattern = "%" + key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    return db.execute(
+        select(*_COLUMNS).where(PygmalionAudio.match_key.like(pattern, escape="\\"))
+    ).all()
+
+
 class PygmalionTtsAdapter:
     def lookup(self, input_dict: dict) -> dict:
         if input_dict.get("lang", "nb") != "nb":
@@ -70,27 +80,40 @@ class PygmalionTtsAdapter:
 
         with session_scope() as db:
             rows = _rows(db, PygmalionAudio.word, text.strip().casefold())
-            if not rows:
-                key = normalize_match_key(text)
-                if key:
-                    rows = _rows(db, PygmalionAudio.match_key, key)
+            if not rows and wanted:
+                rows = _rows(db, PygmalionAudio.match_key, wanted)
+            # TA7 is not only a filter: a recording whose transcript
+            # CONTAINS the headword is OFFERED, and the rule is written for
+            # every /tts provider, not dict.cc's alone. `heter` therefore
+            # reaches the stored `Hva heter du?`. The `%…%` scan is over one
+            # local table of ~33 k short keys; the whole-word decision is
+            # made in Python below, since SQL `LIKE` would also match
+            # `stillas` for `stille`.
+            supersets = _contains_rows(db, wanted) if wanted else []
 
-        # TA7: containment — a recording whose transcript CONTAINS the
-        # query's headword is offered, a subset of it never is. Tier 3
-        # (particle stripping) is gone: it answered `stille opp` with two
-        # recordings of `stille`, a different word from the one asked for.
-        rows = [
-            r for r in rows
-            if contains_words(r.match_key or normalize_match_key(r.text or r.word), wanted)
-        ]
+        # A subset is never offered: the old tier 3 (retry with trailing
+        # particles stripped) answered `stille opp` with two recordings of
+        # `stille`, a different word from the one asked for.
+        def _key(row):
+            return row.match_key or normalize_match_key(row.text or row.word)
 
-        # TA2: the fixed dialect order, and every take is kept.
-        rows.sort(key=lambda r: (
-            DIALECT_ORDER.get(PLACE_DIALECT.get(r.dialect), len(DIALECTS)),
-            r.dialect, r.word, r.take,
-        ))
+        exact = [r for r in rows if _key(r) == wanted]
+        extra = [r for r in supersets if _key(r) != wanted and contains_words(_key(r), wanted)]
+
+        # TA2: the fixed dialect order, and every take is kept. Exact
+        # matches lead their supersets (TA9's second key), which the route's
+        # ordering then confirms.
+        def _order(row):
+            return (
+                DIALECT_ORDER.get(PLACE_DIALECT.get(row.dialect), len(DIALECTS)),
+                row.dialect, row.word, row.take,
+            )
+
+        exact.sort(key=_order)
+        extra.sort(key=_order)
+        exact_set = set(exact)
         candidates, seen = [], set()
-        for row in rows:
+        for row in exact + extra:
             if row.sha256 in seen:
                 continue
             seen.add(row.sha256)
@@ -99,10 +122,17 @@ class PygmalionTtsAdapter:
             # `dialect`; `voice` would mean the SPEAKER, which this corpus
             # does not name, so it is omitted.
             candidate = {
-                "sha256": row.sha256,
                 "source": "human",
                 "transcript": row.text or row.word,
             }
+            # TA8: a superset is LISTED, not handed over — the caller asks
+            # again with that transcript to get its bytes. The audio is
+            # local here, so nothing was downloaded either way; what the
+            # rule buys is one candidate shape across providers.
+            if row in exact_set:
+                candidate["sha256"] = row.sha256
+            else:
+                candidate["audio"] = True
             dialect = PLACE_DIALECT.get(row.dialect)
             if dialect:
                 candidate["dialect"] = dialect

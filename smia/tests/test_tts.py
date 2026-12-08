@@ -130,3 +130,6 @@ def test_tts_refuses_a_link_provider(monkeypatch):
         headers={"Authorization": "Bearer test-token"},
     )
     assert resp.status_code == 400
+    # TT04: the refusal NAMES the provider — "unknown provider" alone makes
+    # the caller guess which field was wrong.
+    assert "forvo" in resp.get_json()["error"]

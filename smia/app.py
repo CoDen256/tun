@@ -201,7 +201,11 @@ def get_tts(key):
     with session_scope() as db:
         payload = cache.fetch_by_id(db, "tts", key)
         if payload is not None:
-            return jsonify(payload), 200
+            # The speaker->dialect join is applied on the way OUT (TA3), so
+            # it has to happen here too: this handler bypasses the generic
+            # route, and without it the `Location` of a POST answers the
+            # same resource with no `dialect` on it.
+            return jsonify(_attach_speaker_dialect(payload)), 200
         audio = audio_cache.fetch(db, key)
         if audio is not None:
             data, content_type = audio

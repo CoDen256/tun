@@ -187,6 +187,26 @@ def test_a_subset_recording_is_never_offered():
     assert _lookup("roe seg") == []  # `roe` not stored
 
 
+def test_a_superset_recording_is_listed_without_its_sha256():
+    """TA7 is not only a filter — it WIDENS: a recording whose transcript
+    contains the headword is offered, for every provider. TA8 then lists it
+    rather than handing the bytes over, so one candidate shape holds
+    everywhere."""
+    (exact, _phrase) = _seed(("heter", "Oslo", 0, b"bare"),
+                             ("Hva heter du?", "Oslo", 0, b"phrase"))
+    cands = _lookup("heter")
+    assert [c["transcript"] for c in cands] == ["heter", "Hva heter du?"]
+    assert cands[0]["sha256"] == exact and "audio" not in cands[0]
+    assert cands[1]["audio"] is True and "sha256" not in cands[1]
+
+
+def test_containment_is_whole_word_only():
+    """`stillas` contains the letters of `stille` and is a different
+    word — `LIKE` is only the pre-filter, never the decision."""
+    _seed(("stillas", "Oslo", 0, b"x"))
+    assert _lookup("stille") == []
+
+
 def test_a_phrase_recording_answers_its_own_query():
     # The stored phrase is an exact match for the phrase query; the bare
     # `stille` recording is a subset and is not mixed in.
