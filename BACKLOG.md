@@ -12,14 +12,25 @@ smia playground try it yourself should prefill "pos" field and provide some drop
 - all expressions should be without dot at the end and starting with small letter
 - also for"stille" there is no "stille om til noe", also "stille vann har dypest grup", also "a sta stille i lufta"
 
+lexin
+eksempel - example (no sense)
+utrykk - expression
+revise difference between translations/sense and context
+[idea] additional endpoint for expressions (include  sammensetning of lexin), those are displayed in stabbur in the meaning tab as related words/expressions, not just usage or example, but actually different meaning, most likely an idiom or a fixed expression
+those are needed not to provide context and eaxpmles of uses but to understand that there are simial expressions and i can create notes from them.
+
+
 if /inflections returns headword without complement, then how the mjolnir is going to display that complement, if ideally it has to take the lemma as its first headword
 
-/ipa
-- assuming that ipa takes as query what headword gets in the /inflection + PoS
-- should we include particles, articles, complements?
-- tanken (the thought vs the tank) vannet (verb vs substantiv) is it resolved correctly?
-- does ipa correctly responds to the inflected forms and do not return the base form?
-- (ordbank) why there is sometimes no pos?, like for stillet first candidate has no pos
+/translations
+- pos and gender doesn't make sense to be a list, maybe encode gender somewhere else? like what exactly is being translated
+- revise difference between sense, context and the original, what is being translated, rename "text"?
+- somehow we need to not ask large text for dict_cc if we know that it's for machine translation. Like there is a difference between translating an idiom or phrase or word and translating live speech and we can ignore some providers
+- maybe additional endpoint for machine translation vs /dictionary lookup?
+  lexin  forklaring -> nb always, match only the same headword, not inflected, ignoring å/en/ei/et, take hint from gender (derived from en/et/ei) and PoS to sort, strip away anything that doesn't match, ignore the parenthesis in oppslagsord, "stille opp (for)", so it matches "å stille opp" query, but ignore all other partial matches, particle included
+- check google api
+
+
 
 ## Triage & Planned Packages
 
@@ -39,6 +50,9 @@ But is it worth it? is it just trying to make everything perfect?
 [idea] let me merge from any note even not similar in stabbur + option to migrate note to different type, which automatically requires a new note being merged to its stead to replace its slot.
 [idea] additional help with hover-translate extension to provide some easy buttons to copy the links from forvo, so i don't have to open the network tab everytime. Maybe just when clicked on the audio it automatically saves it in the clipboard (+ shows popup)
 [idea] hover-translate help to record audio, i say what part i need to record, it will automatically start recording run the video, wait and stop recording
+[idea] add different type of notes for usage (prepositions/adverbs/expressions in context)
+[idea] do not show form tab when the type of note is other than word
+
 ### Builder bugs, not manually added
 projects: mjolnir
 
