@@ -5,9 +5,6 @@ network access in CI."""
 
 from __future__ import annotations
 
-import json
-import pathlib
-
 from unittest.mock import MagicMock, patch
 
 import pytest

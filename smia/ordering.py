@@ -308,6 +308,18 @@ def _definition_articles(candidate: dict) -> tuple:
     return tuple(found)
 
 
+_DEFINITION_TOP_ORDER = ("provider", "headword", "candidates")
+_DEFINITION_CANDIDATE_ORDER = ("entry", "definition", "pos", "senses")
+
+
+def _canonical_definition(candidate: dict) -> dict:
+    if not isinstance(candidate, dict):
+        return candidate
+    out = {k: candidate[k] for k in _DEFINITION_CANDIDATE_ORDER if k in candidate}
+    out.update({k: v for k, v in candidate.items() if k not in out})
+    return out
+
+
 def order_definitions_payload(
     payload: dict, pos_hint: list[str], article: str | None, _body=None
 ) -> dict:
@@ -321,37 +333,45 @@ def order_definitions_payload(
     WITHIN a run — which is what makes `et fyr` answer `lighthouse` first
     without tearing the substantiv block apart.
 
-    Nothing is ever removed; the result is a permutation."""
+    Nothing is ever removed; the candidate list is a permutation.
+
+    KEY ORDER is re-imposed here, on every way out — hit, miss and
+    `GET /definitions/{id}` alike — exactly as `/inflections` does it
+    (AF7). The cache column is JSONB and keeps no key order, so without
+    this a cold response and its cached replay are byte-different while
+    carrying identical data; `headword` is written into the row, so it is
+    the top-level order that drifts as well as the candidates'.
+    """
     if not isinstance(payload, dict):
         return payload
     candidates = payload.get("candidates")
-    if not isinstance(candidates, list) or not candidates:
-        return payload
-    if not pos_hint and not article:
-        return payload
-    if not all(isinstance(c, dict) for c in candidates):
+    if not isinstance(candidates, list):
         return payload
 
-    blocks: list[tuple] = []
-    for candidate in candidates:
-        pos = candidate.get("pos")
-        if blocks and blocks[-1][0] == pos:
-            blocks[-1][1].append(candidate)
-        else:
-            blocks.append((pos, [candidate]))
+    if candidates and all(isinstance(c, dict) for c in candidates) and (pos_hint or article):
+        blocks: list[tuple] = []
+        for candidate in candidates:
+            pos = candidate.get("pos")
+            if blocks and blocks[-1][0] == pos:
+                blocks[-1][1].append(candidate)
+            else:
+                blocks.append((pos, [candidate]))
 
-    def block_rank(item):
-        index, (pos, _members) = item
-        return (not (bool(pos_hint) and pos in pos_hint), index)
+        def block_rank(item):
+            index, (pos, _members) = item
+            return (not (bool(pos_hint) and pos in pos_hint), index)
 
-    def member_rank(item):
-        index, candidate = item
-        articles = _definition_articles(candidate)
-        return (not any(gender_matches(article, a) for a in articles), index)
+        def member_rank(item):
+            index, candidate = item
+            articles = _definition_articles(candidate)
+            return (not any(gender_matches(article, a) for a in articles), index)
 
-    ordered = []
-    for _index, (_pos, members) in sorted(enumerate(blocks), key=block_rank):
-        ordered.extend(c for _i, c in sorted(enumerate(members), key=member_rank))
-    if ordered == candidates:
-        return payload
-    return {**payload, "candidates": ordered}
+        ordered = []
+        for _index, (_pos, members) in sorted(enumerate(blocks), key=block_rank):
+            ordered.extend(c for _i, c in sorted(enumerate(members), key=member_rank))
+        candidates = ordered
+
+    out = {k: payload[k] for k in _DEFINITION_TOP_ORDER if k in payload}
+    out.update({k: v for k, v in payload.items() if k not in out})
+    out["candidates"] = [_canonical_definition(c) for c in candidates]
+    return out

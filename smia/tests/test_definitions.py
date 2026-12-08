@@ -118,8 +118,6 @@ def test_no_sense_string_spells_a_source_gender_mark():
 
 
 def test_pos_blocks_are_contiguous_and_gender_never_defines_a_block():
-    # DF9: `ball` merges two genders into ONE candidate, so a block defined
-    # on gender is not well-formed — contiguity is `pos` only.
     candidates = _api("ENNO_lys.json", "lys")
     blocks = [c["pos"] for c in candidates]
     runs = [p for i, p in enumerate(blocks) if i == 0 or blocks[i - 1] != p]
@@ -137,6 +135,23 @@ def test_no_match_returns_empty_candidates():
             {"query": "zzz", "lang_from": "nb", "lang_to": "en"}
         )
     assert result == {"candidates": []}
+
+
+def test_no_variant_fan_out_when_norwegian_is_not_the_source_side():
+    # `query_variants` only applies when Norwegian is the queried side —
+    # no English/German article-stripping rule is established.
+    payload = json.loads((DICTCC_RAW / "DENO_fyr.json").read_text())
+    seen = []
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        seen.append(params["s"])
+        return _mock_response(payload)
+
+    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
+        DictccApiDefinitionsAdapter().lookup(
+            {"query": "Feuer", "lang_from": "de", "lang_to": "nb"}
+        )
+    assert seen == ["Feuer"]
 
 
 def test_entries_are_deduped_across_query_variants():
@@ -296,9 +311,22 @@ def test_lexin_matches_an_oppslagsord_with_a_parenthesised_complement(serve_lexi
 def test_lexin_introduces_no_other_partial_match(serve_lexin):
     serve_lexin("stille_bokmål.json")
     entries = [c["entry"] for c in _lexin_lookup("å stille opp")]
+    assert entries, "an empty answer would pass the next assertion vacuously"
     assert not any(e.replace(" (for)", "").strip() not in ("stille opp",) for e in entries)
     # the particle is still significant in the other direction, too
     assert all(c["entry"] == "stille" for c in _lexin_lookup("stille"))
+
+
+def test_the_article_in_the_query_is_never_searched_for(serve_lexin):
+    """D2b/X3: the article (and `å`) is a HINT smia strips itself. LEXIN's
+    search is literal, so sending `et fyr` through made LEXIN ITSELF answer
+    with one entry of three and `ei bok` with none — the hint FILTERED,
+    which X3 forbids ("orders, never filters")."""
+    calls = serve_lexin("fyr_bokmål.json")
+    _lexin_lookup("et fyr")
+    _lexin_lookup("å stille")
+    _lexin_lookup("ei bok")
+    assert [c["searchWord"] for c in calls] == ["fyr", "stille", "bok"]
 
 
 def test_lexin_pos_blocks_are_contiguous(serve_lexin):
@@ -420,6 +448,21 @@ def test_the_response_carries_provider_headword_and_candidates(client):
     assert again.get_json() == body
 
 
+def test_a_cached_replay_is_byte_identical_to_the_cold_call(client):
+    """The cache column is JSONB and keeps no key order, so without an
+    out-path canonicaliser a warm response carries the same data with its
+    keys shuffled — invisible to any test that compares parsed dicts, and
+    exactly the shape drift acceptance.md checks on the RAW BYTES."""
+    body = {"query": "en fyr", "lang_from": "nb", "lang_to": "en",
+            "provider": "dictcc_static", "forceRefresh": True}
+    cold = client.post("/definitions", json=body, headers=AUTH)
+    warm = client.post("/definitions", json={k: v for k, v in body.items()
+                                             if k != "forceRefresh"}, headers=AUTH)
+    recorded = client.get(cold.headers["Location"], headers=AUTH)
+    assert cold.get_data(as_text=True) == warm.get_data(as_text=True)
+    assert cold.get_data(as_text=True) == recorded.get_data(as_text=True)
+
+
 @pytest.mark.parametrize(
     "query, headword",
     [("en fyr", "fyr"), ("å stille opp", "stille opp"), ("et hus", "hus"), ("zzzqqq", "zzzqqq")],
@@ -480,6 +523,7 @@ def test_the_hint_promotes_a_pos_block_and_drops_nothing(client):
     plain = _post(client, base).get_json()["candidates"]
     hinted = _post(client, {**base, "pos": "verb"}).get_json()["candidates"]
     assert hinted[0]["pos"] == "verb"
+    assert len(hinted) == len(plain)
     assert {c["definition"] for c in hinted} == {c["definition"] for c in plain}
     assert any(c["pos"] == "adjektiv" for c in hinted)
 

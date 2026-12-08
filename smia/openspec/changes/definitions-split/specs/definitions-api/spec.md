@@ -5,7 +5,9 @@
 ### Requirement: Dictionary lookup is its own kind
 The system SHALL expose `POST /definitions` accepting `{query, lang_from, lang_to, provider, pos?}` and returning `{provider, headword, candidates: [{entry, definition, pos?, senses?}]}`, plus `GET /definitions/{id}` returning the same payload for a recorded lookup. It SHALL be registered as a kind alongside `inflections`, `ipa`, `tts`, `stt`, `translations`, `examples` and `links`, and SHALL use the shared lookup cache keyed on `(kind, provider, sha256(input))` like every other kind.
 
-`headword` SHALL be the string smia actually looked up: `query` with a leading `å ` and a leading `en`/`ei`/`et` removed. It SHALL be present on every response including an empty one.
+`headword` SHALL be the string smia actually looked up: `query` with a leading `å ` and a leading `en`/`ei`/`et` removed. It SHALL be present on every response including an empty one. It is the `parse_query` base every provider of this kind already compares against, so a parenthesised complement is absent from it too (`glad (i)` → `glad`) — the point of the field is that it shows what was looked up, which would be false if it differed from the string the adapters use.
+
+The response SHALL carry its keys in the order `provider`, `headword`, `candidates`, and a candidate its keys in the order `entry`, `definition`, `pos`, `senses`, re-imposed on every way out — a cold call, a cached replay and `GET /definitions/{id}` alike. The cache column is JSONB and preserves no key order.
 
 A lookup that the provider answers with nothing SHALL return `{provider, headword, candidates: []}` — a valid, cacheable negative result, not an error.
 

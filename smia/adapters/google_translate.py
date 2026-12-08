@@ -89,9 +89,18 @@ def _get(params) -> dict:
     try:
         resp = requests.get(_API_URL, params=params, timeout=10)
         resp.raise_for_status()
-        return resp.json()
+        data = resp.json()
     except (requests.RequestException, ValueError) as exc:
         raise ProviderLookupError(f"google translate request failed: {exc}") from exc
+    if not isinstance(data, dict):
+        # `dj=1` asks for the keyed object shape; without it (or when the
+        # endpoint falls back) this surface answers with a bare ARRAY, and
+        # `data.get(...)` would raise an AttributeError out of the adapter
+        # — a 500 where the contract says a provider failure is a 502.
+        raise ProviderLookupError(
+            f"google translate returned an unexpected shape: {type(data).__name__}"
+        )
+    return data
 
 
 class GoogleTranslateAdapter:
