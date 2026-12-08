@@ -432,10 +432,127 @@ Call each **twice** — the defect class this ecosystem keeps producing is invis
 
 ---
 
-## smia afterfixes /translations — `definitions-split` (smia only) — DESIGNED, NOT BUILT
+## smia afterfixes /translations — `definitions-split` (smia only)
 
-Designed 2026-12-08. Nothing to deploy or test yet; this section records what
-the design already owes other packages, so it is not rediscovered at build time.
+Built and agent-verified 2026-12-08: **46 of 48 criteria PASS**, 0 fail, 2
+blocked (DS44/DS45, the `/smia/` try-it page — see "Blocked" below). 626
+pytest pass. Designed the same day; the "owed to" sections below were written
+at design time and still stand — nothing outside `smia/` was touched.
+
+- **Deploy:** pull/build/restart `smia-backend`. **No migration.** Nothing to
+  run by hand.
+- **The `/translations` cache is key-versioned, not purged.**
+  `TRANSLATIONS_CACHE_VERSION = 2` is part of the hashed input (the IF9 / AF9 /
+  PA11 / TA14 mechanism), so every pre-change row is unreachable: the
+  dictcc/lexin rows that can no longer be served by this kind at all, and the
+  google/bing/deepl rows that still carry the dropped `context`. The rows stay
+  in the table as dead weight. If you want them gone:
+  `docker compose exec postgres psql -U smia -d smia -c "DELETE FROM lookup_cache WHERE kind = 'translations'"`
+  — optional, it is a cache.
+- `/definitions` is a brand-new kind, so it has no stale rows by construction.
+- **Breaking for stabbur and (partly) hover-translate** — see below. Order:
+  after the smia pair, before the queued stabbur halves.
+- **Not archived** (same reason as `/ipa` and `/tts`): this change MODIFIES and
+  REMOVES `translate-api` requirements that the unarchived
+  `provider-contract-unify` added, and MODIFIES a `candidate-contract`
+  capability that does not exist in `smia/openspec/specs/` at all yet. A delta
+  sync today would leave the superseded requirements standing and append the
+  new ones beside them. Archive after the smia pair is archived.
+
+### Blocked — needs you, 2 criteria
+
+**DS44 / DS45 — the `/smia/` try-it console.** Could not be observed: the
+running gateway's `OPERATOR_HASH` was derived at its boot and no longer
+matches `OPERATOR_AUTH_TOKEN` in the root `.env`, so `127.0.0.1:8080/smia/`
+answers 401 to the credential on file. Nothing in this change touches auth —
+restart `caddy` and it re-derives. Then check, in the browser:
+
+- the kind selector offers **`definitions`** next to `translations`;
+- selecting it prefills `{"query":"en fyr","lang_from":"nb","lang_to":"en"}`
+  and submitting it unchanged returns 200 with pretty-printed JSON;
+- with `definitions` selected the provider picker offers exactly
+  `dictcc_api`, `dictcc_static`, `google`, `lexin`; with `translations`
+  selected, exactly `bing`, `deepl`, `google`.
+
+The data behind the picker was verified directly (`GET /providers` returns
+exactly those lists), and the picker is built from that catalog — but the page
+itself was not seen, so this is yours to confirm.
+
+### Live flows (curl `POST /smia/definitions` unless noted, or the try-it page)
+
+Call each **twice** — the defect class this ecosystem keeps producing is
+invisible on the first call. (The cold/warm byte-identity below is exactly one
+of those: it was broken when first built, found in review, and fixed.)
+
+1. **The split.** `{"query":"fyr","lang_from":"nb","lang_to":"en","provider":"dictcc_api"}`
+   on `/translations` → 400 listing `bing, deepl, google`. The same body on
+   `/definitions` → 200. `provider:"bing"` on `/definitions` → 400 listing the
+   four dictionary providers. `GET /smia/providers` shows `google` under both.
+2. **The merge — the backlog item that was never built.**
+   `{"query":"engelsk", …, "provider":"dictcc_static"}` → **one** candidate
+   saying `English`, `senses: ["[ling.] {en}", "[ubøy. / ling.] {et}"]`. It
+   used to be two candidates that both said `English`.
+   `{"query":"ball"}` → one `ball` with `["[kule] {en}", "[dans] {et}"]`.
+3. **No more slash-joined text.** `{"query":"rett"}` → `right` and `straight`
+   are two separate `adjektiv` candidates, then `dish` with
+   `["[gastr.] {en}"]`. No candidate's `definition` is `right/straight`, and no
+   `definition` anywhere contains a bracket.
+4. **No supersets — the opposite of `/tts`.** `{"query":"stille", "provider":"dictcc_api"}`
+   → every `entry` is `stille` or `å stille`; no `stille om`/`stille opp`.
+   Then `POST /smia/tts {"query":"stille","lang":"nb","provider":"dictcc_api"}`
+   → ~21 candidates INCLUDING `å stille om`. The two kinds differ on purpose.
+5. **lexin's parentheses.** `{"query":"å stille opp","lang_from":"nb","lang_to":"nb","provider":"lexin"}`
+   → candidates whose `entry` is `stille opp` and `stille opp (for)` — the
+   parentheses are kept in `entry`, ignored in the match. No `stille`, no
+   `stille opp noen`. `{"query":"fyr", …,"lang_to":"en","provider":"lexin"}` → 400.
+6. **google, both kinds, one call each.** `/definitions {"query":"lys", …,"provider":"google"}`
+   → `light`/`adjektiv` with `senses:["[← lys / lett]"]` and `candle`/`substantiv`.
+   `{"query":"fyr"}` → `{"candidates": []}` with HTTP **200**, not a 502 and
+   not the machine rendering `dude`. `{"query":"rett","lang_to":"nb"}` →
+   `rettighet` and `matrett`.
+7. **`/translations` is one bare candidate.**
+   `{"query":"jeg er sulten","lang_from":"nb","lang_to":"en","provider":"google"}`
+   → exactly `{"provider":"google","candidates":[{"text":"i am hungry"}]}`.
+   The lower-case `i` is Google's own output. Add `"pos":"verb"` → 400.
+8. **Ordering, and that it never filters.** `{"query":"stille","provider":"dictcc_static","pos":"verb"}`
+   → the verb leads and **all four** candidates are still there; without `pos`
+   → the same four in dict.cc's order, and the SAME `Location` id (the hint is
+   not part of the cache identity). `{"query":"å stille"}` with no `pos` → the
+   verb leads anyway, read off the text. `{"query":"et fyr"}` → `lighthouse`
+   first; `{"query":"en fyr"}` → `guy` first.
+9. **Cold and warm are byte-identical.** Run one call with
+   `"forceRefresh": true`, then the same call without it, then `GET` the
+   `Location` — all three bodies must be the same STRING, keys in the order
+   `provider, headword, candidates` and `entry, definition, pos, senses`.
+   `diff <(cold) <(warm)` must be empty.
+
+### Known / accepted
+
+- **`deepl` is absent from this dev host's catalog** — there is no `smia/.env`
+  and so no `DEEPL_TOKEN`. It is registered for `/translations` in code and
+  will appear once the token is set; the agent could not observe it.
+- **The same word gets a different `senses` from `dictcc_api` than from
+  `dictcc_static`** — `fyr` → `lighthouse` is `["{et}"]` from the API and
+  `["[naut.] {et}"]` from the dump. dict.cc's app backend returns numeric
+  `subj_ids` where the dump has a readable `tags` column, so the subject tag
+  simply is not available live. Pre-existing (it used to disappear into a
+  dropped `context`); now visible, because DF5 puts labels in front of you.
+- **`GET /definitions/{id}` applies no ordering** — it has no `query` to read a
+  hint or an article from, so it answers in the provider's own order. A POST of
+  `et fyr` leads with `lighthouse`; a GET of its `Location` leads with `guy`.
+  Same data, same keys. This is the cross-kind rule (the hint is applied after
+  the cache read), not something this change introduced.
+- **LEXIN's `pol-2` / `hom-1` notes are dropped**, not written as sense labels:
+  its `kom` field doubles as a homograph index. Only a real register note
+  (`uformelt`) survives.
+- **`English <Eng. / Engl.>`** keeps its angle brackets — dict.cc's own
+  abbreviation notation. Only `[`/`]`/`{`/`}` are forbidden in a `definition`.
+- **The dev-data hazard is unchanged:** the smia suite DELETEs
+  `pygmalion_audio`, `tts_audio`, `dictcc_recording` and `lookup_cache`. After
+  any local pytest run restore with
+  `docker compose exec smia-backend python -c "from scripts import import_pygmalion; import_pygmalion.run('providers/pygmalion/audio/manifest.jsonl')"`
+  and check the count is back to 33 350.
+
 
 ### Owed to stabbur — NOT done here (operator: smia only, 2026-12-08)
 

@@ -93,7 +93,12 @@ wherever they conflict.
   `Have you got a light?`.
 - **DS20** `{query:"stille ut", lang_from:"nb", lang_to:"en",
   provider:"dictcc_api"}` → a candidate with `definition: "to feature"` and
-  `entry: "stille ut"` is returned.
+  `entry: "å stille ut"` is returned.
+
+  *(Corrected while building, 2026-12-08: this said `entry: "stille ut"`.
+  dict.cc writes the infinitive, and DF3 defines `entry` as the provider's
+  own term AS WRITTEN — DS18 already allows `å stille` for the same reason.
+  The rule under test, that the exact phrase still answers itself, holds.)*
 
 ## lexin (DF7)
 
@@ -111,9 +116,12 @@ wherever they conflict.
   `{et}`.
 - **DS25** `{query:"fyr", lang_from:"nb", lang_to:"en", provider:"lexin"}` →
   400, the unsupported-pair error.
-- **DS26** `POST /inflections {query:"glad (i)", provider:"ordbank"}` still
-  returns `detected.complement: "i"` — the query-side parenthesis reading is
-  unchanged by DF7.
+- **DS26** `POST /inflections {query:"glad (i)", lang:"nb",
+  provider:"ordbank"}` still returns `detected.complement: "i"` — the
+  query-side parenthesis reading is unchanged by DF7.
+
+  *(Corrected while building, 2026-12-08: `lang` was missing, so the call as
+  literally written 400s on `/inflections`' own required-field check.)*
 
 ## google on /definitions (DF8)
 
