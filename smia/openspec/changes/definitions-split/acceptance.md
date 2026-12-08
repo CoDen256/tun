@@ -53,7 +53,15 @@ wherever they conflict.
 
 - **DS12** `{query:"engelsk", lang_from:"nb", lang_to:"en",
   provider:"dictcc_static"}` → **exactly one** candidate has
-  `definition: "English"`, and its `senses` is `["{en}", "[ubøy.] {et}"]`.
+  `definition: "English"`, and its `senses` is
+  `["[ling.] {en}", "[ubøy. / ling.] {et}"]`.
+
+  *(Corrected while building, 2026-12-08. As written this expected
+  `["{en}", "[ubøy.] {et}"]`, which was read off DF4's dump excerpt — and
+  that excerpt omits the subject-tag column. Both `engelsk` noun rows carry
+  `tags = [ling.]` live, and DF5 and DS15's `[naut.]` both require a subject
+  tag to appear inside the bracket. The rule under test — ONE candidate for
+  `English`, with one `senses` member per article group — is unchanged.)*
 - **DS13** `{query:"ball", lang_from:"nb", lang_to:"en",
   provider:"dictcc_static"}` → **exactly one** candidate has
   `definition: "ball"`, and its `senses` is `["[kule] {en}", "[dans] {et}"]`.

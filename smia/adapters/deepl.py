@@ -29,8 +29,6 @@ import deepl
 from cache import ProviderLookupError
 from registry import registry
 
-_ENGINE_NAME = "DeepL"
-
 # DeepL requires a region-qualified target for English/Portuguese ("EN" and
 # "PT" alone raise a client-side DeepLException, confirmed live) — this
 # adapter's callers pass plain "en"/"pt", so target_lang (only target, not
@@ -60,9 +58,10 @@ class DeeplAdapter:
         # DeepL's /translate returns exactly one translation with no sense
         # structure — one candidate is correct and final here, not a
         # placeholder pending future work (translate-multi-candidate D-TM3).
-        # MT1/MT3 — one candidate, no pos/gender/sense; `context` names
-        # the engine (provider-contract-unify MT1–MT4).
-        return {"candidates": [{"text": result.text, "context": _ENGINE_NAME}]}
+        # DF10 — `{text}` and nothing else: the engine is named by the
+        # required top-level `provider`, so the `context` that used to
+        # repeat it is gone.
+        return {"candidates": [{"text": result.text}]}
 
 
 registry.register(

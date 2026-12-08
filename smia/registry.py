@@ -15,7 +15,15 @@ from __future__ import annotations
 # for a human to open rather than data: forvo and filmot have no accessible
 # API and never will (D-T3), so they do not belong under `/tts`, which means
 # "audio bytes exist".
-KINDS = ("inflections", "ipa", "tts", "translations", "stt", "examples", "links")
+# `definitions` (definitions-split DF1) is dictionary lookup, split off
+# `/translations` because the two do unrelated jobs: one takes arbitrary
+# text and returns a rendering, the other takes a citation form and returns
+# several readings. A kind here is named for WHAT THE ANSWER IS, which is
+# also why `links` exists.
+KINDS = (
+    "inflections", "ipa", "tts", "translations", "definitions", "stt",
+    "examples", "links",
+)
 
 
 class UnknownKindError(Exception):

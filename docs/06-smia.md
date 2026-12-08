@@ -24,7 +24,8 @@ when it has exactly one.
 
 > **Updated by `provider-contract-unify` + `smia-provider-unification`
 > (2026-12-06), BREAKING:** every kind now shares one request vocabulary
-> (`query`, and `lang_from`/`lang_to` on `/translations`); no kind accepts a
+> (`query`, and `lang_from`/`lang_to` on `/translations` and
+> `/definitions`); no kind accepts a
 > `gender` field; every candidate carries `pos` as a list of the thirteen
 > canonical values; gender is display-only and spelled as a list of
 > articles; and
@@ -34,10 +35,12 @@ when it has exactly one.
 ### The cross-kind contract
 
 - **One request vocabulary.** The identifying field is `query` on every kind.
-  `/translations` names its languages `lang_from`/`lang_to`. Every other kind
-  takes a single `lang`. `text`, `word`, `from` and `to` are gone.
+  `/translations` and `/definitions` name their languages
+  `lang_from`/`lang_to`. Every other kind takes a single `lang`. `text`,
+  `word`, `from` and `to` are gone.
 - **`pos` orders, never filters.** Every kind accepts an optional `pos` (one
-  of the thirteen values, or a list of them). The same candidates come back
+  of the thirteen values, or a list of them) — the one exception being
+  `/translations`, which rejects it (`definitions-split` DF10). The same candidates come back
   with or without it; only the order changes. It is applied **after the cache
   read**, so it is never part of a request's cache identity and a different
   hint never re-hits the provider.
@@ -56,9 +59,13 @@ when it has exactly one.
   one answer can serve several entries, and a joined string is outside the
   article vocabulary, so no article hint could ever match it.)*
 - **The order is the pick.** No candidate carries `best` or `pick`. On
-  `/translations` the candidates of one `(pos, gender)` group are contiguous
-  and the caller takes the leading group; on `/tts` and `/ipa` the caller
-  takes the first candidate.
+  `/definitions` the candidates of one `pos` are contiguous and the caller
+  takes the leading block; on `/tts` and `/ipa` the caller takes the first
+  candidate. *(Was `/translations` and `(pos, gender)` until
+  `definitions-split`: the providers that return several labelled
+  candidates all moved to `/definitions`, where a merged candidate can
+  carry two articles — so a gender-defined block is no longer
+  well-formed.)*
 
 | Endpoint | In | Out | Providers (no particular order — caller's choice) |
 |---|---|---|---|
@@ -78,7 +85,8 @@ named in `smia/ipa_dialects.py`.
 | `POST /tts` | `{query, lang, provider, pos?}` | `{provider, candidates: [{sha256?, audio?, source, transcript, dialect?, place?, voice?, pos?, senses?}]}` *(reshaped by `tts-afterfixes`, TA1-TA14)* — `/tts` means **audio bytes exist**; `source` is `"human"` on every candidate. `transcript` is the text the recording speaks and is **always present** (it replaced `context`); there is **no `gender`** field (it is readable from `senses`' `{article}` marks and from `transcript`) and no singular `sense`. `senses` is a list of dict.cc's own notation, one member per distinct gender, `[sense / sense] {article}` — register labels dropped, omitted entirely when empty. Matching is **containment**: a recording whose transcript contains the query's headword (`å` and a leading article ignored, a particle **not**) is offered, a **subset** never is. An **exact** match carries `sha256` (audio fetched); a **superset** carries `audio: true` and no `sha256` — listed, never downloaded. Candidates are ordered `pos` → headword → gender, the `pos` hint backed by the one the query text asserts (`å stille` is a verb); ordering never withholds. `lemma` is a **rejected** request field | `pygmalion` (local human recordings; `dialect`+`place` from the SAME table `/ipa` uses, every take kept in the fixed dialect order, no `voice` — the corpus names no speaker), `kaikki` (one candidate per distinct recording url), `dictcc_api` (`voice` = the contributor; its dialect comes from the operator's `speaker_dialect` assignment and is absent until one is made). **`forvo`/`filmot` are no longer `/tts` providers** — see `POST /links` |
 | `POST /links` | `{query, lang}` — **the one kind that takes no `provider`** | `{query, links: [{provider, url}]}` for **every** link provider at once: places for a human to open, not an answer to choose between (`tts-afterfixes` TA13). No network call — the URL is a pure function of `(query, lang)` — and cached like any other kind | `forvo`, `filmot` (neither has a free API and that is permanent, D-T3) |
 | `POST /stt` | audio body (multipart) + `{provider}` (always required, even with one configured) | `{provider, text}` | `hf_whisper` (Hugging Face Inference, whisper; cloud-only), `elevenlabs` |
-| `POST /translations` | `{query, lang_from, lang_to, provider, pos?}` | `{provider, candidates: [{text, pos?, gender?, sense?, context?}]}` — `(pos, gender)` groups contiguous | `google`/`bing`/`deepl` (one candidate each, no pos/gender/sense, `context` = the engine's name), `dictcc_api`/`dictcc_static` (exact headword only, one candidate per (pos, gender, sense), the sense label part of the text), `lexin` (**`nb→nb` only** — its "engelsk" dictionary is a separate English monolingual one, not a translation) |
+| `POST /translations` | `{query, lang_from, lang_to, provider}` | `{provider, candidates: [{text}]}` — exactly one candidate whose **only** key is `text` *(reduced by `definitions-split` DF10)*. No `context` (the required top-level `provider` already names the engine) and **no `pos` request field** (with one candidate there is nothing to order — a request carrying one is a 400) | `google`/`bing`/`deepl`. Machine translation only: this is the kind that takes arbitrary text |
+| `POST /definitions` | `{query, lang_from, lang_to, provider, pos?}` | `{provider, headword, candidates: [{entry, definition, pos?, senses?}]}` — `pos` **blocks** contiguous (never gender: a merged candidate can carry two articles). `headword` is what smia actually looked up (`å`/`en`/`ei`/`et` stripped), present even on an empty answer. `definition` is one equivalent, never `/`-joined and never carrying a bracket; `entry` is the provider's own source-side term as written; `pos` is a **scalar**; `senses` is a list of `[a / b] {article}` strings (sense labels, register abbreviations and dict.cc subject tags all in the one bracket) and is omitted when empty. **No `gender`, no `context`** *(added by `definitions-split`)* | `dictcc_api`/`dictcc_static` (exact headword, **no superset** — deliberately not `/tts`'s containment rule; entries merge by `(pos, definition)`), `lexin` (**`nb→nb` only**; a parenthesised group in its oppslagsord is ignored in the comparison), `google` (its `dict[]` surface on a cross-language pair, its `synsets[]` on `nb→nb`; zero candidates when it has no entry) |
 | `POST /examples` | `{query, lang, provider, limit?, pos?}` (`lang` only `nb`; `limit` defaults 3, clamped 1-10, part of the cache key) | `{provider, candidates: [{example, type, pos?, sense?, translations?, expression_examples?, audio?, source?}]}` — the field is `example`, not `text`. `type` is one of `expression` · `example` · `quotation` · `sentence`; **`limit` counts non-expression candidates only** and expressions come back in full (capped at 10). Every `example` is normalised as a sentence at the response boundary | `ordbokene` (live; sub-articles become `expression` candidates carrying their own examples), `kaikki` (own list via lemma resolution **plus** a full-text search over every kaikki example), `lexin` (the queried headword only; `idi` → expressions), `tatoeba` (English links + `idiom`/`proverb` tags), `leipzig` (three sub-corpora + `co_n` collocations as expressions), `dictcc_api` (multi-word entries as expressions, `audio: true` where a recording exists) |
 | `GET /providers` | — | full catalog, all kinds, plus a `counts` map (kind -> {provider: row count}) for providers backed by a local imported table | — |
 | `GET /health` | — | per-provider last-success/last-failure/quota (informational only — never changes routing) | — |

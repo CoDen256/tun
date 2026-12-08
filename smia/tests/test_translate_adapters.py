@@ -1,4 +1,7 @@
-"""Tests for the /translations adapters (tasks 6.1-6.4; updated by
+"""Tests for the /translations adapters — machine translation ONLY since
+`definitions-split` DF1 moved dict.cc and lexin to `/definitions` and DF10
+reduced a candidate to `{text}`. Google's `/definitions` half is tested in
+test_definitions.py. (tasks 6.1-6.4; updated by
 `provider-client-libraries` for the DeepL/Bing client-library swap and the
 libretranslate removal). Google still mocks raw HTTP (deliberately kept on
 it, see google_translate.py's docstring); DeepL mocks the `deepl` package's
@@ -31,7 +34,7 @@ def _mock_response(json_data=None, text_data=None, status=200):
     return resp
 
 
-def test_google_translate_answers_with_one_candidate_naming_the_engine():
+def test_google_translate_answers_with_one_candidate_carrying_only_text():
     fixture = {
         "src": "nb",
         "sentences": [{"orig": "hus", "trans": "house"}],
@@ -39,18 +42,19 @@ def test_google_translate_answers_with_one_candidate_naming_the_engine():
     }
     with patch("adapters.google_translate.requests.get", return_value=_mock_response(json_data=fixture)):
         result = GoogleTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
-    # MT1: one candidate whose text is the ENGINE'S RENDERING
-    # (`sentences[].trans`), no pos/gender/sense — `dict[]`'s `terms` are
-    # Google's dictionary of the target word and are not a rendering.
-    # MT3: context names the engine.
-    assert result == {"candidates": [{"text": "house", "context": "Google Translate"}]}
+    # MT1/DF10: one candidate whose text is the ENGINE'S RENDERING
+    # (`sentences[].trans`), `{text}` and nothing else. `dict[]` is the
+    # dictionary of the queried word and belongs to `/definitions`; the
+    # `context` that used to name the engine is gone, because the required
+    # top-level `provider` already says it.
+    assert result == {"candidates": [{"text": "house"}]}
 
 
-def test_google_translate_without_a_dict_still_names_the_engine():
+def test_google_translate_without_a_dict_still_answers():
     fixture = {"src": "nb", "sentences": [{"orig": "hus", "trans": "house"}]}
     with patch("adapters.google_translate.requests.get", return_value=_mock_response(json_data=fixture)):
         result = GoogleTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
-    assert result == {"candidates": [{"text": "house", "context": "Google Translate"}]}
+    assert result == {"candidates": [{"text": "house"}]}
 
 
 def test_google_translate_never_reports_a_part_of_speech():
@@ -65,11 +69,11 @@ def test_google_translate_never_reports_a_part_of_speech():
     }
     with patch("adapters.google_translate.requests.get", return_value=_mock_response(json_data=fixture)):
         result = GoogleTranslateAdapter().lookup({"query": "rett", "lang_from": "nb", "lang_to": "en"})
-    # Google's `dict[]` "pos" labels the TARGET word, not the queried
-    # Norwegian one, so it is no longer read as a part of speech (MT1) —
-    # and neither are its `terms`: the three senses `court`, `straight`,
-    # `straight` are the dictionary, while `right` is the rendering.
-    assert result["candidates"] == [{"text": "right", "context": "Google Translate"}]
+    # `dict[]` is the dictionary of the queried word — `/definitions`
+    # reads it (and DF8 established that its `pos` labels the SOURCE word,
+    # correcting MT1/D2's rationale). On THIS kind it is simply not read:
+    # `court`/`straight` are the dictionary, `right` is the rendering.
+    assert result["candidates"] == [{"text": "right"}]
     assert "pos" not in result["candidates"][0]
 
 
@@ -98,7 +102,7 @@ def test_google_translate_does_not_concatenate_the_dictionary_into_the_text():
 def test_bing_translate_parses_translation():
     with patch("adapters.bing_translate.translators.translate_text", return_value="house") as mock_translate:
         result = BingTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
-    assert result == {"candidates": [{"text": "house", "context": "Bing Translator"}]}
+    assert result == {"candidates": [{"text": "house"}]}
     _, kwargs = mock_translate.call_args
     assert kwargs["translator"] == "bing"
     assert kwargs["from_language"] == "nb"
@@ -123,7 +127,7 @@ def test_deepl_with_key_parses_translation(monkeypatch):
     mock_translator.translate_text.return_value = MagicMock(text="house")
     with patch("adapters.deepl.deepl.Translator", return_value=mock_translator):
         result = DeeplAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
-    assert result == {"candidates": [{"text": "house", "context": "DeepL"}]}
+    assert result == {"candidates": [{"text": "house"}]}
     _, kwargs = mock_translator.translate_text.call_args
     # bare "EN" is deprecated as a DeepL target_lang (confirmed live) —
     # the adapter must disambiguate it, not pass it through as-is.

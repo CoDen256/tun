@@ -1,0 +1,22 @@
+{
+  "sentences": [{"trans": "light", "orig": "lys"}],
+  "dict": [
+    {"pos": "adjektiv", "base_form": "lys",
+     "terms": ["light", "bright"],
+     "entry": [
+       {"word": "light", "reverse_translation": ["lys", "lett"], "score": 0.56},
+       {"word": "bright", "reverse_translation": ["lys"], "score": 0.05}
+     ]},
+    {"pos": "substantiv", "base_form": "lys",
+     "terms": ["light", "candle"],
+     "entry": [
+       {"word": "light", "reverse_translation": ["lys"], "score": 0.41},
+       {"word": "candle", "reverse_translation": ["lys"], "score": 0.12}
+     ]}
+  ],
+  "synsets": [
+    {"pos": "substantiv", "base_form": "lys",
+     "entry": [{"synonym": ["stearinlys"], "definition_id": ""}]}
+  ],
+  "src": "no"
+}

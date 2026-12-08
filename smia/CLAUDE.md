@@ -3,7 +3,15 @@
 ## smia — part of the Tun ecosystem
 
 The **linguistics** service: `POST /inflections`, `/ipa`, `/tts`, `/stt`,
-`/translations`, `/examples`; UI at the prefix root `/smia/`.
+`/translations`, `/definitions`, `/examples`, `/links`; UI at the prefix
+root `/smia/`.
+
+`/translations` and `/definitions` are **two kinds, not one endpoint with a
+mode** (`definitions-split` DF1): machine translation takes arbitrary text
+and returns one rendering; dictionary lookup takes a citation form and
+returns several readings. That is also how "do not ask dict.cc for a large
+text" is enforced — dict.cc is simply not a provider of the kind that takes
+free text, so there is no length guard anywhere.
 
 **Cross-repo design, decisions, pitfalls and the roadmap live in
 `docs/` (at the repo root) — start at `README.md`, then `07-decisions.md`.**
@@ -63,6 +71,21 @@ Three things make that safe to rely on:
   a candidate there is one lemma x PoS x gender class, so its `pos` is a
   **scalar** and it carries **no `gender`** at all — the article lives in
   `paradigm.article`. Every other kind keeps the lists.
+- **`/definitions` takes the same scalar-`pos`, no-`gender` exceptions**
+  (`definitions-split` DF3): a candidate there is one part-of-speech
+  reading of one target word, so `pos` is a **scalar**, and the article is
+  the `{…}` inside a `senses` member rather than a field. It also carries
+  no `context` — register labels and subject tags go inside the same
+  `senses` bracket, which **narrows `/tts` TA5's "register labels are
+  dropped" for this kind only**: on `/tts` a register says nothing about
+  which recording to play, on `/definitions` it is how you tell `guy` from
+  `fellow`. And `/translations` carries no `pos` at all and **rejects** the
+  `pos` request field (DF10).
+- **`/definitions` does NOT adopt `/tts`'s containment rule** (DF6). dict.cc
+  stays exact-headword-only there: `stille` is never answered with
+  `stille om`, because the translation of a longer phrase is not a
+  translation of the word inside it — whereas a recording of it still
+  teaches you how the word sounds.
 - **`/tts` carries no `gender` field either** (`tts-afterfixes` TA6): it is
   derivable from what the candidate already shows — dict.cc's `{article}`
   inside `senses`, pygmalion's article inside `transcript` — so a separate

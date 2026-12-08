@@ -21,7 +21,13 @@ const EXAMPLE_BODIES = {
   inflections: { query: "en bil", lang: "nb" },
   ipa: { query: "hus", lang: "nb", pos: "substantiv" },
   tts: { query: "hus", lang: "nb" },
-  translations: { query: "en fyr", lang_from: "nb", lang_to: "en" },
+  // `/translations` is machine translation only since definitions-split
+  // DF1 — free text, one rendering, and no `pos` hint (it is refused).
+  translations: { query: "jeg er sulten", lang_from: "nb", lang_to: "en" },
+  // `/definitions` is the dictionary half: a citation form, several
+  // readings. The provider picker is built per kind off `GET /providers`,
+  // so it offers dictcc/lexin/google here and never under translations.
+  definitions: { query: "en fyr", lang_from: "nb", lang_to: "en" },
   examples: { query: "kalv", lang: "nb", limit: 3 },
   // `/links` is the one kind that takes no provider (tts-afterfixes TA13):
   // it answers for every link provider at once.

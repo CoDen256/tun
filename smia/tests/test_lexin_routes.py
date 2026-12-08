@@ -1,5 +1,6 @@
 """End-to-end tests for `provider=lexin` through the real app (lexin-provider
-task 6.8). LEXIN's HTTP layer is mocked; like the other route tests these need
+task 6.8; the dictionary kind is `/definitions` since `definitions-split`).
+LEXIN's HTTP layer is mocked; like the other route tests these need
 the migrated database."""
 
 from __future__ import annotations
@@ -52,19 +53,24 @@ def serve(monkeypatch):
     return _serve
 
 
-def test_translations_nb_nb(client, serve):
+def test_definitions_nb_nb(client, serve):
     serve("nb_nb_avlyse.json")
-    resp = client.post("/translations", json={"query": "avlyse", "lang_from": "nb", "lang_to": "nb", "provider": "lexin"}, headers=AUTH)
+    resp = client.post("/definitions", json={"query": "avlyse", "lang_from": "nb", "lang_to": "nb", "provider": "lexin"}, headers=AUTH)
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["provider"] == "lexin"
+    assert body["headword"] == "avlyse"
     # LX2: only the queried headword's own definitions survive, each with
-    # its canonical `pos` list.
-    assert {"text": "innstille, stanse, stoppe, skrinlegge", "pos": ["verb"]} in body["candidates"]
-    assert all(c.get("pos") in (None, ["verb"]) for c in body["candidates"])
+    # its canonical scalar `pos` (DF3).
+    assert {
+        "entry": "avlyse",
+        "definition": "innstille, stanse, stoppe, skrinlegge",
+        "pos": "verb",
+    } in body["candidates"]
+    assert all(c.get("pos") in (None, "verb") for c in body["candidates"])
 
 
-def test_translations_nb_en_is_gone(client, serve):
+def test_definitions_nb_en_is_gone(client, serve):
     # LX1 — the English dictionary is not a translation of the Norwegian
     # entry, so the pair is the ordinary unsupported-pair error: a 4xx
     # (acceptance 23), NOT the 502 this asserted until 2026-12-06. A 5xx
@@ -72,14 +78,14 @@ def test_translations_nb_en_is_gone(client, serve):
     # transport failure and falls back locally — when lexin is fine and the
     # request is the thing that cannot be served.
     serve("nb_en_hand.json")
-    resp = client.post("/translations", json={"query": "hånd", "lang_from": "nb", "lang_to": "en", "provider": "lexin"}, headers=AUTH)
+    resp = client.post("/definitions", json={"query": "hånd", "lang_from": "nb", "lang_to": "en", "provider": "lexin"}, headers=AUTH)
     assert resp.status_code == 400
     assert "pair" in resp.get_json()["error"]
 
 
-def test_translations_unsupported_pair_is_a_client_error(client, serve):
+def test_definitions_unsupported_pair_is_a_client_error(client, serve):
     serve("nb_nb_avlyse.json")
-    resp = client.post("/translations", json={"query": "avlyse", "lang_from": "nb", "lang_to": "de", "provider": "lexin"}, headers=AUTH)
+    resp = client.post("/definitions", json={"query": "avlyse", "lang_from": "nb", "lang_to": "de", "provider": "lexin"}, headers=AUTH)
     assert resp.status_code == 400
 
 
@@ -87,8 +93,8 @@ def test_an_unsupported_pair_is_not_recorded_as_a_provider_failure(client, serve
     """It is a caller error: `GET /providers` must still show lexin
     healthy, and `/health` must not count a failure against it."""
     serve("nb_en_hand.json")
-    client.post("/translations", json={"query": "hånd", "lang_from": "nb", "lang_to": "en", "provider": "lexin"}, headers=AUTH)
-    assert "lexin" in client.get("/providers", headers=AUTH).get_json()["translations"]
+    client.post("/definitions", json={"query": "hånd", "lang_from": "nb", "lang_to": "en", "provider": "lexin"}, headers=AUTH)
+    assert "lexin" in client.get("/providers", headers=AUTH).get_json()["definitions"]
     health = client.get("/health", headers=AUTH).get_json()
     rows = [r for r in health if r.get("provider") == "lexin"]
     assert all(r["failureCount"] == 0 and r["lastFailureMessage"] is None for r in rows), health
@@ -111,7 +117,7 @@ def test_examples(client, serve):
 @pytest.mark.parametrize(
     "path, payload",
     [
-        ("/translations", {"query": "avlyse", "lang_from": "nb", "lang_to": "nb", "provider": "lexin"}),
+        ("/definitions", {"query": "avlyse", "lang_from": "nb", "lang_to": "nb", "provider": "lexin"}),
         ("/examples", {"query": "avlyse", "provider": "lexin"}),
     ],
 )

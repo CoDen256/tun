@@ -67,7 +67,9 @@ register_auth(app)
 register_icon(app, "smia")
 
 import adapters  # noqa: F401,E402  (imported for registration side-effects only)
+from norwegian import parse_query  # noqa: E402
 from ordering import (  # noqa: E402
+    order_definitions_payload,
     order_examples_payload,
     order_inflections_payload,
     order_tts_payload,
@@ -327,7 +329,43 @@ def post_links():
     return jsonify({"query": query, "links": links}), 200
 
 
+# DF10/DF1: `/translations` is machine translation ONLY — google, bing and
+# deepl, one `{text}` candidate each. `v` key-versions the cache (the IF9 /
+# AF9 / PA11 / TA14 trick): it is part of the hashed input, so every row
+# written before this change is unreachable — the dictcc/lexin rows that
+# are no longer reachable at all under this kind, AND the google/bing/deepl
+# rows that still carry the `context` naming the engine.
+TRANSLATIONS_CACHE_VERSION = 2
+
+
 def _extract_translations_input(body: dict) -> dict:
+    _require(body, "query", "lang_from", "lang_to")
+    if "pos" in body:
+        # DF10: with exactly one candidate there is nothing to order. It
+        # was specified as inert, and an inert field is still a field a
+        # caller has to reason about — so it is refused, not ignored.
+        raise ValueError(
+            "unknown field: pos — /translations returns one unlabelled rendering; "
+            "call /definitions for a dictionary lookup"
+        )
+    return {
+        "query": body["query"],
+        "lang_from": body["lang_from"],
+        "lang_to": body["lang_to"],
+        "v": TRANSLATIONS_CACHE_VERSION,
+    }
+
+
+# `order=None`: one candidate, no hint accepted, nothing to order.
+register_lookup_routes(app, "translations", _extract_translations_input, order=None)
+
+
+# --- /definitions (definitions-split DF1) ----------------------------------
+#
+# Dictionary lookup as its own kind. A caller can no longer send a sentence
+# to dict.cc, because dict.cc is not a provider of the kind that takes free
+# text — which is what the design asked for instead of a length guard.
+def _extract_definitions_input(body: dict) -> dict:
     _require(body, "query", "lang_from", "lang_to")
     return {
         "query": body["query"],
@@ -336,7 +374,32 @@ def _extract_translations_input(body: dict) -> dict:
     }
 
 
-register_lookup_routes(app, "translations", _extract_translations_input)
+def _stamp_headword(payload: dict, input_dict: dict) -> dict:
+    """DF3's top-level `headword`: what smia ACTUALLY looked up, after the
+    leading `å`/`en`/`ei`/`et` is stripped. It is the string every provider
+    of this kind compares its own headword against, so showing it makes the
+    match auditable.
+
+    Written into the row rather than derived per response: `GET
+    /definitions/{id}` has no query to derive it from, and the headword is
+    a pure function of the input the cache is keyed on, so it cannot go
+    stale. Key order is `provider`, `headword`, `candidates`."""
+    query = input_dict.get("query") or ""
+    return {
+        "provider": payload.get("provider"),
+        "headword": parse_query(query).base or query,
+        "candidates": payload.get("candidates", []),
+    }
+
+
+register_lookup_routes(
+    app,
+    "definitions",
+    _extract_definitions_input,
+    order=order_definitions_payload,
+    read_text_pos=True,
+    canonical_payload=_stamp_headword,
+)
 
 
 def _extract_examples_input(body: dict) -> dict:

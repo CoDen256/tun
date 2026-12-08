@@ -43,8 +43,6 @@ import translators
 from cache import ProviderLookupError
 from registry import registry
 
-_ENGINE_NAME = "Bing Translator"
-
 
 class BingTranslateAdapter:
     def lookup(self, input_dict: dict) -> dict:
@@ -62,9 +60,10 @@ class BingTranslateAdapter:
         # structure (unlike Google's dict[] — see google_translate.py) —
         # one candidate is correct and final here, not a placeholder
         # pending future work (translate-multi-candidate D-TM3).
-        # MT1/MT3 — one candidate, no pos/gender/sense; `context` names
-        # the engine (provider-contract-unify MT1–MT4).
-        return {"candidates": [{"text": text, "context": _ENGINE_NAME}]}
+        # DF10 — `{text}` and nothing else: the engine is named by the
+        # required top-level `provider`, so the `context` that used to
+        # repeat it is gone.
+        return {"candidates": [{"text": text}]}
 
 
 registry.register("translations", "bing", BingTranslateAdapter())

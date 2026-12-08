@@ -1,0 +1,12 @@
+{
+  "sentences": [{"trans": "right", "orig": "rett"}],
+  "dict": [
+    {"pos": "substantiv", "base_form": "rett", "terms": ["court"],
+     "entry": [{"word": "court", "reverse_translation": ["domstol", "rett"], "score": 0.33}]},
+    {"pos": "adjektiv", "base_form": "rett", "terms": ["straight"],
+     "entry": [{"word": "straight", "reverse_translation": ["rett"], "score": 0.21}]},
+    {"pos": "adverb", "base_form": "rett", "terms": ["straight"],
+     "entry": [{"word": "straight", "reverse_translation": ["rett"], "score": 0.18}]}
+  ],
+  "src": "no"
+}

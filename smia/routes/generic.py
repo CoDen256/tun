@@ -52,11 +52,20 @@ def register_lookup_routes(
     transform_payload=None,
     order=order_payload,
     read_text_pos: bool = False,
+    canonical_payload=None,
 ):
     """`extract_input(body: dict) -> dict` returns the normalized input dict
     (everything the cache hashes on, i.e. the request body minus `provider`
     and minus `force_refresh_param`). Raise ValueError for a malformed body
     — it's turned into a 400.
+
+    `canonical_payload(payload, input_dict) -> payload` is handed straight
+    to `cache.run_lookup`: a pure function applied BEFORE the row is
+    written, for work that belongs to the row itself rather than to one
+    response. `/definitions` uses it to stamp the top-level `headword`
+    (`definitions-split` DF3) — `GET /definitions/{id}` carries no query to
+    derive it from, and a headword is a pure function of the input the
+    cache is keyed on, so it cannot go stale.
 
     `transform_payload(payload) -> payload` is an optional pure function
     applied to the payload on the way OUT, after the cache read (hit or
@@ -91,7 +100,11 @@ def register_lookup_routes(
 
         with session_scope() as db:
             try:
-                payload, rid, _ = run_lookup(db, kind, provider, input_dict, force_refresh=force_refresh)
+                payload, rid, _ = run_lookup(
+                    db, kind, provider, input_dict,
+                    force_refresh=force_refresh,
+                    canonical_payload=canonical_payload,
+                )
             except ProviderRequiredError as exc:
                 return jsonify({"error": "provider is required", "available": exc.available}), 400
             except UnknownProviderError as exc:

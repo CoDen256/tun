@@ -12,7 +12,6 @@ import requests
 
 from adapters import _lexin
 from adapters.lexin_examples import LexinExamplesAdapter
-from adapters.lexin_translate import LexinTranslateAdapter
 from cache import ProviderLookupError
 from registry import registry
 
@@ -207,12 +206,6 @@ def test_default_interval_is_one_second(monkeypatch):
     assert _lexin._min_interval() == 1.0
 
 
-# --- 6.4 translations --------------------------------------------------------
-
-
-def _translate(frm, to, text):
-    return LexinTranslateAdapter().lookup({"query": text, "lang_from": frm, "lang_to": to})
-
 
 RAW = pathlib.Path(__file__).parent / "fixtures" / "lexin_raw"
 
@@ -229,122 +222,10 @@ def serve_raw(monkeypatch):
     return _serve
 
 
-def test_nb_nb_keeps_only_the_queried_headword(serve_raw):
-    # LX2, reversing "fuzzy hits SHALL NOT be filtered out": LEXIN answers
-    # `fyr` with `brann`, `fyre`, `fyrstikk`, `ildsfarlig` … — entries whose
-    # definition merely mentions the word.
-    serve_raw("fyr_bokmål.json")
-    candidates = _translate("nb", "nb", "en fyr")["candidates"]
-    assert [c["text"] for c in candidates] == [
-        "en mann, en kar",
-        "flamme, ild; et brennende materiale",
-        "et lysende tårn som skal vise vei for trafikken (til sjøs)",
-    ]
-
-
-def test_nb_nb_carries_pos_and_an_article_gender(serve_raw):
-    serve_raw("fyr_bokmål.json")
-    candidates = _translate("nb", "nb", "en fyr")["candidates"]
-    assert all(c["pos"] == ["substantiv"] for c in candidates)
-    assert [c["gender"] for c in candidates] == [["en"], ["en"], ["et"]]
-    assert "uformelt" in candidates[0]["context"]
-
-
-def test_nb_nb_groups_are_contiguous(serve_raw):
-    # LX4/D4: the two `en` senses stay together, before the `et` one, in
-    # LEXIN's own order.
-    serve_raw("stille_bokmål.json")
-    candidates = _translate("nb", "nb", "stille")["candidates"]
-    genders_and_pos = [(tuple(c.get("pos") or ()), tuple(c.get("gender") or ())) for c in candidates]
-    seen = []
-    for key in genders_and_pos:
-        if not seen or seen[-1] != key:
-            assert key not in seen, "a (pos, gender) group must be contiguous"
-            seen.append(key)
-    assert any(c["pos"] == ["adjektiv"] for c in candidates)
-    assert any(c["pos"] == ["verb"] for c in candidates)
-    assert not any("framstille" in c["text"] for c in candidates)
-
-
-def test_the_article_in_the_query_is_never_searched_for(monkeypatch):
-    """D2b: the article is a HINT smia strips itself. LEXIN's search is
-    literal, so sending `et fyr` made LEXIN itself answer with one entry
-    of three and `ei bok` with none — the hint FILTERED, which X3 forbids.
-    Both kinds that call LEXIN search the base form."""
-    body = json.loads((RAW / "fyr_bokmål.json").read_text())
-    calls = []
-
-    def fake_get(url, params=None, headers=None, timeout=None):
-        calls.append(params)
-        return _Resp(body)
-
-    monkeypatch.setattr(_lexin.requests, "get", fake_get)
-
-    _translate("nb", "nb", "et fyr")
-    _translate("nb", "nb", "å stille")
-    LexinExamplesAdapter().lookup({"query": "ei bok", "lang": "nb"})
-    assert [c["searchWord"] for c in calls] == ["fyr", "stille", "bok"]
-
-
-def test_the_article_orders_the_senses_and_never_drops_one(serve_raw):
-    """LX4/X3 and acceptance 19: `et fyr` leads with the neuter sense and
-    still returns all three, rather than returning only the neuter one."""
-    from gender import gender_matches
-    from ordering import order_candidates
-
-    serve_raw("fyr_bokmål.json")
-    plain = _translate("nb", "nb", "fyr")["candidates"]
-    masc = _translate("nb", "nb", "en fyr")["candidates"]
-    neuter = _translate("nb", "nb", "et fyr")["candidates"]
-    assert len(plain) == len(masc) == len(neuter) == 3
-
-    ordered = order_candidates(neuter, [], "et")
-    assert len(ordered) == 3
-    assert ordered[0]["gender"] == ["et"]
-    assert {c["text"] for c in ordered} == {c["text"] for c in plain}
-
-    # An `en/ei` noun is taken by EITHER article, in both directions.
-    assert gender_matches("en", ["en/ei"]) and gender_matches("ei", ["en/ei"])
-    assert gender_matches("en/ei", ["en"]) and gender_matches("en/ei", ["ei"])
-
-
-def test_verb_no_partisipp_maps_onto_verb(serve_raw):
-    serve_raw("stille_bokmål.json")
-    for candidate in _translate("nb", "nb", "stille")["candidates"]:
-        assert candidate["pos"][0] in ("verb", "adjektiv", "substantiv", "adverb")
-
-
-def test_nb_nb_sends_selectlang_bokmaal(serve):
-    calls = serve("nb_nb_avlyse.json")
-    _translate("nb", "nb", "avlyse")
-    assert calls[0]["params"]["selectLang"] == "bokmål"
-
-
-def test_the_nb_en_pair_is_gone(serve):
-    # LX1: LEXIN's "engelsk" dictionary is a separate English monolingual
-    # dictionary searched by the query string, not a translation of the
-    # Norwegian entry.
-    calls = serve("nb_en_hand.json")
-    with pytest.raises(_lexin.UnsupportedPairError):
-        _translate("nb", "en", "hånd")
-    assert calls == []
-
-
-@pytest.mark.parametrize("frm, to", [("nb", "de"), ("en", "nb"), ("nb", "uk"), ("de", "nb"), ("nb", "en")])
-def test_unsupported_pairs_fail_and_do_not_call_out(serve, frm, to):
-    calls = serve("nb_nb_avlyse.json")
-    with pytest.raises(_lexin.UnsupportedPairError):
-        _translate(frm, to, "avlyse")
-    assert calls == []
-
-
-def test_unsupported_pair_is_a_provider_lookup_error():
-    assert issubclass(_lexin.UnsupportedPairError, ProviderLookupError)
-
-
-def test_translate_no_match_is_empty_not_an_error(monkeypatch):
-    monkeypatch.setattr(_lexin.requests, "get", lambda *a, **k: _Resp({"result": [[]]}))
-    assert _translate("nb", "nb", "xyzzy") == {"candidates": []}
+# --- 6.4 definitions: MOVED (definitions-split DF1) -----------------------
+#
+# `lexin` left `/translations` for the new `/definitions` kind, and its
+# adapter tests moved with it, to tests/test_definitions.py.
 
 
 # --- 6.5 ipa: REMOVED (design P10) ----------------------------------------
@@ -352,7 +233,7 @@ def test_translate_no_match_is_empty_not_an_error(monkeypatch):
 # LEXIN's `utt` is a learner respelling (`gar'a:sje`, `sji:`), not IPA, with
 # no tone, and it is stored once per entry so an inflected form gets its
 # lemma's pronunciation. `lexin` is no longer an /ipa provider; it remains a
-# /translations and /examples one.
+# /definitions and /examples one.
 
 
 # --- 6.6 examples ------------------------------------------------------------
@@ -425,9 +306,15 @@ def test_examples_non_nb_lang_is_empty(serve):
 # --- 6.7 registry --------------------------------------------------------------
 
 
-@pytest.mark.parametrize("kind", ["translations", "examples"])
-def test_lexin_is_registered_for_the_three_kinds(kind):
+@pytest.mark.parametrize("kind", ["definitions", "examples"])
+def test_lexin_is_registered_for_its_two_kinds(kind):
     assert "lexin" in registry.providers_for(kind)
+
+
+def test_lexin_left_translations():
+    # definitions-split DF1: dictionary lookup is its own kind, so lexin is
+    # not a provider of the one that takes free text.
+    assert "lexin" not in registry.providers_for("translations")
 
 
 @pytest.mark.parametrize("kind", ["tts", "inflections"])

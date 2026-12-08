@@ -1,0 +1,11 @@
+{
+  "sentences": [{"trans": "rett", "orig": "rett"}],
+  "synsets": [
+    {"pos": "substantiv", "base_form": "rett",
+     "entry": [
+       {"synonym": ["rettighet"], "definition_id": ""},
+       {"synonym": ["matrett"], "definition_id": ""}
+     ]}
+  ],
+  "src": "no"
+}

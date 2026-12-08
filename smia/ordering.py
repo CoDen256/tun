@@ -81,22 +81,28 @@ def order_payload(payload: dict, pos_hint: list[str], article: str | None, _body
     return {**payload, "candidates": ordered}
 
 
-def make_groups_contiguous(candidates: list) -> list:
-    """D4's other half, applied by the provider BEFORE caching: candidates
-    of one `(pos, gender)` group are made contiguous, groups keeping the
-    order of their first appearance in the provider's answer.
+def make_definition_blocks_contiguous(candidates: list) -> list:
+    """D4's other half, applied by the provider BEFORE caching, narrowed to
+    `pos` blocks by `definitions-split` DF9: candidates of one `pos` are
+    made contiguous, blocks keeping the order of their first appearance in
+    the provider's answer.
 
-    Called by exactly one adapter: `lexin_translate` (LX4), whose answer
+    `pos` ONLY — never `(pos, gender)`. A `/definitions` candidate carries
+    no `gender`, and a merged dict.cc candidate can hold two articles in
+    `senses` (`ball` -> `{en}` and `{et}`), so a gender-defined block is not
+    well-formed on this kind.
+
+    Called by exactly one adapter: `lexin_definitions`, whose answer
     interleaves senses of different parts of speech in LEXIN's own order.
-    The dict.cc `/translations` adapters do NOT call it — they build their
-    (pos, gender) blocks while grouping, in
-    `adapters/_dictcc_terms.build_translation_candidates`, where the block
+    The dict.cc `/definitions` adapters do NOT call it — they build their
+    `pos` blocks while grouping, in
+    `adapters/_dictcc_terms.build_definition_candidates`, where the block
     order also depends on `vt_usage`. Never applied to `/ipa` (fixed
     dialect order) or `/examples` (tier order)."""
     groups: dict = {}
     order: list = []
     for candidate in candidates:
-        key = _group_key(candidate) if isinstance(candidate, dict) else id(candidate)
+        key = candidate.get("pos") if isinstance(candidate, dict) else id(candidate)
         if key not in groups:
             groups[key] = []
             order.append(key)
@@ -274,6 +280,78 @@ def order_tts_payload(payload: dict, pos_hint: list[str], article: str | None, b
         return (pos_miss, headword_miss, gender_miss, index)
 
     ordered = [c for _i, c in sorted(enumerate(candidates), key=key)]
+    if ordered == candidates:
+        return payload
+    return {**payload, "candidates": ordered}
+
+
+# --- /definitions (definitions-split DF9) ----------------------------------
+
+def _definition_articles(candidate: dict) -> tuple:
+    """`/definitions` emits no `gender` field (DF3), so the ordering key is
+    derived from what the candidate does show: the `{article}` marks inside
+    `senses`. Same derivation `/tts` makes, minus the transcript fallback —
+    a `definition` is a target-language word and never carries a Norwegian
+    article."""
+    from gender import ARTICLES
+
+    found = []
+    for member in candidate.get("senses") or ():
+        if not isinstance(member, str):
+            continue
+        start = member.find("{")
+        end = member.find("}", start + 1)
+        if start != -1 and end != -1:
+            value = member[start + 1:end].strip()
+            if value in ARTICLES and value not in found:
+                found.append(value)
+    return tuple(found)
+
+
+def order_definitions_payload(
+    payload: dict, pos_hint: list[str], article: str | None, _body=None
+) -> dict:
+    """DF9: the `pos` hint, then the article inside `query`, then the
+    provider's own ranking — applied after the cache read.
+
+    Contiguity is `pos` blocks ONLY (DF9 reverses provider-contract-unify's
+    `(pos, gender)` guarantee for this kind): a merged candidate can carry
+    two articles, so a gender-defined block is not well-formed. The hint
+    therefore promotes whole `pos` runs, and the article orders candidates
+    WITHIN a run — which is what makes `et fyr` answer `lighthouse` first
+    without tearing the substantiv block apart.
+
+    Nothing is ever removed; the result is a permutation."""
+    if not isinstance(payload, dict):
+        return payload
+    candidates = payload.get("candidates")
+    if not isinstance(candidates, list) or not candidates:
+        return payload
+    if not pos_hint and not article:
+        return payload
+    if not all(isinstance(c, dict) for c in candidates):
+        return payload
+
+    blocks: list[tuple] = []
+    for candidate in candidates:
+        pos = candidate.get("pos")
+        if blocks and blocks[-1][0] == pos:
+            blocks[-1][1].append(candidate)
+        else:
+            blocks.append((pos, [candidate]))
+
+    def block_rank(item):
+        index, (pos, _members) = item
+        return (not (bool(pos_hint) and pos in pos_hint), index)
+
+    def member_rank(item):
+        index, candidate = item
+        articles = _definition_articles(candidate)
+        return (not any(gender_matches(article, a) for a in articles), index)
+
+    ordered = []
+    for _index, (_pos, members) in sorted(enumerate(blocks), key=block_rank):
+        ordered.extend(c for _i, c in sorted(enumerate(members), key=member_rank))
     if ordered == candidates:
         return payload
     return {**payload, "candidates": ordered}

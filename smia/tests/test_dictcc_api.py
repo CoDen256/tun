@@ -13,10 +13,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from adapters.dictcc_api import (
-    DictccApiTranslateAdapter,
-    UnsupportedPairError,
-)
+from adapters.dictcc_api import UnsupportedPairError
 from cache import ProviderLookupError
 
 # Captured from providers/dict/api.md's own documented example.
@@ -138,171 +135,11 @@ def _mock_response(json_data):
     return resp
 
 
-# --- /translations, rebuilt on T1-T6 ---------------------------------------
+# --- /definitions, moved by definitions-split DF1 --------------------------
 #
-# Driven by the raw payloads captured live during design
-# (tests/fixtures/dictcc_raw/<pair>_<word>.json), so the tests exercise the
-# real shapes rather than hand-written ones.
-
-_RAW = pathlib.Path(__file__).parent / "fixtures" / "dictcc_raw"
-
-
-def _fixture_response(name):
-    return _mock_response(json.loads((_RAW / name).read_text()))
-
-
-def _translate(name, query, lang_to="en"):
-    with patch("adapters.dictcc_api.requests.get", return_value=_fixture_response(name)):
-        return DictccApiTranslateAdapter().lookup(
-            {"query": query, "lang_from": "nb", "lang_to": lang_to}
-        )["candidates"]
-
-
-def test_translate_keeps_only_the_exact_headword():
-    # T1: sentences, phrasal verbs and compounds are dropped. `stille`
-    # keeps the three adjective senses and the one labelled verb sense;
-    # `å stille ut`, `Sitt stille!`, `å stille klokka`, `å stå stille i
-    # lufta` are all gone.
-    texts = [c["text"] for c in _translate("ENNO_stille.json", "stille")]
-    assert texts == ["quiet/still/silent", "to ask [et spørsmål]"]
-
-
-def test_translate_carries_pos_as_a_list_and_no_tag_in_context():
-    candidates = _translate("ENNO_stille.json", "stille")
-    assert candidates[0]["pos"] == ["adjektiv"]
-    assert candidates[1]["pos"] == ["verb"]
-    for candidate in candidates:
-        assert not (candidate.get("context") or "").startswith("[")
-        assert "best" not in candidate and "pick" not in candidate
-
-
-def test_translate_reports_gender_as_an_article():
-    candidates = _translate("ENNO_fyr.json", "en fyr")
-    assert [c.get("gender") for c in candidates] == [["en"], ["et"]]
-    assert all(c["pos"] == ["substantiv"] for c in candidates)
-
-
-def test_translate_groups_by_pos_gender_and_sense():
-    # T3/T4/T5, the design's worked example: four `m` senses, each its own
-    # candidate with its sense label in the text, before the `n` sense.
-    candidates = _translate("DENO_fyr.json", "fyr", lang_to="de")
-    assert [c["text"] for c in candidates] == [
-        "Typ/Kerl [mann]", "Feuer [brann]", "Bursche [ung mann]",
-        "Feuerzeug [fyrtøy]", "Leuchtturm",
-    ]
-    assert [c.get("gender") for c in candidates] == [["en"], ["en"], ["en"], ["en"], ["et"]]
-
-
-def test_translate_strips_annotations_from_the_text_and_keeps_them_in_context():
-    candidates = _translate("DENO_fyr.json", "fyr", lang_to="de")
-    for candidate in candidates:
-        assert "{" not in candidate["text"]
-        assert "[ugs.]" not in candidate["text"]
-        assert "uform." not in candidate["text"]
-    assert "ugs." in candidates[0]["context"]
-
-
-def test_translate_merges_an_either_article_noun():
-    candidates = _translate("DENO_bok.json", "ei bok", lang_to="de")
-    assert candidates[0]["text"] == "Buch"
-    assert candidates[0]["gender"] == ["en/ei"]
-    assert not any("E-Book" in c["text"] or "Psalter" in c["text"] for c in candidates)
-
-
-def test_translate_an_infinitive_query_matches_the_infinitive_entry():
-    candidates = _translate("ENNO_rense.json", "å rense")
-    assert candidates == [{"text": "to clean/to purify", "pos": ["verb"]}]
-
-
-def test_translate_unsupported_pair_raises():
-    with pytest.raises(UnsupportedPairError):
-        DictccApiTranslateAdapter().lookup({"query": "hus", "lang_from": "nb", "lang_to": "fr"})
-
-
-def test_translate_no_match_returns_empty_candidates():
-    with patch("adapters.dictcc_api.requests.get", return_value=_mock_response(_NO_TABLE_RESPONSE)):
-        result = DictccApiTranslateAdapter().lookup({"query": "zzz", "lang_from": "nb", "lang_to": "en"})
-    assert result == {"candidates": []}
-
-
-def test_translate_dedupes_entries_across_query_variants():
-    # T6: `query_variants` makes two calls for `en fyr` (as given, then
-    # `fyr`); the same entry coming back twice adds nothing.
-    with patch("adapters.dictcc_api.requests.get", return_value=_fixture_response("ENNO_fyr.json")) as mock_get:
-        candidates = DictccApiTranslateAdapter().lookup(
-            {"query": "en fyr", "lang_from": "nb", "lang_to": "en"}
-        )["candidates"]
-    assert mock_get.call_count == 2
-    assert [c["text"] for c in candidates] == ["guy [mann]", "lighthouse"]
-
-
-_KALV_HTML_RESPONSE = {
-    "translations": [{"id": 528676, "term1": "calf", "term2": "kalv {m}", "entry_type": "noun",
-                       "subj_ids": "", "vt_usage": 0, "sort_num": 16}],
-    "dir": 2,
-    "inflections": (
-        '<tr title="article indefinite.sg | definite.sg | indefinite.pl | definite.pl">'
-        '<td valign="top"></td><td valign="top"><b>NOUN</b>&nbsp;&nbsp;</td>'
-        '<td width="95%" > en&nbsp;kalv <span class="infl_pipe">|</span> kalven '
-        '<span class="infl_pipe">|</span> kalver <span class="infl_pipe">|</span> kalvene </td></tr>'
-    ),
-    "inflections_repl": "",
-    "inflections_info": "",
-}
-
-# A second, deliberately different paradigm (distinct sg_def) so a variant
-# resolving to this must survive as its own candidate rather than collapse.
-_KALV_HTML_RESPONSE_DIFFERENT = {
-    "translations": [{"id": 1, "term1": "calf", "term2": "kalv {m}", "entry_type": "noun",
-                       "subj_ids": "", "vt_usage": 0, "sort_num": 16}],
-    "dir": 2,
-    "inflections": (
-        '<tr title="article indefinite.sg | definite.sg | indefinite.pl | definite.pl">'
-        '<td valign="top"></td><td valign="top"><b>NOUN</b>&nbsp;&nbsp;</td>'
-        '<td width="95%" > en&nbsp;kalv <span class="infl_pipe">|</span> ZZZ '
-        '<span class="infl_pipe">|</span> kalver <span class="infl_pipe">|</span> kalvene </td></tr>'
-    ),
-    "inflections_repl": "",
-    "inflections_info": "",
-}
-
-
-_KOMME_DE_RESPONSE = {
-    "translations": [
-        {"id": 1, "term1": "kommen", "term2": "å komme", "entry_type": "verb",
-         "subj_ids": "", "vt_usage": 0, "sort_num": 14},
-    ],
-    "dir": 2, "inflections": "", "inflections_repl": "", "inflections_info": "",
-}
-
-
-def test_translate_infinitive_resolves_and_context_names_matched_phrase():
-    seen = []
-
-    def fake_get(url, params=None, headers=None, timeout=None):
-        seen.append(params["s"])
-        return _mock_response(_KOMME_DE_RESPONSE)
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        result = DictccApiTranslateAdapter().lookup({"query": "å komme", "lang_from": "nb", "lang_to": "de"})
-
-    assert seen == ["å komme", "komme"]
-    assert result["candidates"]
-    assert result["candidates"][0]["text"] == "kommen"
-
-
-def test_translate_from_en_or_de_applies_no_variant_fan_out():
-    seen = []
-
-    def fake_get(url, params=None, headers=None, timeout=None):
-        seen.append(params["s"])
-        return _mock_response(_KOMME_DE_RESPONSE)
-
-    with patch("adapters.dictcc_api.requests.get", side_effect=fake_get):
-        DictccApiTranslateAdapter().lookup({"query": "komme", "lang_from": "de", "lang_to": "nb"})
-
-    assert seen == ["komme"]
-
+# dict.cc looks a headword up in a dictionary, so it is not a provider of
+# the kind that takes free text. The adapter and its tests moved together:
+# see tests/test_definitions.py.
 
 # ---------------------------------------------------------------------------
 # dictcc-parsing-fixes: two-gender article slots, per-entry audio

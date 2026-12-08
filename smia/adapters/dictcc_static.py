@@ -1,5 +1,5 @@
 """
-adapters/dictcc_static.py — the `dictcc_static` /translations provider: a
+adapters/dictcc_static.py — the `dictcc_static` /definitions provider: a
 direct lemma-pair lookup against the local import of dict.cc's NO-EN/
 NO-DE/DE-EN dumps (task 2.2). No network call, no inflections, no audio
 (D-DC5) — the dataset is `term1, term2, pos, tags` only.
@@ -23,7 +23,7 @@ from sqlalchemy import text
 from cache import ProviderLookupError
 from cache import UnsupportedPairError as _UnsupportedPairError
 from db.session import session_scope
-from adapters._dictcc_terms import Row, build_translation_candidates
+from adapters._dictcc_terms import Row, build_definition_candidates
 from norwegian import parse_query, query_variants
 from registry import registry
 
@@ -47,16 +47,17 @@ UnsupportedPairError = _UnsupportedPairError
 
 
 class DictccStaticAdapter:
-    """ST1: the same term parsing, exact-headword filter, (pos, gender,
-    sense) grouping, register list, target-notes-to-context rule and
-    contiguous (pos, gender) blocks as `dictcc_api` — through the SAME code
-    (`adapters/_dictcc_terms.py`). Only the row source differs.
+    """ST1: the same term parsing, exact-headword filter, `(pos,
+    definition)` merge, register list and contiguous `pos` blocks as
+    `dictcc_api` — through the SAME code (`adapters/_dictcc_terms.py`).
+    Only the row source differs.
 
     ST2: the dump carries no usage score, so dump order (`id`) alone ranks
     the rows. ST3: the word-class column maps via the canonical vocabulary,
     and an `adj adv` row counts for BOTH an adjektiv and an adverb
-    candidate. ST4: the subject-tag column goes into `context`, never into
-    the text and never into a grouping key.
+    candidate. ST4: the subject-tag column is a label inside the candidate's
+    `senses` bracket (`definitions-split` DF5), never part of `definition`
+    and never part of a merge key.
     """
 
     def lookup(self, input_dict: dict) -> dict:
@@ -89,11 +90,11 @@ class DictccStaticAdapter:
             Row(source=source, target=answer, entry_type=pos, order=index, tags=tags)
             for index, (source, answer, pos, tags) in enumerate(rows)
         ]
-        return {"candidates": build_translation_candidates(parsed, query_base)}
+        return {"candidates": build_definition_candidates(parsed, query_base)}
 
 
 def _dictcc_static_count(db) -> int:
     return db.execute(text("SELECT count(*) FROM dictcc_static_entry")).scalar()
 
 
-registry.register("translations", "dictcc_static", DictccStaticAdapter(), count=_dictcc_static_count)
+registry.register("definitions", "dictcc_static", DictccStaticAdapter(), count=_dictcc_static_count)

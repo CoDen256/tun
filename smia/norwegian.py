@@ -287,3 +287,23 @@ def contains_headword(transcript: str, wanted: str) -> bool:
     CONTAINS the query's headword, never when it is a subset of it.
     `wanted` is already a `normalise_phrase` form."""
     return contains_words(normalise_phrase(transcript), wanted)
+
+
+_PROVIDER_PARENS_RE = re.compile(r"\([^)]*\)")
+
+
+def provider_headword(phrase: str) -> str:
+    """The comparison form for a PROVIDER's own stored headword
+    (`definitions-split` DF7, `norwegian-input`): every parenthesised group
+    removed, then `normalise_phrase`.
+
+    LEXIN records an optional complement inside its oppslagsord
+    (`stille opp (for)`), so `å stille opp` must reach it. No other partial
+    match is introduced — the particle is still significant, and a stored
+    headword carrying extra words OUTSIDE parentheses (`stille opp noen`)
+    still does not match.
+
+    This is the provider's side only. The QUERY's own parentheses keep
+    their `parse_query` reading as the `complement` (`inflections-afterfixes`
+    AF5), untouched."""
+    return normalise_phrase(_PROVIDER_PARENS_RE.sub(" ", phrase or ""))

@@ -7,7 +7,8 @@ task 1.6).
 
 One `app_translations.php` call backs three kinds (D-S4's established
 "one dataset/adapter, several query paths" pattern, same as kaikki.org):
-`translations[]` for `/translations`, `inflections_repl` for
+`translations[]` for `/definitions` (`definitions-split` DF1 moved dict.cc
+off `/translations`), `inflections_repl` for
 `/inflections`, and for `/tts` the entries' recording list
 (`ajax_get_audiorecordings.php`) then one `speak.audio.v2.php` call per
 human recording, fetched by its recording id (`lang=rec`) so each candidate
@@ -28,7 +29,7 @@ homographs (only "book" for `bok`, never "beech"), no participles, no
 phrases, no adverbs, the QUERY reported as the lemma, and annotations
 baked into the forms (`liten [m] / lita [f]`). Every table it returned
 matched ordbank's, with fewer variants, for a live sequential call per
-pair x variant. The `/translations` and `/tts` adapters are unaffected.
+pair x variant. The `/definitions` and `/tts` adapters are unaffected.
 
 ## Why this adapter stays on raw HTTP (`provider-client-policy`)
 
@@ -57,7 +58,7 @@ from adapters._form_expansion import lemma_forms
 from example_text import normalise_example_text as normalise_example
 from adapters._dictcc_terms import (
     Row,
-    build_translation_candidates,
+    build_definition_candidates,
     entry_pos_list,
     parse_term,
 )
@@ -223,16 +224,15 @@ def _fetch_recordings(lp: str, entry_ids: list) -> dict:
     }
 
 
-class DictccApiTranslateAdapter:
-    """`/translations` for dict.cc's app backend, rebuilt on T1–T6.
+class DictccApiDefinitionsAdapter:
+    """`/definitions` for dict.cc's app backend (`definitions-split` DF1:
+    dict.cc looks a headword up in a dictionary, so it is not a provider of
+    the kind that takes free text).
 
-    The old adapter returned every entry dict.cc answered with, grouped by
-    (entry_type, source phrase), each carrying a machine-parsable
-    `[tag] phrase` context for stabbur to re-order on. Both halves are gone:
-    T1 keeps **only** rows whose Norwegian side IS the queried headword
-    (sentences, phrasal verbs and compounds are dropped), and `pos`,
-    `gender` and `sense` are fields now, so `context` is human-readable
-    text only.
+    Still exact-headword-only (DF6, carrying T1 over unchanged) — not
+    `/tts`'s containment rule. Entries now merge by `(pos, definition)`
+    with their readings stacked in `senses`, so `engelsk` is ONE candidate
+    saying `English` and no sense label is written inside a text string.
     """
 
     def lookup(self, input_dict: dict) -> dict:
@@ -273,7 +273,7 @@ class DictccApiTranslateAdapter:
                     order=len(rows),
                 ))
 
-        return {"candidates": build_translation_candidates(rows, query_base)}
+        return {"candidates": build_definition_candidates(rows, query_base)}
 
 
 def _render_senses(by_gender: dict, gender_order: list) -> list[str]:
@@ -653,5 +653,5 @@ class DictccApiExamplesAdapter:
 registry.register("examples", "dictcc_api", DictccApiExamplesAdapter())
 
 
-registry.register("translations", "dictcc_api", DictccApiTranslateAdapter())
+registry.register("definitions", "dictcc_api", DictccApiDefinitionsAdapter())
 registry.register("tts", "dictcc_api", DictccApiTtsAdapter())

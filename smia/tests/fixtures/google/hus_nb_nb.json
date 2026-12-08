@@ -1,0 +1,13 @@
+{
+  "sentences": [{"trans": "hus", "orig": "hus"}],
+  "synsets": [
+    {"pos": "substantiv", "base_form": "hus",
+     "entry": [
+       {"synonym": ["eigedom"], "definition_id": ""},
+       {"synonym": ["heimstad", "bustad", "heim", "hytte"], "definition_id": ""},
+       {"synonym": ["residens", "stue", "heimstad", "stove", "bustad", "heim"], "definition_id": ""},
+       {"synonym": ["kammer"], "definition_id": ""}
+     ]}
+  ],
+  "src": "no"
+}
