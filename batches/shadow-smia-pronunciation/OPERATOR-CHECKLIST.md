@@ -429,3 +429,68 @@ Call each **twice** — the defect class this ecosystem keeps producing is invis
 - **`GET /smia/tts/<sha256>` answers with `Access-Control-Allow-Origin: *`** (pre-existing, for hover-translate).
 - `tests/test_import_pygmalion.py::test_real_committed_corpus_imports_cleanly` was re-pinned from 7 160 to 33 350 rows — it had been failing on a stale number since the manifest grew. The earlier packages' notes calling it "pre-existing, excluded" no longer apply: the whole suite (610 tests) now passes.
 - **The dev-data hazard is unchanged:** the smia suite DELETES `pygmalion_audio`, `tts_audio`, `dictcc_recording` and `lookup_cache`. After any local pytest run, restore with `docker compose exec smia-backend python -c "from scripts import import_pygmalion; import_pygmalion.run('providers/pygmalion/audio/manifest.jsonl')"` and check the count is back to 33 350.
+
+---
+
+## smia afterfixes /translations — `definitions-split` (smia only) — DESIGNED, NOT BUILT
+
+Designed 2026-12-08. Nothing to deploy or test yet; this section records what
+the design already owes other packages, so it is not rediscovered at build time.
+
+### Owed to stabbur — NOT done here (operator: smia only, 2026-12-08)
+
+`/translations` splits in two. `POST /definitions` takes the four dictionary
+providers (`dictcc_api`, `dictcc_static`, `lexin`, `google`); `POST
+/translations` keeps machine translation only (`google`, `bing`, `deepl`).
+
+The queued, unbuilt stabbur halves — `smia-pure-client` first, and anything
+after it that fills a note from a dictionary — were written against the old
+endpoint and the old candidate shape. Before they build, their proposals,
+specs and acceptance must be amended to:
+
+- call `POST /definitions`, not `POST /translations`, for dictionary data;
+- read `definition`, not `text`;
+- **stop splitting `[sense]` out of the text string** — read the `senses` list;
+- read the article from the `{…}` inside a `senses` member; there is no
+  `gender` field;
+- read register labels and subject tags from the same `senses` bracket; there
+  is no `context` field;
+- treat `pos` as a **string**, not a list;
+- group an automatic fill on `pos` **only** — contiguity on gender is gone,
+  because one merged candidate can carry two articles (`ball` → `{en}`, `{et}`).
+
+### Owed to hover-translate — NOT done here
+
+Its machine-translation call keeps working unchanged: same path, same three
+providers, same `{text}` candidate — only the per-candidate `context` naming
+the engine disappears (the top-level `provider` already said it). If it does
+any dictionary lookup, that call must move to `/definitions`.
+
+### Owed to the unarchived smia pair
+
+`provider-contract-unify`'s `translate-api` is amended twice by this change:
+its dict.cc and lexin requirements move kind, and **MT1/D2's stated rationale
+for ignoring Google's `dict[]` — "its `pos` describes the English/German word"
+— is withdrawn as factually wrong.** Live, with `hl=nb`, `dict[]` returns
+`pos: "adjektiv"`/`"substantiv"` on a Norwegian `base_form` with Norwegian
+`synsets`: the grouping is by the SOURCE word's part of speech, already in
+smia's canonical vocabulary.
+
+### Known / accepted at design time
+
+- **Google's dictionary coverage is patchy and its synonyms are poor.**
+  `rett` and `bok` return a full `dict[]`; `fyr` and `å stille opp` return
+  none, so `/definitions` answers them with zero candidates. On `nb→nb` the
+  synonym data leaks Nynorsk (`eigedom`, `heimstad`, `bustad`, `stove`) and
+  degrades badly on common words (`bil` → `ause, øse, tut, slede, vogn`).
+  Shipped knowingly — a wrong synonym on the monolingual pair is cheap, and
+  the sense grouping (`rett` → `rettighet` / `matrett`) is genuinely useful.
+- **A sense bracket mixes senses with registers.** `[mann / uform. / coll.]`
+  does not say that `mann` is a sense of *fyr* while `coll.` is a register of
+  *guy*. The two-bracket form was offered and declined in favour of one
+  notation.
+- **`/definitions` does NOT adopt `/tts`'s containment rule.** dict.cc stays
+  exact-headword: a translation of `stille om` is not a translation of
+  `stille`. The two kinds differ deliberately.
+- **`/definitions` is console-only on `/smia/`** — a kind-selector entry and
+  raw JSON. No rendered table, no provider-comparison page.
