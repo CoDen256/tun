@@ -35,8 +35,8 @@ There SHALL be no `examples` kind.
 
 #### Scenario: Examples is gone, expressions is listed
 - **WHEN** `GET /providers` is called
-- **THEN** there is no `examples` key, and an `expressions` entry lists `ordbokene`
+- **THEN** there is no `examples` key, and an `expressions` entry lists `ordbokene` and `lexin`
 
 #### Scenario: One provider under two kinds
 - **WHEN** `GET /providers` is called
-- **THEN** `ordbokene` appears under both `definitions` and `expressions`
+- **THEN** `ordbokene` and `lexin` each appear under both `definitions` and `expressions`

@@ -6,41 +6,54 @@ must also archive after them. smia only. The stabbur, hover-translate and
 Mjølnir amendments are owed and recorded in the batch's
 `OPERATOR-CHECKLIST.md`.
 
-*Groups 5+ are added as the design walk settles lexin, kaikki, tatoeba,
-leipzig, dict.cc and the try-it `pos` dropdown.*
+*Groups 7+ are added as the design walk settles kaikki, tatoeba, leipzig,
+dict.cc and the try-it `pos` dropdown.*
 
 ## 1. Remove /examples (SE1)
 
-- [ ] 1.1 Remove `examples` from `registry.py` kinds and its routes from `app.py` (`POST /examples`, `GET /examples/{id}`). Unknown-kind requests get the standard 404
+- [ ] 1.1 Remove `examples` from `registry.py` kinds and its routes from `app.py` (`POST /examples`, `GET /examples/{id}`)
 - [ ] 1.2 Delete every adapter registered only under `examples`, plus `adapters/_examples.py` and `example_text.py`. Keep the `tatoeba` and `leipzig` tables and imports until their design step decides (pending)
 - [ ] 1.3 Delete the examples-only tests. Port any helper test that another kind still uses
 - [ ] 1.4 Retire `/examples` cache rows. Purge or key-version is the builder's call (tier 2)
 
-## 2. /definitions candidate = one sense (SE2, SE3)
+## 2. The shared shape (SE2, SE3, SE6)
 
-- [ ] 2.1 New candidate shape `{entry, pos, gender, labels, definitions, examples}`, key order re-imposed on cold, cached and GET paths
-- [ ] 2.2 `_dictcc_terms.py`: split the `[…] {article}` member into `gender` (scalar) + `labels` (plain list). The merge key becomes `(pos, gender, target word)`
-- [ ] 2.3 Port every other `/definitions` adapter (`dictcc_api`, `dictcc_static`, `lexin`, `google`) to `definitions: {<lang_to>: …}` + `gender` + `labels`, keeping their current content. Their content changes come in groups 5+
+- [ ] 2.1 `/definitions` candidate `{entry, pos, gender, definitions:[item]}`, item `{definition, complement, labels, examples}`; group by `(entry, pos, gender)`; key order re-imposed on cold, cached and GET paths; no empty containers or nulls
+- [ ] 2.2 `_dictcc_terms.py`: `[…] {article}` → candidate `gender` + item `labels`; items keyed by target word inside the `(entry, pos, gender)` candidate
+- [ ] 2.3 Port `dictcc_api`, `dictcc_static` and `google` to the shape (`definition: {<lang_to>: …}`), keeping their content. Content changes come in groups 7+
 - [ ] 2.4 Text verbatim from the source: no capitalisation or final dot added; whitespace collapsed
-- [ ] 2.5 Retire pre-change `/definitions` cache rows (tier 2, as 1.4)
+- [ ] 2.5 `limit` (optional, positive int) on `/definitions`, applied after ordering, outside the cache identity
+- [ ] 2.6 Retire pre-change `/definitions` cache rows (tier 2, as 1.4)
 
 ## 3. /expressions kind (SE4, SE5)
 
-- [ ] 3.1 `registry.py` + `app.py`: `expressions` kind, `POST`/`GET`, `{query, lang?, provider, pos?}`. `lang` ≠ `nb` → 400. Top-level `headword` as `/definitions`. Key order re-imposed
-- [ ] 3.2 Shared ordering for this kind: pos hint, then gender from the query article, then fewer extra words, then source order. Never filters
+- [ ] 3.1 `registry.py` + `app.py`: `expressions` kind, `POST`/`GET`, `{query, lang?, provider, pos?, limit?}`. `lang` ≠ `nb` → 400. Top-level `headword`. Key order re-imposed
+- [ ] 3.2 Ordering: PoS tier (hint match → no pos → other pos; inactive without a hint), then gender, then richness (examples → definitions only → bare), then fewer extra words, then source order. Never filters. `limit` after ordering, outside the cache identity
 - [ ] 3.3 `GET /providers` lists `expressions` and no `examples`
 
-## 4. ordbokene (SE6, SE7)
+## 4. ordbokene /definitions (SE7)
 
-- [ ] 4.1 `/definitions`: attach each definition node's direct `example` nodes as `examples: [{nb}]`, `$`-resolved, mismatches skipped (reuse the old `/examples` resolution)
-- [ ] 4.2 `/definitions`: a PoS-switch sub-node (`brukt som adverb:` …) yields its own candidate with that `pos`, the enclosing `definitions`, and its own examples, directly after the enclosing candidate
-- [ ] 4.3 `/definitions`: emit `gender` from paradigm tags and `labels` from the colon prefix, as plain fields
-- [ ] 4.4 `/expressions`: walk `sub_article` nodes of the exact-lemma articles only, with no extra requests. One candidate per sub-article; `meanings` per definition node with its own explanation; "Se: …"-only explanations dropped; meanings with neither definition nor examples dropped
-- [ ] 4.5 `/expressions`: `[a|b]` slots → `a/b`; `pos` from the containing article
-- [ ] 4.6 Register `ordbokene` under `expressions`
+- [ ] 4.1 Item per definition node with its own explanation; `examples` = direct `example` nodes, `$`-resolved, mismatches skipped (reuse the old `/examples` resolution)
+- [ ] 4.2 A PoS-switch sub-node → an item (enclosing definition + its examples) in the candidate of the named PoS
+- [ ] 4.3 Merge homograph articles with the same lemma, PoS and gender into one candidate, article order kept
+- [ ] 4.4 Candidate `gender` from paradigm tags; item `labels` from the colon prefix, as plain strings
+
+## 5. ordbokene /expressions (SE8)
+
+- [ ] 5.1 `sub_article` nodes of the exact-lemma articles only, with no extra requests; one candidate per sub-article; no `pos`
+- [ ] 5.2 Items per definition node; "Se: …"-only explanations dropped; items with neither field dropped; `[a|b]` → `a/b`
+- [ ] 5.3 Register `ordbokene` under `expressions`
+
+## 6. lexin (SE9, SE10)
+
+- [ ] 6.1 `/definitions`: item per entry (`def` → `definition.nb`, `eks` → `examples`); group by `(entry, pos, gender)`; oppslagsord parenthesis → `complement`, removed from `entry`
+- [ ] 6.2 `/definitions` labels: `kom` (minus `pol-N`/`hom-N`), a leading `(… :)` usage note lifted out of the definition, and `grm`. Never split on "brukes også som …"
+- [ ] 6.3 `_lexin.py`: parse `grm` and `sms` (today ignored)
+- [ ] 6.4 `/expressions`: related entries (whole-word containment or a `~`-part equal to the headword; own `pos`; grouped by `(expression, pos)`; complement), idioms (L4 split; no `pos`; no group → bare), compounds (`~` and inflection tail removed; deduplicated; bare)
+- [ ] 6.5 Register `lexin` under `expressions`
 
 ## 9. UI and docs
 
 - [ ] 9.1 Try-it console: drop `examples`; add `expressions` with a prefilled `{query, provider}` body and its own provider list
-- [ ] 9.2 `docs/06-smia.md` and `smia/CLAUDE.md`: kinds list (no `/examples`, add `/expressions`), and the `/definitions` sense shape (`gender`/`labels` fields replace the `senses` notation; amend the DF3 paragraph)
-- [ ] 9.3 ADR row in `docs/07-decisions.md`: `/examples` removed, a `/definitions` candidate is a sense, `/expressions` is a kind (cross-cutting: it changes what stabbur stores)
+- [ ] 9.2 `docs/06-smia.md` and `smia/CLAUDE.md`: kinds list (no `/examples`, add `/expressions`); the `/definitions` shape (gender on the candidate, labels/complement/examples on the item; amend the DF3 paragraph and the "every other kind keeps the lists" notes)
+- [ ] 9.3 ADR row in `docs/07-decisions.md`: `/examples` removed; a `/definitions` candidate is an entry/PoS/gender holding sense items; `/expressions` is a kind (cross-cutting: it changes what stabbur stores)

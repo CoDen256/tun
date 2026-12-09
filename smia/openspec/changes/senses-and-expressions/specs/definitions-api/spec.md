@@ -1,135 +1,211 @@
-# Spec Delta — definitions-api
-
-Builds on `definitions-split`'s and `ordbokene-definitions`' versions of this
-capability, both unarchived. The candidate becomes one sense (SE2), and
-ordbokene's senses carry their examples (SE6). The other providers' content
-rules are pending the provider walk. Until then they keep their content and
-only take on the new field shape.
-
 ## MODIFIED Requirements
 
 ### Requirement: A candidate carries entry, definition, a scalar pos and senses
-*(Renamed in substance. A candidate is now one sense: senses-and-expressions SE2.)*
+*(Amended in substance by senses-and-expressions SE2: a candidate is now one entry, PoS and gender, and holds a list of definitions.)*
 
-A `/definitions` candidate SHALL be one sense of the looked-up word and SHALL carry:
+A `/definitions` candidate SHALL be one `(entry, pos, gender)` group of the looked-up word, and SHALL carry:
 
-- **`entry`**: the provider's own source-side term as written, with any `{…}` and `[…]` annotation groups removed.
+- **`entry`**: the provider's own source-side term, with any `{…}` and `[…]` annotation groups removed and with a parenthesised complement moved to the item (Requirement: A complement is carried only where the source marks it).
 - **`pos`**: when the provider supplies one, a single canonical value as a JSON string.
-- **`gender`**: on a noun sense whose gender the provider supplies, a single article string, one of `en`, `ei`, `et`, `en/ei`. A source gender mark SHALL be mapped to that vocabulary and SHALL NOT appear as `m`, `f` or `n`.
-- **`labels`**: when non-empty, a list of plain strings without brackets. These are the provider's sense labels, register and grammar abbreviations and subject tags, source-side labels before target-side ones, each set in the provider's own order and deduplicated.
-- **`definitions`**: an object keyed by language code (`nb`, `en`, `de`). Each value is one string explaining or rendering this sense in that language. A provider SHALL fill only the languages it holds for this sense, and a value SHALL NOT be several alternatives of different senses joined by `/`.
-- **`examples`**: when the provider files examples under this sense, a list of objects keyed by language code. `nb` is always present. `en` or `de` appears only when the source itself aligns a translation of that example. Examples SHALL be in source order.
+- **`gender`**: on a noun whose gender the provider supplies, one article string out of `en`, `ei`, `et`, `en/ei`. A source mark SHALL be mapped to that vocabulary and SHALL NOT appear as `m`, `f` or `n`.
+- **`definitions`**: a non-empty list of items, each one sense, in provider order.
 
-A candidate SHALL carry `definitions`, `examples` or both. A sense with neither SHALL NOT be emitted.
+Every source entry, article or homograph that yields the same `entry`, `pos` and `gender` SHALL feed the same candidate.
 
-A candidate SHALL NOT carry `definition`, `senses`, `context`, `text`, `sense`, `synonyms`, `best` or `pick`. Absent fields SHALL be omitted, never `null` and never `[]`.
+An item SHALL carry:
+- **`definition`**: an object keyed by language code (`nb`, `en`, `de`), each value one string explaining or rendering this sense in that language. Only the languages the provider holds for this sense are present.
+- **`complement`**: optional (see above).
+- **`labels`**: when non-empty, a list of plain strings without brackets. These are the sense's labels, register and grammar notes and subject tags, source-side before target-side, deduplicated.
+- **`examples`**: when the provider files examples under this sense, a list of objects keyed by language code. `nb` is always present. `en` or `de` appears only when the source aligns a translation of that example. Examples are in source order.
 
-The candidate's keys SHALL be in the order `entry`, `pos`, `gender`, `labels`, `definitions`, `examples`, re-imposed on every way out: a cold call, a cached replay and `GET /definitions/{id}` alike.
+An item SHALL carry `definition`, `examples` or both, and an item with neither SHALL NOT be emitted.
 
-Text SHALL be returned as the source writes it. No capitalisation is added and no final punctuation is added. Whitespace is collapsed.
+A candidate SHALL NOT carry `definition`, `senses`, `labels`, `examples`, `context`, `text`, `sense`, `synonyms`, `best` or `pick` at its own level. Absent fields SHALL be omitted, never `null`, `[]` or `{}`.
+
+Key order SHALL be: candidate `entry`, `pos`, `gender`, `definitions`; item `definition`, `complement`, `labels`, `examples`. It SHALL be re-imposed on every way out: a cold call, a cached replay and `GET /definitions/{id}` alike.
+
+Text SHALL be returned as the source writes it. No capitalisation and no final punctuation are added. Whitespace is collapsed.
 
 #### Scenario: Field vocabulary
 - **WHEN** any `/definitions` candidate is returned by any provider
-- **THEN** its keys are drawn from `entry`, `pos`, `gender`, `labels`, `definitions`, `examples` only, `pos` and `gender` if present are JSON strings, and `definitions` if present is an object whose keys are language codes
+- **THEN** its keys are drawn from `entry`, `pos`, `gender`, `definitions` only, and every item's keys are drawn from `definition`, `complement`, `labels`, `examples` only
 
-#### Scenario: No bracket notation survives
-- **WHEN** `dictcc_static` is asked for `fyr` (nb→en)
-- **THEN** no candidate has a `senses` key, the `guy` candidate has `gender: "en"` and `labels` containing `uform.`, and no `labels` member contains `[`, `]`, `{` or `}`
-
-#### Scenario: Examples are objects keyed by language
-- **WHEN** `ordbokene` is asked for `stille` (nb→nb)
-- **THEN** every member of every `examples` list is an object with an `nb` string
+#### Scenario: One candidate per entry, PoS and gender
+- **WHEN** `ordbokene` is asked for `stille` (nb→nb), which has two verb articles
+- **THEN** exactly one candidate has `pos: "verb"`, and its `definitions` holds the items of both articles in article order
 
 #### Scenario: Source casing is kept
 - **WHEN** `ordbokene` is asked for `ta` (nb→nb)
-- **THEN** an example `{nb: "ta tauet"}` is returned, not `Ta tauet.`
+- **THEN** the first item's `examples` begins with `{nb: "ta tauet"}`, not `Ta tauet.`
 
 ### Requirement: Senses are one bracket carrying labels and the article
-*(Superseded by SE2: the article is `gender` and the labels are `labels`, two fields.)*
+*(Superseded by SE2: the article is the candidate's `gender`, and the labels are the item's `labels`.)*
 
-The notation `[…] {article}` SHALL NOT be produced by any provider on this kind. What it carried SHALL be split as follows: the article becomes the candidate's `gender`, and the bracket members become `labels`. This narrows `/tts`'s rule that register labels are dropped, exactly as before: on `/definitions` they are kept.
+No provider SHALL produce the `[…] {article}` notation on this kind. On `/definitions` register labels are kept, exactly as before; they now live in `labels`.
 
 #### Scenario: Labels and article as fields
 - **WHEN** `dictcc_static` is asked for `fyr` (nb→en)
-- **THEN** one candidate is `{entry:"fyr", pos:"substantiv", gender:"en", labels:["mann","uform.","coll."], definitions:{en:"guy"}}`
+- **THEN** a candidate `{entry:"fyr", pos:"substantiv", gender:"en", …}` holds an item `{definition:{en:"guy"}, labels:["mann","uform.","coll."]}`, and no value anywhere contains `[`, `]`, `{` or `}` inside `labels`
 
 #### Scenario: Gender alone
 - **WHEN** `dictcc_static` is asked for `bok` (nb→en)
-- **THEN** the `book` candidate has `gender: "en/ei"` and no `labels` key
+- **THEN** a candidate has `gender: "en/ei"` and an item `{definition:{en:"book"}}` with no `labels` key
 
 ### Requirement: dict.cc entries merge by part of speech and definition
-*(Restated for the scalar `gender`. Pending the dict.cc step of the design walk, which may change it further.)*
+*(Restated for SE2. Pending the dict.cc step of the design walk, which may change it further.)*
 
-For `provider=dictcc_api` and `provider=dictcc_static`, all surviving entries with the same part of speech, the same gender and the same target word SHALL form one candidate, whose `labels` are the union of the contributing entries' labels in first-appearance order. Entries that differ in gender SHALL be separate candidates.
+For `provider=dictcc_api` and `provider=dictcc_static`, surviving entries SHALL be grouped into candidates by `(entry, pos, gender)`. Within a candidate, entries with the same target word SHALL be one item, whose `labels` are the union of the contributing entries' labels in first-appearance order. Entries differing in gender SHALL fall into different candidates.
 
-#### Scenario: Same word, two genders, two senses
+#### Scenario: Same word, two genders
 - **WHEN** `dictcc_static` is asked for `engelsk` (nb→en), whose dump rows are `engelsk {m} → English` and `engelsk {n} [ubøy.] → English`
-- **THEN** one candidate has `gender: "en"` and one has `gender: "et"` with `labels: ["ubøy."]`, both with `definitions: {en: "English"}`
+- **THEN** a candidate with `gender: "en"` holds `{definition:{en:"English"}}`, and a candidate with `gender: "et"` holds `{definition:{en:"English"}, labels:["ubøy."]}`
+
+### Requirement: The part-of-speech hint orders definitions and never filters
+`/definitions` SHALL accept `pos` holding one of the canonical values. When given, candidates whose `pos` equals it SHALL sort before all others. When it is absent, the part of speech asserted by the query's own text SHALL be used in its place (`å stille` asserts `verb`). No candidate SHALL ever be omitted on account of part of speech, and no `gender` request field SHALL be accepted: the gender hint is the article inside `query`.
+
+`/definitions` SHALL accept an optional `limit`, a positive integer, which caps the number of candidates returned after ordering. When it is absent, every candidate is returned.
+
+Ordering and `limit` SHALL be applied **after** the cache read, so changing only `pos` or `limit` never causes a new provider call and is never part of a request's cache identity.
+
+Order, major key first:
+1. The `pos` hint.
+2. A candidate whose `gender` matches the article in `query` (`en` matches `en` and `en/ei`; `ei` matches `ei` and `en/ei`; `et` matches `et`).
+3. The provider's own order.
+
+#### Scenario: Hint moves matching candidates first
+- **WHEN** `dictcc_static` is asked for `stille` (nb→en) with `pos: "verb"`
+- **THEN** the first candidate has `pos: "verb"` and the `adjektiv` candidates are still present after it
+
+#### Scenario: No hint, no filtering
+- **WHEN** the same lookup is made without `pos`
+- **THEN** the response holds the same set of candidates, in the provider's own order
+
+#### Scenario: The text's own signal is read
+- **WHEN** `dictcc_static` is asked for `å stille` (nb→en) with no `pos` field
+- **THEN** the first candidate has `pos: "verb"`
+
+#### Scenario: Article orders the genders
+- **WHEN** `dictcc_static` is asked for `et fyr` (nb→en)
+- **THEN** the first candidate has `gender: "et"`, and its items include `{definition:{en:"lighthouse"}, …}`
+
+#### Scenario: Limit caps candidates
+- **WHEN** `ordbokene` is asked for `stille` (nb→nb) with `limit: 1`
+- **THEN** exactly one candidate is returned, and the same call with `limit: 1` and `pos: "adjektiv"` returns the `adjektiv` candidate
+
+### Requirement: Candidates of one part of speech are contiguous
+Every `/definitions` response SHALL order candidates so that all candidates sharing the same `pos` (absent equals absent) are adjacent. No candidate SHALL carry a `best` or `pick` field.
+
+#### Scenario: Leading block without a hint
+- **WHEN** `dictcc_static` is asked for `rett` (nb→en) without `pos`
+- **THEN** the candidates sharing a `pos` are adjacent, and no candidate has a `pick` or `best` key
+
+### Requirement: lexin answers Norwegian definitions, parentheses ignored in the comparison
+*(Amended by SE3/SE9.)*
+
+`provider=lexin` SHALL support only the `nb→nb` pair; any other pair SHALL be rejected as an unsupported pair. An entry SHALL contribute only when its oppslagsord, **with every parenthesised group removed** and then with a leading article or infinitive marker and case removed, equals the request's `headword`. No other partial match SHALL be introduced.
+
+Each LEXIN entry SHALL be one item:
+- `definition.nb` is the entry's definition.
+- `examples` are its `eks` lines.
+- `complement` is the content of a parenthesised group in the oppslagsord.
+- `labels` are drawn from three sources: the register note (`kom`, excluding `pol-N`/`hom-N` indices); a leading parenthesised usage note of the definition, which is removed from the definition text (`(om tid:) vare, pågå` → label `om tid`, definition `vare, pågå`); and the grammar note (`grm`).
+
+The candidate's `entry` SHALL be the oppslagsord without that parenthesised group, `pos` SHALL be LEXIN's word class mapped (`verb_no_partisipp` → `verb`), and `gender` SHALL be the article derived from the inflection line.
+
+A grammar note stating the word is also used as another part of speech SHALL remain a label. It SHALL NOT split the entry into a candidate of that part of speech, since LEXIN does not attribute its examples to one or the other.
+
+#### Scenario: Parenthesised complement becomes an item complement
+- **WHEN** `lexin` is asked for `å stille opp` (nb→nb), where LEXIN holds `stille opp` and `stille opp (for)`
+- **THEN** one candidate has `entry: "stille opp"` with two items, the second `{definition:{nb:"være til hjelp og støtte for noen"}, complement:"for", examples:[{nb:"stille opp for vennene sine"}]}`
+
+#### Scenario: No other partial match
+- **WHEN** `lexin` is asked for `å stille opp` (nb→nb)
+- **THEN** no candidate's `entry` is `stille` or `stille opp noen`
+
+#### Scenario: Grouped by PoS with examples
+- **WHEN** `lexin` is asked for `stille` (nb→nb)
+- **THEN** there are exactly two candidates, `adjektiv` with 2 items and `verb` with 3 items, and the verb item `framføre, rette` has `examples` `[{nb:"stille et spørsmål"},{nb:"stille krav"}]`
+
+#### Scenario: Also-used-as note is a label
+- **WHEN** `lexin` is asked for `stille` (nb→nb)
+- **THEN** the `adjektiv` item `uten bevegelse, helt i ro` has `labels: ["brukes også som adverb"]`, and no candidate has `pos: "adverb"`
+
+#### Scenario: Usage note lifted into labels
+- **WHEN** `lexin` is asked for `ta` (nb→nb)
+- **THEN** an item is `{definition:{nb:"vare, pågå"}, labels:["om tid"], examples:[{nb:"reisen tar 20 minutter"}, …]}`
+
+#### Scenario: English pair rejected
+- **WHEN** `lexin` is asked for `fyr` (nb→en)
+- **THEN** the response is the unsupported-pair error
 
 ### Requirement: An ordbokene candidate is one definition node
-*(Amended by SE6: candidates carry their examples, and a PoS-switch note now yields its own sense.)*
+*(Amended by SE7: a definition node is now one item, and items are grouped into candidates by entry, PoS and gender.)*
 
-For `provider=ordbokene`, a definition node SHALL be one candidate when it carries at least one explanation of its own, and SHALL be recursed into rather than emitted when it carries none.
+For `provider=ordbokene`, a definition node SHALL be one item when it carries at least one explanation of its own, and SHALL be recursed into rather than emitted when it carries none.
 
-`definitions.nb` SHALL be the node's explanations, each with its placeholders resolved, joined with `; ` and whitespace-collapsed, under the existing rules:
+`definition.nb` SHALL be the node's explanations under the existing rules:
+- Placeholders are resolved, the parts joined with `; ` and whitespace collapsed.
 - A reference resolves to the referenced lemma alone.
 - An explanation with a placeholder count mismatch is dropped.
-- A node whose every explanation is dropped yields no candidate.
-- A definition that is only a cross-reference is kept, with the referenced lemma as its `definitions.nb`.
+- A node whose every explanation is dropped yields no item.
+- A cross-reference-only definition is kept, with the referenced lemma as its text.
 
-`examples` SHALL be the `example` nodes directly under that definition node, each `{nb: …}`, with the quote's placeholders filled in order from its own items. An example whose placeholder count does not match is skipped.
+`examples` SHALL be the `example` nodes directly under that node, each `{nb: …}`, with placeholders filled from the quote's own items; an example with a count mismatch is skipped.
 
-A sub-node whose only explanation is a part-of-speech switch note (`brukt som adverb:`, `brukt som substantiv:`, `brukt som adjektiv:`, or the same with the part of speech as an abbreviation) SHALL yield its own candidate:
-- `pos` is the part of speech the note names.
-- `definitions` is the enclosing node's.
-- `examples` are the sub-node's examples.
-- It is placed directly after the enclosing node's candidate.
+A sub-node whose only explanation is a part-of-speech switch note (`brukt som adverb:` and the like) SHALL yield an item with the enclosing node's `definition` and the sub-node's examples, placed in the candidate of the part of speech the note names. The note text SHALL appear in no field.
 
-The note text itself SHALL appear in no field.
+Articles with the same lemma, PoS and gender (homographs) SHALL merge into one candidate, keeping article and definition order. A `sub_article` SHALL contribute nothing on this kind.
 
-`entry` SHALL be the article's lemma as written. `pos` SHALL be the scalar canonical value derived from the article's paradigm tags. Candidates SHALL be returned with `pos` blocks contiguous, in ordbokene's own article and definition order within each block. A `sub_article` SHALL contribute no candidate on this kind (it is served on `/expressions`).
-
-#### Scenario: Senses carry their examples
+#### Scenario: Items carry their examples
 - **WHEN** `ordbokene` is asked for `stille` (nb→nb)
-- **THEN** a `verb` candidate has `definitions: {nb: "legge fram"}` and `examples` `[{nb:"stille et spørsmål"}, {nb:"stille betingelser"}, {nb:"legen har stilt en diagnose"}]`
+- **THEN** the `verb` candidate holds an item `{definition:{nb:"legge fram"}, examples:[{nb:"stille et spørsmål"},{nb:"stille betingelser"},{nb:"legen har stilt en diagnose"}]}`
 
-#### Scenario: A sense without examples is still a candidate
+#### Scenario: A sense without examples is still an item
 - **WHEN** `ordbokene` is asked for `ta` (nb→nb)
-- **THEN** 21 or more `verb` candidates are returned, and at least one of them has `definitions` and no `examples` key
+- **THEN** the one `verb` candidate has 21 or more items, at least one of which has `definition` and no `examples`
 
-#### Scenario: Used as adverb is its own sense
+#### Scenario: Used as adverb lands in the adverb candidate
 - **WHEN** `ordbokene` is asked for `stille` (nb→nb)
-- **THEN** there is an `adjektiv` candidate and an `adverb` candidate, both with `definitions: {nb: "uten bråk og uro; lydløs"}`, the adverb one's `examples` containing `{nb: "snøen falt tett og stille"}`, and no field anywhere contains `brukt som`
-
-#### Scenario: Gender and label as fields
-- **WHEN** `ordbokene` is asked for `stille` (nb→nb)
-- **THEN** a `substantiv` candidate has `gender: "et"`, `labels: ["i norsk folkemusikk"]`, `definitions: {nb: "måte å stemme en fele på"}` and `examples: [{nb: "slåtten går på et spesielt stille"}]`
+- **THEN** an `adverb` candidate holds an item with `definition.nb` `uten bråk og uro; lydløs` whose `examples` contain `{nb:"snøen falt tett og stille"}`, and no value anywhere contains `brukt som`
 
 #### Scenario: Expressions are not definitions of the word
-- **WHEN** `ordbokene` is asked for `fyr` (nb→nb), whose article nests the sub-articles `ta fyr`, `gi fyr` and `i fyr og flamme`
-- **THEN** no candidate's `entry` is any of those
+- **WHEN** `ordbokene` is asked for `fyr` (nb→nb)
+- **THEN** no candidate's `entry` is `ta fyr`, `gi fyr` or `i fyr og flamme`
 
 ### Requirement: ordbokene labels and the article come from its published data
-*(Amended by SE2/SE6: the same derivation, emitted as `gender` and `labels`.)*
+*(Amended by SE2/SE7.)*
 
-For `provider=ordbokene`, `gender` SHALL be derived from the lemma's paradigm tags:
-- a masculine paradigm gives `en`
-- a feminine paradigm gives `ei`
-- a neuter paradigm gives `et`
-- a lemma carrying both a feminine and a masculine paradigm gives `en/ei`
+For `provider=ordbokene`, the candidate's `gender` SHALL be derived from the lemma's paradigm tags:
+- masculine → `en`
+- feminine → `ei`
+- neuter → `et`
+- feminine and masculine → `en/ei`
 
 A non-noun SHALL carry no `gender`.
 
-A label SHALL be the leading `… :` prefix of an explanation, read after placeholder resolution, written in ordbokene's own wording without the colon, with abbreviations expanded from ordbokene's concepts table. It SHALL be a member of `labels` and SHALL NOT remain in `definitions.nb`. An abbreviation that is not inside such a prefix SHALL remain inline in the definition text.
+An item label SHALL be the leading `… :` prefix of an explanation, read after placeholder resolution, written without the colon in ordbokene's wording with abbreviations expanded from its concepts table. It SHALL be removed from `definition.nb`. An abbreviation outside such a prefix SHALL stay inline.
 
 #### Scenario: Gender from the paradigm
 - **WHEN** `ordbokene` is asked for `fyr` (nb→nb)
-- **THEN** the `mann, kar` candidate has `gender: "en"` and the lighthouse candidate has `gender: "et"`
+- **THEN** a candidate with `gender: "en"` holds the item `mann, kar`, and a candidate with `gender: "et"` holds the lighthouse item
 
-#### Scenario: Two paradigms, one article string
-- **WHEN** `ordbokene` is asked for `bok` (nb→nb)
-- **THEN** the first candidate has `gender: "en/ei"`
+#### Scenario: Label and gender as fields
+- **WHEN** `ordbokene` is asked for `stille` (nb→nb)
+- **THEN** a `substantiv` candidate with `gender: "et"` holds `{definition:{nb:"måte å stemme en fele på"}, labels:["i norsk folkemusikk"], examples:[{nb:"slåtten går på et spesielt stille"}]}`
 
 #### Scenario: The ordering layer is unchanged
 - **WHEN** `ordbokene` is asked for `et fyr` (nb→nb)
 - **THEN** the first candidate has `gender: "et"`
+
+## ADDED Requirements
+
+### Requirement: A complement is carried only where the source marks it
+An item MAY carry `complement`, a string naming the preposition or particle the sense requires. A provider SHALL fill it only from a structural mark in its source, such as LEXIN's parenthesised group in an oppslagsord. It SHALL NOT be inferred from example text, and SHALL be omitted when the source has no such mark.
+
+#### Scenario: Marked complement
+- **WHEN** `lexin` is asked for `stille opp` (nb→nb)
+- **THEN** exactly one item carries `complement: "for"`
+
+#### Scenario: Unmarked preposition is not inferred
+- **WHEN** `lexin` is asked for `glad` (nb→nb), whose entries show `i` and `for` only inside examples
+- **THEN** no item carries `complement`

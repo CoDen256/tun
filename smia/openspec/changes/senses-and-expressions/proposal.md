@@ -30,30 +30,43 @@ meanings.
   - Usage examples move into the sense they illustrate, on `/definitions`.
   - Fixed expressions move to the new `/expressions` kind.
   - Quotations and free-text or corpus occurrences are dropped.
-- **A `/definitions` candidate is one sense** **BREAKING**:
-  `{entry, pos, gender?, labels?, definitions: {nb?, en?, de?}, examples?: [{nb, en?, de?}]}`.
+- **A `/definitions` candidate is one entry, PoS and gender, holding its
+  definitions** **BREAKING**:
+  `{entry, pos?, gender?, definitions: [{definition: {nb?, en?, de?}, complement?, labels?, examples?: [{nb, en?, de?}]}]}`.
   This replaces `definitions-split`'s `{entry, definition, pos, senses}`:
-  - `definition` becomes a language-keyed `definitions` object, so one
-    meaning can carry its explanation in several languages.
-  - The `[labels] {article}` string becomes two fields: a scalar `gender` and
-    a plain `labels` list.
-  - The examples belong to their sense.
-- **New kind `POST /expressions`** returns the fixed expressions a dictionary
-  prints under the queried word:
-  `{expression, pos?, meanings: [{definitions?, examples?}]}`. Each
-  expression is one candidate, with its meanings nested inside it, because
-  stabbur makes one note per expression.
+  - One candidate has the shape of a stabbur note.
+  - Each item is one sense, with its explanation in the languages the
+    source has and its own examples.
+  - The `[labels] {article}` string becomes a scalar `gender` on the
+    candidate plus a plain `labels` list on the item.
+  - A new `complement` marks a sense that comes with a preposition, filled
+    only where the source marks it (`stille opp (for)`).
+- **New kind `POST /expressions`** returns the fixed expressions, idioms,
+  related entries and compounds a dictionary prints for the word:
+  `{expression, pos?, definitions?: [same item]}`.
+  - Each expression is one candidate, because stabbur makes one note per
+    expression.
+  - `pos` is present only on related entries that have their own word
+    class.
+  - Ordering: PoS tier, then gender, then richness, then length.
+- **`limit`** (optional, counting candidates) on both kinds.
 - **Text is returned as the source writes it** on both kinds: no
   capitalisation and no added final dot. The `/examples` sentence normaliser
   goes with the kind.
-- **`ordbokene`** is rebuilt on both kinds:
-  - On `/definitions`, every sense comes with its examples. A "brukt som
-    adverb" sub-sense becomes its own `adverb` sense.
-  - On `/expressions`, every *fast uttrykk* in the word's own articles is
-    returned, with one meaning per definition. A definition is no longer
-    lost because it has no example.
+- **`ordbokene`**:
+  - On `/definitions`, every sense comes with its examples, homographs
+    merge, and a "brukt som adverb" sub-sense lands in an `adverb`
+    candidate.
+  - On `/expressions`, every *fast uttrykk* on the word's own page is
+    returned. A definition is no longer lost because it has no example.
+- **`lexin`** (`nb` only; its English dictionary is not aligned):
+  - On `/definitions`, entries are grouped with their examples, and
+    `(om tid:)` and "brukes også som adverb" become labels.
+  - On `/expressions`, related entries (`stille opp`, `framstille`),
+    idioms (meaning in parentheses → definition) and compounds (`sms`) are
+    returned.
 - **Pending in this design session** (filled into this change as the operator
-  settles each one): `lexin`, `kaikki`, `tatoeba`, `leipzig` and `dict.cc`,
+  settles each one): `kaikki`, `tatoeba`, `leipzig` and `dict.cc`,
   covering what each contributes to `/definitions` and `/expressions`, and
   whether `tatoeba` and `leipzig` survive at all. Also the try-it page's
   `pos` dropdown.
@@ -61,14 +74,14 @@ meanings.
 ## Capabilities
 
 ### New Capabilities
-- `expressions-api`: `POST /expressions`, fixed expressions containing the
-  queried word, each with nested meanings (definitions keyed by language plus
-  examples).
+- `expressions-api`: `POST /expressions`, fixed expressions, idioms, related
+  entries and compounds for the queried word, each with nested definitions
+  (keyed by language) and examples.
 
 ### Modified Capabilities
-- `definitions-api`: a candidate becomes one sense, with `definitions` keyed
-  by language, its own `examples`, and `gender` and `labels` as separate
-  fields. ordbokene's senses carry their examples.
+- `definitions-api`: a candidate becomes one entry, PoS and gender holding a
+  list of sense items (definition keyed by language, complement, labels,
+  examples). ordbokene and lexin carry their examples.
 - `examples-api`: removed entirely.
 - `smia-ui`: the try-it console drops `examples` and offers `expressions`.
 - `provider-catalog`: `GET /providers` lists `expressions` and no longer

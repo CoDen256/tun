@@ -1,19 +1,15 @@
-# Spec Delta — expressions-api
-
 ## Purpose
 
-`POST /expressions` returns the fixed expressions and idioms a dictionary prints under the queried word. Each comes with its meanings (definitions keyed by language, plus examples), as a source of new notes rather than a part of the queried word's own note.
+`POST /expressions` returns the fixed expressions, idioms, related entries and compounds a dictionary prints for the queried word, each with its definitions, as a source of new notes rather than part of the queried word's own note.
 
 ## ADDED Requirements
 
 ### Requirement: Expression lookup is its own kind
-The system SHALL expose `POST /expressions` accepting `{query, lang?, provider, pos?}` and returning `{provider, headword, candidates: [{expression, pos?, meanings: [{definitions?, examples?}]}]}`, plus `GET /expressions/{id}` returning the same payload. It SHALL be registered as a kind and SHALL use the shared lookup cache keyed on `(kind, provider, sha256(input))`. The caller SHALL name exactly one provider.
+The system SHALL expose `POST /expressions` accepting `{query, lang?, provider, pos?, limit?}` and returning `{provider, headword, candidates}`, plus `GET /expressions/{id}` returning the same payload. The kind SHALL be registered and SHALL use the shared lookup cache. The caller SHALL name exactly one provider.
 
-`lang` SHALL default to `nb`, and SHALL be rejected with a client error for any other value. `headword` SHALL be computed exactly as `/definitions` computes it, and SHALL be present on every response, including an empty one. A word the provider prints no expressions for SHALL return `{provider, headword, candidates: []}` with HTTP 200, cached as a valid negative result.
+`lang` SHALL default to `nb`; any other value SHALL be rejected with a client error. `headword` SHALL be computed as `/definitions` computes it and SHALL be present on every response. A word with no expressions SHALL return `candidates: []` with HTTP 200.
 
-There SHALL be no `limit`: a provider returns every expression it prints for the word.
-
-The response SHALL carry its keys in the order `provider`, `headword`, `candidates`, and a candidate in the order `expression`, `pos`, `meanings`, re-imposed on a cold call, a cached replay and `GET /expressions/{id}` alike.
+Key order SHALL be `provider`, `headword`, `candidates`, re-imposed on every way out.
 
 #### Scenario: An expression lookup
 - **WHEN** `POST /expressions {query:"ta", provider:"ordbokene"}` is called
@@ -21,77 +17,103 @@ The response SHALL carry its keys in the order `provider`, `headword`, `candidat
 
 #### Scenario: Unknown provider is named
 - **WHEN** `POST /expressions` is called with `provider: "bing"`
-- **THEN** the response is a 400 naming `bing` as not an `expressions` provider and listing the available ones
+- **THEN** the response is a 400 naming `bing` and listing the available `expressions` providers
 
 #### Scenario: Nothing printed
 - **WHEN** `POST /expressions {query:"zzzqqq", provider:"ordbokene"}` is called
 - **THEN** the response is `{provider:"ordbokene", headword:"zzzqqq", candidates: []}` with HTTP 200
 
-### Requirement: An expression candidate nests its meanings
-A candidate SHALL carry:
+### Requirement: An expression candidate has the definitions shape
+A candidate SHALL be `{expression, pos?, definitions?}`, in that key order:
+- `expression` is as the source prints it, with no capitalisation or final punctuation added.
+- `definitions` is a list of items with exactly the `/definitions` item shape and rules (`definition` keyed by language, `complement`, `labels`, `examples`; an item with neither definition nor examples is not emitted).
+- `pos` is present only when the expression is a source entry of its own with its own word class. Idioms, sub-articles and compounds SHALL carry no `pos`.
+- A candidate with no items SHALL be returned without a `definitions` key.
 
-- **`expression`**: the expression as the source prints it, with no capitalisation or final punctuation added. A source slot of alternatives `[a|b]` SHALL be written `a/b`, and the expression SHALL be one candidate.
-- **`pos`**: when known, the scalar canonical PoS of the queried word inside the expression. This is the PoS of the source entry the expression is printed under, not the PoS of the phrase.
-- **`meanings`**: one member per meaning the source gives the expression, in source order. Each member has:
-  - `definitions`: an object keyed by language code, each value one string, holding only the languages the source has.
-  - `examples`: a list of objects keyed by language code, `nb` always present, as on `/definitions`.
+A candidate SHALL NOT carry `type`, `sense`, `meanings`, `expression_examples`, `translations`, `audio` or `best`.
 
-A meaning SHALL carry `definitions`, `examples` or both, and a meaning with neither SHALL NOT be emitted. `examples` and `definitions` SHALL be omitted when absent, never `[]` or `{}`. An explanation that is only a cross-reference to other entries ("Se: …") SHALL NOT become a definition.
+#### Scenario: Field vocabulary
+- **WHEN** any `/expressions` candidate is returned
+- **THEN** its keys are drawn from `expression`, `pos`, `definitions` only, and its items' keys from `definition`, `complement`, `labels`, `examples` only
 
-A candidate SHALL NOT carry `type`, `sense`, `expression_examples`, `translations`, `audio` or `best`.
+#### Scenario: Bare candidate
+- **WHEN** `POST /expressions {query:"stille", provider:"lexin"}` is called
+- **THEN** `{expression:"stillestående"}` is a candidate with no other keys
 
-#### Scenario: One expression, two meanings
-- **WHEN** `POST /expressions {query:"ta", provider:"ordbokene"}` is called
-- **THEN** exactly one candidate has `expression: "ta seg inn"`, with two `meanings`:
-  - `{definitions:{nb:"komme seg inn"}, examples:[{nb:"de tok seg inn gjennom vinduet"}]}`
-  - `{definitions:{nb:"få igjen krefter; samle seg"}, examples:[{nb:"ta seg inn etter VM"}]}`
+### Requirement: Expressions are ordered by PoS tier, gender, richness and length
+Candidates SHALL be ordered by the following keys, major first:
+1. **PoS tier.** With a `pos` hint: `pos` equal to the hint, then no `pos`, then another `pos`. Without a hint, this key has no effect.
+2. **Gender.** Gender matching the article in `query`, where known.
+3. **Richness.** At least one item with `examples`, then items with `definition` only, then no `definitions`.
+4. **Length.** Fewer words beyond `headword` first.
+5. **Source order.**
 
-#### Scenario: A meaning with no examples keeps its definition
-- **WHEN** `POST /expressions {query:"stille", provider:"ordbokene"}` is called
-- **THEN** the candidate `den stille uke` has one meaning whose `definitions.nb` begins `uka fra palmesøndag til påskeaften`, and that meaning has no `examples` key
+`limit`, when given, SHALL cap the number of candidates after ordering. Ordering and `limit` SHALL be applied after the cache read and SHALL NOT be part of the cache identity. The hint SHALL never filter.
 
-#### Scenario: Alternatives slot merged
-- **WHEN** `POST /expressions {query:"stille", provider:"ordbokene"}` is called
-- **THEN** exactly one candidate has `expression: "stille klokka etter noe/noen"`, and no `expression` contains `[` or `|`
+#### Scenario: Bare compounds sit between matching and other PoS
+- **WHEN** `POST /expressions {query:"stille", provider:"lexin", pos:"verb"}` is called
+- **THEN** every `pos: "verb"` candidate precedes `stillestående`, which precedes every candidate with a `pos` other than `verb`
 
-#### Scenario: Cross-references are not meanings
-- **WHEN** any ordbokene expression is returned
-- **THEN** no `definitions.nb` begins with `Se:`
+#### Scenario: Without a hint, bare candidates come last
+- **WHEN** `POST /expressions {query:"stille", provider:"lexin"}` is called
+- **THEN** no candidate without `definitions` precedes a candidate with `definitions`
 
-### Requirement: Expressions are ordered by hint, then closeness
-Candidates SHALL be ordered by:
-1. `pos` matching the hint first.
-2. Gender matching the article in `query` first.
-3. Fewer words beyond the headword first.
-4. Source order.
+#### Scenario: Hint never filters
+- **WHEN** the same call is made with and without `pos: "adjektiv"`
+- **THEN** both responses hold the same set of `expression` values
 
-The hint SHALL never filter: the candidate set is identical with and without it.
-
-#### Scenario: PoS hint leads
-- **WHEN** `POST /expressions {query:"stille", provider:"ordbokene", pos:"adjektiv"}` is called
-- **THEN** every `pos: "adjektiv"` candidate precedes every `pos: "verb"` candidate, and the set of `expression` values equals that of the same call without `pos`
-
-#### Scenario: Shorter first
-- **WHEN** `POST /expressions {query:"ta", provider:"ordbokene"}` is called
-- **THEN** `ta av` precedes `ta seg inn`
+#### Scenario: Limit
+- **WHEN** `POST /expressions {query:"ta", provider:"ordbokene", limit: 3}` is called
+- **THEN** exactly 3 candidates are returned, equal to the first 3 of the call without `limit`
 
 ### Requirement: ordbokene serves the expressions printed in the word's own articles
-For `provider=ordbokene`, the candidates SHALL be the `sub_article` nodes, at any depth, of the articles whose lemma equals `headword` by the `/definitions` exact-lemma rule. No other request SHALL be made beyond those article fetches: an expression ordbokene files under a different headword is not returned.
+For `provider=ordbokene`, the candidates SHALL be the `sub_article` nodes, at any depth, of the articles whose lemma equals `headword` by the `/definitions` exact-lemma rule. No request SHALL be made beyond those article fetches.
+- `expression` SHALL be the sub-article's lemma, with an alternatives slot `[a|b]` written `a/b`, as one candidate.
+- Each definition node of the sub-article with its own explanation SHALL be one item, by the `/definitions` node rule.
+- An explanation that is only a "Se: …" cross-reference SHALL NOT become a definition.
 
-- `expression` SHALL be the sub-article's lemma.
-- `pos` SHALL be the PoS of the article containing it.
-- Each meaning SHALL be one definition node of the sub-article carrying its own explanation, by the `/definitions` node rule. Its `definitions.nb` is that node's resolved explanations, and its `examples` are the example nodes under it.
-
-A definition no longer goes missing because it has no example.
-
-#### Scenario: Every printed expression, no cap
+#### Scenario: Every printed expression, no pos
 - **WHEN** `POST /expressions {query:"ta", provider:"ordbokene"}` is called
-- **THEN** more than 10 candidates are returned, including `ta av`, `ta for seg`, `ta seg inn` and `ta over`, and every candidate's `pos` is `verb`
+- **THEN** more than 10 candidates are returned, including `ta av`, `ta for seg`, `ta seg inn` and `ta over`, and none carries `pos`
 
-#### Scenario: Meanings kept apart
-- **WHEN** `POST /expressions {query:"ta", provider:"ordbokene"}` is called
-- **THEN** the `ta av` candidate has at least 6 `meanings`, one of which is `{definitions:{nb:"gi ly"}, examples:[{nb:"skogen tar av for vinden"}]}`
+#### Scenario: One expression, two definitions
+- **WHEN** the same call is made
+- **THEN** exactly one candidate has `expression: "ta seg inn"`, and its `definitions` is `[{definition:{nb:"komme seg inn"}, examples:[{nb:"de tok seg inn gjennom vinduet"}]}, {definition:{nb:"få igjen krefter; samle seg"}, examples:[{nb:"ta seg inn etter VM"}]}]`
 
-#### Scenario: Only the word's own page
+#### Scenario: A definition with no examples is kept
 - **WHEN** `POST /expressions {query:"stille", provider:"ordbokene"}` is called
-- **THEN** `stille seg`, `gå stille i dørene` and `stille vann har dypest grunn` are candidates, and `stille sitt lys under en skjeppe` (filed under `lys`) is not
+- **THEN** `den stille uke` has an item whose `definition.nb` begins `uka fra palmesøndag til påskeaften` and that has no `examples`
+
+#### Scenario: Slots merged, cross-references dropped, own page only
+- **WHEN** the same call is made
+- **THEN** exactly one candidate is `stille klokka etter noe/noen`, no `expression` contains `[` or `|`, no `definition.nb` begins `Se:`, and `stille sitt lys under en skjeppe` is absent
+
+### Requirement: lexin serves related entries, idioms and compounds
+For `provider=lexin`, from the one search the lookup makes:
+
+- **Related entries.** These are entries whose oppslagsord, with `~` removed and a parenthesised group moved to `complement`, is not `headword` but contains it as whole words, or whose `~`-separated part equals it.
+  - They are grouped by `(expression, pos)`, one item per entry, by the `/definitions` lexin item rule.
+  - They carry their own `pos`.
+- **Idioms** (`idi`) of the exact-headword entries.
+  - The text before the final balanced parenthesised group is `expression`, and the group's content is the item's `definition.nb`.
+  - An idiom without such a group is a candidate without `definitions`.
+  - Idioms carry no `pos`.
+- **Compounds** (`sms`) of the exact-headword entries.
+  - Each is one candidate with `~` and a trailing inflection tail removed, deduplicated.
+  - They carry no `pos` and no `definitions`.
+
+#### Scenario: Related entries with their own pos and complement
+- **WHEN** `POST /expressions {query:"stille", provider:"lexin"}` is called
+- **THEN** `stille opp` is one candidate with `pos: "verb"` and two items, the second carrying `complement: "for"`, and `framstille` is a candidate with `pos: "verb"`
+
+#### Scenario: Idioms without pos
+- **WHEN** the same call is made
+- **THEN** `{expression:"ti stille!", definitions:[{definition:{nb:"vær stille!"}}]}` is a candidate, with no `pos`
+
+#### Scenario: Idiom with no meaning
+- **WHEN** `POST /expressions {query:"ta", provider:"lexin"}` is called
+- **THEN** `{expression:"ta det som det kommer"}` is a candidate with no other keys
+
+#### Scenario: Compounds as bare candidates
+- **WHEN** `POST /expressions {query:"stille", provider:"lexin"}` is called
+- **THEN** `stillestående`, `stilletiende` and `stillbilde` are candidates, none contains `~`, and none has `pos` or `definitions`
