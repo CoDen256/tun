@@ -5,7 +5,7 @@
 ### Requirement: The try-it console offers every kind
 The kind selector on `/smia/` SHALL list every kind the service registers, including `definitions` and `expressions`, and SHALL NOT list `examples`. Selecting a kind SHALL prefill a ready-to-send example body for that kind, and the provider picker SHALL offer that kind's providers only.
 
-Selecting `definitions` SHALL prefill a body carrying `query`, `lang_from`, `lang_to` and a `provider`. Selecting `expressions` SHALL prefill a body carrying `query` and a `provider`. Results render as the pretty-printed JSON the console already shows for every data kind.
+Selecting `definitions` or `expressions` SHALL prefill a body carrying `query`, `lang` and a `provider`, and no `lang_from` or `lang_to`. Results render as the pretty-printed JSON the console already shows for every data kind.
 
 #### Scenario: Expressions is selectable, examples is not
 - **WHEN** the operator opens `/smia/` and opens the kind selector

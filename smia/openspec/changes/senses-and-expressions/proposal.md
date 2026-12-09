@@ -71,13 +71,21 @@ meanings.
     `form-of` senses, quotations and full-text hits are gone.
   - On `/expressions` it returns the entry's `derived` list, filled from
     kaikki's own entries where they exist.
+- **`lang` replaces `lang_from`/`lang_to`** on `/definitions` **BREAKING**,
+  and `/expressions` takes it too: the source language (`nb` only for now).
+  Every provider returns every target it holds: dict.cc `en`+`de`, google
+  `nb`+`en`+`de`, kaikki `en`, ordbokene and lexin `nb`.
+- **dict.cc** (both adapters) on `/expressions`:
+  - its multi-word entries containing the word, written as dict.cc writes
+    them
+  - one item merging `en`+`de`
+  - `audio: true` from the API when there is a human recording
 - **`tatoeba` and `leipzig` are removed from smia, data included**
   (adapters, imports, the `corpus_sentence`/`corpus_collocation` tables).
   Without `/examples` neither has a role: tatoeba tags 18 Norwegian
   idioms in total, and leipzig's "expressions" are frequency pairs.
 - **Pending in this design session** (filled into this change as the operator
-  settles each one): `dict.cc` on `/definitions` and `/expressions`, and the
-  try-it page's `pos` dropdown.
+  settles it): the try-it page's `pos` dropdown.
 
 ## Capabilities
 

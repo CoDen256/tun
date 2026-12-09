@@ -1,5 +1,76 @@
 ## MODIFIED Requirements
 
+### Requirement: Dictionary lookup is its own kind
+*(Amended by senses-and-expressions SE14: `lang` replaces `lang_from`/`lang_to`.)*
+
+The system SHALL expose `POST /definitions` accepting `{query, lang?, provider, pos?, limit?}` and returning `{provider, headword, candidates}`, plus `GET /definitions/{id}` returning the same payload for a recorded lookup. It SHALL be registered as a kind and SHALL use the shared lookup cache keyed on `(kind, provider, sha256(input))`.
+
+`lang` SHALL be the language of `query` and SHALL default to `nb`. There is no target-language field: a provider SHALL return every target language it holds for that source, each as a key of an item's `definition`. A provider that does not support the given `lang` SHALL reject it as an unsupported language (a 4xx caller error). A request carrying `lang_from` or `lang_to` SHALL be rejected with a 400 that names the field as retired, so that a caller on the old contract fails loudly.
+
+`headword` SHALL be `query` with a leading `å ` and a leading `en`/`ei`/`et` removed, as `parse_query` computes it, and SHALL be present on every response including an empty one. Key order `provider`, `headword`, `candidates` SHALL be re-imposed on every way out. A lookup the provider answers with nothing SHALL return `candidates: []` with HTTP 200, cached as a valid negative result.
+
+#### Scenario: Every target language at once
+- **WHEN** `/definitions` is called with `{query:"en fyr", provider:"dictcc_static"}`
+- **THEN** the response carries `headword: "fyr"`, and its items include both `definition.en` and `definition.de` values
+
+#### Scenario: Retired fields rejected
+- **WHEN** `/definitions` is called with `{query:"fyr", lang_from:"nb", lang_to:"en", provider:"dictcc_static"}`
+- **THEN** the response is a 400 naming `lang_from` (or `lang_to`) as retired
+
+#### Scenario: Word absent from the provider
+- **WHEN** `/definitions` is called for a word the named provider has no entry for
+- **THEN** the response is `{provider, headword, candidates: []}` with HTTP 200
+
+#### Scenario: Unknown provider is named
+- **WHEN** `/definitions` is called with `provider: "bing"`
+- **THEN** the response is a 400 naming `bing` as not a `definitions` provider, listing the available ones
+
+### Requirement: google reads its dictionary surface on the call it already makes
+*(Amended by SE16: without a target field, google on `lang: nb` answers English and German equivalents and Norwegian synonyms together.)*
+
+`provider=google` SHALL support `lang: "nb"`. It SHALL issue one `translate_a/single` request per target (`en`, `de`, and `nb` for synonyms), each with `dt=bd` and `dt=ss` and `hl` set to the source language. No new host or credential SHALL be introduced.
+
+Candidates SHALL be grouped by `(entry, pos)` per SE2. `entry` is the group's `base_form`, and `pos` is the group's own label.
+- **For `en` and `de`:** each `dict[].entry[]` word SHALL be one item, `{definition:{<target>: word}, labels:["← " + reverse translations joined " / "]}`. Within a group, items are ordered by `score` descending.
+- **For `nb`:** each `synsets[].entry` group SHALL be one item, `{definition:{nb: synonyms deduplicated, joined " / "}}`.
+
+Target sections SHALL appear in the order `nb`, `en`, `de` within a candidate. A target with no data contributes nothing. No `synonyms` field SHALL exist.
+
+#### Scenario: Three targets in one response
+- **WHEN** `google` is asked for `lys`
+- **THEN** a `substantiv` candidate holds an item `{definition:{en:"candle"}, labels:["← lys"]}`, an item with a `definition.de`, and an item `{definition:{nb:"stearinlys"}}`
+
+#### Scenario: Part of speech comes from the source word
+- **WHEN** `google` is asked for `rett`
+- **THEN** candidates carry `pos` values from `substantiv`, `adjektiv` and `adverb` with no mapping table applied
+
+#### Scenario: No dictionary entry
+- **WHEN** `google` is asked for a word for which Google returns neither `dict[]` nor `synsets[]` on any target
+- **THEN** the response has `candidates: []` with HTTP 200
+
+### Requirement: ordbokene answers Norwegian definitions on nb→nb only
+*(Amended by SE14: the pair becomes `lang: "nb"`, which fills `definition.nb` only.)*
+
+`provider=ordbokene` SHALL support only `lang: "nb"` and SHALL fill `definition.nb` only; any other `lang` SHALL be rejected as an unsupported language. The nynorsk dictionary SHALL NOT be reached.
+
+It SHALL answer from ordbokene's article API: a search for the headword, followed by one article fetch per returned article id. An article SHALL contribute only when its lemma, with any parenthesised group removed and then with a leading article or infinitive marker and case removed, **equals** `headword`. Every homograph article of the matching lemma SHALL contribute. A `sub_article` SHALL contribute nothing on this kind.
+
+#### Scenario: Norwegian only
+- **WHEN** `ordbokene` is asked for `fyr`
+- **THEN** every item's `definition` has the single key `nb`
+
+#### Scenario: Other languages rejected
+- **WHEN** `ordbokene` is asked for `fyr` with `lang: "en"`
+- **THEN** the response is the unsupported-language error
+
+#### Scenario: Inflection-resolved lemmas are dropped
+- **WHEN** `ordbokene` is asked for `fyr`, for which ordbokene also returns the article for `fyre`
+- **THEN** no candidate's `entry` is `fyre`
+
+#### Scenario: Inflected query finds nothing
+- **WHEN** `ordbokene` is asked for `stilte`
+- **THEN** the response is `{provider:"ordbokene", headword:"stilte", candidates: []}` with HTTP 200
+
 ### Requirement: A candidate carries entry, definition, a scalar pos and senses
 *(Amended in substance by senses-and-expressions SE2: a candidate is now one entry, PoS and gender, and holds a list of definitions.)*
 
@@ -31,11 +102,11 @@ Text SHALL be returned as the source writes it. No capitalisation and no final p
 - **THEN** its keys are drawn from `entry`, `pos`, `gender`, `definitions` only, and every item's keys are drawn from `definition`, `complement`, `labels`, `examples` only
 
 #### Scenario: One candidate per entry, PoS and gender
-- **WHEN** `ordbokene` is asked for `stille` (nb→nb), which has two verb articles
+- **WHEN** `ordbokene` is asked for `stille`, which has two verb articles
 - **THEN** exactly one candidate has `pos: "verb"`, and its `definitions` holds the items of both articles in article order
 
 #### Scenario: Source casing is kept
-- **WHEN** `ordbokene` is asked for `ta` (nb→nb)
+- **WHEN** `ordbokene` is asked for `ta`
 - **THEN** the first item's `examples` begins with `{nb: "ta tauet"}`, not `Ta tauet.`
 
 ### Requirement: Senses are one bracket carrying labels and the article
@@ -44,20 +115,20 @@ Text SHALL be returned as the source writes it. No capitalisation and no final p
 No provider SHALL produce the `[…] {article}` notation on this kind. On `/definitions` register labels are kept, exactly as before; they now live in `labels`.
 
 #### Scenario: Labels and article as fields
-- **WHEN** `dictcc_static` is asked for `fyr` (nb→en)
-- **THEN** a candidate `{entry:"fyr", pos:"substantiv", gender:"en", …}` holds an item `{definition:{en:"guy"}, labels:["mann","uform.","coll."]}`, and no value anywhere contains `[`, `]`, `{` or `}` inside `labels`
+- **WHEN** `dictcc_static` is asked for `fyr`
+- **THEN** a candidate `{entry:"fyr", pos:"substantiv", gender:"en", …}` holds an item `{definition:{en:"guy"}, labels:["mann","uform.","coll."]}` and the same candidate also holds German items such as `{definition:{de:"Kerl"}, …}`, and no value anywhere contains `[`, `]`, `{` or `}` inside `labels`
 
 #### Scenario: Gender alone
-- **WHEN** `dictcc_static` is asked for `bok` (nb→en)
+- **WHEN** `dictcc_static` is asked for `bok`
 - **THEN** a candidate has `gender: "en/ei"` and an item `{definition:{en:"book"}}` with no `labels` key
 
 ### Requirement: dict.cc entries merge by part of speech and definition
-*(Restated for SE2. Pending the dict.cc step of the design walk, which may change it further.)*
+*(Restated for SE2/SE14.)*
 
-For `provider=dictcc_api` and `provider=dictcc_static`, surviving entries SHALL be grouped into candidates by `(entry, pos, gender)`. Within a candidate, entries with the same target word SHALL be one item, whose `labels` are the union of the contributing entries' labels in first-appearance order. Entries differing in gender SHALL fall into different candidates.
+For `provider=dictcc_api` and `provider=dictcc_static`, on `lang: "nb"` both the NO-EN and NO-DE data SHALL be read, and the items SHALL carry `definition.en` or `definition.de` respectively. One item SHALL hold one target word in one language: English and German items SHALL NOT be merged on this kind, because a single word's senses are not aligned across the two pairs. Both providers SHALL support only `lang: "nb"`; any other `lang` SHALL be rejected as an unsupported language. Surviving entries SHALL be grouped into candidates by `(entry, pos, gender)`. Within a candidate, entries with the same target word SHALL be one item, whose `labels` are the union of the contributing entries' labels in first-appearance order. Entries differing in gender SHALL fall into different candidates.
 
 #### Scenario: Same word, two genders
-- **WHEN** `dictcc_static` is asked for `engelsk` (nb→en), whose dump rows are `engelsk {m} → English` and `engelsk {n} [ubøy.] → English`
+- **WHEN** `dictcc_static` is asked for `engelsk`, whose dump rows are `engelsk {m} → English` and `engelsk {n} [ubøy.] → English`
 - **THEN** a candidate with `gender: "en"` holds `{definition:{en:"English"}}`, and a candidate with `gender: "et"` holds `{definition:{en:"English"}, labels:["ubøy."]}`
 
 ### Requirement: The part-of-speech hint orders definitions and never filters
@@ -73,7 +144,7 @@ Order, major key first:
 3. The provider's own order.
 
 #### Scenario: Hint moves matching candidates first
-- **WHEN** `dictcc_static` is asked for `stille` (nb→en) with `pos: "verb"`
+- **WHEN** `dictcc_static` is asked for `stille` with `pos: "verb"`
 - **THEN** the first candidate has `pos: "verb"` and the `adjektiv` candidates are still present after it
 
 #### Scenario: No hint, no filtering
@@ -81,28 +152,28 @@ Order, major key first:
 - **THEN** the response holds the same set of candidates, in the provider's own order
 
 #### Scenario: The text's own signal is read
-- **WHEN** `dictcc_static` is asked for `å stille` (nb→en) with no `pos` field
+- **WHEN** `dictcc_static` is asked for `å stille` with no `pos` field
 - **THEN** the first candidate has `pos: "verb"`
 
 #### Scenario: Article orders the genders
-- **WHEN** `dictcc_static` is asked for `et fyr` (nb→en)
+- **WHEN** `dictcc_static` is asked for `et fyr`
 - **THEN** the first candidate has `gender: "et"`, and its items include `{definition:{en:"lighthouse"}, …}`
 
 #### Scenario: Limit caps candidates
-- **WHEN** `ordbokene` is asked for `stille` (nb→nb) with `limit: 1`
+- **WHEN** `ordbokene` is asked for `stille` with `limit: 1`
 - **THEN** exactly one candidate is returned, and the same call with `limit: 1` and `pos: "adjektiv"` returns the `adjektiv` candidate
 
 ### Requirement: Candidates of one part of speech are contiguous
 Every `/definitions` response SHALL order candidates so that all candidates sharing the same `pos` (absent equals absent) are adjacent. No candidate SHALL carry a `best` or `pick` field.
 
 #### Scenario: Leading block without a hint
-- **WHEN** `dictcc_static` is asked for `rett` (nb→en) without `pos`
+- **WHEN** `dictcc_static` is asked for `rett` without `pos`
 - **THEN** the candidates sharing a `pos` are adjacent, and no candidate has a `pick` or `best` key
 
 ### Requirement: lexin answers Norwegian definitions, parentheses ignored in the comparison
 *(Amended by SE3/SE9.)*
 
-`provider=lexin` SHALL support only the `nb→nb` pair; any other pair SHALL be rejected as an unsupported pair. An entry SHALL contribute only when its oppslagsord, **with every parenthesised group removed** and then with a leading article or infinitive marker and case removed, equals the request's `headword`. No other partial match SHALL be introduced.
+`provider=lexin` SHALL support only `lang: "nb"` and SHALL fill `definition.nb` only; any other `lang` SHALL be rejected as an unsupported language. An entry SHALL contribute only when its oppslagsord, **with every parenthesised group removed** and then with a leading article or infinitive marker and case removed, equals the request's `headword`. No other partial match SHALL be introduced.
 
 Each LEXIN entry SHALL be one item:
 - `definition.nb` is the entry's definition.
@@ -115,28 +186,28 @@ The candidate's `entry` SHALL be the oppslagsord without that parenthesised grou
 A grammar note stating the word is also used as another part of speech SHALL remain a label. It SHALL NOT split the entry into a candidate of that part of speech, since LEXIN does not attribute its examples to one or the other.
 
 #### Scenario: Parenthesised complement becomes an item complement
-- **WHEN** `lexin` is asked for `å stille opp` (nb→nb), where LEXIN holds `stille opp` and `stille opp (for)`
+- **WHEN** `lexin` is asked for `å stille opp`, where LEXIN holds `stille opp` and `stille opp (for)`
 - **THEN** one candidate has `entry: "stille opp"` with two items, the second `{definition:{nb:"være til hjelp og støtte for noen"}, complement:"for", examples:[{nb:"stille opp for vennene sine"}]}`
 
 #### Scenario: No other partial match
-- **WHEN** `lexin` is asked for `å stille opp` (nb→nb)
+- **WHEN** `lexin` is asked for `å stille opp`
 - **THEN** no candidate's `entry` is `stille` or `stille opp noen`
 
 #### Scenario: Grouped by PoS with examples
-- **WHEN** `lexin` is asked for `stille` (nb→nb)
+- **WHEN** `lexin` is asked for `stille`
 - **THEN** there are exactly two candidates, `adjektiv` with 2 items and `verb` with 3 items, and the verb item `framføre, rette` has `examples` `[{nb:"stille et spørsmål"},{nb:"stille krav"}]`
 
 #### Scenario: Also-used-as note is a label
-- **WHEN** `lexin` is asked for `stille` (nb→nb)
+- **WHEN** `lexin` is asked for `stille`
 - **THEN** the `adjektiv` item `uten bevegelse, helt i ro` has `labels: ["brukes også som adverb"]`, and no candidate has `pos: "adverb"`
 
 #### Scenario: Usage note lifted into labels
-- **WHEN** `lexin` is asked for `ta` (nb→nb)
+- **WHEN** `lexin` is asked for `ta`
 - **THEN** an item is `{definition:{nb:"vare, pågå"}, labels:["om tid"], examples:[{nb:"reisen tar 20 minutter"}, …]}`
 
-#### Scenario: English pair rejected
-- **WHEN** `lexin` is asked for `fyr` (nb→en)
-- **THEN** the response is the unsupported-pair error
+#### Scenario: Other languages rejected
+- **WHEN** `lexin` is asked for `fyr` with `lang: "en"`
+- **THEN** the response is the unsupported-language error
 
 ### Requirement: An ordbokene candidate is one definition node
 *(Amended by SE7: a definition node is now one item, and items are grouped into candidates by entry, PoS and gender.)*
@@ -157,19 +228,19 @@ A sub-node whose only explanation is a part-of-speech switch note (`brukt som ad
 Articles with the same lemma, PoS and gender (homographs) SHALL merge into one candidate, keeping article and definition order. A `sub_article` SHALL contribute nothing on this kind.
 
 #### Scenario: Items carry their examples
-- **WHEN** `ordbokene` is asked for `stille` (nb→nb)
+- **WHEN** `ordbokene` is asked for `stille`
 - **THEN** the `verb` candidate holds an item `{definition:{nb:"legge fram"}, examples:[{nb:"stille et spørsmål"},{nb:"stille betingelser"},{nb:"legen har stilt en diagnose"}]}`
 
 #### Scenario: A sense without examples is still an item
-- **WHEN** `ordbokene` is asked for `ta` (nb→nb)
+- **WHEN** `ordbokene` is asked for `ta`
 - **THEN** the one `verb` candidate has 21 or more items, at least one of which has `definition` and no `examples`
 
 #### Scenario: Used as adverb lands in the adverb candidate
-- **WHEN** `ordbokene` is asked for `stille` (nb→nb)
+- **WHEN** `ordbokene` is asked for `stille`
 - **THEN** an `adverb` candidate holds an item with `definition.nb` `uten bråk og uro; lydløs` whose `examples` contain `{nb:"snøen falt tett og stille"}`, and no value anywhere contains `brukt som`
 
 #### Scenario: Expressions are not definitions of the word
-- **WHEN** `ordbokene` is asked for `fyr` (nb→nb)
+- **WHEN** `ordbokene` is asked for `fyr`
 - **THEN** no candidate's `entry` is `ta fyr`, `gi fyr` or `i fyr og flamme`
 
 ### Requirement: ordbokene labels and the article come from its published data
@@ -186,15 +257,15 @@ A non-noun SHALL carry no `gender`.
 An item label SHALL be the leading `… :` prefix of an explanation, read after placeholder resolution, written without the colon in ordbokene's wording with abbreviations expanded from its concepts table. It SHALL be removed from `definition.nb`. An abbreviation outside such a prefix SHALL stay inline.
 
 #### Scenario: Gender from the paradigm
-- **WHEN** `ordbokene` is asked for `fyr` (nb→nb)
+- **WHEN** `ordbokene` is asked for `fyr`
 - **THEN** a candidate with `gender: "en"` holds the item `mann, kar`, and a candidate with `gender: "et"` holds the lighthouse item
 
 #### Scenario: Label and gender as fields
-- **WHEN** `ordbokene` is asked for `stille` (nb→nb)
+- **WHEN** `ordbokene` is asked for `stille`
 - **THEN** a `substantiv` candidate with `gender: "et"` holds `{definition:{nb:"måte å stemme en fele på"}, labels:["i norsk folkemusikk"], examples:[{nb:"slåtten går på et spesielt stille"}]}`
 
 #### Scenario: The ordering layer is unchanged
-- **WHEN** `ordbokene` is asked for `et fyr` (nb→nb)
+- **WHEN** `ordbokene` is asked for `et fyr`
 - **THEN** the first candidate has `gender: "et"`
 
 ## ADDED Requirements
@@ -203,15 +274,15 @@ An item label SHALL be the leading `… :` prefix of an explanation, read after 
 An item MAY carry `complement`, a string naming the preposition or particle the sense requires. A provider SHALL fill it only from a structural mark in its source, such as LEXIN's parenthesised group in an oppslagsord. It SHALL NOT be inferred from example text, and SHALL be omitted when the source has no such mark.
 
 #### Scenario: Marked complement
-- **WHEN** `lexin` is asked for `stille opp` (nb→nb)
+- **WHEN** `lexin` is asked for `stille opp`
 - **THEN** exactly one item carries `complement: "for"`
 
 #### Scenario: Unmarked preposition is not inferred
-- **WHEN** `lexin` is asked for `glad` (nb→nb), whose entries show `i` and `for` only inside examples
+- **WHEN** `lexin` is asked for `glad`, whose entries show `i` and `for` only inside examples
 - **THEN** no item carries `complement`
 
 ### Requirement: kaikki answers English definitions with aligned examples
-`provider=kaikki` SHALL support only the `nb→en` pair; any other pair SHALL be rejected as an unsupported pair. Only entries whose word equals `headword` SHALL contribute.
+`provider=kaikki` SHALL support only `lang: "nb"` and SHALL fill `definition.en` only; any other `lang` SHALL be rejected as an unsupported language. Only entries whose word equals `headword` SHALL contribute.
 
 Each sense SHALL be one item:
 - `definition.en` is its gloss(es), joined by `; `.
@@ -221,21 +292,21 @@ Each sense SHALL be one item:
 The candidate's `gender` SHALL come from the gender tags. A sense tagged `form-of` or `alt-of` SHALL NOT be an item, and an entry with no remaining item SHALL yield no candidate. Entries sharing word, PoS and gender SHALL merge into one candidate in dump order. No example from another entry SHALL ever appear.
 
 #### Scenario: Aligned example
-- **WHEN** `kaikki` is asked for `rett` (nb→en)
+- **WHEN** `kaikki` is asked for `rett`
 - **THEN** the `substantiv` candidate has `gender: "en"` and holds `{definition:{en:"dish, course (part of a meal)"}, examples:[{nb:"tre retters middag", en:"three-course meal"}]}`
 
 #### Scenario: Form-of entries are not senses
-- **WHEN** `kaikki` is asked for `rett` (nb→en)
+- **WHEN** `kaikki` is asked for `rett`
 - **THEN** no candidate has `pos: "verb"`, and no `definition.en` contains `imperative of`
 
 #### Scenario: Etymologies merge and labels are kept
-- **WHEN** `kaikki` is asked for `stille` (nb→en)
+- **WHEN** `kaikki` is asked for `stille`
 - **THEN** exactly one `verb` candidate holds `to set`, `to ask (a question)` and `{definition:{en:"to calm; to still"}, labels:["transitive","archaic","medicine"], examples:[{nb:"han stillet det blødende såret", en:"he stilled the bleeding wound"}]}`, and no `labels` contains `indeclinable` or `masculine`
 
 #### Scenario: No foreign examples
-- **WHEN** `kaikki` is asked for `rett` (nb→en)
+- **WHEN** `kaikki` is asked for `rett`
 - **THEN** no example's `nb` is `Kunden har alltid rett.` or contains `satte politiet på rett spor`
 
-#### Scenario: Other pairs rejected
-- **WHEN** `kaikki` is asked for `rett` (nb→nb)
-- **THEN** the response is the unsupported-pair error
+#### Scenario: Other languages rejected
+- **WHEN** `kaikki` is asked for `rett` with `lang: "de"`
+- **THEN** the response is the unsupported-language error

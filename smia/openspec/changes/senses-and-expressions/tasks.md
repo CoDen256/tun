@@ -20,7 +20,7 @@ dict.cc and the try-it `pos` dropdown.*
 
 - [ ] 2.1 `/definitions` candidate `{entry, pos, gender, definitions:[item]}`, item `{definition, complement, labels, examples}`; group by `(entry, pos, gender)`; key order re-imposed on cold, cached and GET paths; no empty containers or nulls
 - [ ] 2.2 `_dictcc_terms.py`: `[…] {article}` → candidate `gender` + item `labels`; items keyed by target word inside the `(entry, pos, gender)` candidate
-- [ ] 2.3 Port `dictcc_api`, `dictcc_static` and `google` to the shape (`definition: {<lang_to>: …}`), keeping their content. Content changes come in groups 10+
+- [ ] 2.3 Port `dictcc_api`, `dictcc_static` and `google` to the shape; their content changes are group 10
 - [ ] 2.4 Text verbatim from the source: no capitalisation or final dot added; whitespace collapsed
 - [ ] 2.5 `limit` (optional, positive int) on `/definitions`, applied after ordering, outside the cache identity
 - [ ] 2.6 Retire pre-change `/definitions` cache rows (tier 2, as 1.4)
@@ -65,6 +65,13 @@ dict.cc and the try-it `pos` dropdown.*
 - [ ] 8.2 Delete `scripts/import_tatoeba.py`, `fetch_tatoeba_extras.py`, `import_leipzig.py`, `import_leipzig_collocations.py`, `_corpus_import.py` and their `bootstrap.py` steps; delete `providers/tatoeba/`
 - [ ] 8.3 Alembic migration dropping `corpus_sentence` and `corpus_collocation` (and their models). This is operator-approved removal (SE13), not a tier-3 stop
 - [ ] 8.4 Record in the batch OPERATOR-CHECKLIST: the stale corpus-table comments in `backup/entrypoint.sh` are owed
+
+## 10. lang, dict.cc, google (SE14, SE15, SE16)
+
+- [ ] 10.1 `/definitions` and `/expressions` take `lang` (default `nb`); `lang_from`/`lang_to` → 400 naming the retired field; every provider accepts `nb` only and fills every target it holds
+- [ ] 10.2 dict.cc `/definitions`: read both NO-EN and NO-DE on `nb`; one item per target word per language; items grouped by `(entry, pos, gender)`
+- [ ] 10.3 dict.cc `/expressions` (`dictcc_api` and `dictcc_static`): multi-word terms containing the headword as whole words after annotation removal; expression as written; one item merging en+de (`/`-joined targets) and deduplicated labels; `pos` from the word class; `audio: true` from the API's recordings call only. Remove `DictccApiExamplesAdapter`
+- [ ] 10.4 google `/definitions`: one request per target (`nb`, `en`, `de`); items per dictionary word (with `←` label) and per synonym group; grouped by `(entry, pos)`; sections in `nb`, `en`, `de` order
 
 ## 9. UI and docs
 

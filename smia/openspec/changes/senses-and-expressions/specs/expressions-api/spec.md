@@ -7,7 +7,7 @@
 ### Requirement: Expression lookup is its own kind
 The system SHALL expose `POST /expressions` accepting `{query, lang?, provider, pos?, limit?}` and returning `{provider, headword, candidates}`, plus `GET /expressions/{id}` returning the same payload. The kind SHALL be registered and SHALL use the shared lookup cache. The caller SHALL name exactly one provider.
 
-`lang` SHALL default to `nb`; any other value SHALL be rejected with a client error. `headword` SHALL be computed as `/definitions` computes it and SHALL be present on every response. A word with no expressions SHALL return `candidates: []` with HTTP 200.
+`lang` SHALL be the language of `query`, default `nb`. A provider that does not support it SHALL reject it as an unsupported language. There is no target-language field: definitions carry every language the provider holds. `headword` SHALL be computed as `/definitions` computes it and SHALL be present on every response. A word with no expressions SHALL return `candidates: []` with HTTP 200.
 
 Key order SHALL be `provider`, `headword`, `candidates`, re-imposed on every way out.
 
@@ -24,17 +24,18 @@ Key order SHALL be `provider`, `headword`, `candidates`, re-imposed on every way
 - **THEN** the response is `{provider:"ordbokene", headword:"zzzqqq", candidates: []}` with HTTP 200
 
 ### Requirement: An expression candidate has the definitions shape
-A candidate SHALL be `{expression, pos?, definitions?}`, in that key order:
+A candidate SHALL be `{expression, pos?, audio?, definitions?}`, in that key order:
 - `expression` is as the source prints it, with no capitalisation or final punctuation added.
 - `definitions` is a list of items with exactly the `/definitions` item shape and rules (`definition` keyed by language, `complement`, `labels`, `examples`; an item with neither definition nor examples is not emitted).
 - `pos` is present only when the expression is a source entry of its own with its own word class. Idioms, sub-articles and compounds SHALL carry no `pos`.
+- `audio`, when present, is `true` and means the provider holds a human recording of the expression in the source language, fetchable through `/tts` with the same provider. No audio is fetched by this kind.
 - A candidate with no items SHALL be returned without a `definitions` key.
 
-A candidate SHALL NOT carry `type`, `sense`, `meanings`, `expression_examples`, `translations`, `audio` or `best`.
+A candidate SHALL NOT carry `type`, `sense`, `meanings`, `expression_examples`, `translations` or `best`.
 
 #### Scenario: Field vocabulary
 - **WHEN** any `/expressions` candidate is returned
-- **THEN** its keys are drawn from `expression`, `pos`, `definitions` only, and its items' keys from `definition`, `complement`, `labels`, `examples` only
+- **THEN** its keys are drawn from `expression`, `pos`, `audio`, `definitions` only, and its items' keys from `definition`, `complement`, `labels`, `examples` only
 
 #### Scenario: Bare candidate
 - **WHEN** `POST /expressions {query:"stille", provider:"lexin"}` is called
@@ -131,3 +132,35 @@ For `provider=kaikki`, the candidates SHALL be the `derived` items of the entrie
 #### Scenario: Not listed, not returned
 - **WHEN** the same call is made
 - **THEN** `holde tunga rett i munnen` is not a candidate
+
+### Requirement: dict.cc serves its multi-word entries containing the word
+For `provider=dictcc_api` and `provider=dictcc_static`, the candidates SHALL be the dict.cc entries whose Norwegian term contains `headword` as whole words and consists of two or more words, matched after every `[…]` and `{…}` annotation group is removed. A term that, so cleaned and with a leading `å` removed, equals `headword` SHALL NOT be a candidate. On `lang: "nb"` both NO-EN and NO-DE SHALL be read.
+
+`expression` SHALL be the Norwegian term as dict.cc writes it, with annotation groups removed and whitespace collapsed. Its casing, punctuation and ` / ` spacing are kept. Entries with the same `expression` SHALL be one candidate with **one** item:
+- `definition.en` is the English targets, joined with `/`.
+- `definition.de` is the German targets, joined with `/`.
+- `labels` is the union of the labels on both sides, deduplicated, Norwegian-side brackets first.
+
+`pos` SHALL be dict.cc's word class mapped to the canonical vocabulary, and absent for its untyped entries.
+
+`dictcc_api` SHALL set `audio: true` when any contributing entry has a human Norwegian recording, read from one batched recordings call per pair. `dictcc_static` SHALL never set `audio`.
+
+#### Scenario: Previously missing entries are present
+- **WHEN** `POST /expressions {query:"stille", provider:"dictcc_api"}` is called
+- **THEN** the candidates include `å stille om til noe`, `å stå stille i lufta / luften`, `å sette / stille sitt lys under en skjeppe` and `Stille vann har dypest grunn.`
+
+#### Scenario: English and German in one item
+- **WHEN** the same call is made
+- **THEN** `Sitt stille!` has exactly one item `{definition:{en:"Sit still!", de:"Sitz still!"}}`, and `å stille om` has one item whose `definition.de` is `umschalten/umstellen`
+
+#### Scenario: Labels merged
+- **WHEN** the same call is made
+- **THEN** `Stille vann har dypest grunn.` has `labels: ["proverb"]` once, not twice
+
+#### Scenario: Audio flag only from the API
+- **WHEN** `POST /expressions {query:"stille", provider:"dictcc_api"}` is called
+- **THEN** `å stille om` carries `audio: true`, and no candidate of the same call with `provider:"dictcc_static"` carries `audio`
+
+#### Scenario: Gloss-only matches excluded
+- **WHEN** `POST /expressions {query:"lys", provider:"dictcc_static"}` is called
+- **THEN** no candidate is `blid` (whose only `lys` is inside its `[lys og varm]` gloss)

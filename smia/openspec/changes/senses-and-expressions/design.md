@@ -123,7 +123,8 @@ So `glad` gets no complement; guessing one would be synthesis. The name
 matches `/inflections`' `detected.complement` (`inflections-afterfixes`).
 
 ### SE4 — `/expressions` is its own kind
-**Request:** `POST /expressions {query, lang?, provider, pos?, limit?}` and
+**Request:** `POST /expressions {query, lang?, provider, pos?, limit?}`
+(`lang` as SE14) and
 `GET /expressions/{id}`, on the shared lookup cache. `lang` defaults to `nb`
 and is the only value supported. The usual `candidate-contract` rules apply:
 - `pos` is a hint that orders and never filters.
@@ -138,6 +139,7 @@ same way as on `/definitions`.
 - **Idioms and sub-articles carry no `pos`.** The PoS of the article they
   are printed under often does not match the expression: `gå stille i
   dørene` is filed under the adjective `stille` (operator).
+- **`audio`** (SE15) is `true` when the provider holds a human recording.
 - **`definitions`** follows SE2. A candidate with no items at all (a bare
   compound, an idiom printed with no meaning) is still returned, without
   `definitions`. It is still a note worth suggesting (operator).
@@ -217,7 +219,7 @@ what I see in the UI."
 - An item left with neither definition nor examples is dropped.
 
 ### SE9 — lexin on `/definitions`
-- **`nb→nb` only.** LEXIN's English dictionary is not aligned to the
+- **`lang: nb` only, filling `nb`.** LEXIN's English dictionary is not aligned to the
   Norwegian one: an id coincides only when the English search happens to
   hit the same entry. That was verified live; `provider-contract-unify` LX1
   stands. lexin fills `nb` only.
@@ -268,8 +270,8 @@ Three sources, all from the one search the lookup already makes:
 reached. This was accepted (SE5's `limit` only ever narrows).
 
 ### SE11 — kaikki on `/definitions` (new provider for this kind)
-kaikki joins `/definitions` for **`nb→en` only**. Any other pair is the
-unsupported-pair error.
+kaikki joins `/definitions` on **`lang: nb`, filling `en`** (SE14). Any other
+`lang` is the unsupported-language error.
 
 - **Entries contribute** when their word equals `headword` (exact, no
   containment). Entries with the same word, PoS and gender merge into one
@@ -337,6 +339,72 @@ This is a deliberate, operator-approved data removal, so the builder does
 **not** treat the table drop as a tier-3 "destroys data" stop.
 `backup/entrypoint.sh`'s comments about the corpus table become stale. That
 is owed, not edited, because the package is smia-only.
+
+### SE14 — `lang` replaces `lang_from` / `lang_to`
+Both kinds take `lang`, the language of `query`, defaulting to `nb`. There is
+no target field: a provider returns **every** target language it holds, as
+keys of an item's `definition`. The operator: "just provide for all lang
+possible". A request still carrying `lang_from`/`lang_to` gets a 400 naming
+the retired field, so stabbur's old calls fail loudly instead of being
+half-understood.
+
+Every provider supports **`lang: "nb"` only for now** (operator,
+2026-12-09, including `dictcc_static`, whose dump also holds DE-EN):
+
+| provider | `definition` keys on `/definitions` |
+|---|---|
+| ordbokene, lexin | `nb` |
+| kaikki | `en` |
+| dictcc_api, dictcc_static | `en`, `de` (both pairs read) |
+| google | `nb` (synonyms), `en`, `de` |
+
+This amends the pair rules of `definitions-split` (lexin's `nb→nb`,
+dict.cc's pair map) and `ordbokene-definitions`' `nb→nb` requirement.
+hover-translate does not call `/definitions` (checked in its source), so
+only stabbur owes an update.
+
+### SE15 — dict.cc on `/expressions`, both adapters
+`dictcc_api` and `dictcc_static` both serve `/expressions`.
+
+**Correction recorded:** this session first proposed `dictcc_static` only,
+claiming the live API caps its results. That was wrong. For `stille` the API
+returns 26 NO-DE and 10 NO-EN multi-word entries, including every one the
+operator had found missing. They went missing because `/examples` cut
+expressions off at 10 (`EXPRESSION_CAP`). The dump is a 2026-11-16 snapshot
+of the same database, so small drift from the live API is expected.
+
+**Candidates:** entries whose cleaned Norwegian term (`[…]` and `{…}`
+removed) has two or more words and contains `headword` as whole words. A
+term equal to the headword (after a leading `å` is removed) belongs to
+`/definitions`.
+
+**Fields:**
+- **`expression`** is written exactly as dict.cc writes it (casing, `!`,
+  `.`, ` / ` kept), with annotation groups removed. Operator: "leave
+  expressions as they are".
+- **One item per expression:** `en` and `de` merge into one `definition`
+  (the operator: the pair "is always the same for the same expression"),
+  with several targets in one language joined `/`. Labels from both sides
+  are merged and deduplicated.
+- **`pos`** is dict.cc's word class; the "others" entries get none.
+- **`audio: true`** (`dictcc_api` only) when a contributing entry has a
+  human Norwegian recording, from one batched recordings call per pair. That
+  call is kept, so `dictcc_api` stays slower than `dictcc_static`, which
+  never sets `audio`.
+
+On `/definitions`, dict.cc keeps one item per target word **per
+language**. A single word's senses are not aligned across NO-EN and NO-DE
+(`quiet`/`silent`/`still` vs `leise`/`still`), so the en+de merge is safe
+only for expressions.
+
+### SE16 — google on `/definitions` without a target field
+On `lang: "nb"`, google makes one request per target, `en`, `de` and `nb`
+(operator chose all three over two calls or dropping google). Items:
+- `en`/`de` dictionary words: `{definition:{<lang>: word}, labels:["← reverse / translations"]}`
+- `nb` synonym groups: `{definition:{nb: "a / b"}}`
+
+They are grouped by `(entry, pos)` per SE2, with target sections ordered
+`nb`, `en`, `de`.
 
 ## Risks / Trade-offs
 

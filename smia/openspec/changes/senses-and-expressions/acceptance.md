@@ -16,13 +16,13 @@ These criteria supersede `definitions-split`'s DS criteria and
 - **SX01** `POST /examples {query:"stille", provider:"ordbokene"}` returns
   404. `GET /providers` has no `examples` key.
 - **SX02** `GET /providers` has an `expressions` key listing `ordbokene`,
-  `lexin` and `kaikki`, and all three are also listed under `definitions`.
+  `lexin`, `kaikki`, `dictcc_api` and `dictcc_static`, and all five are also listed under `definitions`.
 
 ## /definitions shape (SE2, SE3, SE5, SE6)
 
 - **SX03** For every candidate of `POST /definitions` with `ordbokene`
-  (`stille`, nb→nb), `lexin` (`stille`, nb→nb), `dictcc_static` (`fyr`,
-  nb→en) and `google` (`fyr`, nb→en):
+  (`stille`), `lexin` (`stille`), `dictcc_static` (`fyr`) and
+  `google` (`lys`):
   - candidate keys are a subset of `entry, pos, gender, definitions`, in
     order
   - every item's keys are a subset of
@@ -31,20 +31,20 @@ These criteria supersede `definitions-split`'s DS criteria and
   - no key named `senses`, `sense` or `context` appears anywhere
 - **SX04** No value on any SX03 call is `null`, `[]` or `{}`. Every item has
   `definition` or `examples`.
-- **SX05** `dictcc_static` `fyr` (nb→en): a candidate with
+- **SX05** `dictcc_static` `fyr`: a candidate with
   `pos:"substantiv"` and `gender:"en"` holds the item
   `{"definition":{"en":"guy"},"labels":["mann","uform.","coll."]}`. No
   `labels` member anywhere contains `[`, `]`, `{` or `}`.
-- **SX06** `dictcc_static` `engelsk` (nb→en): one candidate with
+- **SX06** `dictcc_static` `engelsk`: one candidate with
   `gender:"en"` holding `{"definition":{"en":"English"}}`, and one with
   `gender:"et"` holding `{"definition":{"en":"English"},"labels":["ubøy."]}`.
-- **SX07** `ordbokene` `stille` (nb→nb) with `limit: 1` returns exactly one
+- **SX07** `ordbokene` `stille` with `limit: 1` returns exactly one
   candidate. With `limit: 1, pos: "adjektiv"` that one candidate has
   `pos: "adjektiv"`.
 
 ## ordbokene /definitions (SE7)
 
-- **SX08** `ordbokene` `stille` (nb→nb): exactly one `verb` candidate,
+- **SX08** `ordbokene` `stille`: exactly one `verb` candidate,
   which holds
   `{"definition":{"nb":"legge fram"},"examples":[{"nb":"stille et spørsmål"},{"nb":"stille betingelser"},{"nb":"legen har stilt en diagnose"}]}`.
 - **SX09** Same call: an `adverb` candidate holds an item with
@@ -54,28 +54,28 @@ These criteria supersede `definitions-split`'s DS criteria and
   value contains `brukt som`.
 - **SX10** Same call: a `substantiv` candidate with `gender:"et"` holds
   `{"definition":{"nb":"måte å stemme en fele på"},"labels":["i norsk folkemusikk"],"examples":[{"nb":"slåtten går på et spesielt stille"}]}`.
-- **SX11** `ordbokene` `ta` (nb→nb): one `verb` candidate with ≥ 21 items.
+- **SX11** `ordbokene` `ta`: one `verb` candidate with ≥ 21 items.
   The first item's `examples` begins `{"nb":"ta tauet"}`, lowercase with no
   final dot. At least one item has no `examples`.
-- **SX12** `ordbokene` `fyr` (nb→nb): no `entry` is `ta fyr`, `gi fyr` or
+- **SX12** `ordbokene` `fyr`: no `entry` is `ta fyr`, `gi fyr` or
   `i fyr og flamme`. `et fyr` puts a `gender:"et"` candidate first.
 
 ## lexin /definitions (SE9)
 
-- **SX13** `lexin` `stille` (nb→nb): exactly two candidates, `adjektiv`
+- **SX13** `lexin` `stille`: exactly two candidates, `adjektiv`
   (2 items) and `verb` (3 items). The verb item `framføre, rette` has
   `examples` `[{"nb":"stille et spørsmål"},{"nb":"stille krav"}]`. The
   adjective item `uten bevegelse, helt i ro` has
   `labels:["brukes også som adverb"]`. No candidate has `pos:"adverb"`.
-- **SX14** `lexin` `å stille opp` (nb→nb): one candidate,
+- **SX14** `lexin` `å stille opp`: one candidate,
   `entry:"stille opp"`, with two items. The second is
   `{"definition":{"nb":"være til hjelp og støtte for noen"},"complement":"for","examples":[{"nb":"stille opp for vennene sine"}]}`.
   No `entry` contains `(`.
-- **SX15** `lexin` `ta` (nb→nb): an item is
+- **SX15** `lexin` `ta`: an item is
   `{"definition":{"nb":"vare, pågå"},"labels":["om tid"],"examples":[{"nb":"reisen tar 20 minutter"},…]}`.
   No `definition.nb` starts with `(`.
-- **SX16** `lexin` `glad` (nb→nb): no item has `complement`. `lexin` `fyr`
-  (nb→en) returns the unsupported-pair error.
+- **SX16** `lexin` `glad`: no item has `complement`. `lexin` `fyr`
+  with `lang:"en"` returns the unsupported-language error.
 
 ## /expressions (SE4, SE5, SE8, SE10)
 
@@ -126,18 +126,18 @@ These criteria supersede `definitions-split`'s DS criteria and
 
 ## kaikki (SE11, SE12)
 
-- **SX26** `/definitions` `kaikki` `rett` (nb→en): an `adjektiv` candidate
+- **SX26** `/definitions` `kaikki` `rett`: an `adjektiv` candidate
   holding `right` and `straight`. A `substantiv` candidate with `gender:"en"`
   holding
   `{"definition":{"en":"dish, course (part of a meal)"},"examples":[{"nb":"tre retters middag","en":"three-course meal"}]}`.
   No `verb` candidate. No `definition.en` contains `imperative of`. No
   example mentions `Kunden har alltid rett` or `satte politiet på rett
   spor`.
-- **SX27** `/definitions` `kaikki` `stille` (nb→en): exactly one `verb`
+- **SX27** `/definitions` `kaikki` `stille`: exactly one `verb`
   candidate, holding `to set`, `to ask (a question)` and the item
   `{"definition":{"en":"to calm; to still"},"labels":["transitive","archaic","medicine"],"examples":[{"nb":"han stillet det blødende såret","en":"he stilled the bleeding wound"}]}`.
   No `labels` contains `indeclinable` or `masculine`. `kaikki` `rett`
-  (nb→nb) returns the unsupported-pair error.
+  with `lang:"de"` returns the unsupported-language error.
 - **SX28** `/expressions` `kaikki` `rett`:
   - `rett og slett` has `pos:"adverb"` and an item with `definition.en`
     `plainly and simply, quite simply`
@@ -153,9 +153,36 @@ These criteria supersede `definitions-split`'s DS criteria and
   `corpus_sentence` nor `corpus_collocation`. A fresh `bootstrap` run logs
   no tatoeba or leipzig step and completes.
 
+## lang, dict.cc, google (SE14, SE15, SE16)
+
+- **SX31** `POST /definitions {query:"fyr", lang_from:"nb", lang_to:"en",
+  provider:"dictcc_static"}` → 400 naming a retired field.
+  `{query:"fyr", lang:"de", provider:"dictcc_static"}` → the
+  unsupported-language error. `{query:"en fyr", provider:"dictcc_static"}`
+  → 200, and the `gender:"en"` candidate holds both an item with a
+  `definition.en` (e.g. `guy`) and an item with a `definition.de`. No single
+  item has both `en` and `de`.
+- **SX32** `POST /expressions {query:"stille", provider:"dictcc_api"}`:
+  - `å stille om til noe`, `å stå stille i lufta / luften`,
+    `å sette / stille sitt lys under en skjeppe` and
+    `Stille vann har dypest grunn.` are all present, written exactly so
+  - `Sitt stille!` has exactly one item
+    `{"definition":{"en":"Sit still!","de":"Sitz still!"}}`
+  - `å stille om` has one item with `definition.de`
+    `umschalten/umstellen` and carries `audio: true`
+  - `Stille vann har dypest grunn.` has `labels:["proverb"]`
+- **SX33** The same call with `provider:"dictcc_static"`: none of its
+  candidates has `audio`, and every candidate has one item at most. `lys`
+  with `dictcc_static` has no candidate `blid`.
+- **SX34** `POST /definitions {query:"lys", provider:"google"}`: a
+  `substantiv` candidate holds `{"definition":{"en":"candle"},"labels":["← lys"]}`,
+  at least one item with `definition.de`, and an item whose `definition.nb`
+  is `stearinlys`. Its `nb` items precede its `en` items, which precede its
+  `de` items.
+
 ## Try-it console (smia-ui)
 
 - **SX25** On `/smia/` (claude-in-chrome), the kind selector lists
   `expressions` and `definitions` and does not list `examples`. Selecting
   `expressions` prefills a body that returns 200 when sent unchanged, and the
-  provider picker offers `ordbokene`, `lexin` and `kaikki`.
+  provider picker offers `ordbokene`, `lexin`, `kaikki`, `dictcc_api` and `dictcc_static`.

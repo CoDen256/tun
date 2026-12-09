@@ -35,7 +35,7 @@ There SHALL be no `examples` kind.
 
 #### Scenario: Examples is gone, expressions is listed
 - **WHEN** `GET /providers` is called
-- **THEN** there is no `examples` key, and an `expressions` entry lists `ordbokene`, `lexin` and `kaikki`
+- **THEN** there is no `examples` key, and an `expressions` entry lists `ordbokene`, `lexin`, `kaikki`, `dictcc_api` and `dictcc_static`
 
 #### Scenario: One provider under two kinds
 - **WHEN** `GET /providers` is called
