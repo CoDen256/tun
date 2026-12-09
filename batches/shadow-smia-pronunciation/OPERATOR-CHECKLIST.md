@@ -622,3 +622,87 @@ smia's canonical vocabulary.
   `corpus_sentence` and `corpus_collocation` (and the derived
   `kaikki_example`) are dropped by smia migration `b8d2e4f6a1c3`; any comment
   there describing their size or why they are (not) dumped no longer applies.
+- **stabbur's note model and Examples field** (proposal "Owed"): stabbur
+  still sends `examples` (`stabbur/routes/enrich.py`), which now gets a **404**;
+  its `/definitions` parsing reads the retired `{entry, definition, pos,
+  senses}` shape and sends `lang_from`/`lang_to` (now a **400**). The queued
+  `stabbur-examples-types` must be **redesigned**, and `smia-pure-client` and
+  `stabbur-tts-audio` **amended**, to the new shape: candidate `{entry, pos,
+  gender, definitions:[{definition:{nb,en,de}, complement, labels,
+  examples:[{nb,en?,de?}]}]}`, plus an Expressions source from `POST
+  /expressions` for new notes.
+- **Mjølnir card fields** that read a note's translation and context.
+- hover-translate: nothing (it does not call `/definitions`).
+
+### Deploy — smia and stabbur TOGETHER, and only after the unarchived smia pair
+
+- Standard pull/build/restart of `smia-backend`. **Do not deploy smia alone**
+  while stabbur still calls `/examples` — its Examples field breaks.
+- **Migration `b8d2e4f6a1c3` runs by itself at boot** (bootstrap `prepare`,
+  D157: the service serves first). It **drops** `corpus_sentence`,
+  `corpus_collocation` and `kaikki_example` — operator-approved (SE13), data
+  reproducible from upstream downloads. To check by hand afterwards:
+  ```bash
+  docker compose exec smia-backend alembic current
+  ```
+  should print `b8d2e4f6a1c3 (head)`, and `\dt` in the smia database lists no
+  `corpus_*` / `kaikki_example`.
+- **One-time kaikki re-import, automatic:** on the first boot, bootstrap sees
+  the old sense shape in `kaikki_entry` (no `form_of` key) and TRUNCATEs +
+  reloads it (~79 400 rows). While it runs, kaikki lookups on `/inflections`,
+  `/ipa`, `/tts` wait on the table lock — expect a minute or two of slow
+  kaikki calls right after deploy. Verify after: the boot log shows the
+  kaikki import once, and the next restart skips it.
+- Old `/definitions` and `/examples` cache rows are retired by key version
+  (DECISIONS-MADE.md); no manual purge.
+- Rollback: `alembic downgrade` recreates the tables and TRUNCATEs
+  `kaikki_entry` so the old bootstrap re-imports; tatoeba/leipzig data would
+  have to be re-imported from upstream.
+
+### Blocked — needs you, 2 criteria (SX25, SX35)
+
+The dev stack has **no gateway** (`caddy` not running), and `smia-backend`
+answers 401 to a plain browser, so the `/smia/` try-it page could not be
+driven. Check by hand behind the gateway:
+- the kind selector lists `expressions` and `definitions`, not `examples`;
+  selecting `expressions` prefills a body that returns 200 unchanged; its
+  provider picker offers ordbokene, lexin, kaikki, dictcc_api, dictcc_static;
+- a "PoS hint" select beside Kind/Provider: "— none —" + 13 canonical
+  values; `definitions` prefills `"pos": "verb"`; "— none —" removes `pos`
+  and Send → 200; typing `"pos": "adjektiv"` switches the select, `"adj"`
+  shows "— none —" plus a not-canonical note; disabled with a note for
+  `translations`, hidden for `links`.
+
+### Live flows (curl `POST /smia/<kind>` with `lang` omitted, or the try-it page)
+
+- `/examples` → 404; `GET /providers` has `expressions`, no `examples`,
+  `tatoeba`, `leipzig`.
+- `/definitions stille ordbokene`: one verb candidate (`legge fram` with 3
+  examples); an `adverb` candidate with `snøen falt tett og stille`; examples
+  lowercase, no final dot.
+- `/definitions å stille opp lexin`: one `stille opp` candidate, second item
+  `complement:"for"`.
+- `/definitions rett kaikki`: English glosses, `dish, course…` with
+  `tre retters middag` / `three-course meal`; no `Kunden har alltid rett`.
+- `/definitions fyr dictcc_static` with `lang_from` → 400 naming the retired
+  field.
+- `/expressions ta ordbokene`: > 10 expressions incl. `ta seg inn` with its
+  two senses; `/expressions stille dictcc_api`: `å stille om til noe`,
+  `Stille vann har dypest grunn.` (label `proverb`), `å stille om` with
+  `audio: true`.
+
+### Known / accepted
+
+- **Three criteria corrected in place** in `acceptance.md` (SX06 `ling.`
+  label from the dump, SX11 every `ta` sense has examples upstream, SX34
+  Google returns no nb→de dictionary data, so no `de` item).
+- **SE7 re-homing keeps participle senses**: ordbokene's verb `stille`
+  "brukt som adjektiv" node (`hun er godt stilt`) lands in the `adjektiv`
+  candidate, now **last** rather than first. It is arguably a sense of `stilt`,
+  not `stille` — if you don't want it there, that's a design change (backlog).
+- kaikki fills only **multi-word** `derived` terms; `loddrett`/`godta` stay
+  bare though they have entries (spec + SE12 annotated).
+- **Spec-sync hazard: NOT archived.** Archive after `smia-provider-unification`,
+  `provider-contract-unify`, `definitions-split` and `ordbokene-definitions`.
+- 9 NST/IPA tests fail in dev because `nst_lexicon.pos` is empty in the dev
+  DB — pre-existing, identical on the parent commit.
