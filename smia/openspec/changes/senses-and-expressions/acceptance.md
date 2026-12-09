@@ -38,6 +38,11 @@ These criteria supersede `definitions-split`'s DS criteria and
 - **SX06** `dictcc_static` `engelsk`: one candidate with
   `gender:"en"` holding `{"definition":{"en":"English"}}`, and one with
   `gender:"et"` holding `{"definition":{"en":"English"},"labels":["ubøy."]}`.
+  *Build correction 2026-12-09: the dict.cc dump tags both rows `[ling.]`,
+  a domain label SE2 keeps, so the observed items are
+  `{"definition":{"en":"English"},"labels":["ling."]}` and
+  `…"labels":["ubøy.","ling."]}`. The criterion omitted the domain label; the
+  code is right. Read SX06 as "label lists contain" (`ubøy.` on `et` only).*
 - **SX07** `ordbokene` `stille` with `limit: 1` returns exactly one
   candidate. With `limit: 1, pos: "adjektiv"` that one candidate has
   `pos: "adjektiv"`.
@@ -57,6 +62,10 @@ These criteria supersede `definitions-split`'s DS criteria and
 - **SX11** `ordbokene` `ta`: one `verb` candidate with ≥ 21 items.
   The first item's `examples` begins `{"nb":"ta tauet"}`, lowercase with no
   final dot. At least one item has no `examples`.
+  *Build correction 2026-12-09: upstream (bm 59502, updated 2025-10-31)
+  gives every `ta` definition 1–13 examples, so "at least one item has no
+  `examples`" cannot hold. Observed: 25 items, all with examples, first
+  `ta tauet`. The no-examples case is covered by SX19 (`den stille uke`).*
 - **SX12** `ordbokene` `fyr`: no `entry` is `ta fyr`, `gi fyr` or
   `i fyr og flamme`. `et fyr` puts a `gender:"et"` candidate first.
 
@@ -181,6 +190,11 @@ These criteria supersede `definitions-split`'s DS criteria and
   with `definition.de`. Its `nb` items precede its `en` items, which precede
   its `de` items. No candidate has `gender` or `examples`. The smia log
   shows exactly two google requests for the cold call.
+  *Build correction 2026-12-09: Google returns `dict: null` for nb→de
+  (checked from the smia container), so there is no `de` dictionary word
+  and no `de` item; SE16 makes items from dictionary words only. Observed:
+  `stearinlys` (nb) before `candle` (en), no gender or examples, exactly two
+  google requests in the log. The `de` clause is upstream-dependent.*
 
 ## Try-it console (smia-ui)
 
