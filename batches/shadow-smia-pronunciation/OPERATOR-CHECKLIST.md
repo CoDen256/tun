@@ -653,8 +653,8 @@ smia's canonical vocabulary.
   `/ipa`, `/tts` wait on the table lock — expect a minute or two of slow
   kaikki calls right after deploy. Verify after: the boot log shows the
   kaikki import once, and the next restart skips it.
-- Old `/definitions` and `/examples` cache rows are retired by key version
-  (DECISIONS-MADE.md); no manual purge.
+- Old `/definitions` and `/examples` cache rows are retired by a key version
+  and deleted by the same migration (DECISIONS-MADE.md); no manual purge.
 - Rollback: `alembic downgrade` recreates the tables and TRUNCATEs
   `kaikki_entry` so the old bootstrap re-imports; tatoeba/leipzig data would
   have to be re-imported from upstream.
