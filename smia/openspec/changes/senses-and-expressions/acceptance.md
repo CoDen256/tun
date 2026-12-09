@@ -169,8 +169,15 @@ These criteria supersede `definitions-split`'s DS criteria and
   `{query:"fyr", lang:"de", provider:"dictcc_static"}` → the
   unsupported-language error. `{query:"en fyr", provider:"dictcc_static"}`
   → 200, and the `gender:"en"` candidate holds both an item with a
-  `definition.en` (e.g. `guy`) and an item with a `definition.de`. No single
-  item has both `en` and `de`.
+  `definition.en` (e.g. `guy`) and an item with a `definition.de`; it has
+  several German words, so no item there has both `en` and `de`.
+  `{query:"et fyr", provider:"dictcc_api"}` → the `gender:"et"` candidate's
+  `definitions` is exactly one item with `definition`
+  `{"en":"lighthouse","de":"Leuchtturm"}`. `{query:"å stille",
+  provider:"dictcc_api"}` → the `å stille` candidate has one item with
+  `definition.en` `to ask` and `definition.de` `fragen`, if NO-DE returns
+  exactly one word for it.
+  *Amended 2026-12-09 (operator): one word on each side merges; see SE15.*
 - **SX32** `POST /expressions {query:"stille", provider:"dictcc_api"}`:
   - `å stille om til noe`, `å stå stille i lufta / luften`,
     `å sette / stille sitt lys under en skjeppe` and

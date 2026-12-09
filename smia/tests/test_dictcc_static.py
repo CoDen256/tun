@@ -49,14 +49,18 @@ def test_lookup_finds_verb_by_bare_infinitive_without_marker(adapter):
 
 
 def test_both_norwegian_pairs_are_read(adapter):
-    # SE14: `lang: nb` reads NO-EN and NO-DE; English and German items are
-    # never merged on /definitions (SE15).
+    # SE14: `lang: nb` reads NO-EN and NO-DE. SE15 (amended 2026-12-09): a
+    # candidate with exactly one word per language has ONE `{en, de}` item;
+    # otherwise every item holds one language.
     result = adapter.lookup({"query": "hus", "lang": "nb"})
     assert "house" in [w.lower() for w in _words(result, "en")]
     assert "Haus" in _words(result, "de")
     for c in result["candidates"]:
-        for item in c["definitions"]:
-            assert len(item["definition"]) == 1
+        defs = [item["definition"] for item in c["definitions"]]
+        if any(len(d) == 2 for d in defs):
+            assert len(defs) == 1
+        else:
+            assert all(len(d) == 1 for d in defs)
 
 
 def test_unknown_word_returns_empty_candidates(adapter):

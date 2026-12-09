@@ -57,7 +57,7 @@ def _assert_shape(candidates):
                 assert value not in ([], {}, None, "")
 
 
-# --- dictcc_api: exact headword, NO-EN + NO-DE, one item per word per lang -
+# --- dictcc_api: exact headword, NO-EN + NO-DE, en+de merged when 1:1 ---
 
 
 def _api(word, query):
@@ -84,15 +84,48 @@ def test_only_the_exact_headword_contributes():
     assert set(_words(candidates, "en")) == {"quiet", "still", "silent", "to ask"}
 
 
-def test_both_pairs_are_read_and_never_merged_into_one_item():
-    # SE15 / SX31: `en fyr` -> the `gender: en` candidate holds an English
-    # and a German item, and no item holds both languages.
+def test_both_pairs_are_read_and_split_when_a_language_has_several_words():
+    # SE15 (amended 2026-12-09) / SX31: `en fyr` -> the `gender: en`
+    # candidate has one English but five German words, so nothing pairs up:
+    # one item per word per language.
     candidates = _api("fyr", "en fyr")
     _assert_shape(candidates)
     en = next(c for c in candidates if c.get("gender") == "en")
     assert {"definition": {"en": "guy"}, "labels": ["mann", "uform.", "coll."]} in en["definitions"]
     assert any("de" in i["definition"] for i in en["definitions"])
-    assert all(len(i["definition"]) == 1 for c in candidates for i in c["definitions"])
+    assert all(len(i["definition"]) == 1 for i in en["definitions"])
+
+
+def test_one_word_per_language_merges_into_one_item():
+    # SE15 (amended 2026-12-09) / SX31: `et fyr` has exactly one English and
+    # one German word -> ONE `{en, de}` item, labels merged and deduplicated.
+    candidates = _api("fyr", "et fyr")
+    et = next(c for c in candidates if c.get("gender") == "et")
+    assert et["definitions"] == [
+        {"definition": {"en": "lighthouse", "de": "Leuchtturm"}, "labels": ["naut."]}
+    ]
+
+
+def test_merge_rule_on_the_shared_builder():
+    # The operator's `å stille` case: `to ask` / `fragen`, both `[et
+    # spørsmål]` -> one item, the shared label once.
+    from adapters._dictcc_terms import Row, build_definition_candidates
+
+    rows = [
+        ("en", Row("å stille [et spørsmål]", "to ask [a question]", "verb")),
+        ("de", Row("å stille [et spørsmål]", "fragen", "verb")),
+        ("en", Row("stille", "quiet", "adj")),
+        ("en", Row("stille", "still", "adj")),
+        ("de", Row("stille", "leise", "adj")),
+    ]
+    by_entry = {c["entry"]: c for c in build_definition_candidates(rows, "stille")}
+    assert by_entry["å stille"]["definitions"] == [
+        {"definition": {"en": "to ask", "de": "fragen"}, "labels": ["et spørsmål", "a question"]}
+    ]
+    # two English words, one German: not paired
+    assert [i["definition"] for i in by_entry["stille"]["definitions"]] == [
+        {"en": "quiet"}, {"en": "still"}, {"de": "leise"}
+    ]
 
 
 def test_gender_is_a_candidate_field_and_splits_candidates():

@@ -235,15 +235,18 @@ def _rank(row: "Row") -> tuple:
 
 def build_definition_candidates(rows, query_base: str) -> list[dict]:
     """SE2 on dict.cc: keep only EXACT headword rows (DF6, unchanged), group
-    them into `(entry, pos, gender)` candidates, and give each candidate one
-    item per target word PER LANGUAGE (SE15).
+    them into `(entry, pos, gender)` candidates, and give each candidate its
+    items (SE15, amended 2026-12-09):
+
+    - exactly one English AND exactly one German target word -> ONE item
+      `{en, de}`, labels merged and deduplicated (`å stille` -> `to ask` /
+      `fragen`, both `[et spørsmål]`);
+    - otherwise one item per target word per language — several words in a
+      language are not aligned across the two pairs (`quiet`/`silent`/
+      `still` vs `leise`/`still`), so no pairing is invented.
 
     `rows` is `[(lang, Row)]`, `lang` being the TARGET language of the pair
-    the row came from (`en` for NO-EN, `de` for NO-DE). English and German
-    items are never merged on this kind: a single word's senses are not
-    aligned across the two pairs (`quiet`/`silent`/`still` vs
-    `leise`/`still`), so an `{en, de}` item would assert an equivalence
-    dict.cc never made.
+    the row came from (`en` for NO-EN, `de` for NO-DE).
 
     `[…] {article}` is gone (SE2): the `{…}` mark is the candidate's
     `gender`, and every other bracket — source labels, the row's subject
@@ -285,10 +288,21 @@ def build_definition_candidates(rows, query_base: str) -> list[dict]:
     candidates = []
     for (entry, pos, gender), group in groups.items():
         items = []
-        for (lang, word), item in sorted(
+        ordered = sorted(
             group["items"].items(),
             key=lambda kv: (lang_order.get(kv[0][0], 9), kv[1]["rank"]),
-        ):
+        )
+        langs = [lang for (lang, _word), _item in ordered]
+        if langs.count("en") == 1 and langs.count("de") == 1 and len(langs) == 2:
+            # One word on each side: they translate the same thing, merge.
+            made = make_item(
+                {lang: word for (lang, word), _item in ordered},
+                labels=[label for _key, item in ordered for label in item["labels"]],
+            )
+            if made is not None:
+                items.append(made)
+            ordered = []
+        for (lang, word), item in ordered:
             made = make_item({lang: word}, labels=item["labels"])
             if made is not None:
                 items.append(made)

@@ -374,7 +374,9 @@ register_lookup_routes(app, "translations", _extract_translations_input, order=N
 # `v` key-versions the cache (the IF9/AF9/PA11/TA14 trick): the shape of a
 # `/definitions` candidate changed completely (SE2), so every row written
 # before this change is unreachable and nothing has to be purged by hand.
-DEFINITIONS_CACHE_VERSION = 2
+# 3 (2026-12-09): dict.cc merges a 1:1 en/de pair into one item (SE15
+# amended); dict.cc rows cached under 2 would keep the split items.
+DEFINITIONS_CACHE_VERSION = 3
 EXPRESSIONS_CACHE_VERSION = 1
 
 

@@ -401,10 +401,18 @@ term equal to the headword (after a leading `å` is removed) belongs to
   call is kept, so `dictcc_api` stays slower than `dictcc_static`, which
   never sets `audio`.
 
-On `/definitions`, dict.cc keeps one item per target word **per
-language**. A single word's senses are not aligned across NO-EN and NO-DE
-(`quiet`/`silent`/`still` vs `leise`/`still`), so the en+de merge is safe
-only for expressions.
+On `/definitions`, a candidate with **exactly one English and exactly one
+German** target word gets **one** `{en, de}` item, labels merged and
+deduplicated (`å stille` → `to ask` / `fragen`, both `[et spørsmål]`).
+Otherwise dict.cc keeps one item per target word **per language**: several
+words in a language are not aligned across NO-EN and NO-DE
+(`quiet`/`silent`/`still` vs `leise`/`still`), so no pairing is invented.
+
+*Amended 2026-12-09 by the operator, after seeing the built `å stille`
+candidate as two one-language items: "it should always merge to a single
+two lang definition entry if there is no other entries for each of the
+lang, otherwise use separate definitions". The design first said the en+de
+merge was safe only for expressions.*
 
 ### SE16 — google on `/definitions` without a target field
 On `lang: "nb"` google makes **two** requests, one for `en` and one for

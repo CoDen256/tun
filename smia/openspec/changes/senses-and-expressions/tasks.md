@@ -69,7 +69,7 @@ dict.cc and the try-it `pos` dropdown.*
 ## 10. lang, dict.cc, google (SE14, SE15, SE16)
 
 - [x] 10.1 `/definitions` and `/expressions` take `lang` (default `nb`); `lang_from`/`lang_to` → 400 naming the retired field; every provider accepts `nb` only and fills every target it holds
-- [x] 10.2 dict.cc `/definitions`: read both NO-EN and NO-DE on `nb`; one item per target word per language; items grouped by `(entry, pos, gender)`
+- [x] 10.2 dict.cc `/definitions`: read both NO-EN and NO-DE on `nb`; one `{en, de}` item when a candidate has exactly one word per language, otherwise one item per target word per language (amended 2026-12-09); items grouped by `(entry, pos, gender)`
 - [x] 10.3 dict.cc `/expressions` (`dictcc_api` and `dictcc_static`): multi-word terms containing the headword as whole words after annotation removal; expression as written; one item merging en+de (`/`-joined targets) and deduplicated labels; `pos` from the word class; `audio: true` from the API's recordings call only. Remove `DictccApiExamplesAdapter`
 - [x] 10.4 google `/definitions`: two requests (`en`, `de`; synsets read from both); items per dictionary word (`←` label) and per deduplicated synonym group (`synonym` label); grouped by `(entry, pos)`; `pos` canonicalised (unknown → none); sections in `nb`, `en`, `de` order
 

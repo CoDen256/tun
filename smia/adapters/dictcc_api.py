@@ -259,7 +259,8 @@ class DictccApiDefinitionsAdapter:
     the kind that takes free text).
 
     Still exact-headword-only (DF6). SE14: `lang: "nb"` only, and BOTH
-    Norwegian pairs are read — one item per target word per language,
+    Norwegian pairs are read — one `{en, de}` item when each language has
+    exactly one target word, otherwise one item per target word per language,
     grouped into `(entry, pos, gender)` candidates (SE2, SE15).
     """
 

@@ -125,7 +125,15 @@ No provider SHALL produce the `[…] {article}` notation on this kind. On `/defi
 ### Requirement: dict.cc entries merge by part of speech and definition
 *(Restated for SE2/SE14.)*
 
-For `provider=dictcc_api` and `provider=dictcc_static`, on `lang: "nb"` both the NO-EN and NO-DE data SHALL be read, and the items SHALL carry `definition.en` or `definition.de` respectively. One item SHALL hold one target word in one language: English and German items SHALL NOT be merged on this kind, because a single word's senses are not aligned across the two pairs. Both providers SHALL support only `lang: "nb"`; any other `lang` SHALL be rejected as an unsupported language. Surviving entries SHALL be grouped into candidates by `(entry, pos, gender)`. Within a candidate, entries with the same target word SHALL be one item, whose `labels` are the union of the contributing entries' labels in first-appearance order. Entries differing in gender SHALL fall into different candidates.
+For `provider=dictcc_api` and `provider=dictcc_static`, on `lang: "nb"` both the NO-EN and NO-DE data SHALL be read, and the items SHALL carry `definition.en` or `definition.de` respectively. When a candidate has exactly one English and exactly one German target word, they SHALL be one item carrying both `definition.en` and `definition.de`, whose `labels` are the union of both sides' labels in first-appearance order. Otherwise one item SHALL hold one target word in one language, because several words of one language are not aligned across the two pairs. Both providers SHALL support only `lang: "nb"`; any other `lang` SHALL be rejected as an unsupported language. Surviving entries SHALL be grouped into candidates by `(entry, pos, gender)`. Within a candidate, entries with the same target word SHALL be one item, whose `labels` are the union of the contributing entries' labels in first-appearance order. Entries differing in gender SHALL fall into different candidates.
+
+#### Scenario: One word per language merges
+- **WHEN** `dictcc_api` is asked for `et fyr`, whose `et` candidate has only `lighthouse` (NO-EN) and `Leuchtturm` (NO-DE)
+- **THEN** that candidate's `definitions` is exactly `[{definition:{en:"lighthouse", de:"Leuchtturm"}, labels:["naut."]}]`
+
+#### Scenario: Several words in a language stay separate
+- **WHEN** `dictcc_api` is asked for `en fyr`, whose `en` candidate has one English and several German words
+- **THEN** every item of that candidate holds exactly one language
 
 #### Scenario: Same word, two genders
 - **WHEN** `dictcc_static` is asked for `engelsk`, whose dump rows are `engelsk {m} → English` and `engelsk {n} [ubøy.] → English`
