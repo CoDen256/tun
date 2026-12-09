@@ -61,8 +61,7 @@ Neither is a need that has actually come up, and a sentence with no sense
 attached recreates the original problem. If one comes up, it returns as a
 small `/sentences` kind with no sense field.
 
-The `tatoeba` and `leipzig` data stays in the database until the provider
-walk decides whether they feed `/expressions` (pending).
+The `tatoeba` and `leipzig` providers are removed with their data (SE13).
 
 ### SE2 — one shape for both kinds: an entry with its definitions
 ```
@@ -309,6 +308,35 @@ not returned.
   `phrase`/`proverb` give no `pos`.
 - Any other `derived` item (`loddrett`, `godta`) is a bare candidate.
 - Duplicates collapse to the richest form.
+
+### SE13 — tatoeba and leipzig are removed from smia, data included
+Once `/examples` is gone, neither has a role:
+- **tatoeba** has no senses, so it cannot serve `/definitions`. On
+  `/expressions` it could only offer the sentences it tags `idiom` or
+  `proverb`: **18** in the entire Norwegian set, none for `stille` or
+  `rett`, one for `ta`.
+- **leipzig**'s collocation "expressions" are adjacent-word frequency
+  pairs, with no definitions and with the noisiest text of any source. The
+  real ones (`stille opp`) come from ordbokene and lexin with definitions.
+  Its tarballs are not even present (bootstrap already skips the import).
+
+The operator chose complete removal (2026-12-09):
+- the adapters
+- `scripts/import_tatoeba.py`, `fetch_tatoeba_extras.py`,
+  `import_leipzig.py`, `import_leipzig_collocations.py`, `_corpus_import.py`
+- their `bootstrap.py` steps
+- `providers/tatoeba/`
+- the `corpus_sentence` and `corpus_collocation` tables, dropped by a new
+  alembic migration
+- every helper only corpus search used (`_ranking.py`; `_form_expansion.py`
+  only if nothing else imports it — `dictcc_api` does today)
+
+The data is reproducible from the upstream downloads.
+
+This is a deliberate, operator-approved data removal, so the builder does
+**not** treat the table drop as a tier-3 "destroys data" stop.
+`backup/entrypoint.sh`'s comments about the corpus table become stale. That
+is owed, not edited, because the package is smia-only.
 
 ## Risks / Trade-offs
 

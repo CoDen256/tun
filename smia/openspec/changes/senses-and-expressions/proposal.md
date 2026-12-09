@@ -71,11 +71,13 @@ meanings.
     `form-of` senses, quotations and full-text hits are gone.
   - On `/expressions` it returns the entry's `derived` list, filled from
     kaikki's own entries where they exist.
+- **`tatoeba` and `leipzig` are removed from smia, data included**
+  (adapters, imports, the `corpus_sentence`/`corpus_collocation` tables).
+  Without `/examples` neither has a role: tatoeba tags 18 Norwegian
+  idioms in total, and leipzig's "expressions" are frequency pairs.
 - **Pending in this design session** (filled into this change as the operator
-  settles each one): `tatoeba`, `leipzig` and `dict.cc`,
-  covering what each contributes to `/definitions` and `/expressions`, and
-  whether `tatoeba` and `leipzig` survive at all. Also the try-it page's
-  `pos` dropdown.
+  settles each one): `dict.cc` on `/definitions` and `/expressions`, and the
+  try-it page's `pos` dropdown.
 
 ## Capabilities
 

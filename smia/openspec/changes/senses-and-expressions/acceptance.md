@@ -146,6 +146,13 @@ These criteria supersede `definitions-split`'s DS criteria and
 - **SX29** `/expressions` `kaikki` `ta`: `ta vare på` and `ta knekken på`
   carry `definitions`. `godta` is bare. `ta det rolig` is absent.
 
+## tatoeba and leipzig removed (SE13)
+
+- **SX30** `GET /providers` names `tatoeba` and `leipzig` under no kind.
+  After `alembic upgrade head` in the dev smia database, `\dt` lists neither
+  `corpus_sentence` nor `corpus_collocation`. A fresh `bootstrap` run logs
+  no tatoeba or leipzig step and completes.
+
 ## Try-it console (smia-ui)
 
 - **SX25** On `/smia/` (claude-in-chrome), the kind selector lists

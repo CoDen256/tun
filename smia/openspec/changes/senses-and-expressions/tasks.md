@@ -12,7 +12,7 @@ dict.cc and the try-it `pos` dropdown.*
 ## 1. Remove /examples (SE1)
 
 - [ ] 1.1 Remove `examples` from `registry.py` kinds and its routes from `app.py` (`POST /examples`, `GET /examples/{id}`)
-- [ ] 1.2 Delete every adapter registered only under `examples`, plus `adapters/_examples.py` and `example_text.py`. Keep the `tatoeba` and `leipzig` tables and imports until their design step decides (pending)
+- [ ] 1.2 Delete every adapter registered only under `examples`, plus `adapters/_examples.py` and `example_text.py`. (tatoeba and leipzig go entirely, group 8)
 - [ ] 1.3 Delete the examples-only tests. Port any helper test that another kind still uses
 - [ ] 1.4 Retire `/examples` cache rows. Purge or key-version is the builder's call (tier 2)
 
@@ -20,7 +20,7 @@ dict.cc and the try-it `pos` dropdown.*
 
 - [ ] 2.1 `/definitions` candidate `{entry, pos, gender, definitions:[item]}`, item `{definition, complement, labels, examples}`; group by `(entry, pos, gender)`; key order re-imposed on cold, cached and GET paths; no empty containers or nulls
 - [ ] 2.2 `_dictcc_terms.py`: `[…] {article}` → candidate `gender` + item `labels`; items keyed by target word inside the `(entry, pos, gender)` candidate
-- [ ] 2.3 Port `dictcc_api`, `dictcc_static` and `google` to the shape (`definition: {<lang_to>: …}`), keeping their content. Content changes come in groups 8+
+- [ ] 2.3 Port `dictcc_api`, `dictcc_static` and `google` to the shape (`definition: {<lang_to>: …}`), keeping their content. Content changes come in groups 10+
 - [ ] 2.4 Text verbatim from the source: no capitalisation or final dot added; whitespace collapsed
 - [ ] 2.5 `limit` (optional, positive int) on `/definitions`, applied after ordering, outside the cache identity
 - [ ] 2.6 Retire pre-change `/definitions` cache rows (tier 2, as 1.4)
@@ -58,6 +58,13 @@ dict.cc and the try-it `pos` dropdown.*
 - [ ] 7.2 `/definitions` `nb→en` only: exact word; items per sense; `form-of`/`alt-of` dropped; labels filtered (gender tags → `gender`, inflection-only tags dropped); merge by word/PoS/gender in dump order
 - [ ] 7.3 `/expressions`: `derived` of the exact entries; fill those that are entries; bare otherwise; no containment search
 - [ ] 7.4 Register `kaikki` under `definitions` and `expressions`; remove `kaikki_examples` and its full-text index use
+
+## 8. tatoeba and leipzig removed (SE13)
+
+- [ ] 8.1 Delete `adapters/tatoeba.py`, `adapters/leipzig.py`, `adapters/_ranking.py`, and `adapters/_form_expansion.py` if no remaining importer uses it
+- [ ] 8.2 Delete `scripts/import_tatoeba.py`, `fetch_tatoeba_extras.py`, `import_leipzig.py`, `import_leipzig_collocations.py`, `_corpus_import.py` and their `bootstrap.py` steps; delete `providers/tatoeba/`
+- [ ] 8.3 Alembic migration dropping `corpus_sentence` and `corpus_collocation` (and their models). This is operator-approved removal (SE13), not a tier-3 stop
+- [ ] 8.4 Record in the batch OPERATOR-CHECKLIST: the stale corpus-table comments in `backup/entrypoint.sh` are owed
 
 ## 9. UI and docs
 
