@@ -42,13 +42,9 @@ from db.session import get_engine
 from scripts import (
     import_dictcc_static,
     import_kaikki,
-    import_kaikki_examples,
-    import_leipzig,
-    import_leipzig_collocations,
     import_nst,
     import_ordbank,
     import_pygmalion,
-    import_tatoeba,
 )
 
 # dict.cc's dump filenames are download tokens, not stable names (e.g.
@@ -81,28 +77,22 @@ def _find_dictcc_static_args() -> list[str]:
     return args
 
 
-def _corpus_partition_empty(corpora: list[str]):
-    """Returns an `is_empty` check scoped to a `corpus_sentence` partition
-    — `tatoeba`/`leipzig` share one table (design D4), so a plain
-    table-wide emptiness check would make importing one skip the other."""
-    def _check() -> bool:
-        engine = get_engine()
-        with engine.connect() as conn:
-            return (
-                conn.execute(
-                    text("SELECT COUNT(*) FROM corpus_sentence WHERE corpus = ANY(:corpora)"),
-                    {"corpora": corpora},
-                ).scalar()
-                == 0
-            )
-    return _check
+def _kaikki_needs_import() -> bool:
+    """`kaikki_entry` is (re-)imported when it is empty OR when no row has
+    a `derived` list yet — i.e. it was imported before
+    `senses-and-expressions` added `derived` and the SE11 sense shape. The
+    re-import TRUNCATEs and refills the table once; after it, real rows
+    carry `derived` and this check skips."""
+    engine = get_engine()
+    with engine.connect() as conn:
+        return not conn.execute(
+            text("SELECT EXISTS (SELECT 1 FROM kaikki_entry WHERE derived <> '[]'::jsonb)")
+        ).scalar()
 
 
 _IMPORTS = [
     ("ordbank_fullform", import_ordbank.run, ["providers/nbno/20220201_norsk_ordbank_nob_2005.tar.gz"]),
-    ("kaikki_entry", import_kaikki.run, ["providers/kaikii/nb.jsonl"]),
-    # Derived from kaikki_entry.senses, not from the dump (K1-K4).
-    ("kaikki_example", import_kaikki_examples.run, []),
+    (_kaikki_needs_import, import_kaikki.run, ["providers/kaikii/nb.jsonl"]),
     (
         "nst_lexicon",
         import_nst.run,
@@ -110,30 +100,6 @@ _IMPORTS = [
     ),
     ("pygmalion_audio", import_pygmalion.run, ["providers/pygmalion/audio/manifest.jsonl"]),
     ("dictcc_static_entry", import_dictcc_static.run, _find_dictcc_static_args),
-    (
-        _corpus_partition_empty(["tatoeba"]),
-        import_tatoeba.run,
-        ["providers/tatoeba/nob_sentences.tsv.bz2"],
-    ),
-    (
-        _corpus_partition_empty(["web_2020", "news_2013", "wikipedia_2014"]),
-        import_leipzig.run,
-        [
-            "providers/leipzig/nob-no_web_2020_1M.tar.gz",
-            "providers/leipzig/nob_news_2013_1M.tar.gz",
-            "providers/leipzig/nob_wikipedia_2014_1M.tar.gz",
-        ],
-    ),
-    (
-        # Leipzig's co_n collocations (Z3), from the same three archives.
-        "corpus_collocation",
-        import_leipzig_collocations.run,
-        [
-            "providers/leipzig/nob-no_web_2020_1M.tar.gz",
-            "providers/leipzig/nob_news_2013_1M.tar.gz",
-            "providers/leipzig/nob_wikipedia_2014_1M.tar.gz",
-        ],
-    ),
 ]
 
 

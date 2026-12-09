@@ -3,8 +3,11 @@
 ## smia — part of the Tun ecosystem
 
 The **linguistics** service: `POST /inflections`, `/ipa`, `/tts`, `/stt`,
-`/translations`, `/definitions`, `/examples`, `/links`; UI at the prefix
-root `/smia/`.
+`/translations`, `/definitions`, `/expressions`, `/links`; UI at the prefix
+root `/smia/`. *(`/examples` was removed by `senses-and-expressions` SE1:
+usage examples sit inside the sense they illustrate on `/definitions`,
+fixed expressions are `/expressions`, and `tatoeba`/`leipzig` left with
+their data.)*
 
 `/translations` and `/definitions` are **two kinds, not one endpoint with a
 mode** (`definitions-split` DF1): machine translation takes arbitrary text
@@ -70,27 +73,32 @@ Three things make that safe to rely on:
 - **The one exception is `/inflections`** (`inflections-afterfixes`, AF2-AF3):
   a candidate there is one lemma x PoS x gender class, so its `pos` is a
   **scalar** and it carries **no `gender`** at all — the article lives in
-  `paradigm.article`. Every other kind keeps the lists.
-- **`/definitions` takes the same scalar-`pos`, no-`gender` exceptions**
-  (`definitions-split` DF3): a candidate there is one part-of-speech
-  reading of one target word, so `pos` is a **scalar**, and the article is
-  the `{…}` inside a `senses` member rather than a field. It also carries
-  no `context` — register labels and subject tags go inside the same
-  `senses` bracket, which **narrows `/tts` TA5's "register labels are
-  dropped" for this kind only**: on `/tts` a register says nothing about
-  which recording to play, on `/definitions` it is how you tell `guy` from
-  `fellow`. And `/translations` carries no `pos` at all and **rejects** the
-  `pos` request field (DF10).
-- **`/definitions` does NOT adopt `/tts`'s containment rule** (DF6). dict.cc
-  stays exact-headword-only there: `stille` is never answered with
+  `paradigm.article`. `/definitions` and `/expressions` (next bullet) are
+  the other scalar-`pos` kinds; `/tts` and `/ipa` keep the lists.
+- **`/definitions` and `/expressions` take scalar `pos` too, and
+  `/definitions` a scalar `gender`** (`senses-and-expressions` SE2,
+  amending `definitions-split` DF3). A `/definitions` candidate is one
+  `(entry, pos, gender)` group holding sense items `{definition: {nb?, en?,
+  de?}, complement?, labels?, examples?}` — the shape of a stabbur note. The
+  `[labels] {article}` `senses` notation is gone from this kind: the article
+  is the candidate's `gender`, and register labels and subject tags are plain
+  strings in the item's `labels` (still kept here, which **narrows `/tts`
+  TA5's "register labels are dropped" for this kind only**: on `/tts` a
+  register says nothing about which recording to play, on `/definitions` it
+  is how you tell `guy` from `fellow`). Both kinds take `lang` (the language
+  of `query`, `nb` only) and refuse `lang_from`/`lang_to`. And
+  `/translations` carries no `pos` at all and **rejects** the `pos` request
+  field (DF10).
+- **`/definitions` does NOT adopt `/tts`'s containment rule** (DF6). Every
+  provider stays exact-headword-only there: `stille` is never answered with
   `stille om`, because the translation of a longer phrase is not a
   translation of the word inside it — whereas a recording of it still
-  teaches you how the word sounds. `ordbokene`, the second true `nb→nb`
-  source beside `lexin` (`ordbokene-definitions`), follows the same rule,
-  which costs it something real: ordbokene resolves inflection server-side,
-  so it would answer `stilte` and would drag `fyre` into a lookup of `fyr`.
-  Both are dropped, and its sub-articles (`ta fyr`) stay on `/examples`,
-  where `expression` is a shape that can carry them.
+  teaches you how the word sounds. The longer phrases are what
+  `/expressions` is for (SE4): `ordbokene`'s sub-articles (`ta fyr`),
+  LEXIN's related entries, idioms and compounds, kaikki's derived terms and
+  dict.cc's multi-word entries land there, as suggestions for other notes.
+  ordbokene resolves inflection server-side, so it would answer `stilte` and
+  would drag `fyre` into a lookup of `fyr`; both are dropped.
 - **`/tts` carries no `gender` field either** (`tts-afterfixes` TA6): it is
   derivable from what the candidate already shows — dict.cc's `{article}`
   inside `senses`, pygmalion's article inside `transcript` — so a separate

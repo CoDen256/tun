@@ -23,7 +23,6 @@ from pyservice.prefix import forwarded_prefix, render_page
 import audio_cache
 import cache
 from ipa_dialects import DIALECTS
-from example_text import normalise_examples_payload
 from db.session import session_scope
 
 # static_folder="ui" / static_url_path="/static" is what moves the UI to the
@@ -70,7 +69,7 @@ import adapters  # noqa: F401,E402  (imported for registration side-effects only
 from norwegian import parse_query  # noqa: E402
 from ordering import (  # noqa: E402
     order_definitions_payload,
-    order_examples_payload,
+    order_expressions_payload,
     order_inflections_payload,
     order_tts_payload,
 )
@@ -360,29 +359,68 @@ def _extract_translations_input(body: dict) -> dict:
 register_lookup_routes(app, "translations", _extract_translations_input, order=None)
 
 
-# --- /definitions (definitions-split DF1) ----------------------------------
+# --- /definitions (definitions-split DF1) and /expressions (SE4) ----------
 #
 # Dictionary lookup as its own kind. A caller can no longer send a sentence
 # to dict.cc, because dict.cc is not a provider of the kind that takes free
 # text — which is what the design asked for instead of a length guard.
+#
+# SE14: both kinds take `lang`, the language of `query` (default `nb`), and
+# no target field — a provider returns every target language it holds, as
+# keys of an item's `definition`. `lang_from`/`lang_to` are REFUSED with a
+# 400 naming the retired field, so a caller still on the old contract fails
+# loudly instead of being half-understood.
+#
+# `v` key-versions the cache (the IF9/AF9/PA11/TA14 trick): the shape of a
+# `/definitions` candidate changed completely (SE2), so every row written
+# before this change is unreachable and nothing has to be purged by hand.
+DEFINITIONS_CACHE_VERSION = 2
+EXPRESSIONS_CACHE_VERSION = 1
+
+
+def _read_limit(body: dict) -> None:
+    """SE5's optional `limit`: a positive integer counting candidates. It
+    is validated here and applied by the ordering, after the cache read —
+    so it is deliberately NOT returned into the hashed input."""
+    if "limit" not in body:
+        return
+    limit = body["limit"]
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        raise ValueError("limit must be a positive integer")
+
+
+def _dictionary_input(body: dict, version: int) -> dict:
+    for retired in ("lang_from", "lang_to"):
+        if retired in body:
+            raise ValueError(
+                f"retired field: {retired} — send `lang`, the language of query "
+                "(default nb); every target language the provider holds is returned"
+            )
+    _require(body, "query")
+    lang = body.get("lang", "nb")
+    if not isinstance(lang, str) or not lang:
+        raise ValueError("lang must be a language code such as 'nb'")
+    _read_limit(body)
+    return {"query": body["query"], "lang": lang, "v": version}
+
+
 def _extract_definitions_input(body: dict) -> dict:
-    _require(body, "query", "lang_from", "lang_to")
-    return {
-        "query": body["query"],
-        "lang_from": body["lang_from"],
-        "lang_to": body["lang_to"],
-    }
+    return _dictionary_input(body, DEFINITIONS_CACHE_VERSION)
+
+
+def _extract_expressions_input(body: dict) -> dict:
+    return _dictionary_input(body, EXPRESSIONS_CACHE_VERSION)
 
 
 def _stamp_headword(payload: dict, input_dict: dict) -> dict:
     """DF3's top-level `headword`: what smia ACTUALLY looked up, after the
     leading `å`/`en`/`ei`/`et` is stripped. It is the string every provider
-    of this kind compares its own headword against, so showing it makes the
-    match auditable.
+    of these kinds compares its own headword against, so showing it makes
+    the match auditable.
 
     Written into the row rather than derived per response: `GET
-    /definitions/{id}` has no query to derive it from, and the headword is
-    a pure function of the input the cache is keyed on, so it cannot go
+    /<kind>/{id}` has no query to derive it from, and the headword is a
+    pure function of the input the cache is keyed on, so it cannot go
     stale. Key order is `provider`, `headword`, `candidates`."""
     query = input_dict.get("query") or ""
     return {
@@ -401,33 +439,12 @@ register_lookup_routes(
     canonical_payload=_stamp_headword,
 )
 
-
-def _extract_examples_input(body: dict) -> dict:
-    _require(body, "query")
-    lang = body.get("lang", "nb")
-    if lang != "nb":
-        raise ValueError("lang must be 'nb' — /examples only supports Norwegian Bokmål")
-    limit = body.get("limit", 3)
-    try:
-        limit = int(limit)
-    except (TypeError, ValueError):
-        limit = 3
-    limit = max(1, min(10, limit))
-    # `limit` stays inside the extracted input dict (design D6) so it
-    # participates in the cache key — a limit=3 and limit=10 request for
-    # the same word are distinct cache resources holding different payloads.
-    return {"query": body["query"], "lang": lang, "limit": limit}
-
-
-# Response-boundary normalisation (examples-sentence-normalisation D2): the
-# cache keeps the provider's raw answer; candidates are shaped into sentences
-# on the way out, on a cache hit, a cache miss and `GET /examples/{id}` alike.
 register_lookup_routes(
     app,
-    "examples",
-    _extract_examples_input,
-    transform_payload=normalise_examples_payload,
-    order=order_examples_payload,
+    "expressions",
+    _extract_expressions_input,
+    order=order_expressions_payload,
+    canonical_payload=_stamp_headword,
 )
 
 

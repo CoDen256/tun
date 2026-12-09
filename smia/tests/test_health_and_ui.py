@@ -89,3 +89,19 @@ def test_missing_server_token_is_401_not_500(monkeypatch):
     monkeypatch.delenv("INTERNAL_TOKEN", raising=False)
     resp = _client().get("/providers", headers=AUTH)
     assert resp.status_code == 401
+
+
+def test_the_try_it_form_offers_a_pos_hint_and_no_examples_kind(monkeypatch):
+    # senses-and-expressions 9.1/9.4: the static page carries the PoS select
+    # and its notes; the per-kind bodies use `lang`, list `expressions` and
+    # no longer list `examples`. (Behaviour is verified in a browser.)
+    monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
+    c = real_app.test_client()
+    page = c.get("/", headers=AUTH).get_data(as_text=True)
+    for element_id in ("tryPos", "tryPosNote", "tryPosWarn", "tryPosWrap", "tryProviderWrap"):
+        assert f'id="{element_id}"' in page
+    script = c.get("/static/ui.js", headers=AUTH).get_data(as_text=True)
+    bodies = script[script.index("const EXAMPLE_BODIES"):script.index("};", script.index("const EXAMPLE_BODIES"))]
+    assert "expressions:" in bodies and "examples:" not in bodies
+    definitions_line = next(line for line in bodies.splitlines() if line.strip().startswith("definitions:"))
+    assert "lang_from" not in definitions_line and 'pos: "verb"' in definitions_line

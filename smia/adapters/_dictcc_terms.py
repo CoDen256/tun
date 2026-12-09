@@ -1,7 +1,7 @@
 """
 adapters/_dictcc_terms.py — the ONE dict.cc term parser and candidate
 builder, shared by the `dictcc_api` and `dictcc_static` **`/definitions`**
-providers (design ST1: "the same code, only the row source differs") and
+and **`/expressions`** providers (design ST1: "the same code, only the row source differs") and
 reused by `/tts` for its headword filter. dict.cc left `/translations`
 entirely with `definitions-split` DF1.
 
@@ -18,10 +18,9 @@ Three kinds of bracket, and they are NOT interchangeable (T4):
   register label.
 - every other `[…]` is a **sense** label.
 
-Since `definitions-split` DF5 the two land in the SAME place — one bracket
-inside a `senses` member, source-side labels first — so the distinction no
-longer decides whether a label is kept, only where it sits. Nothing is ever
-written into the candidate's `definition`.
+Since `senses-and-expressions` SE2 both land in the item's plain `labels`
+list (source-side first), and the `{…}` is the candidate's `gender`; the
+distinction only matters to `/tts`, which drops register labels.
 
 The register list is dict.cc's own abbreviation list, as far as it has been
 observed in real payloads — the builder's judgment the design left open
@@ -34,6 +33,7 @@ import re
 
 from gender import article_for
 from pos import canonical_pos_list
+from senses import make_item
 
 # dict.cc register / usage / grammar abbreviations, Norwegian, German and
 # English sides. Not senses: they say how a word is used, not which sense
@@ -63,6 +63,81 @@ REGISTER_LABELS = frozenset(
         "Aus.", "Can.", "NZ", "rare", "literary", "determiner",
     }
 )
+
+# dict.cc's subject ids (`subj_ids: ",47,"` on an app-API entry) -> the
+# subject abbreviation the dump writes in its tags column (`[proverb]`).
+# dict.cc publishes no list; this was DERIVED on 2026-12-09 by matching
+# app-API entries for ~100 common words against the local dump rows with
+# the same two terms and exactly one subject — every id below had a single,
+# unanimous tag. An id not listed is dropped: a missing subject costs a
+# label, never a candidate (the same judgment as REGISTER_LABELS).
+DICTCC_SUBJECTS = {
+    "1": "anat.",
+    "2": "archi.",
+    "3": "astron.",
+    "5": "bot.",
+    "6": "chem.",
+    "7": "comp.",
+    "8": "constr.",
+    "9": "econ.",
+    "10": "electr.",
+    "11": "geogr.",
+    "12": "law",
+    "13": "math.",
+    "14": "med.",
+    "15": "mil.",
+    "16": "mus.",
+    "17": "naut.",
+    "19": "pol.",
+    "20": "relig.",
+    "21": "lit.",
+    "22": "sports",
+    "23": "tech.",
+    "25": "zool.",
+    "28": "meteo.",
+    "29": "aviat.",
+    "31": "educ.",
+    "32": "fin.",
+    "34": "transp.",
+    "35": "gastr.",
+    "36": "automot.",
+    "39": "bibl.",
+    "42": "photo.",
+    "43": "ling.",
+    "47": "proverb",
+    "50": "watches",
+    "51": "idiom",
+    "52": "weapons",
+    "54": "cloth.",
+    "62": "oenol.",
+    "66": "MedTech.",
+    "68": "admin.",
+    "78": "games",
+    "79": "material",
+    "80": "rail",
+    "99": "biochem.",
+    "103": "dance",
+    "110": "VetMed.",
+    "113": "herald.",
+    "117": "jobs",
+    "122": "equest.",
+    "124": "furn.",
+    "125": "bike",
+    "133": "Internet",
+    "134": "traffic",
+    "137": "esot.",
+}
+
+
+def subject_tags(subj_ids) -> str:
+    """`",47,51,"` -> `"[proverb] [idiom]"`, the dump's tags-column form,
+    so both adapters feed `Row.tags` the same way."""
+    tags = [
+        DICTCC_SUBJECTS[i] for i in str(subj_ids or "").split(",")
+        if i.strip() in DICTCC_SUBJECTS
+    ]
+    return " ".join(f"[{t}]" for t in tags)
+
 
 _BRACKET_RE = re.compile(r"\[([^\]]*)\]")
 _BRACE_RE = re.compile(r"\{([^}]*)\}")
@@ -153,29 +228,27 @@ def _sense_labels(source: Term, target: Term, row: "Row") -> list[str]:
     ]
 
 
-def _render_sense_member(labels: list[str], article: str | None) -> str:
-    """`[a / b] {en}` — the bracket optional, the article optional, never
-    both absent (the caller drops an empty member)."""
-    bracket = f"[{' / '.join(labels)}]" if labels else ""
-    brace = f"{{{article}}}" if article else ""
-    return " ".join(part for part in (bracket, brace) if part)
+def _rank(row: "Row") -> tuple:
+    return (-row.usage, row.sort_num, row.order)
 
 
 def build_definition_candidates(rows, query_base: str) -> list[dict]:
-    """DF3-DF6: keep only EXACT headword rows, merge them by
-    `(pos, definition)`, and stack each merged candidate's readings in
-    `senses`.
+    """SE2 on dict.cc: keep only EXACT headword rows (DF6, unchanged), group
+    them into `(entry, pos, gender)` candidates, and give each candidate one
+    item per target word PER LANGUAGE (SE15).
 
-    This replaces `build_translation_candidates`' `(pos, gender, sense)`
-    key and its `/`-joining of target words: `engelsk` is one candidate
-    saying `English` with two article groups, and `rett` is `right` and
-    `straight` as two candidates instead of one `right/straight` string no
-    caller could split safely.
+    `rows` is `[(lang, Row)]`, `lang` being the TARGET language of the pair
+    the row came from (`en` for NO-EN, `de` for NO-DE). English and German
+    items are never merged on this kind: a single word's senses are not
+    aligned across the two pairs (`quiet`/`silent`/`still` vs
+    `leise`/`still`), so an `{en, de}` item would assert an equivalence
+    dict.cc never made.
 
-    Exact headword, never a superset (DF6) — deliberately NOT `/tts`'s
-    containment rule (`tts-afterfixes` TA7): a recording of `stille om`
-    still teaches you how `stille` sounds, but its translation is not a
-    translation of `stille`.
+    `[…] {article}` is gone (SE2): the `{…}` mark is the candidate's
+    `gender`, and every other bracket — source labels, the row's subject
+    tags, target labels — is a plain string in the item's `labels`, the
+    union over the rows that read for that target word, first-appearance
+    order.
 
     No `best` and no `pick` field is ever set — the order *is* the pick,
     and the caller's `pos`/article hints are applied afterwards, in
@@ -184,7 +257,7 @@ def build_definition_candidates(rows, query_base: str) -> list[dict]:
     wanted = normalise_phrase(query_base)
 
     groups: dict[tuple, dict] = {}
-    for row in rows:
+    for lang, row in rows:
         source = parse_term(row.source)
         if normalise_phrase(source.phrase) != wanted:
             continue  # DF6: supersets, sentences and compounds are dropped
@@ -193,52 +266,135 @@ def build_definition_candidates(rows, query_base: str) -> list[dict]:
             continue
         labels = _sense_labels(source, target, row)
         for pos in entry_pos_list(row.entry_type) or [None]:
-            key = (pos, target.phrase)
+            key = (source.phrase, pos, source.gender)
             group = groups.get(key)
             if group is None:
-                group = groups[key] = {
-                    "entry": source.phrase,
-                    "articles": [],          # first-appearance order
-                    "labels": {},            # article -> deduplicated labels
-                    "rank": (-row.usage, row.sort_num, row.order),
-                    "order": row.order,
-                }
-            article = source.gender
-            if article not in group["articles"]:
-                group["articles"].append(article)
-                group["labels"][article] = []
+                group = groups[key] = {"items": {}, "rank": _rank(row)}
+            group["rank"] = min(group["rank"], _rank(row))
+            item_key = (lang, target.phrase)
+            item = group["items"].get(item_key)
+            if item is None:
+                item = group["items"][item_key] = {"labels": [], "rank": _rank(row)}
+            item["rank"] = min(item["rank"], _rank(row))
             for label in labels:
-                if label not in group["labels"][article]:
-                    group["labels"][article].append(label)
-            group["rank"] = min(group["rank"], (-row.usage, row.sort_num, row.order))
-            group["order"] = min(group["order"], row.order)
+                if label not in item["labels"]:
+                    item["labels"].append(label)
 
+    lang_order = {"en": 0, "de": 1}
     candidates = []
-    for (pos, definition), group in groups.items():
-        candidate: dict = {"entry": group["entry"], "definition": definition}
+    for (entry, pos, gender), group in groups.items():
+        items = []
+        for (lang, word), item in sorted(
+            group["items"].items(),
+            key=lambda kv: (lang_order.get(kv[0][0], 9), kv[1]["rank"]),
+        ):
+            made = make_item({lang: word}, labels=item["labels"])
+            if made is not None:
+                items.append(made)
+        if not items:
+            continue
+        candidate: dict = {"entry": entry}
         if pos:
-            candidate["pos"] = pos  # a SCALAR here (DF3, a candidate-contract exception)
-        senses = []
-        for article in group["articles"]:
-            member = _render_sense_member(group["labels"][article], article)
-            if member and member not in senses:
-                senses.append(member)
-        if senses:
-            candidate["senses"] = senses  # omitted entirely when empty, never []
-        candidates.append((pos, group["rank"], group["order"], candidate))
+            candidate["pos"] = pos
+        if gender:
+            candidate["gender"] = gender
+        candidate["definitions"] = items
+        candidates.append((pos, group["rank"], candidate))
 
-    # DF9: `pos` blocks only, and CONTIGUOUS — a merged candidate can carry
-    # two articles (`ball` -> `{en}` and `{et}`), so a gender-defined block
-    # is not well-formed on this kind.
+    # DF9: `pos` blocks CONTIGUOUS, blocks ranked by their best row, the
+    # candidates inside a block by their own best row.
     blocks: dict = {}
-    for pos, rank, order, candidate in candidates:
-        blocks.setdefault(pos, []).append((rank, order, candidate))
-    ranked_blocks = sorted(
-        blocks.items(),
-        key=lambda item: (min(r for r, _o, _c in item[1]), min(o for _r, o, _c in item[1])),
-    )
+    for pos, rank, candidate in candidates:
+        blocks.setdefault(pos, []).append((rank, candidate))
+    ranked_blocks = sorted(blocks.items(), key=lambda item: min(r for r, _c in item[1]))
     return [
         candidate
         for _pos, members in ranked_blocks
-        for _rank, _order, candidate in sorted(members, key=lambda m: (m[0], m[1]))
+        for _rank_, candidate in sorted(members, key=lambda m: m[0])
     ]
+
+
+_WORD_RE = re.compile(r"\w+", re.UNICODE)
+
+
+def _words(text: str) -> list[str]:
+    return _WORD_RE.findall((text or "").casefold())
+
+
+def is_expression_of(phrase: str, query_base: str) -> bool:
+    """SE15's candidate test: a cleaned Norwegian term of two or more words
+    that contains `headword` as whole words, and is not the headword itself
+    (after a leading `å`/article is removed) — that one is `/definitions`'.
+    Punctuation never splits a match (`Sitt stille!`, `stille,`)."""
+    if normalise_phrase(phrase) == normalise_phrase(query_base):
+        return False
+    hay = _words(phrase)
+    needle = _words(query_base)
+    if len(hay) < 2 or not needle or len(needle) > len(hay):
+        return False
+    return any(hay[i:i + len(needle)] == needle for i in range(len(hay) - len(needle) + 1))
+
+
+def build_expression_candidates(rows, query_base: str, recorded: set | None = None) -> list[dict]:
+    """SE15: dict.cc's multi-word entries containing the headword, one
+    candidate per expression AS DICT.CC WRITES IT (casing, `!`, `.`, ` / `
+    kept; only `{…}`/`[…]` removed — "leave expressions as they are").
+
+    `rows` is `[(lang, Row)]` as for `/definitions`. ONE item per
+    expression: the NO-EN and NO-DE targets merge into one `definition`
+    (the operator: the pair "is always the same for the same expression"),
+    several targets of one language joined `/`, labels from both sides
+    merged and deduplicated.
+
+    `pos` is dict.cc's word class, the first one seen; the "others" entries
+    (sentences, proverbs) carry none. `recorded` is the set of `(lang, row
+    order)` keys whose entry has a human Norwegian recording — only the API
+    can know it, so `dictcc_static` passes nothing and never sets `audio`.
+    """
+    recorded = recorded or set()
+    groups: dict[str, dict] = {}
+    for lang, row in rows:
+        source = parse_term(row.source)
+        phrase = source.phrase
+        if not phrase or not is_expression_of(phrase, query_base):
+            continue
+        target = parse_term(row.target)
+        group = groups.get(phrase)
+        if group is None:
+            group = groups[phrase] = {
+                "pos": None, "targets": {}, "labels": [],
+                "audio": False, "order": len(groups),
+            }
+        if group["pos"] is None:
+            values = entry_pos_list(row.entry_type)
+            group["pos"] = values[0] if values else None
+        targets = group["targets"].setdefault(lang, {})
+        if target.phrase:
+            targets[target.phrase] = max(targets.get(target.phrase, 0), row.usage)
+        for label in _sense_labels(source, target, row):
+            if label not in group["labels"]:
+                group["labels"].append(label)
+        if (lang, row.order) in recorded:
+            group["audio"] = True
+
+    candidates = []
+    for phrase, group in groups.items():
+        candidate: dict = {"expression": phrase}
+        if group["pos"]:
+            candidate["pos"] = group["pos"]
+        if group["audio"]:
+            candidate["audio"] = True
+        # Several targets of one language join `/`, most-used first, then
+        # alphabetically — so the live API and the dump, whose row orders
+        # differ, write the same string (`umschalten/umstellen`).
+        item = make_item(
+            {
+                lang: "/".join(sorted(words, key=lambda w: (-words[w], w.casefold())))
+                for lang, words in group["targets"].items() if words
+            },
+            labels=group["labels"],
+        )
+        if item is not None:
+            candidate["definitions"] = [item]
+        candidates.append(candidate)
+    return candidates

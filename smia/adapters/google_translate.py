@@ -5,9 +5,10 @@ rendering) and `/definitions` (its dictionary surface). Ported from
 hover-translate's `TranslatorFactory`/`google/google.ts` (task 6.1): the
 same undocumented `translate_a/single` endpoint, same query params.
 
-One module, two adapters, one request shape per kind — each kind makes its
-own single call, and `/definitions` adds `dt=bd` + `dt=ss` and sets `hl` to
-the SOURCE language. No new host, no new credential, no second request.
+One module, two adapters. `/translations` makes one call; `/definitions`
+makes two (`en` and `de`, `senses-and-expressions` SE16), each adding
+`dt=bd` + `dt=ss` and setting `hl` to the SOURCE language. No new host, no
+new credential.
 
 ## `/translations` (MT1, DF10)
 
@@ -40,19 +41,17 @@ Coverage is patchy by nature: `fyr` and `å stille opp` return no `dict[]`
 at all, so `/definitions` returns ZERO candidates — honest, and a valid
 cacheable result rather than an error.
 
-On `nb→nb` the response carries synsets only (no `dict[]`), so google joins
-lexin as a second monolingual opinion. Known-bad data, recorded rather than
-hidden: those synsets leak Nynorsk despite `sl=nb` (`eigedom`, `heimstad`)
-and degrade on common words (`bil` -> `ause, øse, tut, slede, vogn`). The
-operator chose to ship them knowing this — a wrong synonym on a monolingual
-lookup is cheap, and the grouping is genuinely useful (`rett` ->
-`rettighet` / `matrett`).
+The `synsets` are Norwegian synonyms. Known-bad data, recorded rather than
+hidden: they leak Nynorsk despite `sl=nb` (`eigedom`, `heimstad`) and
+degrade on common words (`bil` -> `ause, øse, tut, slede, vogn`). The
+operator chose to ship them knowing this.
 
 `synsets[].entry[].definition_id` is `""` on every row observed, so a
-synonym group CANNOT be joined to a `dict[]` translation. That is why
-synonyms are candidates of their own pair rather than senses attached to a
-translation — and why Norwegian synonyms never appear on `nb→en`/`nb→de`,
-where they would be a category error. No kind carries a `synonyms` field.
+synonym group CANNOT be joined to a `dict[]` translation. Since
+`senses-and-expressions` SE16 a synonym group is an item of its own, keyed
+`nb` and labelled `synonym`, inside the same `(base_form, pos)` candidate
+as the translations — never merged into one of them. No kind carries a
+`synonyms` field.
 
 ## Why this adapter stays on raw HTTP (`provider-client-policy`, D-L3)
 
@@ -75,17 +74,25 @@ response fixtures.
 
 from __future__ import annotations
 
+import sys
+
 import requests
 
 from cache import ProviderLookupError
 from ordering import make_definition_blocks_contiguous
 from pos import canonical_pos
 from registry import registry
+from senses import make_item, require_nb
 
 _API_URL = "https://translate.googleapis.com/translate_a/single"
 
 
 def _get(params) -> dict:
+    # One line per outbound request, so "how many calls did that lookup
+    # make" is observable in the container log (SE16: exactly two for a
+    # cold `/definitions` call). The query text is not logged.
+    shown = {k: v for k, v in params if k in ("sl", "tl")}
+    print(f"[google] translate_a/single sl={shown.get('sl')} tl={shown.get('tl')}", file=sys.stderr, flush=True)
     try:
         resp = requests.get(_API_URL, params=params, timeout=10)
         resp.raise_for_status()
@@ -125,87 +132,101 @@ class GoogleTranslateAdapter:
         return {"candidates": [{"text": text}]}
 
 
-def _reverse_sense(reverse_translation) -> list[str]:
-    """DF8: `reverse_translation` written as an ordinary sense member with a
-    `←` marker, so every provider of this kind uses ONE notation."""
-    words = [w for w in (reverse_translation or []) if isinstance(w, str) and w]
-    if not words:
-        return []
-    return [f"[← {' / '.join(dict.fromkeys(words))}]"]
-
-
 class GoogleDefinitionsAdapter:
-    """`/definitions` — Google's own dictionary surface, off the same call."""
+    """`/definitions` — Google's own dictionary surface (SE16).
+
+    On `lang: "nb"` exactly TWO requests are made, one per target (`en`,
+    `de`), each with `dt=bd` + `dt=ss` and `hl` set to the source language.
+    The Norwegian `synsets` come back on both, so no third `nb→nb` call is
+    needed (the recorded `lys` nb→en fixture carries `stearinlys`).
+
+    Items are grouped into `(base_form, pos)` candidates (SE2), sections
+    ordered `nb`, `en`, `de`:
+    - a dictionary word: `{definition: {<target>: word}, labels: ["← …"]}`,
+      by `score` descending within its group;
+    - a synonym group, deduplicated across both responses:
+      `{definition: {nb: "a / b"}, labels: ["synonym"]}` — the label stops a
+      synonym from reading like a Norwegian explanation next to
+      ordbokene's.
+
+    google has no gender and no examples, so neither is ever set."""
+
+    TARGETS = ("en", "de")
 
     def lookup(self, input_dict: dict) -> dict:
-        from_lang, to_lang = input_dict["lang_from"], input_dict["lang_to"]
-        data = _get([
-            ("client", "gtx"),
-            ("q", input_dict["query"]),
-            ("sl", from_lang),
-            ("tl", to_lang),
-            # `hl` is the SOURCE language here: it is what makes the
-            # `dict[]`/`synsets` labels come back in Norwegian, i.e. already
-            # in smia's canonical vocabulary.
-            ("hl", from_lang),
-            ("dj", "1"),
-            ("dt", "t"),
-            ("dt", "bd"),
-            ("dt", "ss"),
-        ])
+        require_nb("google", input_dict)
+        responses = {
+            target: _get([
+                ("client", "gtx"),
+                ("q", input_dict["query"]),
+                ("sl", "nb"),
+                ("tl", target),
+                # `hl` is the SOURCE language: it is what makes the
+                # `dict[]`/`synsets` labels come back in Norwegian, i.e.
+                # already in smia's canonical vocabulary.
+                ("hl", "nb"),
+                ("dj", "1"),
+                ("dt", "t"),
+                ("dt", "bd"),
+                ("dt", "ss"),
+            ])
+            for target in self.TARGETS
+        }
 
-        candidates = self._synsets(data) if from_lang == to_lang else self._dictionary(data)
-        # DF9: `pos` blocks contiguous. Google already groups by part of
-        # speech, but two `dict[]` groups mapping onto one canonical value
-        # would otherwise split a block.
+        groups: dict[tuple, dict] = {}
+
+        def group_for(base_form, pos):
+            key = (base_form, pos)
+            if key not in groups:
+                groups[key] = {"nb": [], "en": [], "de": []}
+            return groups[key]
+
+        for target, data in responses.items():
+            for group in data.get("dict", []) or []:
+                pos = canonical_pos(group.get("pos"))
+                base_form = group.get("base_form") or ""
+                entries = [e for e in (group.get("entry") or []) if isinstance(e, dict)]
+                ranked = sorted(
+                    enumerate(entries), key=lambda item: (-(item[1].get("score") or 0), item[0])
+                )
+                section = group_for(base_form, pos)[target]
+                for _index, item in ranked:
+                    word = item.get("word")
+                    if not word:
+                        continue
+                    reverse = [
+                        w for w in (item.get("reverse_translation") or [])
+                        if isinstance(w, str) and w
+                    ]
+                    labels = [f"← {' / '.join(dict.fromkeys(reverse))}"] if reverse else None
+                    made = make_item({target: word}, labels=labels)
+                    if made is not None and made not in section:
+                        section.append(made)
+            for group in data.get("synsets", []) or []:
+                pos = canonical_pos(group.get("pos"))
+                base_form = group.get("base_form") or ""
+                section = group_for(base_form, pos)["nb"]
+                for item in group.get("entry") or []:
+                    if not isinstance(item, dict):
+                        continue
+                    synonyms = [s for s in (item.get("synonym") or []) if isinstance(s, str) and s]
+                    definition = " / ".join(dict.fromkeys(synonyms))
+                    made = make_item({"nb": definition}, labels=["synonym"]) if definition else None
+                    if made is not None and made not in section:
+                        section.append(made)
+
+        candidates = []
+        for (base_form, pos), sections in groups.items():
+            items = sections["nb"] + sections["en"] + sections["de"]
+            if not items:
+                continue
+            candidate: dict = {"entry": base_form}
+            if pos:
+                candidate["pos"] = pos  # unrecognised label -> no pos
+            candidate["definitions"] = items
+            candidates.append(candidate)
+        # DF9: `pos` blocks contiguous.
         return {"candidates": make_definition_blocks_contiguous(candidates)}
-
-    @staticmethod
-    def _dictionary(data: dict) -> list[dict]:
-        candidates: list[dict] = []
-        for group in data.get("dict", []) or []:
-            pos = canonical_pos(group.get("pos"))
-            base_form = group.get("base_form") or ""
-            entries = [e for e in (group.get("entry") or []) if isinstance(e, dict)]
-            # Ordered by `score` descending WITHIN a group where present,
-            # otherwise in Google's own order.
-            ranked = sorted(
-                enumerate(entries), key=lambda item: (-(item[1].get("score") or 0), item[0])
-            )
-            for _index, item in ranked:
-                word = item.get("word")
-                if not word:
-                    continue
-                candidate: dict = {"entry": base_form, "definition": word}
-                if pos:
-                    candidate["pos"] = pos  # a SCALAR on this kind (DF3)
-                senses = _reverse_sense(item.get("reverse_translation"))
-                if senses:
-                    candidate["senses"] = senses
-                candidates.append(candidate)
-        return candidates
-
-    @staticmethod
-    def _synsets(data: dict) -> list[dict]:
-        candidates: list[dict] = []
-        for group in data.get("synsets", []) or []:
-            pos = canonical_pos(group.get("pos"))
-            base_form = group.get("base_form") or ""
-            for item in group.get("entry") or []:
-                if not isinstance(item, dict):
-                    continue
-                # Deduplicated WITHIN a group (`["stearinlys",
-                # "stearinlys"]` -> `stearinlys`); overlapping groups stay
-                # as Google grouped them.
-                synonyms = [s for s in (item.get("synonym") or []) if isinstance(s, str) and s]
-                definition = " / ".join(dict.fromkeys(synonyms))
-                if not definition:
-                    continue
-                candidate: dict = {"entry": base_form, "definition": definition}
-                if pos:
-                    candidate["pos"] = pos
-                candidates.append(candidate)
-        return candidates
 
 
 registry.register("translations", "google", GoogleTranslateAdapter())

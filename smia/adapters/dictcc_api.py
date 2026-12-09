@@ -53,15 +53,15 @@ from cache import ProviderLookupError
 from cache import UnsupportedPairError as _UnsupportedPairError
 from db.models import DictccRecording
 from db.session import session_scope
-from adapters._examples import EXPRESSION, finish, join_translations
-from adapters._form_expansion import lemma_forms
-from example_text import normalise_example_text as normalise_example
 from adapters._dictcc_terms import (
     Row,
     build_definition_candidates,
+    build_expression_candidates,
     entry_pos_list,
+    subject_tags,
     parse_term,
 )
+from senses import require_nb
 from norwegian import contains_headword, normalise_phrase, parse_query, query_variants
 from registry import registry
 
@@ -69,18 +69,6 @@ _APP_VERSION_CODE = "260804"
 _TRANSLATIONS_URL = "https://www.dict.cc/syn/app_translations.php"
 _AUDIO_URL = "https://audio.dict.cc/speak.audio.v2.php"
 _HEADERS = {"User-Agent": "Mozilla/5.0"}
-
-# {(from, to): (lp, dir)} — dir is which side of `lp` the FROM language is
-# on. Only pairs this service actually has data for (D-DC2) — anything
-# else is a clear "unsupported pair" error, not a guess.
-_PAIRS = {
-    ("de", "en"): ("DEEN", 1),
-    ("en", "de"): ("DEEN", 2),
-    ("en", "nb"): ("ENNO", 1),
-    ("nb", "en"): ("ENNO", 2),
-    ("de", "nb"): ("DENO", 1),
-    ("nb", "de"): ("DENO", 2),
-}
 
 # For /tts and /inflections, which take a single `lang`, not a pair: any
 # confirmed lp/dir that puts `lang` on one side works as a self-lookup.
@@ -224,56 +212,104 @@ def _fetch_recordings(lp: str, entry_ids: list) -> dict:
     }
 
 
+def _nb_rows(query_base: str, variants: list[str]) -> tuple[list, dict]:
+    """Every NO-EN and NO-DE entry dict.cc returns for the variants, as
+    `[(target lang, Row)]`, plus `{(lp, entry id): (lang, row order)}` so a
+    caller can attach recordings. Norwegian is the SECOND language of both
+    `DENO` and `ENNO`, so it is `term2` and the target is `term1`.
+
+    T6: a variant returning the same entry twice adds nothing — entries
+    are deduplicated by dict.cc's own id per pair. One pair failing is
+    tolerated; both failing is the provider failing."""
+    rows: list = []
+    ids: dict = {}
+    errors: list[ProviderLookupError] = []
+    pairs = _LANG_SELF_LOOKUP_PAIRS["nb"]
+    for lp, dir_ in pairs:
+        lang = "de" if lp == "DENO" else "en"
+        for variant in variants:
+            try:
+                data = _get_json({"s": variant, "dir": dir_, "lp": lp})
+            except ProviderLookupError as exc:
+                errors.append(exc)
+                continue
+            for entry in data.get("translations", []):
+                entry_id = entry.get("id")
+                if entry_id is not None:
+                    if (lp, entry_id) in ids:
+                        continue
+                    ids[(lp, entry_id)] = (lang, len(rows))
+                rows.append((lang, Row(
+                    source=entry.get("term2") or "",
+                    target=entry.get("term1") or "",
+                    entry_type=entry.get("entry_type") or "",
+                    usage=entry.get("vt_usage") or 0,
+                    sort_num=entry.get("sort_num") or 0,
+                    order=len(rows),
+                    tags=subject_tags(entry.get("subj_ids")),
+                )))
+    if errors and len(errors) == len(pairs) * max(1, len(variants)):
+        raise errors[0]
+    return rows, ids
+
+
 class DictccApiDefinitionsAdapter:
     """`/definitions` for dict.cc's app backend (`definitions-split` DF1:
     dict.cc looks a headword up in a dictionary, so it is not a provider of
     the kind that takes free text).
 
-    Still exact-headword-only (DF6, carrying T1 over unchanged) — not
-    `/tts`'s containment rule. Entries now merge by `(pos, definition)`
-    with their readings stacked in `senses`, so `engelsk` is ONE candidate
-    saying `English` and no sense label is written inside a text string.
+    Still exact-headword-only (DF6). SE14: `lang: "nb"` only, and BOTH
+    Norwegian pairs are read — one item per target word per language,
+    grouped into `(entry, pos, gender)` candidates (SE2, SE15).
     """
 
     def lookup(self, input_dict: dict) -> dict:
-        from_lang, to_lang = input_dict["lang_from"], input_dict["lang_to"]
-        pair = _PAIRS.get((from_lang, to_lang))
-        if pair is None:
-            raise UnsupportedPairError(f"dictcc_api does not support the ({from_lang}, {to_lang}) pair")
-        lp, dir_ = pair
-
+        require_nb("dictcc_api", input_dict)
         query = input_dict["query"]
-        # Query preparation (norwegian-input) only applies when Norwegian is
-        # the *source* side — no English/German article-stripping rule is
-        # established, per the translate-api spec.
-        variants = query_variants(query) if from_lang == "nb" else [query]
-        query_base = parse_query(query).base if from_lang == "nb" else query
+        rows, _ids = _nb_rows(parse_query(query).base, query_variants(query))
+        return {"candidates": build_definition_candidates(rows, parse_query(query).base)}
 
-        text_field = "term2" if dir_ == 1 else "term1"
-        source_field = "term1" if dir_ == 1 else "term2"
 
-        # T6: a variant that returns the same entry twice adds nothing —
-        # entries are deduplicated by dict.cc's own id before grouping.
-        rows: list[Row] = []
-        seen_ids: set = set()
-        for variant in variants:
-            data = _get_json({"s": variant, "dir": dir_, "lp": lp})
-            for entry in data.get("translations", []):
-                entry_id = entry.get("id")
-                if entry_id is not None:
-                    if entry_id in seen_ids:
-                        continue
-                    seen_ids.add(entry_id)
-                rows.append(Row(
-                    source=entry.get(source_field) or "",
-                    target=entry.get(text_field) or "",
-                    entry_type=entry.get("entry_type") or "",
-                    usage=entry.get("vt_usage") or 0,
-                    sort_num=entry.get("sort_num") or 0,
-                    order=len(rows),
-                ))
+class DictccApiExpressionsAdapter:
+    """`/expressions` (SE15): dict.cc's MULTI-WORD entries containing the
+    headword as whole words — every one the API returns. (`/examples` cut
+    them off at 10, which is why `stille om til noe` and `stå stille i
+    lufta` went missing; the API itself does not cap them.)
 
-        return {"candidates": build_definition_candidates(rows, query_base)}
+    `audio: true` marks a human NORWEGIAN recording reachable through
+    `/tts` with the same provider — read from ONE batched recordings call
+    per pair, so this adapter stays slower than `dictcc_static`. **No audio
+    is downloaded here.** Losing the recordings call loses the flag, never
+    the expressions.
+
+    No Ordbank lemma resolution any more: the headword is the query's base
+    form, the same one `/definitions` compares against.
+    """
+
+    def lookup(self, input_dict: dict) -> dict:
+        from adapters._dictcc_terms import is_expression_of
+
+        require_nb("dictcc_api", input_dict)
+        base = parse_query(input_dict["query"]).base or input_dict["query"]
+        rows, ids = _nb_rows(base, [base])
+
+        recorded: set = set()
+        for lp, _dir in _LANG_SELF_LOOKUP_PAIRS["nb"]:
+            wanted_ids = [
+                entry_id for (pair, entry_id), (_lang, order) in ids.items()
+                if pair == lp and is_expression_of(parse_term(rows[order][1].source).phrase, base)
+            ]
+            if not wanted_ids:
+                continue
+            try:
+                recordings = _fetch_recordings(lp, wanted_ids)
+            except ProviderLookupError:
+                continue
+            for entry_id, recs in recordings.items():
+                if any(r.lid == _LANG_RECORDING_LID["nb"] for r in recs):
+                    recorded.add(ids[(lp, entry_id)])
+
+        return {"candidates": build_expression_candidates(rows, base, recorded)}
 
 
 def _render_senses(by_gender: dict, gender_order: list) -> list[str]:
@@ -531,127 +567,6 @@ class DictccApiTtsAdapter:
         return resp.content
 
 
-class DictccApiExamplesAdapter:
-    """A sixth `/examples` provider (design DC1-DC8, the operator's own
-    addition): dict.cc's MULTI-WORD entries for the queried word, as
-    `expression` candidates.
-
-    Same `app_translations.php` call as the translations/tts adapters —
-    one dataset, several query paths (D-S4). `sort_num` is word count × 10
-    plus a section code, which is exactly how the website groups
-    "N Words: verbs/nouns/others", so `sort_num >= 20` is "two or more
-    words" and the 1-word entries (the headword itself) are dropped.
-
-    dict.cc does not resolve inflection at all (`stilte` → 0 entries), so
-    the query is resolved to its lemma(s) through Ordbank first.
-
-    `audio: true` marks a human Norwegian recording reachable through
-    `/tts` — read from ONE batched recordings call per pair. **No audio is
-    downloaded here**: the recordings are fetched only when a note is
-    created, with `POST /tts {query: <the expression as dict.cc wrote it>,
-    provider: "dictcc_api"}`.
-    """
-
-    def lookup(self, input_dict: dict) -> dict:
-        lang = input_dict.get("lang", "nb")
-        if lang != "nb":
-            return {"candidates": []}
-        limit = input_dict.get("limit", 3)
-        base = parse_query(input_dict["query"]).base or input_dict["query"]
-
-        with session_scope() as db:
-            lemmas = lemma_forms(db, base)
-
-        groups: dict[str, dict] = {}
-        order: list[str] = []
-        errors: list[ProviderLookupError] = []
-        pairs = _LANG_SELF_LOOKUP_PAIRS["nb"]
-        # DENO before ENNO (DC7) — `_LANG_SELF_LOOKUP_PAIRS` already lists
-        # them in that order.
-        for lp, dir_ in pairs:
-            target_field = "term1"
-            source_field = "term2"
-            entries_by_id: dict[object, tuple] = {}
-            for lemma in lemmas:
-                try:
-                    data = _get_json({"s": lemma, "dir": dir_, "lp": lp})
-                except ProviderLookupError as exc:
-                    errors.append(exc)
-                    continue
-                for entry in data.get("translations", []):
-                    entry_id = entry.get("id")
-                    if entry_id is None or entry_id in entries_by_id:
-                        continue
-                    if (entry.get("sort_num") or 0) < 20:
-                        continue  # DC1: the 1-word headword entries
-                    term = parse_term(entry.get(source_field) or "")
-                    if not term.phrase:
-                        continue
-                    entries_by_id[entry_id] = (entry, term)
-
-            if not entries_by_id:
-                continue
-
-            try:
-                recordings = _fetch_recordings(lp, list(entries_by_id))
-            except ProviderLookupError:
-                # The audio FLAG is a nicety; losing it must not lose the
-                # expressions themselves.
-                recordings = {}
-
-            language = "de" if lp == "DENO" else "en"
-            for entry_id, (entry, term) in entries_by_id.items():
-                phrase = normalise_example(term.phrase)
-                group = groups.get(phrase)
-                if group is None:
-                    group = groups[phrase] = {
-                        "pos": entry_pos_list(entry.get("entry_type"))[:1],
-                        "senses": [], "translations": {"en": [], "de": []},
-                        "audio": False, "words": len(phrase.split()),
-                        "order": len(order),
-                    }
-                    order.append(phrase)
-                target = parse_term(entry.get(target_field) or "")
-                if target.phrase:
-                    group["translations"][language].append(target.phrase)
-                for sense in term.senses:
-                    if sense not in group["senses"]:
-                        group["senses"].append(sense)
-                if not group["pos"]:
-                    group["pos"] = entry_pos_list(entry.get("entry_type"))[:1]
-                if any(r.lid == _LANG_RECORDING_LID["nb"] for r in recordings.get(entry_id, ())):
-                    group["audio"] = True
-
-        if errors and len(errors) == len(pairs) * max(1, len(lemmas)):
-            raise errors[0]
-
-        candidates = []
-        for phrase in order:
-            group = groups[phrase]
-            candidate: dict = {"example": phrase, "type": EXPRESSION}
-            if group["pos"]:
-                candidate["pos"] = group["pos"]
-            if group["senses"]:
-                candidate["sense"] = "; ".join(group["senses"])
-            translations = {}
-            for language in ("en", "de"):
-                joined = join_translations(group["translations"][language])
-                if joined:
-                    translations[language] = joined
-            if translations:
-                candidate["translations"] = translations
-            if group["audio"]:
-                candidate["audio"] = True
-            candidates.append((group["words"], group["order"], candidate))
-
-        # DC7: fewer words first, then dict.cc's own order. The `pos` hint
-        # is applied afterwards, outside the cached payload.
-        candidates.sort(key=lambda item: (item[0], item[1]))
-        return finish([c for _w, _o, c in candidates], limit)
-
-
-registry.register("examples", "dictcc_api", DictccApiExamplesAdapter())
-
-
 registry.register("definitions", "dictcc_api", DictccApiDefinitionsAdapter())
+registry.register("expressions", "dictcc_api", DictccApiExpressionsAdapter())
 registry.register("tts", "dictcc_api", DictccApiTtsAdapter())

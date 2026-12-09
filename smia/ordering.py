@@ -87,18 +87,17 @@ def make_definition_blocks_contiguous(candidates: list) -> list:
     made contiguous, blocks keeping the order of their first appearance in
     the provider's answer.
 
-    `pos` ONLY — never `(pos, gender)`. A `/definitions` candidate carries
-    no `gender`, and a merged dict.cc candidate can hold two articles in
-    `senses` (`ball` -> `{en}` and `{et}`), so a gender-defined block is not
-    well-formed on this kind.
+    `pos` ONLY — never `(pos, gender)`. Since `senses-and-expressions` SE2
+    a candidate does carry one `gender`, but the article in `query` orders
+    candidates WITHIN a `pos` block (`order_definitions_payload`), so the
+    block stays the `pos` run.
 
-    Called by exactly one adapter: `lexin_definitions`, whose answer
-    interleaves senses of different parts of speech in LEXIN's own order.
-    The dict.cc `/definitions` adapters do NOT call it — they build their
+    Called by the `/definitions` adapters that group in source order
+    (`lexin`, `ordbokene`, `kaikki`, `google`). The dict.cc ones build their
     `pos` blocks while grouping, in
     `adapters/_dictcc_terms.build_definition_candidates`, where the block
     order also depends on `vt_usage`. Never applied to `/ipa` (fixed
-    dialect order) or `/examples` (tier order)."""
+    dialect order) or `/expressions` (SE5's own order)."""
     groups: dict = {}
     order: list = []
     for candidate in candidates:
@@ -185,39 +184,6 @@ def order_inflections_payload(
     return {**payload, "detected": detected, "candidates": candidates}
 
 
-# --- /examples: expressions lead, the hint orders inside a type ------------
-
-
-def order_examples_payload(payload: dict, pos_hint: list[str], article: str | None, _body=None) -> dict:
-    """The `pos` hint orders `/examples` too, but it never breaks the two
-    structural rules the caller depends on: **every `expression` leads**
-    (the operator: "expressions are much more valuable than
-    examples/quotations"), and quotations stay last.
-
-    Inside each of those bands the hint promotes candidates whose `pos`
-    contains it, stably, leaving the provider's own tier order otherwise.
-    Applied after the cache read, so the adapter caches the hint-free
-    ranking and no hint ever re-hits the provider.
-    """
-    if not isinstance(payload, dict) or not isinstance(payload.get("candidates"), list):
-        return payload
-    candidates = payload["candidates"]
-    if not pos_hint or not candidates:
-        return payload
-
-    band = {"expression": 0, "quotation": 2}
-
-    def rank(item):
-        index, candidate = item
-        if not isinstance(candidate, dict):
-            return (1, 1, index)
-        values = candidate.get("pos") or []
-        values = list(values) if isinstance(values, (list, tuple)) else [values]
-        return (band.get(candidate.get("type"), 1), not any(p in pos_hint for p in values), index)
-
-    return {**payload, "candidates": [c for _i, c in sorted(enumerate(candidates), key=rank)]}
-
-
 # --- /tts (tts-afterfixes TA9) ---------------------------------------------
 
 def _tts_headword(text: str | None) -> str:
@@ -285,63 +251,49 @@ def order_tts_payload(payload: dict, pos_hint: list[str], article: str | None, b
     return {**payload, "candidates": ordered}
 
 
-# --- /definitions (definitions-split DF9) ----------------------------------
+# --- /definitions and /expressions (senses-and-expressions SE2, SE5) ------
 
-def _definition_articles(candidate: dict) -> tuple:
-    """`/definitions` emits no `gender` field (DF3), so the ordering key is
-    derived from what the candidate does show: the `{article}` marks inside
-    `senses`. Same derivation `/tts` makes, minus the transcript fallback —
-    a `definition` is a target-language word and never carries a Norwegian
-    article."""
-    from gender import ARTICLES
-
-    found = []
-    for member in candidate.get("senses") or ():
-        if not isinstance(member, str):
-            continue
-        start = member.find("{")
-        end = member.find("}", start + 1)
-        if start != -1 and end != -1:
-            value = member[start + 1:end].strip()
-            if value in ARTICLES and value not in found:
-                found.append(value)
-    return tuple(found)
+_TOP_ORDER = ("provider", "headword", "candidates")
 
 
-_DEFINITION_TOP_ORDER = ("provider", "headword", "candidates")
-_DEFINITION_CANDIDATE_ORDER = ("entry", "definition", "pos", "senses")
+def _limited(candidates: list, body) -> list:
+    """SE5's `limit`: applied after ordering and after the cache read, so it
+    is never part of the cache identity. The route has already validated it
+    (a positive integer); absent means every candidate."""
+    limit = (body or {}).get("limit")
+    if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0:
+        return candidates[:limit]
+    return candidates
 
 
-def _canonical_definition(candidate: dict) -> dict:
-    if not isinstance(candidate, dict):
-        return candidate
-    out = {k: candidate[k] for k in _DEFINITION_CANDIDATE_ORDER if k in candidate}
-    out.update({k: v for k, v in candidate.items() if k not in out})
+def _top_level(payload: dict, candidates: list) -> dict:
+    out = {k: payload[k] for k in _TOP_ORDER if k in payload}
+    out.update({k: v for k, v in payload.items() if k not in out})
+    out["candidates"] = candidates
     return out
 
 
 def order_definitions_payload(
-    payload: dict, pos_hint: list[str], article: str | None, _body=None
+    payload: dict, pos_hint: list[str], article: str | None, body=None
 ) -> dict:
-    """DF9: the `pos` hint, then the article inside `query`, then the
-    provider's own ranking — applied after the cache read.
+    """DF9, kept by SE5: the `pos` hint (or the text's own PoS signal), then
+    the article inside `query`, then the provider's own order — applied
+    after the cache read, then `limit`.
 
-    Contiguity is `pos` blocks ONLY (DF9 reverses provider-contract-unify's
-    `(pos, gender)` guarantee for this kind): a merged candidate can carry
-    two articles, so a gender-defined block is not well-formed. The hint
-    therefore promotes whole `pos` runs, and the article orders candidates
-    WITHIN a run — which is what makes `et fyr` answer `lighthouse` first
-    without tearing the substantiv block apart.
+    Candidates of one `pos` stay contiguous: the hint promotes whole `pos`
+    runs, and the article orders candidates WITHIN a run by their scalar
+    `gender` (SE2 — gender is a field of the candidate again, since a
+    candidate is one `(entry, pos, gender)` group). That is what makes
+    `et fyr` answer the `gender: "et"` candidate first without tearing the
+    substantiv block apart.
 
-    Nothing is ever removed; the candidate list is a permutation.
+    Nothing is ever removed except by an explicit `limit`.
 
-    KEY ORDER is re-imposed here, on every way out — hit, miss and
-    `GET /definitions/{id}` alike — exactly as `/inflections` does it
-    (AF7). The cache column is JSONB and keeps no key order, so without
-    this a cold response and its cached replay are byte-different while
-    carrying identical data; `headword` is written into the row, so it is
-    the top-level order that drifts as well as the candidates'.
-    """
+    KEY ORDER is re-imposed here on every way out — hit, miss and
+    `GET /definitions/{id}` alike (AF7's reason: the cache column is JSONB
+    and keeps no key order)."""
+    from senses import canonical_definition_candidate
+
     if not isinstance(payload, dict):
         return payload
     candidates = payload.get("candidates")
@@ -363,15 +315,69 @@ def order_definitions_payload(
 
         def member_rank(item):
             index, candidate = item
-            articles = _definition_articles(candidate)
-            return (not any(gender_matches(article, a) for a in articles), index)
+            return (not gender_matches(article, candidate.get("gender")), index)
 
         ordered = []
         for _index, (_pos, members) in sorted(enumerate(blocks), key=block_rank):
             ordered.extend(c for _i, c in sorted(enumerate(members), key=member_rank))
         candidates = ordered
 
-    out = {k: payload[k] for k in _DEFINITION_TOP_ORDER if k in payload}
-    out.update({k: v for k, v in payload.items() if k not in out})
-    out["candidates"] = [_canonical_definition(c) for c in candidates]
-    return out
+    candidates = [canonical_definition_candidate(c) for c in _limited(candidates, body)]
+    return _top_level(payload, candidates)
+
+
+def _richness(candidate: dict) -> int:
+    """SE5's third key: examples, then definitions only, then bare."""
+    items = candidate.get("definitions") or []
+    if any(isinstance(i, dict) and i.get("examples") for i in items):
+        return 0
+    if items:
+        return 1
+    return 2
+
+
+def order_expressions_payload(
+    payload: dict, pos_hint: list[str], article: str | None, body=None
+) -> dict:
+    """SE5, major key first:
+
+    1. PoS tier — with a hint: matching `pos`, then NO `pos`, then another
+       `pos`. Without a hint the key is inert.
+    2. Gender — a candidate whose `gender` matches the article in `query`.
+       (No provider sets `gender` on an expression today; the key is kept
+       so the order is the one the design wrote.)
+    3. Richness — examples, then definitions only, then bare.
+    4. Fewer words beyond the headword.
+    5. Source order.
+
+    Never filters; `limit` applies after ordering and after the cache read."""
+    from senses import canonical_expression_candidate, words_beyond
+
+    if not isinstance(payload, dict):
+        return payload
+    candidates = payload.get("candidates")
+    if not isinstance(candidates, list):
+        return payload
+    headword = payload.get("headword") or ""
+
+    def key(item):
+        index, candidate = item
+        if not isinstance(candidate, dict):
+            return (3, 1, 3, 0, index)
+        pos = candidate.get("pos")
+        if pos_hint:
+            tier = 0 if pos in pos_hint else (1 if not pos else 2)
+        else:
+            tier = 0
+        gender_miss = bool(article) and not gender_matches(article, candidate.get("gender"))
+        return (
+            tier,
+            gender_miss,
+            _richness(candidate),
+            words_beyond(candidate.get("expression") or "", headword),
+            index,
+        )
+
+    ordered = [c for _i, c in sorted(enumerate(candidates), key=key)]
+    ordered = [canonical_expression_candidate(c) for c in _limited(ordered, body)]
+    return _top_level(payload, ordered)

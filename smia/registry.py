@@ -20,9 +20,13 @@ from __future__ import annotations
 # text and returns a rendering, the other takes a citation form and returns
 # several readings. A kind here is named for WHAT THE ANSWER IS, which is
 # also why `links` exists.
+# `expressions` (senses-and-expressions SE4) replaced `examples` (SE1): usage
+# examples now live inside the sense they illustrate on `/definitions`, and
+# the fixed expressions, idioms, related entries and compounds a dictionary
+# prints for the word — suggestions for OTHER notes — are this kind.
 KINDS = (
-    "inflections", "ipa", "tts", "translations", "definitions", "stt",
-    "examples", "links",
+    "inflections", "ipa", "tts", "translations", "definitions", "expressions",
+    "stt", "links",
 )
 
 

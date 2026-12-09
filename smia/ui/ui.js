@@ -15,23 +15,43 @@ const API_BASE = window.SMIA_PREFIX || "";
 // recording UI instead (see tryBodyAudio in index.html) — its request body
 // is multipart audio, not JSON.
 // One request vocabulary for every kind (provider-contract-unify D2c):
-// `query` identifies, /translations names its languages `lang_from` /
-// `lang_to`, and the optional `pos` hint orders without filtering.
+// `query` identifies and the optional `pos` hint orders without filtering.
+// `/translations` names its languages `lang_from`/`lang_to`; `/definitions`
+// and `/expressions` take `lang` only — the language of `query` — and
+// refuse `lang_from`/`lang_to` (senses-and-expressions SE14).
 const EXAMPLE_BODIES = {
-  inflections: { query: "en bil", lang: "nb" },
+  inflections: { query: "en bil", lang: "nb", pos: "substantiv" },
   ipa: { query: "hus", lang: "nb", pos: "substantiv" },
-  tts: { query: "hus", lang: "nb" },
+  tts: { query: "hus", lang: "nb", pos: "substantiv" },
   // `/translations` is machine translation only since definitions-split
   // DF1 — free text, one rendering, and no `pos` hint (it is refused).
   translations: { query: "jeg er sulten", lang_from: "nb", lang_to: "en" },
-  // `/definitions` is the dictionary half: a citation form, several
-  // readings. The provider picker is built per kind off `GET /providers`,
-  // so it offers dictcc/lexin/google here and never under translations.
-  definitions: { query: "en fyr", lang_from: "nb", lang_to: "en" },
-  examples: { query: "kalv", lang: "nb", limit: 3 },
+  // `/definitions` is the dictionary half: one candidate per entry, PoS and
+  // gender, each holding its senses with their own examples (SE2).
+  definitions: { query: "stille", lang: "nb", pos: "verb" },
+  // `/expressions` (SE4): fixed expressions, idioms, related entries and
+  // compounds printed for the word — suggestions for other notes.
+  expressions: { query: "stille", lang: "nb", pos: "verb" },
   // `/links` is the one kind that takes no provider (tts-afterfixes TA13):
   // it answers for every link provider at once.
   links: { query: "hygge", lang: "nb" },
+};
+
+// The canonical PoS vocabulary, in smia/pos.py's order — what the "PoS
+// hint" select offers after "— none —".
+const CANONICAL_POS = [
+  "substantiv", "verb", "adjektiv", "adverb", "preposisjon", "konjunksjon",
+  "subjunksjon", "pronomen", "determinativ", "interjeksjon", "egennavn",
+  "tallord", "uttrykk",
+];
+
+// Per-kind behaviour of the PoS select: `/translations` refuses a hint
+// (disabled, with a note); `/links` and `/stt` take none (hidden). `/links`
+// also takes no provider, so its Provider select is hidden too.
+const KIND_POS = {
+  translations: { refusesPos: true },
+  links: { noPos: true, noProvider: true },
+  stt: { noPos: true },
 };
 
 // The in-browser MediaRecorder result, when the operator records instead
@@ -219,6 +239,7 @@ function renderHealth(rows) {
 // runs after every try-it submission, and resetting the selectors each
 // time made every submission feel like it forgot what you'd just picked.
 function populateTryItSelectors(providers) {
+  initPosSelect();
   const kindSel = document.getElementById("tryKind");
   const prevKind = kindSel.value;
   const firstLoad = !kindSel.dataset.initialized;
@@ -248,11 +269,98 @@ function updateProviderSelector(providers) {
 
 function prefillBody(kind) {
   const isAudio = kind === "stt";
+  const cfg = KIND_POS[kind] || {};
   document.getElementById("tryBodyJson").style.display = isAudio ? "none" : "block";
   document.getElementById("tryBodyAudio").style.display = isAudio ? "block" : "none";
+  document.getElementById("tryProviderWrap").style.display = cfg.noProvider ? "none" : "";
+  document.getElementById("tryPosWrap").style.display = cfg.noPos ? "none" : "";
+  const posSel = document.getElementById("tryPos");
+  const posNote = document.getElementById("tryPosNote");
+  posSel.disabled = !!cfg.refusesPos;
+  posNote.textContent = cfg.refusesPos ? "translations refuses a pos hint" : "";
+  posNote.style.display = cfg.refusesPos ? "" : "none";
+  showPosWarn("");
   if (!isAudio) {
-    document.getElementById("tryBody").value = JSON.stringify(EXAMPLE_BODIES[kind] || {}, null, 2);
+    const example = EXAMPLE_BODIES[kind] || {};
+    document.getElementById("tryBody").value = JSON.stringify(example, null, 2);
+    posSel.value = example.pos || "";
+  } else {
+    posSel.value = "";
   }
+}
+
+// ── try-it PoS hint: two-way sync with the JSON body ────────────────────
+// (senses-and-expressions, mockups/smia-tryit-pos.html)
+
+function initPosSelect() {
+  const posSel = document.getElementById("tryPos");
+  if (posSel.options.length) return;
+  posSel.innerHTML = [`<option value="">— none —</option>`]
+    .concat(CANONICAL_POS.map((p) => `<option value="${p}">${p}</option>`))
+    .join("");
+  posSel.addEventListener("change", syncPosToBody);
+  document.getElementById("tryBody").addEventListener("input", syncPosFromBody);
+}
+
+function showPosWarn(text) {
+  const warn = document.getElementById("tryPosWarn");
+  warn.textContent = text || "";
+  warn.style.display = text ? "" : "none";
+}
+
+// Rebuild the object with "pos" placed right after "query"/"lang" (the
+// last of them present), or removed when `value` is "".
+function withPos(obj, value) {
+  const keys = Object.keys(obj).filter((k) => k !== "pos");
+  const out = {};
+  let placed = false;
+  let anchor = -1;
+  keys.forEach((k, i) => { if (k === "query" || k === "lang") anchor = i; });
+  if (anchor === -1 && value) { out.pos = value; placed = true; }
+  keys.forEach((k, i) => {
+    out[k] = obj[k];
+    if (i === anchor && value) { out.pos = value; placed = true; }
+  });
+  if (value && !placed) out.pos = value;
+  return out;
+}
+
+function parsedBody() {
+  let parsed;
+  try { parsed = JSON.parse(document.getElementById("tryBody").value); } catch (e) { return null; }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  return parsed;
+}
+
+// textarea -> select. An unparseable body leaves the select as it is.
+function syncPosFromBody() {
+  const parsed = parsedBody();
+  if (!parsed) return;
+  const posSel = document.getElementById("tryPos");
+  const cfg = KIND_POS[document.getElementById("tryKind").value] || {};
+  if (!("pos" in parsed)) { posSel.value = ""; showPosWarn(""); return; }
+  const v = parsed.pos;
+  if (cfg.refusesPos) {
+    posSel.value = "";
+    showPosWarn("translations refuses a pos hint — the server will reject it");
+    return;
+  }
+  if (typeof v === "string" && CANONICAL_POS.includes(v)) {
+    posSel.value = v;
+    showPosWarn("");
+  } else {
+    posSel.value = "";
+    showPosWarn(`"${typeof v === "string" ? v : JSON.stringify(v)}" is not a canonical PoS — the server will reject it`);
+  }
+}
+
+// select -> textarea
+function syncPosToBody() {
+  const parsed = parsedBody();
+  if (!parsed) return;
+  const value = document.getElementById("tryPos").value;
+  document.getElementById("tryBody").value = JSON.stringify(withPos(parsed, value), null, 2);
+  showPosWarn("");
 }
 
 // ── /stt: file upload or in-browser microphone recording ────────────────

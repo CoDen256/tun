@@ -1,5 +1,5 @@
 """Tests for the `lexin` provider (lexin-provider tasks 6.1-6.7): the shared
-client and the /translations, /ipa and /examples adapters. All network is
+client and the /definitions and /expressions adapters. All network is
 mocked with trimmed real responses from `tests/fixtures/lexin/`."""
 
 from __future__ import annotations
@@ -11,7 +11,8 @@ import pytest
 import requests
 
 from adapters import _lexin
-from adapters.lexin_examples import LexinExamplesAdapter
+from adapters.lexin_definitions import LexinDefinitionsAdapter, LexinExpressionsAdapter, split_idiom
+from cache import UnsupportedPairError
 from cache import ProviderLookupError
 from registry import registry
 
@@ -236,77 +237,116 @@ def serve_raw(monkeypatch):
 # /definitions and /examples one.
 
 
-# --- 6.6 examples ------------------------------------------------------------
+# --- 6.6 examples: REMOVED (senses-and-expressions SE1) ------------------
+#
+# Usage examples now live inside the sense they illustrate on /definitions;
+# idioms, related entries and compounds are /expressions.
 
 
-def _examples(text, **extra):
-    return LexinExamplesAdapter().lookup({"query": text, "limit": 10, **extra})["candidates"]
+def _definitions(text, **extra):
+    return LexinDefinitionsAdapter().lookup({"query": text, "lang": "nb", **extra})["candidates"]
 
 
-def test_examples_carry_the_entry_definition_as_sense(serve):
+def _expressions(text, **extra):
+    return LexinExpressionsAdapter().lookup({"query": text, "lang": "nb", **extra})["candidates"]
+
+
+def test_an_entry_is_one_item_with_its_examples(serve):
+    # SE9: `def` -> definition.nb, `eks` -> examples, on the same item.
     serve("nb_nb_avlyse.json")
-    assert {
-        "example": "konserten ble avlyst",
-        "type": "example",
-        "pos": ["verb"],
-        "sense": "innstille, stanse, stoppe, skrinlegge",
-    } in _examples("avlyse")
+    candidates = _definitions("avlyse")
+    assert candidates == [{
+        "entry": "avlyse",
+        "pos": "verb",
+        "definitions": [{
+            "definition": {"nb": "innstille, stanse, stoppe, skrinlegge"},
+            "examples": [{"nb": "konserten ble avlyst"}],
+        }],
+    }]
 
 
-def test_only_the_queried_headwords_examples_survive(serve):
-    # L1, reversing "entries LEXIN returns because they merely contain the
-    # query SHALL NOT be filtered out": `utgå`, `avblåse` and `kansellere`
-    # are other headwords whose definitions mention `avlyse`.
-    serve("nb_nb_avlyse.json")
-    assert [c["example"] for c in _examples("avlyse")] == ["konserten ble avlyst"]
-
-
-def test_an_idiom_becomes_an_expression_with_its_meaning_as_sense(serve_raw):
+def test_entries_group_by_pos_and_grammar_notes_stay_labels(serve_raw):
+    # SX13: two candidates, adjektiv (2 items) and verb (3 items); "brukes
+    # også som adverb" is a label, never an adverb candidate.
     serve_raw("stille_bokmål.json")
-    candidates = _examples("stille")
-    expressions = [c for c in candidates if c["type"] == "expression"]
-    assert expressions
-    assert candidates[0]["type"] == "expression", "expressions lead (L5)"
-    assert {"example": "ti stille!", "type": "expression", "pos": ["adjektiv"],
-            "sense": "vær stille!"} in expressions
-    assert all("expression_examples" not in c for c in expressions)
+    candidates = _definitions("stille")
+    assert [(c["pos"], len(c["definitions"])) for c in candidates] == [("adjektiv", 2), ("verb", 3)]
+    verb = candidates[1]["definitions"]
+    assert {"definition": {"nb": "framføre, rette"},
+            "examples": [{"nb": "stille et spørsmål"}, {"nb": "stille krav"}]} in verb
+    assert candidates[0]["definitions"][0]["labels"] == ["brukes også som adverb"]
 
 
-def test_examples_never_carry_a_translation_field(serve):
-    serve("nb_nb_avlyse.json")
-    assert all(set(c) <= {"example", "type", "pos", "sense"} for c in _examples("avlyse"))
-
-
-def test_the_limit_counts_non_expression_candidates_only(serve_raw):
-    # E5: expressions come back in full (capped at 10) so a small limit
-    # cannot be filled by them alone.
+def test_a_parenthesised_complement_moves_to_the_item(serve_raw):
+    # SE3 / SX14: `stille opp (for)` joins `stille opp` as a second item.
     serve_raw("stille_bokmål.json")
-    candidates = LexinExamplesAdapter().lookup({"query": "stille", "limit": 2})["candidates"]
-    expressions = [c for c in candidates if c["type"] == "expression"]
-    others = [c for c in candidates if c["type"] != "expression"]
-    assert len(others) == 2
-    assert len(expressions) > 2
+    candidates = _definitions("å stille opp")
+    assert len(candidates) == 1 and candidates[0]["entry"] == "stille opp"
+    assert candidates[0]["definitions"][1] == {
+        "definition": {"nb": "være til hjelp og støtte for noen"},
+        "complement": "for",
+        "examples": [{"nb": "stille opp for vennene sine"}],
+    }
 
 
-def test_examples_entry_without_definition_keeps_its_examples_without_sense(monkeypatch):
+def test_a_leading_usage_note_becomes_a_label(monkeypatch):
+    rows = [
+        {"id": 1, "sub_id": 1, "type": "E-lem", "text": "ta"},
+        {"id": 1, "sub_id": 2, "type": "E-kat", "text": "verb"},
+        {"id": 1, "sub_id": 3, "type": "E-def", "text": "(om tid:) vare, pågå"},
+        {"id": 1, "sub_id": 4, "type": "E-eks", "text": "reisen tar 20 minutter"},
+        {"id": 1, "sub_id": 5, "type": "N-kom", "text": "pol-2"},
+    ]
+    monkeypatch.setattr(_lexin.requests, "get", lambda *a, **k: _Resp({"result": [rows]}))
+    assert _definitions("ta")[0]["definitions"] == [{
+        "definition": {"nb": "vare, pågå"},
+        "labels": ["om tid"],
+        "examples": [{"nb": "reisen tar 20 minutter"}],
+    }]
+
+
+def test_an_entry_without_definition_keeps_its_examples(monkeypatch):
     rows = [
         {"id": 1, "sub_id": 1, "type": "N-lem", "text": "foo"},
         {"id": 1, "sub_id": 2, "type": "N-eks", "text": "et eksempel"},
     ]
     monkeypatch.setattr(_lexin.requests, "get", lambda *a, **k: _Resp({"result": [rows]}))
-    assert _examples("foo") == [{"example": "et eksempel", "type": "example"}]
+    assert _definitions("foo") == [{"entry": "foo", "definitions": [{"examples": [{"nb": "et eksempel"}]}]}]
 
 
-def test_examples_non_nb_lang_is_empty(serve):
+def test_only_nb_is_supported(serve):
     calls = serve("nb_nb_avlyse.json")
-    assert _examples("avlyse", lang="en") == []
+    for adapter in (LexinDefinitionsAdapter(), LexinExpressionsAdapter()):
+        with pytest.raises(UnsupportedPairError):
+            adapter.lookup({"query": "avlyse", "lang": "en"})
     assert calls == []
+
+
+def test_split_idiom_takes_the_final_balanced_group():
+    assert split_idiom("ti stille! (vær stille!)") == ("ti stille!", "vær stille!")
+    assert split_idiom("stille seg (tvilende) (være (tvilende))") == ("stille seg (tvilende)", "være (tvilende)")
+    assert split_idiom("ta det som det kommer") == ("ta det som det kommer", None)
+
+
+def test_expressions_related_entries_idioms_and_compounds(serve_raw):
+    # SE10 / SX20.
+    serve_raw("stille_bokmål.json")
+    by_text = {c["expression"]: c for c in _expressions("stille")}
+    assert by_text["stille opp"]["pos"] == "verb"
+    assert len(by_text["stille opp"]["definitions"]) == 2
+    assert by_text["stille opp"]["definitions"][1]["complement"] == "for"
+    assert by_text["framstille"]["pos"] == "verb"
+    assert by_text["ti stille!"] == {"expression": "ti stille!", "definitions": [{"definition": {"nb": "vær stille!"}}]}
+    for bare in ("stillestående", "stilletiende", "stillbilde"):
+        assert by_text[bare] == {"expression": bare}
+    assert not any("~" in text for text in by_text)
+    assert "stille" not in by_text
 
 
 # --- 6.7 registry --------------------------------------------------------------
 
 
-@pytest.mark.parametrize("kind", ["definitions", "examples"])
+@pytest.mark.parametrize("kind", ["definitions", "expressions"])
 def test_lexin_is_registered_for_its_two_kinds(kind):
     assert "lexin" in registry.providers_for(kind)
 

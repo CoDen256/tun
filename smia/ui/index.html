@@ -47,12 +47,24 @@
 
   <section>
     <h2>Manual try-it</h2>
-    <p class="muted">Body is prefilled with a ready-to-send example when you change "Kind" — edit it freely. Check "Force refresh" to bypass the cache (provider-catalog spec), e.g. to confirm a provider is actually live rather than just serving a cached answer; leave it unchecked to see normal cache-hit behavior on a repeat send.</p>
+    <p class="muted">Body is prefilled with a ready-to-send example when you change "Kind" — edit it freely. "PoS hint" writes the <code>pos</code> key into the body (and follows it when you edit the body); it reorders candidates, never filters them. Check "Force refresh" to bypass the cache (provider-catalog spec), e.g. to confirm a provider is actually live rather than just serving a cached answer; leave it unchecked to see normal cache-hit behavior on a repeat send.</p>
     <form id="tryForm">
-      <label for="tryKind">Kind</label>
-      <select id="tryKind"></select>
-      <label for="tryProvider">Provider</label>
-      <select id="tryProvider"></select>
+      <div class="try-row">
+        <div>
+          <label for="tryKind">Kind</label>
+          <select id="tryKind"></select>
+        </div>
+        <div id="tryProviderWrap">
+          <label for="tryProvider">Provider</label>
+          <select id="tryProvider"></select>
+        </div>
+        <div id="tryPosWrap">
+          <label for="tryPos">PoS hint</label>
+          <select id="tryPos"></select>
+          <div id="tryPosNote" class="field-note muted" style="display:none"></div>
+          <div id="tryPosWarn" class="field-note warn" style="display:none"></div>
+        </div>
+      </div>
 
       <div id="tryBodyJson">
         <label for="tryBody">Request body (JSON, minus "provider"/"forceRefresh")</label>

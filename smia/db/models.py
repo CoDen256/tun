@@ -25,7 +25,7 @@ from __future__ import annotations
 import datetime
 
 from sqlalchemy import DateTime, Float, Index, Integer, LargeBinary, Text, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -86,8 +86,9 @@ class OrdbankBoying(Base):
 
 class KaikkiEntry(Base):
     """One row per kaikki.org/Wiktionary dump entry (D-S4: imported once,
-    queried by four adapters — `kaikki` for `/inflections` via `forms`,
-    `/ipa`/`/tts` via `sounds`, and `/examples` via `examples` — which is
+    queried by several adapters — `kaikki` for `/inflections` via `forms`,
+    `/ipa`/`/tts` via `sounds`, and `/definitions`/`/expressions` via
+    `senses`/`derived` — which is
     why all three raw `jsonb` blobs are kept as-imported rather than
     normalized into their own tables up front)."""
 
@@ -104,9 +105,12 @@ class KaikkiEntry(Base):
     # "alternative form of bøk"), set only when every sense is a form-of
     # sense. /inflections redirects such an entry to its lemma (IF7).
     form_of: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # `[{glosses, examples}]` — the sense an example sits under, which the
-    # flat `examples` list cannot express. /examples reports its gloss.
+    # `[{glosses, raw_glosses, tags, topics, form_of, examples, derived}]`
+    # — one per dump sense, examples repaired to `[{nb, en?}]`
+    # (senses-and-expressions SE11; see scripts/import_kaikki.py).
     senses: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    # The entry's own `derived` words (SE12), read by `/expressions`.
+    derived: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
 
 
 class OrdbankFullform(Base):
@@ -205,46 +209,6 @@ class TtsAudio(Base):
     )
 
 
-class CorpusSentence(Base):
-    """Backs both `/examples` corpus providers (`tatoeba`, `leipzig`) — one
-    table, not one per provider, because both ask the identical question
-    ("sentences containing these surface forms") and differ only in which
-    `corpus` values they filter to (examples-api design D4). A future
-    corpus is a new `corpus` value and an import script, no schema change.
-
-    `word_count` is precomputed at import time, not derived per query,
-    because it is the dominant ranking signal (design D5) and recomputing
-    it over tens of thousands of candidate rows per request would be the
-    slowest part of the lookup.
-
-    `tsv` is `to_tsvector('simple', text)` — deliberately NOT the
-    `'norwegian'` config. Measured against a real postgres:16: the
-    Norwegian stemmer doesn't relate umlaut plurals to their lemma
-    (`bok`/`bøker`, `mann`/`menn`, `hånd`/`hender`, `fot`/`føtter`), and its
-    176-entry stopword list drops `kom`/`var`/`ble`/`hadde`/`er` — the
-    preterites of `komme`/`være`/`bli`/`ha` — from the index entirely, so
-    no example sentence for those verbs' past tense could ever be found.
-    `simple` indexes every literal token with no stemming/stopwords; all
-    morphology is instead handled by expanding the query against
-    `ordbank_fullform` (design D3). Do not "optimise" this back to
-    `'norwegian'`."""
-
-    __tablename__ = "corpus_sentence"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    corpus: Mapped[str] = mapped_column(Text, nullable=False)
-    ext_id: Mapped[str | None] = mapped_column(Text, nullable=True)
-    text: Mapped[str] = mapped_column(Text, nullable=False)
-    word_count: Mapped[int] = mapped_column(Integer, nullable=False)
-    tsv: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)
-    # tatoeba only (T1/T2): every linked English version joined `/` in
-    # link order, and the sentence's own tags. 75% of the Norwegian
-    # sentences have an English link; `idiom`/`proverb` make the sentence
-    # an `expression` candidate.
-    translation: Mapped[str | None] = mapped_column(Text, nullable=True)
-    tags: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-
 class DictccStaticEntry(Base):
     """The `dictcc_static` /translations provider's local import of dict.cc's
     NO-EN/NO-DE/DE-EN vocabulary dumps (task 2.1). `pair` is one of
@@ -334,60 +298,6 @@ class DictccRecording(Base):
 
     rec_id: Mapped[str] = mapped_column(Text, primary_key=True)
     sha256: Mapped[str] = mapped_column(Text, nullable=False)
-
-
-class KaikkiExample(Base):
-    """One row per kaikki example, derived from `kaikki_entry.senses` at
-    import (smia-provider-unification K1-K4).
-
-    Two things the raw jsonb cannot do:
-
-    - **Full-text search over every example text** (K1's second source):
-      `tsv` is a `simple`-configuration vector of the example, searched
-      with the same Ordbank form expansion the corpus providers use, so
-      `stille` finds an example of `stille` filed under another word.
-    - **The sense an example sits under** (K5): `sense` is that sense's
-      English gloss(es) joined `; `, which the flat `examples` column
-      could not express.
-
-    The repairs of K3 (swapped English/Norwegian fields, inline ` — `
-    translations, citation and morphology junk) and K4's English-text
-    heuristic run at import, so the search index holds only usable rows.
-    """
-
-    __tablename__ = "kaikki_example"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    word: Mapped[str] = mapped_column(Text, nullable=False, index=True)
-    pos: Mapped[str] = mapped_column(Text, nullable=False)
-    example: Mapped[str] = mapped_column(Text, nullable=False)
-    translation: Mapped[str | None] = mapped_column(Text, nullable=True)
-    sense: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # `example` or `quotation` (E3). An untyped source example is an
-    # `example` (K2).
-    kind: Mapped[str] = mapped_column(Text, nullable=False, default="example")
-    tsv: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)
-
-
-class CorpusCollocation(Base):
-    """Leipzig's `co_n` — adjacent-word collocations with a significance
-    score — imported from all three corpora (smia-provider-unification Z3).
-
-    `/examples` turns the pairs involving the queried word into
-    `expression` candidates (`stille opp`, `stille seg`, `stille krav`),
-    with corpus sentences containing the pair as their
-    `expression_examples`. The operator chose this over "boost sentences"
-    and over "not used".
-    """
-
-    __tablename__ = "corpus_collocation"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    corpus: Mapped[str] = mapped_column(Text, nullable=False)
-    word_a: Mapped[str] = mapped_column(Text, nullable=False, index=True)
-    word_b: Mapped[str] = mapped_column(Text, nullable=False, index=True)
-    freq: Mapped[int] = mapped_column(Integer, nullable=False)
-    significance: Mapped[float] = mapped_column(Float, nullable=False)
 
 
 class SpeakerDialect(Base):

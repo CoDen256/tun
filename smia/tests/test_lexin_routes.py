@@ -53,72 +53,58 @@ def serve(monkeypatch):
     return _serve
 
 
-def test_definitions_nb_nb(client, serve):
+def test_definitions_nb(client, serve):
     serve("nb_nb_avlyse.json")
-    resp = client.post("/definitions", json={"query": "avlyse", "lang_from": "nb", "lang_to": "nb", "provider": "lexin"}, headers=AUTH)
+    resp = client.post("/definitions", json={"query": "avlyse", "provider": "lexin"}, headers=AUTH)
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["provider"] == "lexin"
     assert body["headword"] == "avlyse"
-    # LX2: only the queried headword's own definitions survive, each with
-    # its canonical scalar `pos` (DF3).
-    assert {
+    # LX2: only the queried headword's own entry survives; SE9: its
+    # example sits on the item, as the source writes it (SE6).
+    assert body["candidates"] == [{
         "entry": "avlyse",
-        "definition": "innstille, stanse, stoppe, skrinlegge",
         "pos": "verb",
-    } in body["candidates"]
-    assert all(c.get("pos") in (None, "verb") for c in body["candidates"])
+        "definitions": [{
+            "definition": {"nb": "innstille, stanse, stoppe, skrinlegge"},
+            "examples": [{"nb": "konserten ble avlyst"}],
+        }],
+    }]
 
 
-def test_definitions_nb_en_is_gone(client, serve):
+def test_definitions_en_is_an_unsupported_language(client, serve):
     # LX1 — the English dictionary is not a translation of the Norwegian
-    # entry, so the pair is the ordinary unsupported-pair error: a 4xx
-    # (acceptance 23), NOT the 502 this asserted until 2026-12-06. A 5xx
-    # says "lexin is down" — hover-translate's SmiaClient maps >= 500 to a
-    # transport failure and falls back locally — when lexin is fine and the
-    # request is the thing that cannot be served.
+    # entry, so `lang: en` is the ordinary unsupported-language error: a 4xx
+    # (acceptance 23), never a 502 ("lexin is down").
     serve("nb_en_hand.json")
-    resp = client.post("/definitions", json={"query": "hånd", "lang_from": "nb", "lang_to": "en", "provider": "lexin"}, headers=AUTH)
+    resp = client.post("/definitions", json={"query": "hånd", "lang": "en", "provider": "lexin"}, headers=AUTH)
     assert resp.status_code == 400
-    assert "pair" in resp.get_json()["error"]
+    assert "language" in resp.get_json()["error"]
 
 
-def test_definitions_unsupported_pair_is_a_client_error(client, serve):
-    serve("nb_nb_avlyse.json")
-    resp = client.post("/definitions", json={"query": "avlyse", "lang_from": "nb", "lang_to": "de", "provider": "lexin"}, headers=AUTH)
-    assert resp.status_code == 400
-
-
-def test_an_unsupported_pair_is_not_recorded_as_a_provider_failure(client, serve):
+def test_an_unsupported_language_is_not_recorded_as_a_provider_failure(client, serve):
     """It is a caller error: `GET /providers` must still show lexin
     healthy, and `/health` must not count a failure against it."""
     serve("nb_en_hand.json")
-    client.post("/definitions", json={"query": "hånd", "lang_from": "nb", "lang_to": "en", "provider": "lexin"}, headers=AUTH)
+    client.post("/definitions", json={"query": "hånd", "lang": "en", "provider": "lexin"}, headers=AUTH)
     assert "lexin" in client.get("/providers", headers=AUTH).get_json()["definitions"]
     health = client.get("/health", headers=AUTH).get_json()
     rows = [r for r in health if r.get("provider") == "lexin"]
     assert all(r["failureCount"] == 0 and r["lastFailureMessage"] is None for r in rows), health
 
 
-def test_examples(client, serve):
+def test_examples_is_gone(client, serve):
+    # senses-and-expressions SE1.
     serve("nb_nb_avlyse.json")
     resp = client.post("/examples", json={"query": "avlyse", "provider": "lexin"}, headers=AUTH)
-    assert resp.status_code == 200
-    body = resp.get_json()
-    assert body["provider"] == "lexin"
-    # L1: only the queried headword's own examples survive — the other
-    # entries LEXIN returns merely mention `avlyse` in their definitions.
-    assert len(body["candidates"]) == 1
-    # Normalised at the response boundary (examples-sentence-normalisation):
-    # lexin stores the fragment lower-case and unterminated.
-    assert body["candidates"][0]["example"] == "Konserten ble avlyst."
+    assert resp.status_code == 404
 
 
 @pytest.mark.parametrize(
     "path, payload",
     [
-        ("/definitions", {"query": "avlyse", "lang_from": "nb", "lang_to": "nb", "provider": "lexin"}),
-        ("/examples", {"query": "avlyse", "provider": "lexin"}),
+        ("/definitions", {"query": "avlyse", "provider": "lexin"}),
+        ("/expressions", {"query": "avlyse", "provider": "lexin"}),
     ],
 )
 def test_a_refused_lookup_is_a_gateway_error_and_is_not_cached(client, serve, path, payload):
@@ -130,4 +116,5 @@ def test_a_refused_lookup_is_a_gateway_error_and_is_not_cached(client, serve, pa
     resp = client.post(path, json=payload, headers=AUTH)
     assert resp.status_code == 200
     assert calls, "the second request should have gone to LEXIN, not been served from cache"
-    assert resp.get_json()["candidates"]
+    if path == "/definitions":
+        assert resp.get_json()["candidates"]

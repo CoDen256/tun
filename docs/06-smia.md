@@ -31,13 +31,24 @@ when it has exactly one.
 > articles; and
 > `/ipa` answers one flat candidate list. The old names are **rejected**, not
 > aliased.
+>
+> **Updated by `senses-and-expressions` (2026-12-09), BREAKING:** `/examples`
+> is **removed** (usage examples now sit inside the sense they illustrate on
+> `/definitions`; fixed expressions moved to the new `/expressions` kind;
+> quotations and corpus sentences are dropped, and `tatoeba`/`leipzig` left
+> smia with their data). A `/definitions` candidate is one `(entry, pos,
+> gender)` group holding sense items. `/definitions` and `/expressions` take
+> `lang` (the language of `query`, `nb` only) instead of `lang_from`/`lang_to`,
+> which are refused with a 400 naming the retired field.
 
 ### The cross-kind contract
 
 - **One request vocabulary.** The identifying field is `query` on every kind.
-  `/translations` and `/definitions` name their languages
-  `lang_from`/`lang_to`. Every other kind takes a single `lang`. `text`,
-  `word`, `from` and `to` are gone.
+  `/translations` names its languages `lang_from`/`lang_to`. Every other kind
+  takes a single `lang` — on `/definitions` and `/expressions` it is the
+  language of `query` and a provider returns every target language it holds
+  (`senses-and-expressions` SE14; `lang_from`/`lang_to` there are a 400).
+  `text`, `word`, `from` and `to` are gone.
 - **`pos` orders, never filters.** Every kind accepts an optional `pos` (one
   of the thirteen values, or a list of them) — the one exception being
   `/translations`, which rejects it (`definitions-split` DF10). The same candidates come back
@@ -51,6 +62,8 @@ when it has exactly one.
   attributes none. The thirteen values: `substantiv`, `verb`, `adjektiv`,
   `adverb`, `preposisjon`, `konjunksjon`, `subjunksjon`, `pronomen`,
   `determinativ`, `interjeksjon`, `egennavn`, `tallord`, `uttrykk`.
+  *(Exceptions: `/inflections`, `/definitions` and `/expressions` carry a
+  **scalar** `pos` — one candidate there is one part-of-speech reading.)*
 - **Gender is a list of articles** — each element one of `en`, `ei`, `et`,
   `en/ei` — and display-only; callers join it with ` / ` to show it.
   `m`/`f`/`n`/`m/f` appears in no response, and neither does a pre-joined
@@ -58,9 +71,12 @@ when it has exactly one.
   no caller branches on the shape. *(Amended 2026-12-06 from "an article":
   one answer can serve several entries, and a joined string is outside the
   article vocabulary, so no article hint could ever match it.)*
+  *(Exception since `senses-and-expressions` SE2: a `/definitions`
+  candidate is one `(entry, pos, gender)` group, so its `gender` is ONE
+  article string.)*
 - **The order is the pick.** No candidate carries `best` or `pick`. On
   `/definitions` the candidates of one `pos` are contiguous and the caller
-  takes the leading block; on `/tts` and `/ipa` the caller takes the first
+  takes the leading block (each candidate already one entry/PoS/gender); on `/tts` and `/ipa` the caller takes the first
   candidate. *(Was `/translations` and `(pos, gender)` until
   `definitions-split`: the providers that return several labelled
   candidates all moved to `/definitions`, where a merged candidate can
@@ -86,8 +102,9 @@ named in `smia/ipa_dialects.py`.
 | `POST /links` | `{query, lang}` — **the one kind that takes no `provider`** | `{query, links: [{provider, url}]}` for **every** link provider at once: places for a human to open, not an answer to choose between (`tts-afterfixes` TA13). No network call — the URL is a pure function of `(query, lang)` — and cached like any other kind | `forvo`, `filmot` (neither has a free API and that is permanent, D-T3) |
 | `POST /stt` | audio body (multipart) + `{provider}` (always required, even with one configured) | `{provider, text}` | `hf_whisper` (Hugging Face Inference, whisper; cloud-only), `elevenlabs` |
 | `POST /translations` | `{query, lang_from, lang_to, provider}` | `{provider, candidates: [{text}]}` — exactly one candidate whose **only** key is `text` *(reduced by `definitions-split` DF10)*. No `context` (the required top-level `provider` already names the engine) and **no `pos` request field** (with one candidate there is nothing to order — a request carrying one is a 400) | `google`/`bing`/`deepl`. Machine translation only: this is the kind that takes arbitrary text |
-| `POST /definitions` | `{query, lang_from, lang_to, provider, pos?}` | `{provider, headword, candidates: [{entry, definition, pos?, senses?}]}` — `pos` **blocks** contiguous (never gender: a merged candidate can carry two articles). `headword` is what smia actually looked up (`å`/`en`/`ei`/`et` stripped), present even on an empty answer. `definition` is one equivalent, never `/`-joined and never carrying a bracket; `entry` is the provider's own source-side term as written; `pos` is a **scalar**; `senses` is a list of `[a / b] {article}` strings (sense labels, register abbreviations and dict.cc subject tags all in the one bracket) and is omitted when empty. **No `gender`, no `context`** *(added by `definitions-split`)* | `dictcc_api`/`dictcc_static` (exact headword, **no superset** — deliberately not `/tts`'s containment rule; entries merge by `(pos, definition)`), `lexin` (**`nb→nb` only**; a parenthesised group in its oppslagsord is ignored in the comparison), `google` (its `dict[]` surface on a cross-language pair, its `synsets[]` on `nb→nb`; zero candidates when it has no entry), `ordbokene` (**`nb→nb` only**, live against `ord.uib.no`; one candidate per numbered `bruk`, the article read off the paradigm's gender tag and the `[…]` label off the explanation's own `i X:` prefix; exact headword, so the inflection-resolved lemmas ordbokene also returns are dropped, and its sub-articles stay on `/examples`) |
-| `POST /examples` | `{query, lang, provider, limit?, pos?}` (`lang` only `nb`; `limit` defaults 3, clamped 1-10, part of the cache key) | `{provider, candidates: [{example, type, pos?, sense?, translations?, expression_examples?, audio?, source?}]}` — the field is `example`, not `text`. `type` is one of `expression` · `example` · `quotation` · `sentence`; **`limit` counts non-expression candidates only** and expressions come back in full (capped at 10). Every `example` is normalised as a sentence at the response boundary | `ordbokene` (live; sub-articles become `expression` candidates carrying their own examples), `kaikki` (own list via lemma resolution **plus** a full-text search over every kaikki example), `lexin` (the queried headword only; `idi` → expressions), `tatoeba` (English links + `idiom`/`proverb` tags), `leipzig` (three sub-corpora + `co_n` collocations as expressions), `dictcc_api` (multi-word entries as expressions, `audio: true` where a recording exists) |
+| `POST /definitions` | `{query, lang?, provider, pos?, limit?}` (`lang` defaults to `nb`, the only value supported; `lang_from`/`lang_to` → 400 naming the retired field) | `{provider, headword, candidates: [{entry, pos?, gender?, definitions: [{definition?: {nb?, en?, de?}, complement?, labels?, examples?: [{nb, en?, de?}]}]}]}` *(reshaped by `senses-and-expressions` SE2, replacing `definitions-split` DF3's `{entry, definition, pos, senses}`)* — a candidate is one `(entry, pos, gender)` group, the shape of a stabbur note; an **item is one sense**: its explanation keyed by language (a provider fills only the languages it holds), the preposition it requires where the source marks one (`complement`, LEXIN's `stille opp (for)` only), plain `labels` (register, domain, grammar, dict.cc subject tags — no brackets), and the examples that illustrate exactly that sense. `gender` is a **scalar** article on nouns. Absent fields are omitted, never empty; text is the source's own (no capital, no added dot). Ordering: the `pos` hint (or the text's own PoS signal), then the query's article within a `pos` block, then provider order; `pos` blocks contiguous; `limit` caps after ordering, outside the cache identity | `ordbokene` (`nb` explanations; one item per definition node with its own explanation and its direct examples; a `brukt som adverb:` sub-node becomes an item of an `adverb` candidate; homographs merge; exact headword, sub-articles go to `/expressions`), `lexin` (`nb`; one item per entry, grouped; `(om tid:)` and `grm` notes are labels; never split on "brukes også som adverb"), `kaikki` (`en` glosses per sense with kaikki's aligned example translations; `form-of` senses and quotations dropped; exact word), `dictcc_api`/`dictcc_static` (`en` AND `de`, one item per target word per language, never merged; exact headword), `google` (two calls, `en` and `de`: dictionary words labelled `← reverse`, Norwegian synonym groups as `nb` items labelled `synonym`; no gender, no examples) |
+| `POST /expressions` | `{query, lang?, provider, pos?, limit?}` (as `/definitions`) | `{provider, headword, candidates: [{expression, pos?, audio?, definitions?: [item]}]}` *(new, `senses-and-expressions` SE4)* — the fixed expressions, idioms, related entries and compounds a dictionary prints for the word: suggestions for OTHER notes, never attached to the word's own senses. Items have exactly the `/definitions` item shape; a candidate with none (a bare compound) has no `definitions` key. `pos` only on a related entry with its own word class (idioms and sub-articles carry none). `audio: true` = a human recording exists through `/tts` with the same provider; nothing is downloaded here. Ordering: PoS tier (hint match → no `pos` → other `pos`; inert without a hint), gender, richness (examples → definitions only → bare), fewer words beyond the headword, source order; never filters; `limit` after ordering | `ordbokene` (every `sub_article` of the word's own articles, `[a\|b]` written `a/b`, "Se: …" dropped), `lexin` (related entries with their own `pos` and complement, idioms split at the final parenthesised group, compounds bare; LEXIN's first 10 entries only), `kaikki` (the word's own `derived` terms — multi-word ones filled from their own entries, compounds bare), `dictcc_api`/`dictcc_static` (multi-word entries containing the headword as whole words, written as dict.cc writes them, one item merging `en`+`de`; `audio` from the API only) |
+| ~~`POST /examples`~~ | — | **Removed by `senses-and-expressions` SE1 (2026-12-09).** Usage examples are on `/definitions` items; fixed expressions are `/expressions`; quotations and corpus sentences are dropped, and `tatoeba`/`leipzig` were removed with their tables. A sentence kind with no sense field (`/sentences`) is the stated path back if one is ever needed | — |
 | `GET /providers` | — | full catalog, all kinds, plus a `counts` map (kind -> {provider: row count}) for providers backed by a local imported table | — |
 | `GET /health` | — | per-provider last-success/last-failure/quota (informational only — never changes routing) | — |
 | `GET /` | — | provider health, cache hit rate, manual try-it (bypasses cache) | — |

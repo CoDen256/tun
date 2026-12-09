@@ -114,3 +114,12 @@ input[type=checkbox] { width:auto; }
   padding:4px 8px; font:600 .7rem/1.3 monospace; max-width:calc(100vw - 32px); word-break:break-all;
 }
 #tryRecordBtn.recording { background:var(--bad); }
+
+/* ── try-it PoS hint (senses-and-expressions, mockups/smia-tryit-pos.html) ─
+   Kind, Provider and PoS hint side by side; stacked on phone width. */
+.try-row { display:flex; gap:12px; align-items:flex-start; }
+.try-row > div { flex:1 1 0; min-width:0; }
+.field-note { font-size:.7rem; margin-top:4px; line-height:1.35; }
+.field-note.warn { color:var(--muted); font-style:italic; }
+select:disabled { opacity:.5; cursor:not-allowed; }
+@media (max-width:600px) { .try-row { flex-direction:column; gap:0; } .try-row > div { width:100%; } }

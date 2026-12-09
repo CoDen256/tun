@@ -13,12 +13,24 @@ requirement — there's no use for those tags outside `/inflect`, and
 dropping them here means every reader downstream only ever sees
 paradigm-shape-compatible forms.
 
-`examples` (examples-api task 2.5) is the opposite: stored raw and
-unfiltered, every `senses[].examples[]` entry exactly as the dump has it.
-The non-sentence (morphology-fragment) filter is a query-time concern in
-`adapters/kaikki_examples.py` per design D8, not an import-time one —
-unlike `forms`'s imperative/passive filter, the raw examples may be useful
-to a later reader and the filtering heuristic is likely to need tuning.
+`examples` (examples-api task 2.5) is stored raw and unfiltered, every
+`senses[].examples[]` entry exactly as the dump has it — kept as-imported
+data; no reader uses it since `/examples` was removed.
+
+`senses` (`senses-and-expressions` SE11, tier-2 storage shape) is what
+`/definitions` and `/expressions` read: one object per sense, in dump order,
+
+    {glosses, raw_glosses, tags, topics, form_of, examples, derived}
+
+with `form_of` true for a `form-of`/`alt-of` sense (not a sense of its own:
+`rett` the verb is "imperative of rette"), and `examples` already REPAIRED
+and reduced to `[{nb, en?}]` of type `example` — quotations are dropped
+here, once, rather than at every lookup. The repairs are the K3/K4 ones that
+used to derive the `kaikki_example` table (swapped fields, inline ` — `
+translations, citation and morphology junk, English text).
+
+`derived` (entry level) is the entry's own `derived` list — what the word's
+Wiktionary page lists as derived terms — read by `/expressions` (SE12).
 
 Run: python -m scripts.import_kaikki providers/kaikii/kaikki.org-dictionary-NorwegianBokmål.jsonl
 """
@@ -70,16 +82,123 @@ def _all_examples(entry: dict) -> list[dict]:
     return examples
 
 
+# --- example repairs (K3/K4, moved here from import_kaikki_examples) -------
+
+_YEAR_RE = re.compile(r"^\s*(c\.\s*)?\d{3,4}")
+_SOURCE_SUFFIX_RE = re.compile(r"\s*\([^)]*\)\s*$")
+
+_ENGLISH_WORDS = {
+    "the", "and", "you", "is", "are", "of", "that", "was", "with", "would",
+    "will", "shall", "have", "has", "this", "what", "they", "their", "there",
+    "which", "been", "were", "from", "when", "who", "him", "her", "his",
+    "she", "we", "they", "not", "but", "all", "can", "could", "should",
+}
+_NORWEGIAN_WORDS = {
+    "og", "er", "det", "som", "ikke", "en", "ei", "et", "jeg", "du", "han",
+    "hun", "vi", "de", "har", "var", "med", "av", "på", "til", "den", "å",
+    "seg", "så", "men", "om", "kan", "skal", "vil", "være", "blir", "ble",
+    "noe", "noen", "mye", "mange", "her", "der", "hva", "hvor",
+}
+# Counted for neither language.
+_AMBIGUOUS = {"to", "i", "a", "for", "in", "on", "man", "under", "over", "all", "fire"}
+
+_WORD_RE = re.compile(r"[^\W\d_]+", re.UNICODE)
+
+
+def looks_english(text: str) -> bool:
+    english = norwegian = 0
+    for token in _WORD_RE.findall(text.lower()):
+        if token in _AMBIGUOUS:
+            continue
+        if token in _ENGLISH_WORDS:
+            english += 1
+        elif token in _NORWEGIAN_WORDS:
+            norwegian += 1
+    return english > norwegian
+
+
+def is_citation(text: str) -> bool:
+    return "http" in text or "→ISBN" in text or "→ ISBN" in text
+
+
+def is_morphology(text: str) -> bool:
+    if "→" in text or " + " in text:
+        return True
+    return not any(char.isspace() for char in text)
+
+
+def repair(example: dict) -> tuple[str, str | None] | None:
+    """`(example text, translation)` after K3/K4, or None when dropped."""
+    text = (example.get("text") or "").strip()
+    translation = (example.get("english") or example.get("translation") or "").strip() or None
+    ref = (example.get("ref") or "").strip()
+
+    # K3.1 — swapped fields.
+    if not translation and ref and not _YEAR_RE.match(ref) and ref.endswith(")"):
+        swapped = _SOURCE_SUFFIX_RE.sub("", ref).strip()
+        if swapped:
+            text, translation = swapped, text or None
+
+    # K3.2 — inline translation.
+    if not translation and " — " in text:
+        left, _sep, right = text.partition(" — ")
+        if left.strip() and right.strip():
+            text, translation = left.strip(), right.strip()
+
+    if not text:
+        return None
+    if is_citation(text) or is_morphology(text):
+        return None
+    if looks_english(text):          # K4, last
+        return None
+    return text, translation
+
+
+def _sense_examples(sense: dict) -> list[dict]:
+    """SE11: `example`-type examples only (an untyped one is an example,
+    K2), repaired, as `{nb, en?}`. Quotations are dropped."""
+    out = []
+    for example in sense.get("examples") or ():
+        if example.get("type") == "quotation":
+            continue
+        repaired = repair(example)
+        if repaired is None:
+            continue
+        text, translation = repaired
+        item = {"nb": text}
+        if translation:
+            item["en"] = translation
+        if item not in out:
+            out.append(item)
+    return out
+
+
+def _words(items) -> list[str]:
+    return [d.get("word") for d in items or () if isinstance(d, dict) and d.get("word")]
+
+
 def _senses(entry: dict) -> list[dict]:
-    """`[{glosses, examples}]` — the sense each example sits under, which
-    `/examples` reports as the candidate's `sense` (K5). Senses with
-    neither are dropped."""
+    """SE11's stored sense, one per dump sense, in dump order. Senses with
+    neither glosses nor examples are dropped."""
     out = []
     for sense in entry.get("senses", []):
         glosses = [g for g in (sense.get("glosses") or []) if g]
-        examples = sense.get("examples") or []
-        if glosses or examples:
-            out.append({"glosses": glosses, "examples": examples})
+        examples = _sense_examples(sense)
+        if not glosses and not examples:
+            continue
+        tags = sense.get("tags") or []
+        out.append({
+            "glosses": glosses,
+            "raw_glosses": [g for g in (sense.get("raw_glosses") or []) if g],
+            "tags": tags,
+            "topics": sense.get("topics") or [],
+            "form_of": bool(
+                sense.get("form_of") or sense.get("alt_of")
+                or "form-of" in tags or "alt-of" in tags
+            ),
+            "examples": examples,
+            "derived": _words(sense.get("derived")),
+        })
     return out
 
 
@@ -121,11 +240,12 @@ def run(jsonl_path: str, batch_size: int = 2000) -> None:
                     Json(_all_examples(entry)),
                     _form_of(entry),
                     Json(_senses(entry)),
+                    Json(_words(entry.get("derived"))),
                 ))
                 if len(batch) >= batch_size:
                     execute_values(
                         cur,
-                        "INSERT INTO kaikki_entry (word, pos, gender, forms, sounds, examples, form_of, senses) VALUES %s",
+                        "INSERT INTO kaikki_entry (word, pos, gender, forms, sounds, examples, form_of, senses, derived) VALUES %s",
                         batch,
                     )
                     total += len(batch)
@@ -133,7 +253,7 @@ def run(jsonl_path: str, batch_size: int = 2000) -> None:
             if batch:
                 execute_values(
                     cur,
-                    "INSERT INTO kaikki_entry (word, pos, gender, forms, sounds, examples, form_of, senses) VALUES %s",
+                    "INSERT INTO kaikki_entry (word, pos, gender, forms, sounds, examples, form_of, senses, derived) VALUES %s",
                     batch,
                 )
                 total += len(batch)

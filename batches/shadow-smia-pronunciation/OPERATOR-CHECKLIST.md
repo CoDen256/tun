@@ -611,3 +611,14 @@ smia's canonical vocabulary.
   `stille`. The two kinds differ deliberately.
 - **`/definitions` is console-only on `/smia/`** — a kind-selector entry and
   raw JSON. No rendered table, no provider-comparison page.
+
+---
+
+## smia afterfixes /examples — `senses-and-expressions` (smia only)
+
+### Owed — NOT done here (task 8.4, operator: smia only)
+
+- **`backup/entrypoint.sh`'s comments about the corpus tables are stale.**
+  `corpus_sentence` and `corpus_collocation` (and the derived
+  `kaikki_example`) are dropped by smia migration `b8d2e4f6a1c3`; any comment
+  there describing their size or why they are (not) dumped no longer applies.

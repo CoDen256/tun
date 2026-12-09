@@ -1,6 +1,6 @@
 """
 adapters/_lexin.py — shared client for LEXIN (lexin.oslomet.no), used by the
-`lexin` /translations, /ipa and /examples adapters (lexin-provider design D1).
+`lexin` /definitions, /expressions and /ipa adapters (lexin-provider design D1).
 Not an adapter: nothing registers from here.
 
 The API is undocumented. One GET returns a flat list of rows
@@ -99,6 +99,12 @@ class Entry:
     pronunciations: list[str] = field(default_factory=list)
     register: str = ""  # `kom`, e.g. `uformelt` — goes to `context` (LX3)
     idioms: list[str] = field(default_factory=list)  # raw `idi` strings (L4)
+    # `grm` — a grammar note (`brukes også som adverb`), a label on
+    # `/definitions` (senses-and-expressions SE9).
+    grammar: list[str] = field(default_factory=list)
+    # `sms` — compounds as LEXIN writes them (`stille~stående`,
+    # `innstilling -en/-a`), bare candidates on `/expressions` (SE10).
+    compounds: list[str] = field(default_factory=list)
 
     @property
     def headword(self) -> str:
@@ -141,7 +147,11 @@ def parse_entries(rows: list[dict]) -> list[Entry]:
             entry.register = entry.register or text
         elif field_name == "idi":
             _append_distinct(entry.idioms, text)
-        # sms / grm / alt / til / div …: not used by any kind.
+        elif field_name == "grm":
+            _append_distinct(entry.grammar, text)
+        elif field_name == "sms":
+            _append_distinct(entry.compounds, text)
+        # alt / til / div …: not used by any kind.
     return list(entries.values())
 
 

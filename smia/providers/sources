@@ -3,6 +3,10 @@ https://ordbokapi.org/
 https://ordbokene.no/
 https://filmot.com/ (TTS)
 
+# REMOVED from smia with `/examples` (senses-and-expressions SE13,
+# 2026-12-09) — adapters, importers, tables and providers/tatoeba/ deleted.
+# Kept as the record of where the data came from and its licence, should a
+# `/sentences` kind ever bring a corpus back.
 # examples-api corpus providers (task 2.7) — licence terms recorded here
 # because some are non-commercial-only; verify before any commercial use.
 https://downloads.tatoeba.org/exports/ (nob_sentences.tsv.bz2)

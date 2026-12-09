@@ -1,52 +1,57 @@
 """
-adapters/ordbokene_definitions.py — the `ordbokene` /definitions provider: a
-live call against ord.uib.no, built on design OB1-OB10.
+adapters/ordbokene_definitions.py — the `ordbokene` /definitions and
+/expressions providers: live calls against ord.uib.no, built on
+`ordbokene-definitions` OB1-OB10 and regrouped by `senses-and-expressions`
+SE7/SE8.
 
-The second true `nb→nb` source after `lexin`. For `dictcc` and `google` a
-`definition` is a target-language equivalent (`definitions-split` DF2's
-recorded limitation); ordbokene, like LEXIN, returns a Norwegian explanation
-of the word.
+`lang: "nb"` only, filling `definition.nb`. The article JSON is walked once
+per article; everything shared lives in `adapters/_ordbokene.py`.
 
-The article JSON `/examples` already walks carries both. What that adapter
-harvests is the `example` nodes; the `explanation` nodes it walks past are
-the definitions. Everything shared lives in `adapters/_ordbokene.py`.
+## /definitions (SE7)
 
-- **OB1 — one `bruk`, one candidate.** A `definition` node with at least one
-  explanation of its own is a candidate; one with none is recursed into. That
-  single rule covers all three article shapes ordbokene uses: the wrapper
-  form (`stille` the verb, whose three numbered senses sit under one empty
-  parent), the flat form (`fyr¹`, explanations directly under the body) and
-  the nested `sub_definition` form (`stille` the adjective).
-- **OB2 — the text** is the node's explanations joined `; `. A cross-
-  reference resolves to the referenced **lemma alone**: `hgno` and
-  `definition_order`, which ordbokene's own page renders as the
-  `stanse (2II, 2)` decorations, are never read.
-- **OB3 — a cross-reference IS a definition.** `/examples` drops an
-  explanation that is a bare `$`; here it resolves, and what it resolves to
-  is the answer — without it `fyr` loses its whole "fire" reading.
-- **OB4 — labels.** An explanation's leading `… :` prefix is a label, split
-  AFTER placeholder resolution. The two-source rule the spec was written
-  with collapsed into this one: every `domain`/`rhetoric` abbreviation
-  observed live (19 of them, `i fysikk`, `i overført betydning`,
-  `i matematikk`, `musikk`, …) is already colon-terminated, so routing on
-  the concepts `class` would have added a branch that never fires. The class
-  table still supplies the expansion — see `_ordbokene.expand_entity`.
-- **OB5 — the article** comes off the paradigm's gender tag, and the
-  homograph index is dropped (LEXIN's `hom-N` precedent).
-- **OB6/OB7 — exact headword**, and no sub-articles: `ta fyr` is a superset
-  of `fyr`, which DF6 forbids on this kind. Both stay on `/examples`.
+- **OB1 — one node, one item.** A `definition` node with at least one
+  explanation of its own is an item; one with none is recursed into. That
+  covers the wrapper form (`stille` the verb), the flat form (`fyr¹`) and the
+  nested `sub_definition` form (`stille` the adjective).
+- **The item's `definition.nb`** is the node's explanations joined `; `
+  (OB2: a cross-reference resolves to the referenced lemma alone; OB3: a
+  cross-reference IS a definition). Its **`labels`** are the leading `… :`
+  prefixes (OB4), and its **`examples`** are the `example` nodes directly
+  under it, placeholders filled from the quote's own items.
+- **"Used as another PoS"** (`brukt som adverb:`): the sub-node's examples
+  form an item with the ENCLOSING node's definition, in the candidate of the
+  named PoS. So `uten bråk og uro; lydløs` appears in the `adjektiv`
+  candidate with its own examples and in an `adverb` candidate with the
+  adverbial ones. The note text appears in no field.
+- **Homographs** with the same lemma, PoS and gender merge into one
+  candidate (SE2), article order kept. `gender` comes off the paradigm tags
+  (OB5), on nouns only.
+- **Exact headword** (OB6) and **no sub-articles** (OB7) — those are
+  `/expressions`'.
 
-Nothing in `ordering.py` changes: a scalar `pos` plus an `{article}` inside
-`senses` is all `order_definitions_payload` needs (OB8).
+## /expressions (SE8)
+
+The `sub_article` nodes, at any depth, of the queried word's OWN articles —
+exactly what ordbokene.no prints on that word's page, and no extra request:
+an expression filed under another headword (`stille sitt lys under en
+skjeppe`, under *lys*) is not looked for. One candidate per sub-article
+lemma (a `[a|b]` slot written `a/b`), no `pos` (the article's PoS often does
+not match: `gå stille i dørene` is filed under the adjective), one item per
+definition node by the same rule as above. A "Se: …" explanation is
+navigation and is dropped; an item left with nothing is not emitted. Every
+sub-article is returned — `/examples` used to cap them at 10, which is how
+most of `ta`'s were never seen.
 """
 
 from __future__ import annotations
 
-from cache import UnsupportedPairError
+import re
+
 from norwegian import parse_query, provider_headword
 from ordering import make_definition_blocks_contiguous
 from pos import canonical_pos
 from registry import registry
+from senses import Groups, make_item, require_nb
 
 from adapters._ordbokene import (
     PARADIGM_GENDER,
@@ -58,28 +63,20 @@ from adapters._ordbokene import (
     search,
 )
 
-# OB6: `nb→nb` only. ordbokene's nynorsk dictionary is reachable
-# (`dict=nn`) and deliberately out of scope — this provider introduces no
-# `nn` pair to any kind.
-_PAIRS = {("nb", "nb"): "bm"}
+_DICT_CODE = "bm"  # OB6: the nynorsk dictionary is never reached
+
+_SEE_RE = re.compile(r"^se\s*:", re.IGNORECASE)
+_SLOT_RE = re.compile(r"\[([^\]]*)\]")
 
 
 def _split_label(text: str) -> tuple[str | None, str]:
     """`"i medisin: svikt i evnen til …"` → `("i medisin", "svikt i evnen
     til …")` (OB4).
 
-    Split on the FIRST colon only, and only when both sides are non-empty: an
-    explanation that is nothing but a note (`brukt som adverb:`) must yield no
-    definition text at all, so it is returned as the empty string and dropped
-    by the caller.
-
+    Split on the FIRST colon only, and only when both sides are non-empty.
     Measured over 373 explanations across 25 words, all 34 colons found were
-    label prefixes. An explanation whose definition text legitimately contains
-    a colon would lose its head to the bracket; no such case was observed, and
-    a length guard was rejected as a threshold with no evidence behind it. The
-    cost of a misread is a label's position, never a candidate — the same
-    tier-2 judgment `definitions-split` DF5 took for dict.cc's labels.
-    """
+    label prefixes; the cost of a misread is a label's position, never an
+    item."""
     if ":" not in text:
         return None, text
     head, tail = text.split(":", 1)
@@ -89,63 +86,90 @@ def _split_label(text: str) -> tuple[str | None, str]:
     return None, tail
 
 
-def _node_text(elements: list[dict], dict_code: str) -> tuple[list[str], list[str]]:
-    """`(definition parts, labels)` from the explanations directly under
-    `elements` — this node's own, never a child's."""
+def _node_text(elements, *, drop_see: bool) -> tuple[list[str], list[str], str | None]:
+    """`(definition parts, labels, switch pos)` from the explanations
+    directly under a node — this node's own, never a child's. `switch pos`
+    is the PoS a `brukt som …:` note names, when the node has one."""
     parts: list[str] = []
     labels: list[str] = []
+    switch = None
     for element in elements or ():
         if element.get("type_") != "explanation":
             continue
-        resolved = resolve(element.get("content", ""), element.get("items") or [], dict_code)
+        resolved = resolve(element.get("content", ""), element.get("items") or [], _DICT_CODE)
         if resolved is None:
-            # OB2 — a placeholder/item count mismatch drops this explanation,
-            # not the node. A node left with nothing yields no candidate,
-            # which is OB1 applied to what survived.
-            continue
+            continue  # OB2 — a count mismatch drops the explanation
         resolved = collapse(resolved)
         if not resolved or resolved == "$":
             continue
         match = POS_SWITCH_RE.match(resolved)
         if match and canonical_pos(match.group(2).strip()):
-            # A PoS-switch note is not sense text (`/examples` O3). Stripping
-            # it here is what makes the `brukt som adverb:` sub-definitions
-            # self-eliminate rather than needing a special case.
+            switch = canonical_pos(match.group(2).strip())
             continue
+        if drop_see and _SEE_RE.match(resolved):
+            continue  # SE8: "Se: …" is navigation, not a meaning
         label, text = _split_label(resolved)
         if label:
             labels.append(label)
         if text:
             parts.append(text)
-    return parts, labels
+    return parts, labels, switch
 
 
-def _walk(elements: list[dict], out: list[tuple[list[str], list[str]]], dict_code: str) -> None:
-    """Collects `(definition parts, labels)` per OB1, in document order.
+def _examples(elements) -> list[str]:
+    """The `example` nodes directly under a node, placeholders filled in
+    order from the quote's own items; a count mismatch skips the example."""
+    out = []
+    for element in elements or ():
+        if element.get("type_") != "example":
+            continue
+        quote = element.get("quote") or {}
+        resolved = resolve(quote.get("content", ""), quote.get("items") or [], _DICT_CODE)
+        if resolved is None:
+            continue
+        resolved = collapse(resolved)
+        if resolved:
+            out.append(resolved)
+    return out
 
-    Only `definition` elements are descended into, which is also what keeps
-    `sub_article` nodes out (OB7): their own `article.body.definitions` are
-    never reached, so `ta fyr` cannot become a candidate of `fyr`.
-    """
+
+def walk(elements, out: list, *, enclosing=None, drop_see: bool = False) -> None:
+    """Collects `(switch pos or None, item)` in document order (OB1, SE7).
+
+    `enclosing` is the nearest ancestor's `(parts, labels)`, which a
+    PoS-switch sub-node borrows as its own definition."""
     for element in elements or ():
         if element.get("type_") != "definition":
             continue
         own = element.get("elements") or []
-        parts, labels = _node_text(own, dict_code)
+        parts, labels, switch = _node_text(own, drop_see=drop_see)
+        examples = _examples(own)
         if parts:
-            out.append((parts, labels))
-        _walk(own, out, dict_code)
+            item = make_item({"nb": "; ".join(parts)}, labels=labels, examples=examples)
+            if item is not None:
+                out.append((None, item))
+            walk(own, out, enclosing=(parts, labels), drop_see=drop_see)
+        elif switch:
+            if enclosing is not None and examples:
+                item = make_item(
+                    {"nb": "; ".join(enclosing[0])}, labels=enclosing[1], examples=examples
+                )
+                if item is not None:
+                    out.append((switch, item))
+            walk(own, out, enclosing=enclosing, drop_see=drop_see)
+        else:
+            if examples:
+                item = make_item(None, examples=examples)
+                if item is not None:
+                    out.append((None, item))
+            walk(own, out, enclosing=enclosing, drop_see=drop_see)
 
 
 def _matching_lemma(article_body: dict, wanted: str) -> dict | None:
     """The article's own lemma, when it IS the queried headword (OB6).
-
     ordbokene resolves inflection server-side, so a search for `fyr` also
-    returns the article for `fyre` and a search for `stille` the one for
-    `still`. Those are different words; the `lexin` LX2/DF7 rule drops them.
-    Every homograph of the matching lemma survives — `fyr¹`, `fyr²` and
-    `fyr³` are all literally `fyr`.
-    """
+    returns `fyre`; those are different words and are dropped. Every
+    homograph of the matching lemma survives."""
     for lemma in article_body.get("lemmas") or ():
         if not isinstance(lemma, dict):
             continue
@@ -155,9 +179,8 @@ def _matching_lemma(article_body: dict, wanted: str) -> dict | None:
 
 
 def _article_of(lemma: dict) -> str | None:
-    """The `{article}` of a `senses` member, from the lemma's own paradigm
-    gender tags (OB5). `bok` carries a `Fem` and a `Masc` paradigm, which is
-    `{en/ei}` — one member, not two."""
+    """The candidate's `gender`, from the lemma's own paradigm gender tags
+    (OB5). `bok` carries a `Fem` and a `Masc` paradigm: `en/ei`."""
     genders = {
         tag
         for paradigm in lemma.get("paradigm_info") or ()
@@ -168,83 +191,92 @@ def _article_of(lemma: dict) -> str | None:
         return "en/ei"
     if len(genders) == 1:
         return PARADIGM_GENDER[next(iter(genders))]
-    # Defensive: any other combination is outside the article vocabulary
-    # `definitions-split` DF5 fixed (`en`, `ei`, `et`, `en/ei`), so the first
-    # by that vocabulary's own order is written rather than an invented
-    # string. None was observed live.
     for tag in ("Masc", "Fem", "Neuter"):
         if tag in genders:
             return PARADIGM_GENDER[tag]
     return None
 
 
-def _senses_member(labels: list[str], article_str: str | None) -> str | None:
-    bracket = ""
-    if labels:
-        bracket = f"[{' / '.join(dict.fromkeys(labels))}]"
-    brace = f"{{{article_str}}}" if article_str else ""
-    member = " ".join(part for part in (bracket, brace) if part)
-    return member or None
+def _own_articles(query: str):
+    """`(base, [(article body, matching lemma)])` for the queried word."""
+    base = parse_query(query).base or query
+    wanted = provider_headword(base)
+    found = []
+    for article_id in search(base, _DICT_CODE):
+        body = article(article_id, _DICT_CODE)
+        lemma = _matching_lemma(body, wanted)
+        if lemma is not None:
+            found.append((body, lemma))
+    return base, found
 
 
-def _dedupe(candidates: list[dict]) -> list[dict]:
-    seen, out = set(), []
-    for candidate in candidates:
-        key = (
-            candidate["entry"],
-            candidate["definition"],
-            candidate.get("pos"),
-            tuple(candidate.get("senses") or ()),
-        )
-        if key not in seen:
-            seen.add(key)
-            out.append(candidate)
-    return out
+def _sub_articles(node, found: list) -> None:
+    """Sub-articles at ANY depth. ordbokene files them as inline
+    `{type_: "sub_article", lemmas: [...], article: {...}}` elements nested
+    inside a definition, not under a top-level key."""
+    if isinstance(node, dict):
+        if node.get("type_") == "sub_article":
+            found.append(node)
+            return
+        for value in node.values():
+            _sub_articles(value, found)
+    elif isinstance(node, list):
+        for item in node:
+            _sub_articles(item, found)
+
+
+def expression_text(lemma: str) -> str:
+    """`stille klokka etter [noe|noen]` → `stille klokka etter noe/noen`."""
+    return collapse(_SLOT_RE.sub(lambda m: m.group(1).replace("|", "/"), lemma or ""))
 
 
 class OrdbokeneDefinitionsAdapter:
     def lookup(self, input_dict: dict) -> dict:
-        pair = (input_dict["lang_from"], input_dict["lang_to"])
-        dict_code = _PAIRS.get(pair)
-        if dict_code is None:
-            raise UnsupportedPairError(f"ordbokene does not support the {pair} pair")
+        require_nb("ordbokene", input_dict)
+        base, articles = _own_articles(input_dict["query"])
 
-        query = input_dict["query"]
-        # The article (and `å`) is a HINT, never part of what is searched
-        # for — smia reads and strips it itself, and the stripped article is
-        # what orders the candidates afterwards.
-        base = parse_query(query).base or query
-        wanted = provider_headword(base)
-
-        candidates: list[dict] = []
-        for article_id in search(base, dict_code):
-            body = article(article_id, dict_code)
-            lemma = _matching_lemma(body, wanted)
-            if lemma is None:
-                continue
+        groups = Groups("entry")
+        for body, lemma in articles:
             pos = article_pos(body)
-            article_str = _article_of(lemma) if pos == "substantiv" else None
+            entry = lemma.get("lemma") or base
+            gender = _article_of(lemma) if pos == "substantiv" else None
+            collected: list = []
+            walk((body.get("body") or {}).get("definitions") or [], collected)
+            for switch, item in collected:
+                if switch and switch != pos:
+                    groups.add(entry, switch, None, item)
+                else:
+                    groups.add(entry, pos, gender, item)
 
-            collected: list[tuple[list[str], list[str]]] = []
-            _walk((body.get("body") or {}).get("definitions") or [], collected, dict_code)
-            for parts, labels in collected:
-                candidate: dict = {
-                    # The lemma AS WRITTEN. The homograph index sits beside it
-                    # in `hgno` and is dropped — bookkeeping that tells a
-                    # reader nothing, exactly as `lexin` drops `hom-N`.
-                    "entry": lemma.get("lemma") or base,
-                    "definition": "; ".join(parts),
-                }
-                if pos:
-                    candidate["pos"] = pos  # a SCALAR on this kind (DF3)
-                member = _senses_member(labels, article_str)
-                if member:
-                    candidate["senses"] = [member]
-                candidates.append(candidate)
+        # DF9 — `pos` blocks contiguous, article and definition order kept.
+        return {"candidates": make_definition_blocks_contiguous(groups.candidates())}
 
-        # DF9 — `pos` blocks contiguous, in ordbokene's own article and
-        # definition order within each block.
-        return {"candidates": make_definition_blocks_contiguous(_dedupe(candidates))}
+
+class OrdbokeneExpressionsAdapter:
+    def lookup(self, input_dict: dict) -> dict:
+        require_nb("ordbokene", input_dict)
+        _base, articles = _own_articles(input_dict["query"])
+
+        groups = Groups("expression")
+        for body, _lemma in articles:
+            subs: list = []
+            _sub_articles(body.get("body") or {}, subs)
+            for sub in subs:
+                lemma = ""
+                for entry in sub.get("lemmas") or []:
+                    lemma = (entry.get("lemma") if isinstance(entry, dict) else entry) or lemma
+                expression = expression_text(lemma)
+                if not expression:
+                    continue
+                sub_body = (sub.get("article") or {}).get("body") or sub.get("body") or {}
+                collected: list = []
+                walk(sub_body.get("definitions") or [], collected, drop_see=True)
+                groups.ensure(expression)
+                for _switch, item in collected:
+                    groups.add(expression, None, None, item)
+
+        return {"candidates": groups.candidates(keep_bare=True)}
 
 
 registry.register("definitions", "ordbokene", OrdbokeneDefinitionsAdapter())
+registry.register("expressions", "ordbokene", OrdbokeneExpressionsAdapter())

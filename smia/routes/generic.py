@@ -70,9 +70,8 @@ def register_lookup_routes(
     `transform_payload(payload) -> payload` is an optional pure function
     applied to the payload on the way OUT, after the cache read (hit or
     miss) and on `GET /<kind>/{id}`. It never touches what is stored:
-    `/examples` uses it to return sentence-normalised candidate text while
-    the cache keeps the provider's raw answer (examples-sentence-
-    normalisation D2).
+    `/tts` uses it to attach the operator's speaker->dialect assignment
+    (tts-afterfixes TA3).
     """
 
     def _out(payload, body=None):

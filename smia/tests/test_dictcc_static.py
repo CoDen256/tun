@@ -7,13 +7,24 @@ from __future__ import annotations
 
 import pytest
 
-from adapters.dictcc_static import DictccStaticAdapter, UnsupportedPairError
+from adapters.dictcc_static import DictccStaticAdapter, DictccStaticExpressionsAdapter
+from cache import UnsupportedPairError
 from scripts.import_dictcc_static import _clean
 
 
 @pytest.fixture
 def adapter():
     return DictccStaticAdapter()
+
+
+def _words(result, lang="en"):
+    """Every `definition.<lang>` across a /definitions result (SE2 shape)."""
+    return [
+        item["definition"][lang]
+        for c in result["candidates"]
+        for item in c["definitions"]
+        if lang in item.get("definition", {})
+    ]
 
 
 def test_clean_strips_leading_infinitive_marker_for_verbs():
@@ -33,49 +44,69 @@ def test_clean_leaves_non_verb_terms_unaffected():
 def test_lookup_finds_verb_by_bare_infinitive_without_marker(adapter):
     # "komme" is stored as "å komme" in the raw dump (task 4) — the query
     # must match the bare infinitive, same as dictcc_api already does.
-    result = adapter.lookup({"query": "komme", "lang_from": "nb", "lang_to": "en"})
-    assert any("come" in c["definition"].lower() for c in result["candidates"])
+    result = adapter.lookup({"query": "komme", "lang": "nb"})
+    assert any("come" in w.lower() for w in _words(result))
 
 
-def test_lookup_strips_grammar_annotation_from_query_but_not_answer(adapter):
-    # "Haus" is stored as "Haus {n}" in the raw dump — the query must match
-    # the bare lemma while the returned answer keeps its own annotation.
-    result = adapter.lookup({"query": "Haus", "lang_from": "de", "lang_to": "en"})
-    assert result["candidates"]
-    assert all(c["definition"] != "" for c in result["candidates"])
-    assert all(c["entry"] == "Haus" for c in result["candidates"])
-
-
-def test_lookup_both_directions_of_a_pair(adapter):
-    forward = adapter.lookup({"query": "hus", "lang_from": "nb", "lang_to": "en"})
-    assert any(c["definition"].lower() == "house" for c in forward["candidates"])
-    backward = adapter.lookup({"query": "house", "lang_from": "en", "lang_to": "nb"})
-    assert backward["candidates"]
+def test_both_norwegian_pairs_are_read(adapter):
+    # SE14: `lang: nb` reads NO-EN and NO-DE; English and German items are
+    # never merged on /definitions (SE15).
+    result = adapter.lookup({"query": "hus", "lang": "nb"})
+    assert "house" in [w.lower() for w in _words(result, "en")]
+    assert "Haus" in _words(result, "de")
+    for c in result["candidates"]:
+        for item in c["definitions"]:
+            assert len(item["definition"]) == 1
 
 
 def test_unknown_word_returns_empty_candidates(adapter):
-    result = adapter.lookup({"query": "qzxnotaword999", "lang_from": "nb", "lang_to": "en"})
+    result = adapter.lookup({"query": "qzxnotaword999", "lang": "nb"})
     assert result == {"candidates": []}
 
 
-def test_unsupported_pair_raises(adapter):
+def test_only_nb_is_supported(adapter):
     with pytest.raises(UnsupportedPairError):
-        adapter.lookup({"query": "hus", "lang_from": "nb", "lang_to": "fr"})
+        adapter.lookup({"query": "Haus", "lang": "de"})
 
 
 def test_citation_form_resolves_bare_noun(adapter):
     # norwegian-input-normalization task 6.3: "et hus" resolves to the
     # translations filed under "hus" via the `= ANY(:variants)` predicate.
-    result = adapter.lookup({"query": "et hus", "lang_from": "nb", "lang_to": "en"})
-    assert any(c["definition"].lower() == "house" for c in result["candidates"])
+    result = adapter.lookup({"query": "et hus", "lang": "nb"})
+    assert "house" in [w.lower() for w in _words(result)]
 
 
 def test_capitalised_word_still_resolves(adapter):
     # norwegian-input-normalization task 6.4: case folding is additive,
     # never a replacement — a capitalised headword still resolves on its
     # as-given variant.
-    result = adapter.lookup({"query": "Aage", "lang_from": "nb", "lang_to": "en"})
+    result = adapter.lookup({"query": "Aage", "lang": "nb"})
     assert result["candidates"]
+
+
+def test_gender_is_a_candidate_field_and_labels_are_plain(adapter):
+    # SE2 / SX05: `fyr {m} [mann] [uform.]` -> gender `en` + plain labels.
+    result = adapter.lookup({"query": "fyr", "lang": "nb"})
+    en = [c for c in result["candidates"] if c.get("gender") == "en"]
+    assert en and en[0]["pos"] == "substantiv"
+    assert {"definition": {"en": "guy"}, "labels": ["mann", "uform.", "coll."]} in en[0]["definitions"]
+    for c in result["candidates"]:
+        for item in c["definitions"]:
+            for label in item.get("labels", []):
+                assert not set(label) & set("[]{}")
+
+
+def test_expressions_are_multi_word_entries_written_as_dictcc_writes_them():
+    # SE15 / SX33: one item merging en+de, never `audio` (the dump has none).
+    result = DictccStaticExpressionsAdapter().lookup({"query": "stille", "lang": "nb"})
+    by_text = {c["expression"]: c for c in result["candidates"]}
+    assert by_text["Sitt stille!"]["definitions"] == [
+        {"definition": {"en": "Sit still!", "de": "Sitz still!"}}
+    ]
+    assert "Stille vann har dypest grunn." in by_text
+    assert "stille" not in by_text and "å stille" not in by_text
+    assert all("audio" not in c for c in result["candidates"])
+    assert all(len(c.get("definitions", [])) <= 1 for c in result["candidates"])
 
 
 # --- ST1-ST4: the shared parser, dump order, word classes, subject tags ----
@@ -88,8 +119,9 @@ def test_capitalised_word_still_resolves(adapter):
 def test_only_the_exact_headword_survives(adapter):
     # ST1 feeds the dump rows through the shared exact-headword filter:
     # compounds (`e-bok`, `grønt lys`) and sentences are dropped.
-    result = adapter.lookup({"query": "lys", "lang_from": "nb", "lang_to": "en"})
-    assert [c["definition"] for c in result["candidates"]] == ["bright", "fair", "light"]
+    result = adapter.lookup({"query": "lys", "lang": "nb"})
+    assert sorted(_words(result)) == ["bright", "fair", "light"]
+    assert all(c["entry"] == "lys" for c in result["candidates"])
 
 
 def test_an_adj_adv_row_counts_for_both_parts_of_speech(adapter):

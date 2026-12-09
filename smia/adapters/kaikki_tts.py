@@ -1,7 +1,7 @@
 """
 adapters/kaikki_tts.py — the `kaikki` /tts provider: the real recordings
 referenced by `kaikki_entry.sounds[].mp3_url` (D-S4, the same imported
-table the /inflections, /ipa and /examples kaikki adapters read).
+table the /inflections, /ipa, /definitions and /expressions kaikki adapters read).
 
 Rebuilt on design KT1-KT4:
 
