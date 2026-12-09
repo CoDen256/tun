@@ -209,3 +209,33 @@ An item MAY carry `complement`, a string naming the preposition or particle the 
 #### Scenario: Unmarked preposition is not inferred
 - **WHEN** `lexin` is asked for `glad` (nb→nb), whose entries show `i` and `for` only inside examples
 - **THEN** no item carries `complement`
+
+### Requirement: kaikki answers English definitions with aligned examples
+`provider=kaikki` SHALL support only the `nb→en` pair; any other pair SHALL be rejected as an unsupported pair. Only entries whose word equals `headword` SHALL contribute.
+
+Each sense SHALL be one item:
+- `definition.en` is its gloss(es), joined by `; `.
+- `examples` are its examples of type `example`, as `{nb, en}` using the dump's own translation. Quotations are excluded.
+- `labels` are its usage, register and topic tags, excluding gender tags and inflection-only tags such as `indeclinable`.
+
+The candidate's `gender` SHALL come from the gender tags. A sense tagged `form-of` or `alt-of` SHALL NOT be an item, and an entry with no remaining item SHALL yield no candidate. Entries sharing word, PoS and gender SHALL merge into one candidate in dump order. No example from another entry SHALL ever appear.
+
+#### Scenario: Aligned example
+- **WHEN** `kaikki` is asked for `rett` (nb→en)
+- **THEN** the `substantiv` candidate has `gender: "en"` and holds `{definition:{en:"dish, course (part of a meal)"}, examples:[{nb:"tre retters middag", en:"three-course meal"}]}`
+
+#### Scenario: Form-of entries are not senses
+- **WHEN** `kaikki` is asked for `rett` (nb→en)
+- **THEN** no candidate has `pos: "verb"`, and no `definition.en` contains `imperative of`
+
+#### Scenario: Etymologies merge and labels are kept
+- **WHEN** `kaikki` is asked for `stille` (nb→en)
+- **THEN** exactly one `verb` candidate holds `to set`, `to ask (a question)` and `{definition:{en:"to calm; to still"}, labels:["transitive","archaic","medicine"], examples:[{nb:"han stillet det blødende såret", en:"he stilled the bleeding wound"}]}`, and no `labels` contains `indeclinable` or `masculine`
+
+#### Scenario: No foreign examples
+- **WHEN** `kaikki` is asked for `rett` (nb→en)
+- **THEN** no example's `nb` is `Kunden har alltid rett.` or contains `satte politiet på rett spor`
+
+#### Scenario: Other pairs rejected
+- **WHEN** `kaikki` is asked for `rett` (nb→nb)
+- **THEN** the response is the unsupported-pair error

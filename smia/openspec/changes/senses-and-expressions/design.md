@@ -268,6 +268,48 @@ Three sources, all from the one search the lookup already makes:
 `page` parameter is ignored. For `ta`, `ta på` and `ta igjen` are not
 reached. This was accepted (SE5's `limit` only ever narrows).
 
+### SE11 — kaikki on `/definitions` (new provider for this kind)
+kaikki joins `/definitions` for **`nb→en` only**. Any other pair is the
+unsupported-pair error.
+
+- **Entries contribute** when their word equals `headword` (exact, no
+  containment). Entries with the same word, PoS and gender merge into one
+  candidate, keeping dump order: `stille`'s two verb etymologies become one
+  verb candidate.
+- **Each sense is one item:**
+  - `definition.en` is its gloss(es), joined by `; `.
+  - `examples` are its `example`-type examples, as `{nb, en}` with kaikki's
+    own aligned translation. Quotations are dropped.
+- **`gender`** comes from the sense or head gender tags (`masculine` →
+  `en`, …).
+- **`labels`** keep the usage, register and topic tags as kaikki writes
+  them (`archaic`, `transitive`, `figuratively`, `idiomatic`, `medicine`).
+  Gender tags become `gender`. Inflection-only tags (`indeclinable`) are
+  dropped, because they describe the word, not the sense.
+- **`form-of` and `alt-of` senses are not senses**: `rett` (verb) is the
+  imperative of `rette`. They are dropped, and an entry left with no item
+  yields no candidate.
+- **Full-text search is gone** with `/examples` (SE1). That fixes
+  `Kunden har alltid rett` → "a customer".
+
+How the importer stores senses that have no examples, the tags and
+`derived` is the builder's call (tier 2): the `kaikki_example` table holds
+only senses with examples today.
+
+### SE12 — kaikki on `/expressions`
+**Source:** the `derived` list of the exact-headword entries. This is what
+the word's own Wiktionary page lists (operator: no containment search across
+all headwords, even though it would be a local query). `holde tunga rett i
+munnen` and `ta det rolig`, which `rett`'s and `ta`'s pages do not list, are
+not returned.
+
+- A `derived` item that is itself a kaikki entry (`rett og slett`, `ta vare
+  på`, `ta knekken på`) is filled from that entry by a local exact lookup,
+  under SE11's item rules. It takes its own `pos` when that is canonical;
+  `phrase`/`proverb` give no `pos`.
+- Any other `derived` item (`loddrett`, `godta`) is a bare candidate.
+- Duplicates collapse to the richest form.
+
 ## Risks / Trade-offs
 
 - **Breaking for every `/definitions` and `/examples` caller.** stabbur's

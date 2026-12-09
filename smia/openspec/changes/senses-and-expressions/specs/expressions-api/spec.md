@@ -117,3 +117,17 @@ For `provider=lexin`, from the one search the lookup makes:
 #### Scenario: Compounds as bare candidates
 - **WHEN** `POST /expressions {query:"stille", provider:"lexin"}` is called
 - **THEN** `stillestående`, `stilletiende` and `stillbilde` are candidates, none contains `~`, and none has `pos` or `definitions`
+
+### Requirement: kaikki serves the derived terms of the word's own entries
+For `provider=kaikki`, the candidates SHALL be the `derived` items of the entries whose word equals `headword`. No containment search over other headwords SHALL be made.
+- A `derived` item that is itself a kaikki entry SHALL be filled from that entry by the `/definitions` kaikki item rules. It carries the entry's `pos` when that is a canonical value, and no `pos` for `phrase` or `proverb`.
+- Any other `derived` item SHALL be a bare candidate.
+- Duplicates SHALL collapse to the richest form.
+
+#### Scenario: Derived entry filled in
+- **WHEN** `POST /expressions {query:"rett", provider:"kaikki"}` is called
+- **THEN** `rett og slett` is a candidate with `pos: "adverb"` and an item whose `definition.en` is `plainly and simply, quite simply`, and `loddrett` and `vannrett` are bare candidates
+
+#### Scenario: Not listed, not returned
+- **WHEN** the same call is made
+- **THEN** `holde tunga rett i munnen` is not a candidate

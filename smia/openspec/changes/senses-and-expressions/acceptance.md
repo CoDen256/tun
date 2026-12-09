@@ -15,8 +15,8 @@ These criteria supersede `definitions-split`'s DS criteria and
 
 - **SX01** `POST /examples {query:"stille", provider:"ordbokene"}` returns
   404. `GET /providers` has no `examples` key.
-- **SX02** `GET /providers` has an `expressions` key listing `ordbokene`
-  and `lexin`, and both are also listed under `definitions`.
+- **SX02** `GET /providers` has an `expressions` key listing `ordbokene`,
+  `lexin` and `kaikki`, and all three are also listed under `definitions`.
 
 ## /definitions shape (SE2, SE3, SE5, SE6)
 
@@ -124,9 +124,31 @@ These criteria supersede `definitions-split`'s DS criteria and
   `{"provider":"ordbokene","headword":"zzzqqq","candidates":[]}`.
   `provider:"bing"` → 400 naming `bing`. `lang:"en"` → 400.
 
+## kaikki (SE11, SE12)
+
+- **SX26** `/definitions` `kaikki` `rett` (nb→en): an `adjektiv` candidate
+  holding `right` and `straight`. A `substantiv` candidate with `gender:"en"`
+  holding
+  `{"definition":{"en":"dish, course (part of a meal)"},"examples":[{"nb":"tre retters middag","en":"three-course meal"}]}`.
+  No `verb` candidate. No `definition.en` contains `imperative of`. No
+  example mentions `Kunden har alltid rett` or `satte politiet på rett
+  spor`.
+- **SX27** `/definitions` `kaikki` `stille` (nb→en): exactly one `verb`
+  candidate, holding `to set`, `to ask (a question)` and the item
+  `{"definition":{"en":"to calm; to still"},"labels":["transitive","archaic","medicine"],"examples":[{"nb":"han stillet det blødende såret","en":"he stilled the bleeding wound"}]}`.
+  No `labels` contains `indeclinable` or `masculine`. `kaikki` `rett`
+  (nb→nb) returns the unsupported-pair error.
+- **SX28** `/expressions` `kaikki` `rett`:
+  - `rett og slett` has `pos:"adverb"` and an item with `definition.en`
+    `plainly and simply, quite simply`
+  - `loddrett` and `vannrett` are bare candidates
+  - `holde tunga rett i munnen` is absent
+- **SX29** `/expressions` `kaikki` `ta`: `ta vare på` and `ta knekken på`
+  carry `definitions`. `godta` is bare. `ta det rolig` is absent.
+
 ## Try-it console (smia-ui)
 
 - **SX25** On `/smia/` (claude-in-chrome), the kind selector lists
   `expressions` and `definitions` and does not list `examples`. Selecting
   `expressions` prefills a body that returns 200 when sent unchanged, and the
-  provider picker offers `ordbokene` and `lexin`.
+  provider picker offers `ordbokene`, `lexin` and `kaikki`.

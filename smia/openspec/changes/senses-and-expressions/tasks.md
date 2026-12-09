@@ -6,7 +6,7 @@ must also archive after them. smia only. The stabbur, hover-translate and
 Mjølnir amendments are owed and recorded in the batch's
 `OPERATOR-CHECKLIST.md`.
 
-*Groups 7+ are added as the design walk settles kaikki, tatoeba, leipzig,
+*Groups 8+ are added as the design walk settles tatoeba, leipzig,
 dict.cc and the try-it `pos` dropdown.*
 
 ## 1. Remove /examples (SE1)
@@ -20,7 +20,7 @@ dict.cc and the try-it `pos` dropdown.*
 
 - [ ] 2.1 `/definitions` candidate `{entry, pos, gender, definitions:[item]}`, item `{definition, complement, labels, examples}`; group by `(entry, pos, gender)`; key order re-imposed on cold, cached and GET paths; no empty containers or nulls
 - [ ] 2.2 `_dictcc_terms.py`: `[…] {article}` → candidate `gender` + item `labels`; items keyed by target word inside the `(entry, pos, gender)` candidate
-- [ ] 2.3 Port `dictcc_api`, `dictcc_static` and `google` to the shape (`definition: {<lang_to>: …}`), keeping their content. Content changes come in groups 7+
+- [ ] 2.3 Port `dictcc_api`, `dictcc_static` and `google` to the shape (`definition: {<lang_to>: …}`), keeping their content. Content changes come in groups 8+
 - [ ] 2.4 Text verbatim from the source: no capitalisation or final dot added; whitespace collapsed
 - [ ] 2.5 `limit` (optional, positive int) on `/definitions`, applied after ordering, outside the cache identity
 - [ ] 2.6 Retire pre-change `/definitions` cache rows (tier 2, as 1.4)
@@ -51,6 +51,13 @@ dict.cc and the try-it `pos` dropdown.*
 - [ ] 6.3 `_lexin.py`: parse `grm` and `sms` (today ignored)
 - [ ] 6.4 `/expressions`: related entries (whole-word containment or a `~`-part equal to the headword; own `pos`; grouped by `(expression, pos)`; complement), idioms (L4 split; no `pos`; no group → bare), compounds (`~` and inflection tail removed; deduplicated; bare)
 - [ ] 6.5 Register `lexin` under `expressions`
+
+## 7. kaikki (SE11, SE12)
+
+- [ ] 7.1 Importer: store every sense (gloss, tags, gender, examples of type `example` with their translation), plus each entry's `derived` list. The storage shape and migration are the builder's call (tier 2)
+- [ ] 7.2 `/definitions` `nb→en` only: exact word; items per sense; `form-of`/`alt-of` dropped; labels filtered (gender tags → `gender`, inflection-only tags dropped); merge by word/PoS/gender in dump order
+- [ ] 7.3 `/expressions`: `derived` of the exact entries; fill those that are entries; bare otherwise; no containment search
+- [ ] 7.4 Register `kaikki` under `definitions` and `expressions`; remove `kaikki_examples` and its full-text index use
 
 ## 9. UI and docs
 

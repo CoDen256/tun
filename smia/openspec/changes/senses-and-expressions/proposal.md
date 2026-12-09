@@ -65,8 +65,14 @@ meanings.
   - On `/expressions`, related entries (`stille opp`, `framstille`),
     idioms (meaning in parentheses → definition) and compounds (`sms`) are
     returned.
+- **`kaikki`** (`nb→en` only):
+  - On `/definitions` it is a new provider: English glosses per sense,
+    examples with kaikki's aligned English, usage tags as labels;
+    `form-of` senses, quotations and full-text hits are gone.
+  - On `/expressions` it returns the entry's `derived` list, filled from
+    kaikki's own entries where they exist.
 - **Pending in this design session** (filled into this change as the operator
-  settles each one): `kaikki`, `tatoeba`, `leipzig` and `dict.cc`,
+  settles each one): `tatoeba`, `leipzig` and `dict.cc`,
   covering what each contributes to `/definitions` and `/expressions`, and
   whether `tatoeba` and `leipzig` survive at all. Also the try-it page's
   `pos` dropdown.
