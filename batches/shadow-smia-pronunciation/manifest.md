@@ -27,6 +27,7 @@ Batch opened 2026-11-24 from three triaged packages.
 | package | status |
 |---|---|
 | smia provider data, PoS ownership & responses | **smia built, tested, reviewed, fixed — awaiting operator review** (2026-12-07). smia: `smia-provider-unification` + `provider-contract-unify` implemented in 9 commits, 13 review/test findings fixed in 5 more; 438 pytest pass; NOT archived, deliberately — the operator reviews the contract before the five stabbur halves and hover-translate build on it. Queued, in order: `smia-pure-client` → `stabbur-ipa-dialects` → `stabbur-inflections` → `stabbur-examples-types` → `stabbur-tts-audio`, then hover-translate `smia-request-rename`. One tier-3 open (N07 over-mark ceiling, below) |
+| smia afterfixes /examples | pending |
 | smia afterfixes /translations | **built, agent-verified (46/48 criteria; 2 BLOCKED on the operator), NOT archived (spec-sync hazard)** (2026-12-08) — `smia/openspec/changes/definitions-split`, smia only. 2 commits: implementation, then a fix round for 4 reviewer findings. 626 pytest pass. Splits `/translations` in two: a new **`POST /definitions`** kind (`dictcc_api`, `dictcc_static`, `lexin`, `google`) and `/translations` reduced to machine translation (`google`, `bing`, `deepl`, one `{text}` candidate, `pos` refused). Candidate is `{entry, definition, pos (scalar), senses}` — no `gender`, no `context`, no `[sense]` inside the text; dict.cc entries merge by `(pos, definition)`; contiguity narrows to `pos` blocks only; a top-level `headword` says what was actually looked up. **BLOCKED: DS44/DS45** (the `/smia/` try-it page) — the running gateway's `OPERATOR_HASH` predates the current `OPERATOR_AUTH_TOKEN`, so `/smia/` answers 401 to the credential on file and the page could not be driven; restart `caddy` and check it by hand (OPERATOR-CHECKLIST.md). **Deliberately not archived**, same reason as `/ipa` and `/tts`: this change MODIFIES/REMOVEs `translate-api` requirements that the unarchived `provider-contract-unify` ADDs, and MODIFIES a `candidate-contract` capability absent from `smia/openspec/specs/` entirely. Archive only after the smia pair is archived. The stabbur and hover-translate amendments are **owed, not done** (operator: smia only) — see OPERATOR-CHECKLIST.md |
 | smia afterfixes /tts | **built, agent-verified (36/36 criteria), NOT archived (spec-sync hazard)** (2026-12-08) — `smia/openspec/changes/tts-afterfixes`, smia only (api + ui). 3 commits: implementation, a fix round for 1 tester + 4 reviewer findings, and the batch files. 610 pytest pass; `pygmalion_audio` restored to 33 350. Adds the **new `/links` kind** (forvo + filmot leave `/tts`), reverses DT1 to containment **for every provider** (pygmalion offers supersets too), and brings `/tts` onto `/ipa`'s dialect vocabulary with a `speaker_dialect` table and a `/smia/` Speakers page. **Deliberately not archived**, same reason as `/ipa`: this change MODIFIES `/tts` requirements that the unarchived `provider-contract-unify` ADDs (DT1 among them), which are absent from `smia/openspec/specs/tts-api/` — a delta sync would leave the superseded requirements standing. Archive only after the smia pair is archived. Builds **before** `stabbur-tts-audio`, whose amendment is **owed, not done** (operator: smia only) — see OPERATOR-CHECKLIST.md |
 | smia afterfixes /ipa | **built, agent-verified (37/37 criteria), NOT archived (operator direction + blocked)** (2026-12-08) — `smia/openspec/changes/ipa-afterfixes`, smia only. 4 commits: implementation, a fix round for 2 tester + 6 reviewer findings, and 2 criterion corrections. 591 pytest pass. **Deliberately not archived:** archiving syncs delta specs, and this change MODIFIES requirements that the unarchived `smia-provider-unification` ADDs — they are absent from `smia/openspec/specs/ipa-api/`, so a sync would corrupt them. Archive only after the smia pair is archived. Builds before `stabbur-ipa-dialects`, whose amendment is **owed, not done** (see OPERATOR-CHECKLIST.md) |
@@ -40,6 +41,49 @@ Batch opened 2026-11-24 from three triaged packages.
 
 ## Packages
 
+### smia afterfixes /examples
+smia
+smia playground try it yourself should prefill "pos" field and provide some dropdown for me to select or remove
+- examples pos list makes no sense, its always one PoS
+  -kaikii: "rett" gives senses with no noun as examples, but what about other types, it should have some other type like occurence or sentence i guess? like free text search, should propbably not give out sense, since the sense is for the headword, not the
+- it gives "examples" for Opplysningene satte politiet på rett spor., no PoS, sense is wrong ( "sense": "to lead, guide, or direct someone to a particular place, path, subject, occupation, or target"), i mean the sense is right probably for "sett paa rett spur", but not for "rett", or idk, what was the headword, it actually fills like expression and not occurence(sentence)
+- same goes for {"example": "Kunden har alltid rett.","sense": "a customer","translations": {"en": "the customer is always right"},"type": "example"},, which has correct translation and example is fine, but it was probably free text search, where it got the sense, but the sense has nothing to do with "rett"
+- dict_cc examples are way long loading
+- dict_cc query:lys, no example "stille sitt lys under en skjeppe"f
+- dict_cc first candidate of "å stille" of "sit stille" does not have a pos, if there is no pos fine, but why its on top, there is order to follow, to match and "å stille" is obviously a verb, so is "et stille" is obviousely a noun
+- all expressions should be without dot at the end and starting with small letter
+- also for"stille" there is no "stille om til noe", also "stille vann har dypest grup", also "a sta stille i lufta"
+- all dict_cc examples should move to /expressions, not examples, dict_cc has no examples.
+
+- maybe we need to revise all the types,
+- there is expressions, that should go to a separate enpdoint
+- there is one for the dedicated example of usage, there is occurance in the freetext and there is quotation, which i think we shoul just drop from kaikii completley,
+- rename those types
+- also rename "translations" to "definitions"
+
+lexin
+eksempel - example (no sense)
+utrykk - expression
+revise difference between translations/sense and context for /examples
+[idea] additional endpoint for expressions (include  sammensetning of lexin), those are displayed in stabbur in the meaning tab as related words/expressions, not just usage or example, but actually different meaning, most likely an idiom or a fixed expression
+those are needed not to provide context and eaxpmles of uses but to understand that there are simial expressions and i can create notes from them.
+lexin should hovewever filter out all the articles, whose headword does not contain the query, then also for
+of course the usual ordering rules by gender and pos apply
+ideally maybe for a query "ta" in /expressions it should provide expressions that are in "utrykk" for "ta", e.g. "i det hele tatt (generelt)", but they do not have examples on their own to pass to the new note, and "ta skade (bli skadet)", which should have extracted in () as nb definition provided in the new note. det tar seg dårlig ut (det gir et dårlig inntrykk) same
+ta av seg hatten for (vise respekt for) as well but that's only what is in "utrykk", however for all other results that contain the query
+"ta av" and "ta opp" as their own article, they should also be provided as expressions, with their own definition(forklaring) and examples that they contain in eksempel
+/examples of "ta" should just return the examples in "eksempel" of each article that has exact headword as the query, with the same sense of that article: "
+ta tak i spaken!", "ta bussen til jobben", "reisen tar 20 minutter"
+
+ordbokene, use gender via article and pos as hint to order the outputs
+
+there is example for each betydning og bruk, (the same definitions returned by ordbokene  in /definitions). this is each dedicated usage example, not just freetext occurence
+sense is the same as the translation would return, so for "ta" it should return "ta tauet", sense "gripe med hendene eller redskap (og holde fast eller flytte)"
+there is also "faste uttrykk", which goes to /expressions, where each one has examples for example "ta seg for" is one expression, it has definition nb->nb "gripe etter noe å holde seg i;
+finne feste", and example "hun snublet og måtte ta seg for", "ta seg inn" has two definitions "komme seg inn" + 1 example, "få igjen krefter; samle seg" + 1 example
+
+also revise leipzig and kaikii and tatoeba to check what moves to expressions and what not
+
 ### smia afterfixes /translations
 
 /translations
@@ -52,33 +96,6 @@ Batch opened 2026-11-24 from three triaged packages.
 - check google api for dictionary and machine translation difference
 - Google — the dictionary data is real, and it's richer than the adapter admits
   The adapter already hits the right endpoint. The whole dictionary surface is just extra dt params on the same call — no new auth, no new host, no extra request.
-
-GET translate.googleapis.com/translate_a/single
-?client=gtx&dj=1&sl=nb&tl=en&hl=nb
-&dt=t    → sentences[]               the MT rendering          ← all the adapter reads today
-&dt=bd   → dict[]                    THE DICTIONARY ENTRY
-&dt=at   → alternative_translations[] alternative renderings
-&dt=ss   → synsets[]                 source-language synonyms
-&dt=md   → definitions[]             (English source only — null for nb)
-&dt=ex   → examples[]                (English source only — null for nb)
-
-Live, lys nb→en:
-
-dict[
-{ pos: "adjective", base_form: "lys", terms: ["light","bright"],
-entry: [ {word:"light",  reverse_translation:["lys","lett"], score:0.561},
-{word:"bright", reverse_translation:["lys"],        score:0.048} ] },
-{ pos: "noun",      base_form: "lys", terms: ["light","candle"],
-entry: [ {word:"light",  reverse_translation:["lys"]},
-{word:"candle", reverse_translation:["lys"]} ] }
-]
-synsets[ { pos:"noun", base_form:"lys", entry:[{synonym:["stearinlys"]}] } ]
-alternative_translations[ {src_phrase:"lys", alternative:[{word_postproc:"light"},{word_postproc:"lights"}]} ]
-
-Three things that are worth more than they look:
-
-so google bing and deepl are the only machine translations
-dict_cc(static) and google and lexin can be run as dictionaries
 
 
 ### smia afterfixes /tts

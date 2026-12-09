@@ -1,45 +1,6 @@
 # System-Wide Master Backlog
 
 ## Quick Log (Manual Dump)
-smia
-smia playground try it yourself should prefill "pos" field and provide some dropdown for me to select or remove
-- examples pos list makes no sense, its always one PoS
--kaikii: "rett" gives senses with no noun as examples, but what about other types, it should have some other type like occurence or sentence i guess? like free text search, should propbably not give out sense, since the sense is for the headword, not the
-- it gives "examples" for Opplysningene satte politiet på rett spor., no PoS, sense is wrong ( "sense": "to lead, guide, or direct someone to a particular place, path, subject, occupation, or target"), i mean the sense is right probably for "sett paa rett spur", but not for "rett", or idk, what was the headword, it actually fills like expression and not occurence(sentence)
-- same goes for {"example": "Kunden har alltid rett.","sense": "a customer","translations": {"en": "the customer is always right"},"type": "example"},, which has correct translation and example is fine, but it was probably free text search, where it got the sense, but the sense has nothing to do with "rett"
-- dict_cc examples are way long loading
-- dict_cc query:lys, no example "stille sitt lys under en skjeppe"f
-- dict_cc first candidate of "å stille" of "sit stille" does not have a pos, if there is no pos fine, but why its on top, there is order to follow, to match and "å stille" is obviously a verb, so is "et stille" is obviousely a noun 
-- all expressions should be without dot at the end and starting with small letter
-- also for"stille" there is no "stille om til noe", also "stille vann har dypest grup", also "a sta stille i lufta"
-- all dict_cc examples should move to /expressions, not examples, dict_cc has no examples.
-
-- maybe we need to revise all the types, 
-- there is expressions, that should go to a separate enpdoint
-- there is one for the dedicated example of usage, there is occurance in the freetext and there is quotation, which i think we shoul just drop from kaikii completley,
-- rename those types
-- also rename "translations" to "definitions"
-
-lexin
-eksempel - example (no sense)
-utrykk - expression
-revise difference between translations/sense and context for /examples
-[idea] additional endpoint for expressions (include  sammensetning of lexin), those are displayed in stabbur in the meaning tab as related words/expressions, not just usage or example, but actually different meaning, most likely an idiom or a fixed expression
-those are needed not to provide context and eaxpmles of uses but to understand that there are simial expressions and i can create notes from them.
-lexin should hovewever filter out all the articles, whose headword does not contain the query, then also for
-of course the usual ordering rules by gender and pos apply
-ideally maybe for a query "ta" in /expressions it should provide expressions that are in "utrykk" for "ta", e.g. "i det hele tatt (generelt)", but they do not have examples on their own to pass to the new note, and "ta skade (bli skadet)", which should have extracted in () as nb definition provided in the new note. det tar seg dårlig ut (det gir et dårlig inntrykk) same
-ta av seg hatten for (vise respekt for) as well but that's only what is in "utrykk", however for all other results that contain the query
-"ta av" and "ta opp" as their own article, they should also be provided as expressions, with their own definition(forklaring) and examples that they contain in eksempel
-/examples of "ta" should just return the examples in "eksempel" of each article that has exact headword as the query, with the same sense of that article: "
-ta tak i spaken!", "ta bussen til jobben", "reisen tar 20 minutter"
-
-ordbokene, use gender via article and pos as hint to order the outputs
-
-there is example for each betydning og bruk, (the same definitions returned by ordbokene  in /definitions). this is each dedicated usage example, not just freetext occurence
-sense is the same as the translation would return, so for "ta" it should return "ta tauet", sense "gripe med hendene eller redskap (og holde fast eller flytte)"
-there is also "faste uttrykk", which goes to /expressions, where each one has examples for example "ta seg for" is one expression, it has definition nb->nb "gripe etter noe å holde seg i;
-finne feste", and example "hun snublet og måtte ta seg for", "ta seg inn" has two definitions "komme seg inn" + 1 example, "få igjen krefter; samle seg" + 1 example
 if /inflections returns headword without complement, then how the mjolnir is going to display that complement, if ideally it has to take the lemma as its first headword
 
 
