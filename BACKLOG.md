@@ -4,6 +4,8 @@
 if /inflections returns headword without complement, then how the mjolnir is going to display that complement, if ideally it has to take the lemma as its first headword
 
 
+need to think through stabbur and how our new changes in model and ui are going to be done
+
 ## Triage & Planned Packages
 
 > Last triaged 2026-11-24.
