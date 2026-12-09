@@ -121,8 +121,8 @@ For `provider=lexin`, from the one search the lookup makes:
 
 ### Requirement: kaikki serves the derived terms of the word's own entries
 For `provider=kaikki`, the candidates SHALL be the `derived` items of the entries whose word equals `headword`. No containment search over other headwords SHALL be made.
-- A `derived` item that is itself a kaikki entry SHALL be filled from that entry by the `/definitions` kaikki item rules. It carries the entry's `pos` when that is a canonical value, and no `pos` for `phrase` or `proverb`.
-- Any other `derived` item SHALL be a bare candidate.
+- A **multi-word** `derived` item (one that contains `headword` as whole words and is not `headword` itself) that is itself a kaikki entry SHALL be filled from that entry by the `/definitions` kaikki item rules. It carries the entry's `pos` when that is a canonical value, and no `pos` for `phrase` or `proverb`.
+- Any other `derived` item — including a single-word compound or derivation that has a kaikki entry of its own (`loddrett`, `vannrett`, `godta`) — SHALL be a bare candidate.
 - Duplicates SHALL collapse to the richest form.
 
 #### Scenario: Derived entry filled in

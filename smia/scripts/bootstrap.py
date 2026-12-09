@@ -78,15 +78,25 @@ def _find_dictcc_static_args() -> list[str]:
 
 
 def _kaikki_needs_import() -> bool:
-    """`kaikki_entry` is (re-)imported when it is empty OR when no row has
-    a `derived` list yet — i.e. it was imported before
-    `senses-and-expressions` added `derived` and the SE11 sense shape. The
-    re-import TRUNCATEs and refills the table once; after it, real rows
-    carry `derived` and this check skips."""
+    """`kaikki_entry` is (re-)imported when it is empty OR when its senses
+    are not in the `senses-and-expressions` SE11 shape — i.e. it was
+    imported by a pre-change importer. The marker is the `form_of` key that
+    every SE11 sense carries (the old shape was `{glosses, examples}`), so
+    the check does not depend on whether any entry happens to list derived
+    terms.
+
+    The re-import TRUNCATEs and refills the table ONCE (a minute or two,
+    during which `/inflections`, `/ipa`, `/tts`, `/definitions` and
+    `/expressions` for `kaikki` see an empty or partial table); after it
+    every row carries the marker and this check skips."""
     engine = get_engine()
     with engine.connect() as conn:
         return not conn.execute(
-            text("SELECT EXISTS (SELECT 1 FROM kaikki_entry WHERE derived <> '[]'::jsonb)")
+            text(
+                "SELECT EXISTS (SELECT 1 FROM kaikki_entry "
+                "WHERE jsonb_typeof(senses) = 'array' AND senses <> '[]'::jsonb "
+                "AND senses->0 ? 'form_of')"
+            )
         ).scalar()
 
 

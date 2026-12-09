@@ -152,3 +152,5 @@
 - [smia afterfixes /examples] google logs one `[google] translate_a/single sl=… tl=…` line per outbound request to stderr — SX34 asks to count the calls in the smia log, and nothing logged outbound requests before
 - [smia afterfixes /examples] try-it bodies for `inflections`/`tts` gained `pos: "substantiv"` as the mockup prefills them — the spec says the mockup is 1-1
 - [smia afterfixes /examples] `providers/sources` keeps the tatoeba/leipzig licence notes under a "REMOVED" header instead of deleting them — they are the only record of where the data came from
+- [smia afterfixes /examples] fix round 1: an ordbokene item re-homed by a `brukt som <pos>:` node (SE7) is appended AFTER the target candidate's native items rather than in article order — otherwise the verb `stille`'s `hun er godt stilt` led the adjektiv candidate; re-homing itself is kept
+- [smia afterfixes /examples] fix round 1: LEXIN's `^word^` cross-reference markup is stripped to `word` when entries are parsed (def, eks, idi, grm, sms, kom), not at each emitter — `motsatt av ^trist^` leaked into `glad`, and nothing else handled it

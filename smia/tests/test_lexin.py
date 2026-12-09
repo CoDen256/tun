@@ -322,6 +322,21 @@ def test_only_nb_is_supported(serve):
     assert calls == []
 
 
+def test_cross_reference_carets_are_stripped_and_the_word_kept(monkeypatch):
+    rows = [
+        {"id": 1, "sub_id": 1, "type": "E-lem", "text": "glad"},
+        {"id": 1, "sub_id": 2, "type": "E-kat", "text": "adjektiv"},
+        {"id": 1, "sub_id": 3, "type": "E-def", "text": "tilfreds, lykkelig; motsatt av ^trist^"},
+        {"id": 1, "sub_id": 4, "type": "E-eks", "text": "en ^glad^ nyhet"},
+        {"id": 1, "sub_id": 5, "type": "E-idi", "text": "være ^glad^ i (like)"},
+    ]
+    monkeypatch.setattr(_lexin.requests, "get", lambda *a, **k: _Resp({"result": [rows]}))
+    item = _definitions("glad")[0]["definitions"][0]
+    assert item["definition"]["nb"] == "tilfreds, lykkelig; motsatt av trist"
+    assert item["examples"] == [{"nb": "en glad nyhet"}]
+    assert _expressions("glad") == [{"expression": "være glad i", "definitions": [{"definition": {"nb": "like"}}]}]
+
+
 def test_split_idiom_takes_the_final_balanced_group():
     assert split_idiom("ti stille! (vær stille!)") == ("ti stille!", "vær stille!")
     assert split_idiom("stille seg (tvilende) (være (tvilende))") == ("stille seg (tvilende)", "være (tvilende)")

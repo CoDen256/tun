@@ -123,13 +123,28 @@ def _append_distinct(items: list[str], value: str) -> None:
         items.append(value)
 
 
+# `motsatt av ^trist^` — LEXIN marks a cross-referenced word with carets,
+# which its own page renders as a link. The word is kept, the markup is not.
+_XREF_RE = re.compile(r"\^([^^]*)\^")
+
+# Fields smia emits as text (`/definitions`, `/expressions`).
+_TEXT_FIELDS = {"def", "eks", "idi", "grm", "sms", "kom"}
+
+
+def strip_markup(text: str) -> str:
+    """`motsatt av ^trist^` -> `motsatt av trist`; a stray caret is dropped."""
+    return " ".join(_XREF_RE.sub(r"\1", text).replace("^", "").split())
+
+
 def parse_entries(rows: list[dict]) -> list[Entry]:
     entries: dict[int, Entry] = {}
     for row in rows:
         text = (row.get("text") or "").strip()
+        _, _, field_name = (row.get("type") or "").partition("-")
+        if field_name in _TEXT_FIELDS:
+            text = strip_markup(text)
         if not text:
             continue
-        _, _, field_name = (row.get("type") or "").partition("-")
         entry = entries.setdefault(row["id"], Entry(id=row["id"]))
         if field_name == "lem":
             entry.lemma = entry.lemma or text

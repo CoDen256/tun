@@ -15,7 +15,8 @@ that drifted years behind the real service; the live catalog is always
 `GET /providers`.
 
 In one breath: `POST /inflections | /ipa | /tts | /stt | /translations |
-/examples` — content-addressed create-or-fetch, the caller names exactly one
+/definitions | /expressions` (plus the provider-less `/links`; `/examples`
+was removed by `senses-and-expressions`) — content-addressed create-or-fetch, the caller names exactly one
 provider per call (no chains, no fallback — D-S1), every response records
 which provider answered. UI at the prefix root `/smia/`.
 

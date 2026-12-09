@@ -164,6 +164,18 @@ def test_a_pos_switch_sub_definition_lands_in_the_named_pos():
     assert "gender" not in adverb
 
 
+def test_re_homed_items_follow_the_candidates_own_items():
+    # A `brukt som <pos>:` node lent by another article (the verb's
+    # `brukt som adjektiv:`) is appended AFTER the candidate's native items.
+    adjektiv = next(c for c in _lookup("stille")["candidates"] if c["pos"] == "adjektiv")
+    texts = [i["definition"]["nb"] for i in adjektiv["definitions"]]
+    assert texts[0] == "som er i ro; som ikke beveger seg; rolig"
+    lent = [n for n, i in enumerate(adjektiv["definitions"])
+            if {"nb": "hun er godt stilt"} in i.get("examples", [])]
+    if lent:
+        assert lent[0] == len(texts) - 1
+
+
 def test_explanations_of_one_node_join_with_a_semicolon():
     assert "møte opp; innfinne seg" in _texts("stille")
 

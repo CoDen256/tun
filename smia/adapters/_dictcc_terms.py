@@ -133,8 +133,9 @@ def subject_tags(subj_ids) -> str:
     """`",47,51,"` -> `"[proverb] [idiom]"`, the dump's tags-column form,
     so both adapters feed `Row.tags` the same way."""
     tags = [
-        DICTCC_SUBJECTS[i] for i in str(subj_ids or "").split(",")
-        if i.strip() in DICTCC_SUBJECTS
+        DICTCC_SUBJECTS[key]
+        for key in (part.strip() for part in str(subj_ids or "").split(","))
+        if key in DICTCC_SUBJECTS
     ]
     return " ".join(f"[{t}]" for t in tags)
 

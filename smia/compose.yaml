@@ -82,8 +82,9 @@ services:
       # It IS tracked in git (operator decision, 2026-11-13), so a fresh
       # clone has it and bootstrap.py can import from here once, idempotently
       # (skipped on restart once the named Postgres volume is populated),
-      # warning-but-not-failing for any file that is absent — the two Leipzig
-      # archives and the nbno zip are the only gitignored exceptions.
+      # warning-but-not-failing for any file that is absent — the nbno zip is
+      # the only gitignored exception (the Leipzig archives left with
+      # `senses-and-expressions` SE13).
       - ./providers:/app/providers:ro
       # Read-only: a service may import the shared bootstrap, never edit it.
       - ../libs:/libs:ro

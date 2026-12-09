@@ -48,6 +48,13 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     # Structure only: the dropped rows are not restored (re-import them).
+    #
+    # `kaikki_entry.senses` holds the SE11 shape after this revision, which
+    # the pre-change `import_kaikki_examples`/`/examples` code cannot read.
+    # The old bootstrap re-imports `kaikki_entry` only when the table is
+    # EMPTY, so it is emptied here: the previous code then refills it in its
+    # own shape on the next boot (and derives `kaikki_example` from it).
+    op.execute("TRUNCATE kaikki_entry")
     op.drop_column("kaikki_entry", "derived")
     op.create_table(
         "corpus_sentence",
@@ -86,3 +93,6 @@ def downgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_kaikki_example_word", "kaikki_example", ["word"])
+    op.create_index(
+        "ix_kaikki_example_tsv", "kaikki_example", ["tsv"], postgresql_using="gin"
+    )

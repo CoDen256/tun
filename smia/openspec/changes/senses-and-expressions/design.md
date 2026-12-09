@@ -311,6 +311,15 @@ not returned.
 - Any other `derived` item (`loddrett`, `godta`) is a bare candidate.
 - Duplicates collapse to the richest form.
 
+*Build note 2026-12-09:* `loddrett`, `vannrett` and `godta` turned out to
+be kaikki entries of their own, so "a derived item that is itself a kaikki
+entry is filled" would have filled them, against the examples above and
+SX28/SX29. The builder read the rule as the examples show it: only
+**multi-word** derived items (containing the headword as whole words) are
+filled from their entries; single-word compounds and derivations are bare,
+as LEXIN's compounds are (SE10). The expressions-api spec was amended to
+say so.
+
 ### SE13 — tatoeba and leipzig are removed from smia, data included
 Once `/examples` is gone, neither has a role:
 - **tatoeba** has no senses, so it cannot serve `/definitions`. On

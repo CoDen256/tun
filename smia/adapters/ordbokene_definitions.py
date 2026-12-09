@@ -236,6 +236,13 @@ class OrdbokeneDefinitionsAdapter:
         base, articles = _own_articles(input_dict["query"])
 
         groups = Groups("entry")
+        # Re-homed items (a `brukt som <pos>:` node, SE7) are added only
+        # AFTER every article's native items: a candidate lists its own
+        # senses first, in article order, then what other articles lend it.
+        # Otherwise the verb `stille`'s `brukt som adjektiv:` node
+        # (`hun er godt stilt`) would lead the adjektiv candidate, because
+        # the verb article comes first.
+        rehomed: list = []
         for body, lemma in articles:
             pos = article_pos(body)
             entry = lemma.get("lemma") or base
@@ -244,9 +251,11 @@ class OrdbokeneDefinitionsAdapter:
             walk((body.get("body") or {}).get("definitions") or [], collected)
             for switch, item in collected:
                 if switch and switch != pos:
-                    groups.add(entry, switch, None, item)
+                    rehomed.append((entry, switch, item))
                 else:
                     groups.add(entry, pos, gender, item)
+        for entry, switch, item in rehomed:
+            groups.add(entry, switch, None, item)
 
         # DF9 — `pos` blocks contiguous, article and definition order kept.
         return {"candidates": make_definition_blocks_contiguous(groups.candidates())}
