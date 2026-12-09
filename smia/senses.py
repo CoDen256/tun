@@ -84,6 +84,71 @@ def make_item(definition: dict | None = None, *, complement=None, labels=None, e
     return item
 
 
+def merge_items(items: list[dict], *, joiner: str = "/") -> list[dict]:
+    """Items of ONE candidate that share a definition value merge into one
+    (operator, 2026-12-09): `{nb: mann, de: Kerl}` and `{nb: mann, de:
+    Bursche}` are the same sense, and so is anything sharing a value with
+    either — the merge is transitive. Values compare casefolded and per
+    language (`nb` `still` never meets `en` `still`); items with different
+    `complement`s never merge.
+
+    A definition value may be a string or a LIST of strings (dict.cc hands
+    over the target word plus its bracket glosses). Several values in one
+    language are joined by `joiner`, in first-appearance order. Labels and
+    examples are unioned in first-appearance order. Items without a
+    definition (examples only) are kept as they are. The merged item sits
+    where its first member was."""
+    def values(item):
+        out = []
+        for lang, value in (item.get("definition") or {}).items():
+            for v in (value if isinstance(value, list) else [value]):
+                v = clean(v)
+                if v:
+                    out.append((lang, v))
+        return out
+
+    parent = list(range(len(items)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    seen: dict[tuple, int] = {}
+    for i, item in enumerate(items):
+        for lang, v in values(item):
+            key = (item.get("complement"), lang, v.casefold())
+            if key in seen:
+                a, b = find(seen[key]), find(i)
+                if a != b:
+                    parent[max(a, b)] = min(a, b)
+            else:
+                seen[key] = i
+
+    clusters: dict[int, list[dict]] = {}
+    for i, item in enumerate(items):
+        clusters.setdefault(find(i), []).append(item)
+
+    out = []
+    for members in clusters.values():
+        definition: dict[str, list[str]] = {}
+        for member in members:
+            for lang, v in values(member):
+                bucket = definition.setdefault(lang, [])
+                if v.casefold() not in (x.casefold() for x in bucket):
+                    bucket.append(v)
+        made = make_item(
+            {lang: joiner.join(vs) for lang, vs in definition.items()},
+            complement=members[0].get("complement"),
+            labels=[l for m in members for l in (m.get("labels") or ())],
+            examples=[e for m in members for e in (m.get("examples") or ())],
+        )
+        if made is not None:
+            out.append(made)
+    return out
+
+
 def canonical_item(item):
     if not isinstance(item, dict):
         return item
@@ -158,7 +223,9 @@ class Groups:
             if group["audio"]:
                 candidate["audio"] = True
             if group["items"]:
-                candidate["definitions"] = list(group["items"])
+                # One sense written twice (same value in one language) is
+                # one item (`merge_items`, operator 2026-12-09).
+                candidate["definitions"] = merge_items(group["items"])
             out.append(candidate)
         return out
 

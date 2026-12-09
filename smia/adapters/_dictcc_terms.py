@@ -16,7 +16,9 @@ Three kinds of bracket, and they are NOT interchangeable (T4):
   API reports (D2b).
 - `[…]` holding one of dict.cc's **register/grammar abbreviations** is a
   register label.
-- every other `[…]` is a **sense** label.
+- every other `[…]` is a **sense** bracket — on `/definitions` and
+  `/expressions` either a GLOSS (a definition value) or CONTEXT (a label),
+  see `is_gloss` (SE17).
 
 Since `senses-and-expressions` SE2 both land in the item's plain `labels`
 list (source-side first), and the `{…}` is the candidate's `gender`; the
@@ -33,7 +35,7 @@ import re
 
 from gender import article_for
 from pos import canonical_pos_list
-from senses import make_item
+from senses import make_item, merge_items
 
 # dict.cc register / usage / grammar abbreviations, Norwegian, German and
 # English sides. Not senses: they say how a word is used, not which sense
@@ -229,6 +231,117 @@ def _sense_labels(source: Term, target: Term, row: "Row") -> list[str]:
     ]
 
 
+# --- glosses vs context (operator, 2026-12-09) ------------------------------
+#
+# A dict.cc sense bracket is either a GLOSS — another word for the same thing
+# (`fyr [brann]`, `Typ [Kerl, Bursche]`) — or CONTEXT (`[et spørsmål]`,
+# `[for]`, `[Canis lupaster]`, `[+Dat.]`, `[veraltend]`). A gloss becomes a
+# definition value in its side's language (`nb` on the Norwegian side); context
+# stays a label. dict.cc does not mark which is which, so this is a HEURISTIC,
+# tuned on the bracket survey of both dumps: a gloss is plain lower-case words
+# (German may be capitalised — its nouns are), at most three per comma part,
+# no abbreviation dot, digit, `+`, `{`, `:` or parenthesis, not opened by an
+# article/pronoun/preposition (that is an object or a complement, not a
+# synonym), and not a known context word. A wrong guess moves a word between
+# `labels` and `definition`; it never drops one.
+
+_GLOSS_CHARS = re.compile(r"^[^\W\d_]+(?:[ '\-][^\W\d_]+)*$", re.UNICODE)
+
+_OPENERS = {
+    "nb": {
+        "en", "ei", "et", "noe", "noen", "noe/noen", "noen/noe", "seg", "sin",
+        "sitt", "sine", "for", "av", "om", "på", "mot", "fram", "frem", "til",
+        "med", "i", "fra", "over", "under", "ut", "inn", "opp", "ned", "alltid",
+        "også", "ofte", "særlig", "spesielt", "som", "ikke", "bare",
+    },
+    "en": {
+        "a", "an", "the", "sb", "sth", "one's", "oneself", "of", "to", "for",
+        "on", "in", "with", "about", "at", "by", "from", "into", "up", "out",
+        "also", "usually", "often", "esp", "not", "only", "as",
+    },
+    "de": {
+        "ein", "eine", "einen", "einem", "einer", "der", "die", "das", "den",
+        "dem", "des", "jdn", "jdm", "jds", "etw", "sich", "auf", "an", "in",
+        "mit", "zu", "von", "für", "über", "um", "aus", "bei", "nach", "auch",
+        "meist", "oft", "bes", "nicht", "nur", "als", "im", "am", "zum", "zur",
+    },
+}
+
+# Context words seen in the survey that look like glosses but are not:
+# grammar, period, category of person.
+_CONTEXT_WORDS = {
+    "superlativ", "superlative", "litterært", "ungdomsspråk", "tidligere",
+    "systematikk", "utdødd", "person", "kvinne", "female", "male", "alt",
+    "definite", "indefinite", "plural", "possessive determiner",
+    "veraltend", "nachgestellt", "zeitlich", "räumlich", "ausgestorben",
+    "redewendung", "systematik", "meist plural", "in norwegen",
+    "dialektalt", "mest dialektalt", "eufemistisk", "forsterkende", "salopp",
+    "uvanlig", "mindre brukt", "mest i flertall", "sonst veraltet", "idiom",
+    "fig", "pl", "akk", "du", "one pair",
+    # CATEGORIES: a bracket naming the field or the kind of thing (`løper
+    # [sjakk]`, `Bjørnen [stjernebilde]`) is context, not another word for
+    # the entry — as a definition it would read like a translation
+    # (`Läufer/Schach`). The ones the 2026-12-09 survey of both dumps
+    # repeats most; extend freely.
+    "stjernebilde", "stjernetegn", "sternbild", "sternzeichen", "constellation",
+    "sjakk", "schach", "chess", "moth", "nachtfalter", "nachtfalterspezies",
+    "orgel", "klær", "kleidung", "krystallsystem", "tiltale", "anrede",
+    "food", "blandemaskin", "satzzeichen", "fotball", "football", "fußball",
+    "kjøkken", "region", "gremium", "machine", "fruit", "colour", "farbe",
+    "card suit", "spillkort", "playing card", "vehicle", "aircraft", "bil",
+    "auto", "schiff", "båt", "maskin", "dyr", "suffix", "relativpronomen",
+    "etternavn", "nachname", "hundekommando", "musikk", "musik", "music",
+    "sport", "spill", "game", "plante", "pflanze", "plant", "fugl", "vogel",
+    "bird", "fisk", "fisch", "fish", "insekt", "insect", "sopp", "pilz",
+    "fungus", "tre", "baum", "tree", "verktøy", "werkzeug", "tool",
+}
+
+
+def is_gloss(text: str, lang: str) -> bool:
+    text = " ".join((text or "").split())
+    if not text or text in REGISTER_LABELS or text.casefold() in _CONTEXT_WORDS:
+        return False
+    for part in (p.strip() for p in text.split(",")):
+        if len(part) < 2 or not _GLOSS_CHARS.match(part) or part.casefold() in _CONTEXT_WORDS:
+            return False
+        words = part.split()
+        if len(words) > 3 or words[0].casefold() in _OPENERS.get(lang, ()):
+            return False
+        capital = [w[0] != w[0].casefold() for w in words]
+        if lang != "de" and any(capital):
+            return False  # names, Latin genera (`slekt Fagus`), `RM`
+        if any(a and not b for a, b in zip(capital, capital[1:])):
+            return False  # German side: a Latin binomial (`Canis lupaster`)
+    return True
+
+
+def split_brackets(term: Term, lang: str) -> tuple[list[str], list[str]]:
+    """`(glosses, context)` of one side's sense brackets — glosses split on
+    commas (`[Kerl, Bursche]` -> `Kerl`, `Bursche`); context keeps the
+    bracket whole."""
+    glosses, context = [], []
+    for bracket in term.senses:
+        if is_gloss(bracket, lang):
+            glosses.extend(p.strip() for p in bracket.split(",") if p.strip())
+        else:
+            context.append(bracket)
+    return glosses, context
+
+
+def _context_labels(source: Term, target: Term, row: "Row", lang: str) -> list[str]:
+    """`_sense_labels` minus the glosses: what stays in `labels` once the
+    glosses moved into the definition. Same order — source side, subject
+    tags, target side."""
+    _g, source_context = split_brackets(source, "nb")
+    _g, target_context = split_brackets(target, lang)
+    tags = [tag.strip("[]") for tag in row.tags.split()]
+    return [
+        *source_context, *source.registers,
+        *(tag for tag in tags if tag),
+        *target_context, *target.registers,
+    ]
+
+
 def _rank(row: "Row") -> tuple:
     return (-row.usage, row.sort_num, row.order)
 
@@ -238,12 +351,15 @@ def build_definition_candidates(rows, query_base: str) -> list[dict]:
     them into `(entry, pos, gender)` candidates, and give each candidate its
     items (SE15, amended 2026-12-09):
 
+    - each entry is first one item: its target word plus target-side
+      glosses in its language, Norwegian-side glosses in `nb` (SE17);
     - exactly one English AND exactly one German target word -> ONE item
-      `{en, de}`, labels merged and deduplicated (`å stille` -> `to ask` /
-      `fragen`, both `[et spørsmål]`);
-    - otherwise one item per target word per language — several words in a
-      language are not aligned across the two pairs (`quiet`/`silent`/
-      `still` vs `leise`/`still`), so no pairing is invented.
+      `{en, de}` (`å stille` -> `to ask` / `fragen`, `et fyr` ->
+      lighthouse / Leuchtturm);
+    - then items sharing any value merge, transitively (`merge_items`):
+      `en fyr` guy/Typ/Kerl share `mann`, Bursche shares `Bursche`;
+    - items sharing nothing stay separate (`quiet`/`silent`/`still` vs
+      `leise`/`still`): no pairing is invented.
 
     `rows` is `[(lang, Row)]`, `lang` being the TARGET language of the pair
     the row came from (`en` for NO-EN, `de` for NO-DE).
@@ -268,7 +384,9 @@ def build_definition_candidates(rows, query_base: str) -> list[dict]:
         target = parse_term(row.target)
         if not target.phrase:
             continue
-        labels = _sense_labels(source, target, row)
+        nb_glosses, _c = split_brackets(source, "nb")
+        target_glosses, _c = split_brackets(target, lang)
+        labels = _context_labels(source, target, row, lang)
         for pos in entry_pos_list(row.entry_type) or [None]:
             key = (source.phrase, pos, source.gender)
             group = groups.get(key)
@@ -278,34 +396,46 @@ def build_definition_candidates(rows, query_base: str) -> list[dict]:
             item_key = (lang, target.phrase)
             item = group["items"].get(item_key)
             if item is None:
-                item = group["items"][item_key] = {"labels": [], "rank": _rank(row)}
+                item = group["items"][item_key] = {
+                    "nb": [], "target": [target.phrase], "labels": [], "rank": _rank(row),
+                }
             item["rank"] = min(item["rank"], _rank(row))
-            for label in labels:
-                if label not in item["labels"]:
-                    item["labels"].append(label)
+            for value, bucket in (
+                *((g, item["nb"]) for g in nb_glosses),
+                *((g, item["target"]) for g in target_glosses),
+                *((l, item["labels"]) for l in labels),
+            ):
+                if value not in bucket:
+                    bucket.append(value)
 
     lang_order = {"en": 0, "de": 1}
     candidates = []
     for (entry, pos, gender), group in groups.items():
-        items = []
         ordered = sorted(
             group["items"].items(),
             key=lambda kv: (lang_order.get(kv[0][0], 9), kv[1]["rank"]),
         )
+        raw = [
+            {
+                "definition": {"nb": item["nb"], lang: item["target"]},
+                "labels": item["labels"],
+            }
+            for (lang, _word), item in ordered
+        ]
         langs = [lang for (lang, _word), _item in ordered]
-        if langs.count("en") == 1 and langs.count("de") == 1 and len(langs) == 2:
-            # One word on each side: they translate the same thing, merge.
-            made = make_item(
-                {lang: word for (lang, word), _item in ordered},
-                labels=[label for _key, item in ordered for label in item["labels"]],
-            )
-            if made is not None:
-                items.append(made)
-            ordered = []
-        for (lang, word), item in ordered:
-            made = make_item({lang: word}, labels=item["labels"])
-            if made is not None:
-                items.append(made)
+        if len(langs) == 2 and sorted(langs) == ["de", "en"]:
+            # Exactly one word on each side: the same thing, merge even
+            # without a shared gloss (`et fyr` lighthouse / Leuchtturm).
+            raw = [{
+                "definition": {
+                    "nb": raw[0]["definition"]["nb"] + raw[1]["definition"]["nb"],
+                    "en": raw[langs.index("en")]["definition"]["en"],
+                    "de": raw[langs.index("de")]["definition"]["de"],
+                },
+                "labels": raw[0]["labels"] + raw[1]["labels"],
+            }]
+        # Items sharing any value (a gloss, a target word) are one sense.
+        items = merge_items(raw)
         if not items:
             continue
         candidate: dict = {"entry": entry}
@@ -377,18 +507,30 @@ def build_expression_candidates(rows, query_base: str, recorded: set | None = No
         group = groups.get(phrase)
         if group is None:
             group = groups[phrase] = {
-                "pos": None, "targets": {}, "labels": [],
+                "pos": None, "targets": {}, "labels": [], "senses": [],
                 "audio": False, "order": len(groups),
             }
         if group["pos"] is None:
             values = entry_pos_list(row.entry_type)
             group["pos"] = values[0] if values else None
-        targets = group["targets"].setdefault(lang, {})
-        if target.phrase:
-            targets[target.phrase] = max(targets.get(target.phrase, 0), row.usage)
-        for label in _sense_labels(source, target, row):
-            if label not in group["labels"]:
-                group["labels"].append(label)
+        nb_glosses, _c = split_brackets(source, "nb")
+        target_glosses, _c = split_brackets(target, lang)
+        labels = _context_labels(source, target, row, lang)
+        if nb_glosses:
+            # A Norwegian gloss names a sense (`å gå bort [dø]`): its own
+            # item, merged back below if it shares a word with another.
+            group["senses"].append({
+                "definition": {"nb": nb_glosses, lang: [target.phrase, *target_glosses]},
+                "labels": labels,
+            })
+        else:
+            targets = group["targets"].setdefault(lang, {})
+            if target.phrase:
+                for word in (target.phrase, *target_glosses):
+                    targets[word] = max(targets.get(word, 0), row.usage)
+            for label in labels:
+                if label not in group["labels"]:
+                    group["labels"].append(label)
         if (lang, row.order) in recorded:
             group["audio"] = True
 
@@ -402,14 +544,15 @@ def build_expression_candidates(rows, query_base: str, recorded: set | None = No
         # Several targets of one language join `/`, most-used first, then
         # alphabetically — so the live API and the dump, whose row orders
         # differ, write the same string (`umschalten/umstellen`).
-        item = make_item(
-            {
-                lang: "/".join(sorted(words, key=lambda w: (-words[w], w.casefold())))
+        base = {
+            "definition": {
+                lang: sorted(words, key=lambda w: (-words[w], w.casefold()))
                 for lang, words in group["targets"].items() if words
             },
-            labels=group["labels"],
-        )
-        if item is not None:
-            candidate["definitions"] = [item]
+            "labels": group["labels"],
+        }
+        items = merge_items(([base] if base["definition"] else []) + group["senses"])
+        if items:
+            candidate["definitions"] = items
         candidates.append(candidate)
     return candidates

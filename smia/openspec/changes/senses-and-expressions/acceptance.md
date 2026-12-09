@@ -168,9 +168,7 @@ These criteria supersede `definitions-split`'s DS criteria and
   provider:"dictcc_static"}` → 400 naming a retired field.
   `{query:"fyr", lang:"de", provider:"dictcc_static"}` → the
   unsupported-language error. `{query:"en fyr", provider:"dictcc_static"}`
-  → 200, and the `gender:"en"` candidate holds both an item with a
-  `definition.en` (e.g. `guy`) and an item with a `definition.de`; it has
-  several German words, so no item there has both `en` and `de`.
+  → 200.
   `{query:"et fyr", provider:"dictcc_api"}` → the `gender:"et"` candidate's
   `definitions` is exactly one item with `definition`
   `{"en":"lighthouse","de":"Leuchtturm"}`. `{query:"å stille",
@@ -178,6 +176,7 @@ These criteria supersede `definitions-split`'s DS criteria and
   `definition.en` `to ask` and `definition.de` `fragen`, if NO-DE returns
   exactly one word for it.
   *Amended 2026-12-09 (operator): one word on each side merges; see SE15.*
+  *Amended again 2026-12-09 (SE17): `en fyr` no longer splits; see SX36.*
 - **SX32** `POST /expressions {query:"stille", provider:"dictcc_api"}`:
   - `å stille om til noe`, `å stå stille i lufta / luften`,
     `å sette / stille sitt lys under en skjeppe` and
@@ -209,6 +208,18 @@ These criteria supersede `definitions-split`'s DS criteria and
   `expressions` and `definitions` and does not list `examples`. Selecting
   `expressions` prefills a body that returns 200 when sent unchanged, and the
   provider picker offers `ordbokene`, `lexin`, `kaikki`, `dictcc_api` and `dictcc_static`.
+- **SX36** (SE17) `POST /definitions {query:"en fyr", provider:"dictcc_api"}`:
+  the `gender:"en"` candidate's `definitions` is exactly
+  `[{definition:{nb:"mann/ung mann", en:"guy", de:"Typ/Kerl/Bursche"},
+  labels:["uform.","coll.","ugs."]}, {definition:{nb:"brann", de:"Feuer"},
+  labels:["også fig.","auch fig."]}, {definition:{nb:"fyrtøy",
+  de:"Feuerzeug"}}]` (the order of words inside a `/`-joined value may
+  differ with `dictcc_static`). `{query:"løper", provider:"dictcc_static"}`:
+  `sjakk`/`Schach` appear only in `labels`. `POST /expressions
+  {query:"gå", provider:"dictcc_static"}`: `å gå bort` has an item with
+  `definition.nb` `dø` and a separate one with `definition.en`
+  `to walk away`. No `labels` value anywhere equals a value in the same
+  item's `definition`.
 - **SX35** On `/smia/` (claude-in-chrome), the try-it form shows a "PoS
   hint" select beside Kind and Provider, with "— none —" followed by the 13
   canonical values.

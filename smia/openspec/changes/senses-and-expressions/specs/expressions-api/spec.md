@@ -136,10 +136,16 @@ For `provider=kaikki`, the candidates SHALL be the `derived` items of the entrie
 ### Requirement: dict.cc serves its multi-word entries containing the word
 For `provider=dictcc_api` and `provider=dictcc_static`, the candidates SHALL be the dict.cc entries whose Norwegian term contains `headword` as whole words and consists of two or more words, matched after every `[…]` and `{…}` annotation group is removed. A term that, so cleaned and with a leading `å` removed, equals `headword` SHALL NOT be a candidate. On `lang: "nb"` both NO-EN and NO-DE SHALL be read.
 
-`expression` SHALL be the Norwegian term as dict.cc writes it, with annotation groups removed and whitespace collapsed. Its casing, punctuation and ` / ` spacing are kept. Entries with the same `expression` SHALL be one candidate with **one** item:
-- `definition.en` is the English targets, joined with `/`.
-- `definition.de` is the German targets, joined with `/`.
-- `labels` is the union of the labels on both sides, deduplicated, Norwegian-side brackets first.
+`expression` SHALL be the Norwegian term as dict.cc writes it, with annotation groups removed and whitespace collapsed. Its casing, punctuation and ` / ` spacing are kept. Entries with the same `expression` SHALL be one candidate. Its entries **without** a Norwegian gloss SHALL form **one** item:
+- `definition.en` is the English targets and their glosses, joined with `/`.
+- `definition.de` is the German targets and their glosses, joined with `/`.
+- `labels` is the union of the context labels on both sides, deduplicated, Norwegian-side brackets first.
+
+An entry **with** a Norwegian gloss (`å gå bort [dø]`) names a sense and SHALL be an item of its own, carrying the gloss in `definition.nb` (Requirement: dict.cc glosses are definition values, in `definitions-api`). Items then merge per Requirement: Items sharing a definition value are one item, in `definitions-api`.
+
+#### Scenario: A glossed entry is its own sense
+- **WHEN** `POST /expressions {query:"gå", provider:"dictcc_static"}` is called
+- **THEN** `å gå bort` has an item with `definition.nb` `dø`, `definition.en` containing `to pass away` and `definition.de` `dahinscheiden`, and a separate item with `definition.en` `to walk away`
 
 `pos` SHALL be dict.cc's word class mapped to the canonical vocabulary, and absent for its untyped entries.
 

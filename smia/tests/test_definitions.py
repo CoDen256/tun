@@ -84,16 +84,23 @@ def test_only_the_exact_headword_contributes():
     assert set(_words(candidates, "en")) == {"quiet", "still", "silent", "to ask"}
 
 
-def test_both_pairs_are_read_and_split_when_a_language_has_several_words():
-    # SE15 (amended 2026-12-09) / SX31: `en fyr` -> the `gender: en`
-    # candidate has one English but five German words, so nothing pairs up:
-    # one item per word per language.
+def test_glosses_become_definitions_and_shared_values_merge():
+    # Operator, 2026-12-09: a `[…]` gloss is a definition value in its
+    # side's language (`fyr [brann]` -> nb `brann`, `Typ [Kerl, Bursche]` ->
+    # de `Kerl`, `Bursche`), context stays a label, and items sharing any
+    # value merge, transitively: guy/Typ/Kerl share nb `mann`, Bursche
+    # shares de `Bursche` with Typ's gloss -> one item.
     candidates = _api("fyr", "en fyr")
     _assert_shape(candidates)
     en = next(c for c in candidates if c.get("gender") == "en")
-    assert {"definition": {"en": "guy"}, "labels": ["mann", "uform.", "coll."]} in en["definitions"]
-    assert any("de" in i["definition"] for i in en["definitions"])
-    assert all(len(i["definition"]) == 1 for i in en["definitions"])
+    assert en["definitions"] == [
+        {
+            "definition": {"nb": "mann/ung mann", "en": "guy", "de": "Typ/Kerl/Bursche"},
+            "labels": ["uform.", "coll.", "ugs."],
+        },
+        {"definition": {"nb": "brann", "de": "Feuer"}, "labels": ["også fig.", "auch fig."]},
+        {"definition": {"nb": "fyrtøy", "de": "Feuerzeug"}},
+    ]
 
 
 def test_one_word_per_language_merges_into_one_item():
@@ -107,8 +114,9 @@ def test_one_word_per_language_merges_into_one_item():
 
 
 def test_merge_rule_on_the_shared_builder():
-    # The operator's `å stille` case: `to ask` / `fragen`, both `[et
-    # spørsmål]` -> one item, the shared label once.
+    # The operator's `å stille` case: `to ask` / `fragen`, one word on each
+    # side -> one item. `[et spørsmål]` / `[a question]` are objects, not
+    # glosses: they stay labels.
     from adapters._dictcc_terms import Row, build_definition_candidates
 
     rows = [
@@ -122,9 +130,64 @@ def test_merge_rule_on_the_shared_builder():
     assert by_entry["å stille"]["definitions"] == [
         {"definition": {"en": "to ask", "de": "fragen"}, "labels": ["et spørsmål", "a question"]}
     ]
-    # two English words, one German: not paired
+    # two English words, one German, nothing shared: not paired
     assert [i["definition"] for i in by_entry["stille"]["definitions"]] == [
         {"en": "quiet"}, {"en": "still"}, {"de": "leise"}
+    ]
+
+
+def test_glosses_and_context_are_told_apart():
+    from adapters._dictcc_terms import is_gloss
+
+    for text, lang in [("brann", "nb"), ("ung mann", "nb"), ("Kerl, Bursche", "de"),
+                       ("die", "en"), ("retning, vind", "nb")]:
+        assert is_gloss(text, lang), text
+    for text, lang in [("et spørsmål", "nb"), ("a question", "en"), ("for", "nb"),
+                       ("noen/noe", "nb"), ("+Dat.", "de"), ("-r, -s", "de"),
+                       ("Canis lupaster", "de"), ("slekt Fagus", "nb"), ("RM", "nb"),
+                       ("uform.", "nb"), ("også fig.", "nb"), ("sjakk", "nb"),
+                       ("Schach", "de"), ("stjernebilde", "nb"), ("veraltend", "de"),
+                       ("auch {m}", "de"), ("om farge", "nb")]:
+        assert not is_gloss(text, lang), text
+
+
+def test_a_glossed_expression_row_is_its_own_sense():
+    # `å gå bort [dø]` is a sense of its own; unglossed rows keep the one
+    # shared item (`umschalten/umstellen` stays joined).
+    from adapters._dictcc_terms import Row, build_expression_candidates
+
+    rows = [
+        ("en", Row("å gå bort", "to walk away", "verb", order=1)),
+        ("en", Row("å gå bort [dø]", "to pass away [die]", "verb", order=2)),
+        ("de", Row("å gå bort", "weggehen", "verb", order=3)),
+        ("de", Row("å gå bort [dø]", "dahinscheiden [geh.] [euph.]", "verb", order=4)),
+    ]
+    (candidate,) = build_expression_candidates(rows, "gå")
+    assert candidate["definitions"] == [
+        {"definition": {"en": "to walk away", "de": "weggehen"}},
+        {"definition": {"nb": "dø", "en": "to pass away/die", "de": "dahinscheiden"},
+         "labels": ["euph.", "geh."]},
+    ]
+
+
+def test_merge_items_is_transitive_and_per_language():
+    from senses import merge_items
+
+    items = [
+        {"definition": {"nb": "ung mann", "de": "Bursche"}},
+        {"definition": {"nb": "mann", "de": "Kerl"}, "labels": ["uform."]},
+        {"definition": {"nb": "mann", "de": ["Kerl", "Bursche"]}},
+        {"definition": {"en": "still"}},
+        {"definition": {"de": "still"}},
+        {"definition": {"nb": "x"}, "complement": "for"},
+        {"definition": {"nb": "x"}, "complement": "i"},
+    ]
+    assert merge_items(items) == [
+        {"definition": {"nb": "ung mann/mann", "de": "Bursche/Kerl"}, "labels": ["uform."]},
+        {"definition": {"en": "still"}},
+        {"definition": {"de": "still"}},
+        {"definition": {"nb": "x"}, "complement": "for"},
+        {"definition": {"nb": "x"}, "complement": "i"},
     ]
 
 

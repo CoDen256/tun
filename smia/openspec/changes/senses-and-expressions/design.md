@@ -414,6 +414,51 @@ two lang definition entry if there is no other entries for each of the
 lang, otherwise use separate definitions". The design first said the en+de
 merge was safe only for expressions.*
 
+### SE17 — dict.cc glosses are definitions; shared values merge (operator, 2026-12-09)
+The operator, after seeing `en fyr` built: "extract [] from dict.cc on the
+Norwegian side as nb definition, as well as de/en from [] on the definition
+of the target language, but let the context be left in labels, both for
+expressions and definitions … merge all the definitions that have the same
+nb, or de or en together … if possible fix for others as well".
+
+**Gloss or context.** dict.cc does not mark which bracket is which, so the
+split is a heuristic (`_dictcc_terms.is_gloss`), tuned on a survey of every
+bracket in both dumps. About 40 % of the bracket rows in each dump read as
+glosses (1,652 of 4,476 in no-en, 4,016 of 12,514 in no-de). Context
+is:
+- objects and complements opened by an article, pronoun or preposition
+  (`[et spørsmål]`, `[a question]`, `[for]`, `[jdn.]`)
+- names and Latin (`[Canis lupaster]`, `[slekt Fagus]`)
+- grammar (`[+Dat.]`, `[-r, -s]`)
+- registers
+- a curated list of categories (`[stjernebilde]`, `[sjakk]`/`[Schach]`,
+  `[food]`)
+
+Categories had to be listed, because as definitions they would read as
+translations (`Läufer/Schach`), and no frequency threshold separated them
+from real glosses (`mislykkes` ×6 is a gloss, `krystallsystem` ×8 a
+category).
+
+**Merge.** `senses.merge_items`, within one candidate: same value in the
+same language (casefolded) and same `complement` → one item, transitively.
+Values are `/`-joined, as SE15 already joins expression targets, so the
+contract keeps a string per language. The earlier 1:1 rule (one English
+and one German word → one item) stays, for entries sharing nothing
+(`et fyr` lighthouse / Leuchtturm).
+
+**Other providers.** `Groups` applies the same merge, so ordbokene, lexin
+and kaikki fold an explanation written twice into one item, with the
+examples unioned. Google's items cannot share a value (one language per
+item, already deduplicated), and its reverse translations stay the `←`
+label: as `nb` values they would chain everything together, because the
+headword is in every reverse list.
+
+**Expressions.** SE15's one-item rule stays for unglossed entries
+(`umschalten/umstellen`). An entry with a Norwegian gloss
+(`å gå bort [dø]`) is its own sense item, merged back if it shares a word.
+A sense dict.cc leaves unglossed (`sterben`) stays in the shared item; that
+is a gap in the data, not something the code can recover.
+
 ### SE16 — google on `/definitions` without a target field
 On `lang: "nb"` google makes **two** requests, one for `en` and one for
 `de`, each with `dt=bd` and `dt=ss`. The Norwegian `synsets` come back on

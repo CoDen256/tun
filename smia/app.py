@@ -376,8 +376,10 @@ register_lookup_routes(app, "translations", _extract_translations_input, order=N
 # before this change is unreachable and nothing has to be purged by hand.
 # 3 (2026-12-09): dict.cc merges a 1:1 en/de pair into one item (SE15
 # amended); dict.cc rows cached under 2 would keep the split items.
-DEFINITIONS_CACHE_VERSION = 3
-EXPRESSIONS_CACHE_VERSION = 1
+# 4 (2026-12-09): dict.cc glosses become definition values and items sharing
+# a value merge, on every provider (`senses.merge_items`).
+DEFINITIONS_CACHE_VERSION = 4
+EXPRESSIONS_CACHE_VERSION = 2  # 2: the same, on /expressions
 
 
 def _read_limit(body: dict) -> None:

@@ -79,3 +79,10 @@ dict.cc and the try-it `pos` dropdown.*
 - [x] 9.4 Try-it PoS hint select, two-way synced with the JSON body, per-kind prefill, disabled for translations, hidden for links/stt. Implement `mockups/smia-tryit-pos.html` 1-1 (minus the MOCKUP tag and fake Send). Update `EXAMPLE_BODIES` to the new bodies (`lang`, no `lang_from`/`lang_to` on definitions; expressions added; examples removed)
 - [x] 9.2 `docs/06-smia.md` and `smia/CLAUDE.md`: kinds list (no `/examples`, add `/expressions`); the `/definitions` shape (gender on the candidate, labels/complement/examples on the item; amend the DF3 paragraph and the "every other kind keeps the lists" notes)
 - [x] 9.3 ADR row in `docs/07-decisions.md`: `/examples` removed; a `/definitions` candidate is an entry/PoS/gender holding sense items; `/expressions` is a kind (cross-cutting: it changes what stabbur stores)
+
+## 11. dict.cc glosses and value merging (operator, 2026-12-09)
+
+- [x] 11.1 Classify dict.cc sense brackets as gloss or context (`is_gloss`); glosses become definition values (`nb` on the Norwegian side, the pair's language on the target side, comma-split), context stays in `labels`; on `/definitions` and `/expressions`
+- [x] 11.2 `senses.merge_items`: items of one candidate sharing a value in one language (casefolded, same complement) merge transitively; values `/`-joined; labels and examples unioned. Applied by dict.cc and by `Groups` (ordbokene, lexin, kaikki); google's items cannot share a value
+- [x] 11.3 dict.cc `/expressions`: unglossed entries keep the one shared item; a Norwegian-glossed entry is its own item, merged back if it shares a value
+- [x] 11.4 Cache key versions bumped: `/definitions` v4, `/expressions` v2

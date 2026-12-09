@@ -259,9 +259,8 @@ class DictccApiDefinitionsAdapter:
     the kind that takes free text).
 
     Still exact-headword-only (DF6). SE14: `lang: "nb"` only, and BOTH
-    Norwegian pairs are read — one `{en, de}` item when each language has
-    exactly one target word, otherwise one item per target word per language,
-    grouped into `(entry, pos, gender)` candidates (SE2, SE15).
+    Norwegian pairs are read — glosses are definition values, a 1:1 en/de
+    pair and items sharing a value merge (SE15, SE17), grouped into `(entry, pos, gender)` candidates (SE2, SE15).
     """
 
     def lookup(self, input_dict: dict) -> dict:

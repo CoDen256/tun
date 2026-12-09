@@ -116,7 +116,7 @@ No provider SHALL produce the `[…] {article}` notation on this kind. On `/defi
 
 #### Scenario: Labels and article as fields
 - **WHEN** `dictcc_static` is asked for `fyr`
-- **THEN** a candidate `{entry:"fyr", pos:"substantiv", gender:"en", …}` holds an item `{definition:{en:"guy"}, labels:["mann","uform.","coll."]}` and the same candidate also holds German items such as `{definition:{de:"Kerl"}, …}`, and no value anywhere contains `[`, `]`, `{` or `}` inside `labels`
+- **THEN** a candidate `{entry:"fyr", pos:"substantiv", gender:"en", …}` holds an item whose `definition` has `en` `guy` and `de` containing `Kerl`, with `labels:["uform.","coll.","ugs."]`, and no value anywhere contains `[`, `]`, `{` or `}` inside `labels` *(amended 2026-12-09: the gloss `mann` is a definition value, Requirement: dict.cc glosses are definition values)*
 
 #### Scenario: Gender alone
 - **WHEN** `dictcc_static` is asked for `bok`
@@ -125,15 +125,19 @@ No provider SHALL produce the `[…] {article}` notation on this kind. On `/defi
 ### Requirement: dict.cc entries merge by part of speech and definition
 *(Restated for SE2/SE14.)*
 
-For `provider=dictcc_api` and `provider=dictcc_static`, on `lang: "nb"` both the NO-EN and NO-DE data SHALL be read, and the items SHALL carry `definition.en` or `definition.de` respectively. When a candidate has exactly one English and exactly one German target word, they SHALL be one item carrying both `definition.en` and `definition.de`, whose `labels` are the union of both sides' labels in first-appearance order. Otherwise one item SHALL hold one target word in one language, because several words of one language are not aligned across the two pairs. Both providers SHALL support only `lang: "nb"`; any other `lang` SHALL be rejected as an unsupported language. Surviving entries SHALL be grouped into candidates by `(entry, pos, gender)`. Within a candidate, entries with the same target word SHALL be one item, whose `labels` are the union of the contributing entries' labels in first-appearance order. Entries differing in gender SHALL fall into different candidates.
+For `provider=dictcc_api` and `provider=dictcc_static`, on `lang: "nb"` both the NO-EN and NO-DE data SHALL be read, and the items SHALL carry `definition.en` or `definition.de` respectively. Each entry SHALL first be one item: its target word, plus the target-side glosses, in its pair's language, and the Norwegian-side glosses in `nb` (Requirement: dict.cc glosses are definition values). When a candidate has exactly one English and exactly one German target word, they SHALL be one item. Items sharing any definition value in the same language (compared case-insensitively) SHALL then merge, transitively, per Requirement: Items sharing a definition value are one item. Items sharing nothing stay separate, because several words of one language are not otherwise aligned across the two pairs. Both providers SHALL support only `lang: "nb"`; any other `lang` SHALL be rejected as an unsupported language. Surviving entries SHALL be grouped into candidates by `(entry, pos, gender)`. Within a candidate, entries with the same target word SHALL be one item, whose `labels` are the union of the contributing entries' labels in first-appearance order. Entries differing in gender SHALL fall into different candidates.
 
 #### Scenario: One word per language merges
 - **WHEN** `dictcc_api` is asked for `et fyr`, whose `et` candidate has only `lighthouse` (NO-EN) and `Leuchtturm` (NO-DE)
 - **THEN** that candidate's `definitions` is exactly `[{definition:{en:"lighthouse", de:"Leuchtturm"}, labels:["naut."]}]`
 
-#### Scenario: Several words in a language stay separate
-- **WHEN** `dictcc_api` is asked for `en fyr`, whose `en` candidate has one English and several German words
-- **THEN** every item of that candidate holds exactly one language
+#### Scenario: Several words in a language, nothing shared, stay separate
+- **WHEN** `dictcc_static` is asked for `stille`
+- **THEN** the `adjektiv` candidate holds `quiet`, `silent` and `still` as `en` items and `leise` and `still` as `de` items, five items, none holding two languages
+
+#### Scenario: Glosses chain into one sense
+- **WHEN** `dictcc_api` is asked for `en fyr`
+- **THEN** the `gender:"en"` candidate's `definitions` is exactly `[{definition:{nb:"mann/ung mann", en:"guy", de:"Typ/Kerl/Bursche"}, labels:["uform.","coll.","ugs."]}, {definition:{nb:"brann", de:"Feuer"}, labels:["også fig.","auch fig."]}, {definition:{nb:"fyrtøy", de:"Feuerzeug"}}]`
 
 #### Scenario: Same word, two genders
 - **WHEN** `dictcc_static` is asked for `engelsk`, whose dump rows are `engelsk {m} → English` and `engelsk {n} [ubøy.] → English`
@@ -318,3 +322,27 @@ The candidate's `gender` SHALL come from the gender tags. A sense tagged `form-o
 #### Scenario: Other languages rejected
 - **WHEN** `kaikki` is asked for `rett` with `lang: "de"`
 - **THEN** the response is the unsupported-language error
+
+### Requirement: dict.cc glosses are definition values
+A dict.cc `[…]` bracket that is not a register label SHALL be classified as a **gloss** (another word for the entry) or **context**. A gloss SHALL be a definition value: on the Norwegian side in `definition.nb`, on the target side in that pair's language, split on commas. Context SHALL stay in `labels`. This applies to `/definitions` and `/expressions` alike.
+
+A bracket SHALL be a gloss only when every comma-separated part is one to three words of letters (an inner hyphen or apostrophe allowed) with no dot, digit, `+`, `{`, `:` or parenthesis; the first word is not an article, pronoun, preposition or adverb such as `et`, `noen`, `for`, `a`, `sth`, `jdn`, `auch`; no word is capitalised on the Norwegian and English sides; no capitalised word is followed by a lower-case one on the German side; and the part is not a known context or category word (`stjernebilde`, `sjakk`, `Schach`, `food`, `veraltend`, …). The lists are the builder's and may be extended; a wrong classification moves a word between `labels` and `definition`, and never drops it.
+
+#### Scenario: A Norwegian gloss
+- **WHEN** `dictcc_api` is asked for `fyr`
+- **THEN** no `labels` list contains `mann`, `brann` or `fyrtøy`, and items carry them as `definition.nb`
+
+#### Scenario: Objects and categories stay labels
+- **WHEN** `dictcc_static` is asked for `stille` and for `løper`
+- **THEN** the `å stille` item has `labels:["et spørsmål","a question"]`, and a `løper` item has `sjakk` and `Schach` in `labels` and in no `definition`
+
+### Requirement: Items sharing a definition value are one item
+Within one candidate, on every `/definitions` and `/expressions` provider, two items SHALL be merged when they share a definition value in the same language, compared case-insensitively, and carry the same `complement` (or none). Merging is transitive. The merged item SHALL sit where its first member was. Its values per language SHALL be joined with `/` in first-appearance order without duplicates, and its `labels` and `examples` SHALL be the deduplicated union in first-appearance order. Items without a definition SHALL not be merged.
+
+#### Scenario: Transitive merge
+- **WHEN** a candidate holds `{nb:"ung mann", de:"Bursche"}`, `{nb:"mann", de:"Kerl"}` and `{nb:"mann", de:"Kerl/Bursche"}` as raw entries
+- **THEN** it holds one item `{nb:"ung mann/mann", de:"Bursche/Kerl"}`
+
+#### Scenario: Same spelling in two languages does not merge
+- **WHEN** a candidate holds `{en:"still"}` and `{de:"still"}`
+- **THEN** they stay two items
