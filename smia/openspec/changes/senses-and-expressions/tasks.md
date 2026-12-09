@@ -71,10 +71,11 @@ dict.cc and the try-it `pos` dropdown.*
 - [ ] 10.1 `/definitions` and `/expressions` take `lang` (default `nb`); `lang_from`/`lang_to` → 400 naming the retired field; every provider accepts `nb` only and fills every target it holds
 - [ ] 10.2 dict.cc `/definitions`: read both NO-EN and NO-DE on `nb`; one item per target word per language; items grouped by `(entry, pos, gender)`
 - [ ] 10.3 dict.cc `/expressions` (`dictcc_api` and `dictcc_static`): multi-word terms containing the headword as whole words after annotation removal; expression as written; one item merging en+de (`/`-joined targets) and deduplicated labels; `pos` from the word class; `audio: true` from the API's recordings call only. Remove `DictccApiExamplesAdapter`
-- [ ] 10.4 google `/definitions`: one request per target (`nb`, `en`, `de`); items per dictionary word (with `←` label) and per synonym group; grouped by `(entry, pos)`; sections in `nb`, `en`, `de` order
+- [ ] 10.4 google `/definitions`: two requests (`en`, `de`; synsets read from both); items per dictionary word (`←` label) and per deduplicated synonym group (`synonym` label); grouped by `(entry, pos)`; `pos` canonicalised (unknown → none); sections in `nb`, `en`, `de` order
 
 ## 9. UI and docs
 
 - [ ] 9.1 Try-it console: drop `examples`; add `expressions` with a prefilled `{query, provider}` body and its own provider list
+- [ ] 9.4 Try-it PoS hint select, two-way synced with the JSON body, per-kind prefill, disabled for translations, hidden for links/stt. Implement `mockups/smia-tryit-pos.html` 1-1 (minus the MOCKUP tag and fake Send). Update `EXAMPLE_BODIES` to the new bodies (`lang`, no `lang_from`/`lang_to` on definitions; expressions added; examples removed)
 - [ ] 9.2 `docs/06-smia.md` and `smia/CLAUDE.md`: kinds list (no `/examples`, add `/expressions`); the `/definitions` shape (gender on the candidate, labels/complement/examples on the item; amend the DF3 paragraph and the "every other kind keeps the lists" notes)
 - [ ] 9.3 ADR row in `docs/07-decisions.md`: `/examples` removed; a `/definitions` candidate is an entry/PoS/gender holding sense items; `/expressions` is a kind (cross-cutting: it changes what stabbur stores)

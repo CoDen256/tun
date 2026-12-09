@@ -398,13 +398,26 @@ language**. A single word's senses are not aligned across NO-EN and NO-DE
 only for expressions.
 
 ### SE16 — google on `/definitions` without a target field
-On `lang: "nb"`, google makes one request per target, `en`, `de` and `nb`
-(operator chose all three over two calls or dropping google). Items:
-- `en`/`de` dictionary words: `{definition:{<lang>: word}, labels:["← reverse / translations"]}`
-- `nb` synonym groups: `{definition:{nb: "a / b"}}`
+On `lang: "nb"` google makes **two** requests, one for `en` and one for
+`de`, each with `dt=bd` and `dt=ss`. The Norwegian `synsets` come back on
+both (the recorded `lys` nb→en fixture carries `stearinlys`), so no separate
+`nb→nb` call is needed. The operator first chose "en + de + nb synonyms" as
+three calls; the third was dropped once the fixtures showed it redundant.
 
-They are grouped by `(entry, pos)` per SE2, with target sections ordered
-`nb`, `en`, `de`.
+**Items**, grouped into candidates by `(base_form, pos)` per SE2, with
+sections ordered `nb`, `en`, `de`:
+- `en`/`de` dictionary words: `{definition:{<lang>: word}, labels:["← reverse / translations"]}`,
+  by `score` descending.
+- `nb` synonym groups (deduplicated, from either response):
+  `{definition:{nb: "a / b"}, labels:["synonym"]}`. The label stops a
+  synonym from reading like a Norwegian explanation next to ordbokene's.
+
+**Fields google cannot fill:**
+- **`pos`** is google's own label (Norwegian, because of `hl=nb`), passed
+  through `pos.py`'s canonicaliser. An unrecognised label gives no `pos`
+  rather than a non-canonical value.
+- **No `gender` and no examples**: google has neither. An article hint
+  therefore does not reorder google's candidates.
 
 ## Risks / Trade-offs
 

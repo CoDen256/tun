@@ -175,10 +175,12 @@ These criteria supersede `definitions-split`'s DS criteria and
   candidates has `audio`, and every candidate has one item at most. `lys`
   with `dictcc_static` has no candidate `blid`.
 - **SX34** `POST /definitions {query:"lys", provider:"google"}`: a
-  `substantiv` candidate holds `{"definition":{"en":"candle"},"labels":["← lys"]}`,
-  at least one item with `definition.de`, and an item whose `definition.nb`
-  is `stearinlys`. Its `nb` items precede its `en` items, which precede its
-  `de` items.
+  `substantiv` candidate holds
+  `{"definition":{"nb":"stearinlys"},"labels":["synonym"]}`,
+  `{"definition":{"en":"candle"},"labels":["← lys"]}` and at least one item
+  with `definition.de`. Its `nb` items precede its `en` items, which precede
+  its `de` items. No candidate has `gender` or `examples`. The smia log
+  shows exactly two google requests for the cold call.
 
 ## Try-it console (smia-ui)
 
@@ -186,3 +188,14 @@ These criteria supersede `definitions-split`'s DS criteria and
   `expressions` and `definitions` and does not list `examples`. Selecting
   `expressions` prefills a body that returns 200 when sent unchanged, and the
   provider picker offers `ordbokene`, `lexin`, `kaikki`, `dictcc_api` and `dictcc_static`.
+- **SX35** On `/smia/` (claude-in-chrome), the try-it form shows a "PoS
+  hint" select beside Kind and Provider, with "— none —" followed by the 13
+  canonical values.
+  - Selecting kind `definitions` puts `"pos": "verb"` in the body and shows
+    `verb` in the select.
+  - Choosing "— none —" removes `pos` from the body, and Send returns 200.
+  - Typing `"pos": "adjektiv"` into the body switches the select to
+    `adjektiv`. Typing `"pos": "adj"` shows "— none —" and a note that `adj`
+    is not canonical.
+  - For `translations` the select is disabled with a note. For `links` it
+    is hidden.

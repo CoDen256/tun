@@ -18,6 +18,27 @@ Batch opened 2026-11-24 from three triaged packages.
 - `smia afterfixes /tts` (`tts-afterfixes`) builds **after** the smia pair and **before** `stabbur-tts-audio`. It adds a **new `links` kind** and removes `forvo`/`filmot` from `/tts`; **reverses `provider-contract-unify`'s DT1** (exact-headword-only becomes containment: supersets offered, subsets never); renames `context`→`transcript` and `sense`→`senses` (a list of `[sense] {article}`, registers dropped, identical collapsed); **drops the `gender` field** from `/tts`; adds `dialect`/`place` from `/ipa`'s shared table plus a `speaker_dialect` table and a `/smia/` page to assign dict.cc contributors a dialect; lists superset recordings without downloading them (`audio: true`, no `sha256`); orders by pos→headword→gender; reads the text's own PoS signal; rejects `lemma`; and removes pygmalion's tier-3 particle-stripping match. **`stabbur-tts-audio` must be amended to that contract before it builds** — not done here (operator: smia only, 2026-12-08); see OPERATOR-CHECKLIST.md. Shares `parse_query` with the other two afterfixes packages.
 - `smia afterfixes /ipa` (`ipa-afterfixes`) builds **after** the smia pair and **before** `stabbur-ipa-dialects`. It changes the `/ipa` response that `stabbur-ipa-dialects` was written against (`¹`/`²` replace `'`/`"`, `tokens` removed, `pos` present on assembled phrase candidates, a parenthesised complement absent from the transcription, and a computed per-dialect phrase accent instead of concatenated citation marks). **`stabbur-ipa-dialects`' proposal/specs/acceptance must be amended to that contract before it builds** — the operator kept this package smia-only (2026-12-08), so the amendment is **NOT** made here and nothing under `stabbur/` is touched; what it needs is written up in OPERATOR-CHECKLIST.md under "owed to stabbur" (task 8.3, deferred). It is independent of `inflections-afterfixes` except that both touch `parse_query`'s callers.
 - `smia afterfixes /inflections` (`inflections-afterfixes`) builds **after** the smia pair (`smia-provider-unification`, `provider-contract-unify`) and **before** `stabbur-inflections`. It changes the `/inflections` response that `stabbur-inflections` was written against (`lemma`→`headword` with `å`, `pos` scalar, no `gender`, text-only `detected` with `particle`/`complement`, `har`/`å` in perfektum/infinitiv, no participles on carried particle verbs, `presens_partisipp` moved up). **`stabbur-inflections`' proposal/specs/acceptance must be amended to that contract before it builds** — the operator kept this package smia-only (2026-12-07), so the amendment is the *smia provider data…* package's job (tier 1 from `inflections-afterfixes/design.md`, not a guess).
+- `smia afterfixes /examples` (`senses-and-expressions`) builds **after** the
+  smia pair (`smia-provider-unification`, `provider-contract-unify`),
+  `definitions-split` and `ordbokene-definitions`. It amends all of them, so it
+  also **archives after them** (the same spec-sync hazard as `/ipa`, `/tts`,
+  `/translations`). It is independent of `/ipa`, `/tts` and `/inflections`
+  except where they share `parse_query`.
+  **BREAKING for stabbur:**
+  - `/examples` is gone.
+  - `/definitions` changes shape, and `lang_from`/`lang_to` → 400.
+  - `stabbur-examples-types` was written against `/examples` and must be
+    **redesigned, not amended**.
+  - `smia-pure-client` and `stabbur-tts-audio` read `/definitions` and must
+    be amended.
+  - stabbur's note model wants senses (`translations` + `examples` →
+    per-sense items) plus an Expressions source for new notes.
+
+  None of that is done here (operator: smia only); deploy smia and stabbur
+  together.
+  - **Also owed:** Mjølnir card fields that read a note's translation and
+    context, and the stale corpus-table comments in `backup/entrypoint.sh`.
+  - **Not affected:** hover-translate (it does not call `/definitions`).
 - `stabbur ui` before `smia provider data, PoS ownership & responses` and before `Pronunciation, tonelag & minimal-pair exercise notes` (operator decision, 2026-11-30 design) — all three edit `stabbur/ui/ui.js`; the UI package lands first and the other two rebase on it.
 - `stabbur small fixes` — edits `stabbur/ui/ui.js` and the merge in `stabbur/routes/notes.py`; build it on its own (not in parallel with the smia or Pronunciation packages), ideally before them.
 - `Shadow playback, splitting & chapter reading` — no dependency; shadow-only, parallel-safe with both.
@@ -27,7 +48,7 @@ Batch opened 2026-11-24 from three triaged packages.
 | package | status |
 |---|---|
 | smia provider data, PoS ownership & responses | **smia built, tested, reviewed, fixed — awaiting operator review** (2026-12-07). smia: `smia-provider-unification` + `provider-contract-unify` implemented in 9 commits, 13 review/test findings fixed in 5 more; 438 pytest pass; NOT archived, deliberately — the operator reviews the contract before the five stabbur halves and hover-translate build on it. Queued, in order: `smia-pure-client` → `stabbur-ipa-dialects` → `stabbur-inflections` → `stabbur-examples-types` → `stabbur-tts-audio`, then hover-translate `smia-request-rename`. One tier-3 open (N07 over-mark ceiling, below) |
-| smia afterfixes /examples | **designing** (2026-12-09) — `smia/openspec/changes/senses-and-expressions`, smia only. Captured so far: `/examples` removed as a kind; a `/definitions` candidate is `{entry, pos, gender, definitions:[{definition:{nb,en,de}, complement, labels, examples:[{nb,en?}]}]}`; new `/expressions` kind in the same item shape (PoS tier → gender → richness → length order, `limit`); ordbokene, lexin, kaikki, dict.cc (both) on both, google on /definitions; `lang` replaces `lang_from`/`lang_to` (nb only); tatoeba + leipzig removed with their data. Pending in the design walk: the try-it `pos` dropdown. Amends the unarchived `definitions-split` + `ordbokene-definitions` — builds and archives after them |
+| smia afterfixes /examples | **designed** (2026-12-09) — `smia/openspec/changes/senses-and-expressions`, smia only, 35 acceptance criteria (SX01–SX35), mockup `mockups/smia-tryit-pos.html`. `/examples` removed (and tatoeba + leipzig with their data); a `/definitions` candidate is `{entry, pos, gender, definitions:[{definition:{nb,en,de}, complement, labels, examples:[{nb,en?,de?}]}]}`; new `/expressions` kind in the same item shape (+ `audio`); `lang` replaces `lang_from`/`lang_to` (nb only); ordbokene, lexin, kaikki, dictcc_api, dictcc_static on both kinds, google on `/definitions`; try-it PoS hint dropdown. Build prompt: `/tun-build batch shadow-smia-pronunciation, package smia afterfixes /examples` |
 | smia afterfixes /translations | **built, agent-verified (46/48 criteria; 2 BLOCKED on the operator), NOT archived (spec-sync hazard)** (2026-12-08) — `smia/openspec/changes/definitions-split`, smia only. 2 commits: implementation, then a fix round for 4 reviewer findings. 626 pytest pass. Splits `/translations` in two: a new **`POST /definitions`** kind (`dictcc_api`, `dictcc_static`, `lexin`, `google`) and `/translations` reduced to machine translation (`google`, `bing`, `deepl`, one `{text}` candidate, `pos` refused). Candidate is `{entry, definition, pos (scalar), senses}` — no `gender`, no `context`, no `[sense]` inside the text; dict.cc entries merge by `(pos, definition)`; contiguity narrows to `pos` blocks only; a top-level `headword` says what was actually looked up. **BLOCKED: DS44/DS45** (the `/smia/` try-it page) — the running gateway's `OPERATOR_HASH` predates the current `OPERATOR_AUTH_TOKEN`, so `/smia/` answers 401 to the credential on file and the page could not be driven; restart `caddy` and check it by hand (OPERATOR-CHECKLIST.md). **Deliberately not archived**, same reason as `/ipa` and `/tts`: this change MODIFIES/REMOVEs `translate-api` requirements that the unarchived `provider-contract-unify` ADDs, and MODIFIES a `candidate-contract` capability absent from `smia/openspec/specs/` entirely. Archive only after the smia pair is archived. The stabbur and hover-translate amendments are **owed, not done** (operator: smia only) — see OPERATOR-CHECKLIST.md |
 | smia afterfixes /tts | **built, agent-verified (36/36 criteria), NOT archived (spec-sync hazard)** (2026-12-08) — `smia/openspec/changes/tts-afterfixes`, smia only (api + ui). 3 commits: implementation, a fix round for 1 tester + 4 reviewer findings, and the batch files. 610 pytest pass; `pygmalion_audio` restored to 33 350. Adds the **new `/links` kind** (forvo + filmot leave `/tts`), reverses DT1 to containment **for every provider** (pygmalion offers supersets too), and brings `/tts` onto `/ipa`'s dialect vocabulary with a `speaker_dialect` table and a `/smia/` Speakers page. **Deliberately not archived**, same reason as `/ipa`: this change MODIFIES `/tts` requirements that the unarchived `provider-contract-unify` ADDs (DT1 among them), which are absent from `smia/openspec/specs/tts-api/` — a delta sync would leave the superseded requirements standing. Archive only after the smia pair is archived. Builds **before** `stabbur-tts-audio`, whose amendment is **owed, not done** (operator: smia only) — see OPERATOR-CHECKLIST.md |
 | smia afterfixes /ipa | **built, agent-verified (37/37 criteria), NOT archived (operator direction + blocked)** (2026-12-08) — `smia/openspec/changes/ipa-afterfixes`, smia only. 4 commits: implementation, a fix round for 2 tester + 6 reviewer findings, and 2 criterion corrections. 591 pytest pass. **Deliberately not archived:** archiving syncs delta specs, and this change MODIFIES requirements that the unarchived `smia-provider-unification` ADDs — they are absent from `smia/openspec/specs/ipa-api/`, so a sync would corrupt them. Archive only after the smia pair is archived. Builds before `stabbur-ipa-dialects`, whose amendment is **owed, not done** (see OPERATOR-CHECKLIST.md) |
@@ -275,6 +296,28 @@ this will:automatically read sentence by sentence of the whole chapter, just as 
   - stabbur: the sample strings in the IPA mockup are invented filler — the real transcriptions come from nst/kaikki;
 
   Everything visible in the stabbur Examples sheet/Settings is fixed by `stabbur/openspec/changes/stabbur-examples-types/mockups/stabbur-examples-types.html` (v4), to be implemented **1-1** (its floating switcher/phone frame are mockup chrome only).
+
+- *smia afterfixes /examples* (`senses-and-expressions`, designed 2026-12-09):
+  - smia: how pre-change `/definitions` and `/examples` cache rows are
+    retired, purge or key version (as IF9/AF9/PA11);
+  - smia: the kaikki importer's storage for every sense (glosses, tags,
+    gender), the examples with their translations, and `derived`, plus its
+    migration;
+  - smia: whether `_form_expansion.py` survives (only if something other than
+    the removed corpus adapters still imports it; `dictcc_api` does today);
+  - smia: how "fewer words beyond the headword" counts a leading `å` or
+    article on `/expressions`;
+  - smia: the exact lexin inflection-tail pattern stripped from `sms`
+    compounds (`innstilling -en/-a` → `innstilling`);
+  - smia: how ordbokene examples sitting directly in a wrapper node with no
+    explanation of its own are attached (to the nearest enclosing item).
+
+  The table drop for `corpus_sentence`/`corpus_collocation` is
+  **operator-approved removal** (SE13), not a tier-3 stop. Everything
+  visible in the try-it PoS dropdown is fixed by
+  `smia/openspec/changes/senses-and-expressions/mockups/smia-tryit-pos.html`,
+  to be implemented **1-1** (its MOCKUP tag and fake Send response are
+  mockup chrome only).
 
 - *smia afterfixes /translations* (`definitions-split`, designed 2026-12-08):
   - smia: how the now-unreachable `translations` cache rows for `dictcc_api`,

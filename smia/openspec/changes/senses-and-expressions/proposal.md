@@ -74,7 +74,7 @@ meanings.
 - **`lang` replaces `lang_from`/`lang_to`** on `/definitions` **BREAKING**,
   and `/expressions` takes it too: the source language (`nb` only for now).
   Every provider returns every target it holds: dict.cc `en`+`de`, google
-  `nb`+`en`+`de`, kaikki `en`, ordbokene and lexin `nb`.
+  `nb` synonyms + `en` + `de` (two calls), kaikki `en`, ordbokene and lexin `nb`.
 - **dict.cc** (both adapters) on `/expressions`:
   - its multi-word entries containing the word, written as dict.cc writes
     them
@@ -84,8 +84,9 @@ meanings.
   (adapters, imports, the `corpus_sentence`/`corpus_collocation` tables).
   Without `/examples` neither has a role: tatoeba tags 18 Norwegian
   idioms in total, and leipzig's "expressions" are frequency pairs.
-- **Pending in this design session** (filled into this change as the operator
-  settles it): the try-it page's `pos` dropdown.
+- **Try-it console:** a PoS hint dropdown, two-way synced with the JSON
+  body (`mockups/smia-tryit-pos.html`); `examples` is dropped and
+  `expressions` added.
 
 ## Capabilities
 

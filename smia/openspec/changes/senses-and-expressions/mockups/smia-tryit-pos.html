@@ -1,0 +1,324 @@
+<title>smia try-it PoS</title>
+<style>
+/* ui/ui.css — vendored, no framework/package (D46: "vendored CSS, not a
+   package"), styled to feel like one system with phonexa's dark palette. */
+:root { color-scheme:dark;
+  --bg:#1a2636; --surface:#213040; --border:#2e4560;
+  --muted:#6a8298; --card:#223042; --accent:#7eb8f7;
+  --ok:#5fd68a; --bad:#f0806b;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body {
+  font-family:-apple-system,'Segoe UI',system-ui,sans-serif;
+  background:var(--bg); color:#d8e8f4;
+  min-height:100vh; padding:20px 16px 60px;
+}
+header { margin-bottom:16px; }
+header h1 { font-size:1.15rem; color:var(--accent); letter-spacing:.04em; margin-bottom:3px; }
+header p { font-size:.76rem; color:var(--muted); }
+nav { display:flex; gap:12px; margin-top:8px; flex-wrap:wrap; }
+nav a {
+  font-size:.76rem; color:var(--muted); text-decoration:none;
+  border:1px solid var(--border); border-radius:6px; padding:4px 10px;
+}
+nav a:hover { color:var(--accent); border-color:var(--accent); }
+
+.provider-empty { color:var(--muted); }
+
+.page { max-width:1100px; margin:0 auto; display:flex; flex-direction:column; gap:20px; }
+section {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:10px; padding:14px 16px;
+}
+section h2 { font-size:.9rem; color:var(--accent); margin-bottom:10px; }
+
+table { width:100%; border-collapse:collapse; font-size:.78rem; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--border); }
+th { color:var(--muted); font-weight:600; }
+.ok { color:var(--ok); }
+.bad { color:var(--bad); }
+.muted { color:var(--muted); }
+
+label { display:block; font-size:.76rem; color:var(--muted); margin:8px 0 3px; }
+input, select, textarea {
+  width:100%; background:var(--card); border:1px solid var(--border); color:#d8e8f4;
+  border-radius:6px; padding:6px 8px; font-size:.82rem; font-family:inherit;
+}
+textarea { min-height:90px; font-family:monospace; }
+button {
+  margin-top:12px; background:var(--accent); color:#152030; border:none;
+  border-radius:6px; padding:8px 14px; font-size:.82rem; font-weight:600; cursor:pointer;
+}
+button:hover { opacity:.9; }
+pre {
+  background:var(--card); border:1px solid var(--border); border-radius:6px;
+  padding:10px; font-size:.76rem; overflow-x:auto; margin-top:12px; white-space:pre-wrap;
+}
+
+input[type=checkbox] { width:auto; }
+
+/* tables scroll inside their section on phone width, never the page */
+.table-scroll { overflow-x:auto; }
+
+/* ── try-it result (smia-ui-tts-polish) ─────────────────────────────────
+   For kind tts the result is rendered one div per pretty-printed JSON line;
+   a 28px left gutter holds a play control on every "sha256" line.
+   white-space:pre (not pre-wrap) so a 64-hex sha line keeps its shape and
+   the block scrolls sideways internally instead of wrapping. Other kinds
+   keep the plain pre-wrap text they always had. */
+#tryResult { min-width:0; max-width:100%; }
+#tryResult.lines { white-space:pre; padding:10px 10px 10px 0; position:relative; min-height:2.6em; }
+#tryResult .ln { position:relative; padding-left:28px; min-width:max-content; }
+#tryResult .ln.status { color:var(--muted); }
+#tryResult .k { color:#9fc7ee; }
+#tryResult .s { color:#cfe3b0; }
+#tryResult .n { color:#e6b97a; }
+#tryResult .ln.sha { background:rgba(126,184,247,.05); }
+#tryResult .ln.sha.playing { background:rgba(126,184,247,.12); }
+
+/* the control: empty element, glyph drawn by ::before so it is never part of
+   a text selection / clipboard copy; user-select:none as belt-and-braces. */
+.play {
+  position:absolute; left:6px; top:50%; transform:translateY(-50%);
+  width:17px; height:17px; margin:0; padding:0; border-radius:50%;
+  background:var(--accent); color:#152030; border:none; cursor:pointer;
+  user-select:none; -webkit-user-select:none;
+  display:flex; align-items:center; justify-content:center;
+  font-size:9px; line-height:1;
+}
+.play::before { content:"\25B6"; padding-left:1px; }
+.play.playing { background:var(--ok); }
+.play.playing::before { content:"\25A0"; padding-left:0; font-size:9px; }
+.play.loading { background:transparent; border:2px solid var(--border); border-top-color:var(--accent); animation:spin .8s linear infinite; cursor:progress; }
+.play.loading::before { content:""; }
+/* A LISTED candidate (tts-afterfixes TA8): smia offered it without
+   downloading it, so its control shows a download glyph and only fetches
+   when clicked. It becomes an ordinary play control once resolved. */
+.play.listed { background:transparent; border:1px solid var(--border); color:var(--muted); font-size:11px; }
+.play.listed::before { content:"\2193"; padding-left:0; }
+.play.listed:hover { border-color:var(--accent); color:var(--accent); }
+#tryResult .ln.sha.listed { background:rgba(126,184,247,.025); }
+.play.error { background:transparent; color:var(--bad); font-size:13px; cursor:help; }
+.play.error::before { content:"\26A0"; padding-left:0; }
+@keyframes spin { to { transform:translateY(-50%) rotate(360deg); } }
+.play:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+/* thin progress bar along the bottom of the playing line */
+.prog { position:absolute; left:28px; bottom:0; height:2px; width:0; background:var(--ok); pointer-events:none; user-select:none; }
+
+.spin-inline { display:inline-block; width:10px; height:10px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin2 .8s linear infinite; vertical-align:-1px; margin-right:6px; }
+@keyframes spin2 { to { transform:rotate(360deg); } }
+
+/* tooltip for the error state (title= also set, for hover on desktop) */
+.tip {
+  position:fixed; z-index:10; pointer-events:none; display:none;
+  background:#0f1824; color:#f0c0b4; border:1px solid var(--bad); border-radius:5px;
+  padding:4px 8px; font:600 .7rem/1.3 monospace; max-width:calc(100vw - 32px); word-break:break-all;
+}
+#tryRecordBtn.recording { background:var(--bad); }
+
+/* ── mockup-only additions ── */
+.try-row { display:flex; gap:12px; align-items:flex-start; }
+.try-row > div { flex:1 1 0; min-width:0; }
+.field-note { font-size:.7rem; margin-top:4px; line-height:1.35; }
+.field-note.warn { color:var(--muted); font-style:italic; }
+select:disabled { opacity:.5; cursor:not-allowed; }
+@media (max-width:600px) { .try-row { flex-direction:column; gap:0; } .try-row > div { width:100%; } }
+.mockup-tag {
+  position:fixed; top:8px; right:8px; z-index:20; pointer-events:none;
+  font:700 .62rem/1 monospace; letter-spacing:.14em; color:#152030;
+  background:#e6b97a; border-radius:4px; padding:4px 7px; opacity:.9;
+}
+</style>
+<div class="mockup-tag">MOCKUP</div>
+
+<header>
+  <h1>smia</h1>
+  <p>Provider health · cache stats · manual try-it</p>
+  <nav>
+    <a href="#">tun</a>
+    <a href="#">phonexa</a>
+    <a href="#">stabbur</a>
+    <a href="#">smia (this page)</a>
+  </nav>
+</header>
+
+<div class="page">
+  <section>
+    <h2>Manual try-it</h2>
+    <p class="muted">Body is prefilled with a ready-to-send example when you change "Kind" — edit it freely. "PoS hint" writes the <code>pos</code> key into the body (and follows it when you edit the body); it reorders candidates, never filters them. Check "Force refresh" to bypass the cache.</p>
+    <form id="tryForm">
+      <div class="try-row">
+        <div>
+          <label for="tryKind">Kind</label>
+          <select id="tryKind"></select>
+        </div>
+        <div id="tryProviderWrap">
+          <label for="tryProvider">Provider</label>
+          <select id="tryProvider"></select>
+        </div>
+        <div id="tryPosWrap">
+          <label for="tryPos">PoS hint</label>
+          <select id="tryPos"></select>
+          <div id="tryPosNote" class="field-note muted" style="display:none"></div>
+          <div id="tryPosWarn" class="field-note warn" style="display:none"></div>
+        </div>
+      </div>
+
+      <div id="tryBodyJson">
+        <label for="tryBody">Request body (JSON, minus "provider"/"forceRefresh")</label>
+        <textarea id="tryBody"></textarea>
+      </div>
+
+      <div id="tryBodyAudio" style="display:none">
+        <p class="muted" style="font-size:.76rem; margin-top:8px">stt takes an audio upload (unchanged, not shown in this mockup)</p>
+      </div>
+
+      <label><input id="tryForceRefresh" type="checkbox"> Force refresh (bypass cache)</label>
+      <button type="submit">Send</button>
+    </form>
+    <pre id="tryResult"></pre>
+  </section>
+</div>
+
+<script>
+(function () {
+  var POS = ["substantiv", "verb", "adjektiv", "adverb", "preposisjon", "konjunksjon",
+    "subjunksjon", "pronomen", "determinativ", "interjeksjon", "egennavn", "tallord", "uttrykk"];
+  var KINDS = {
+    inflections:  { providers: ["ordbank", "kaikki"], body: { query: "en bil", lang: "nb", pos: "substantiv" } },
+    ipa:          { providers: ["nst", "kaikki"], body: { query: "hus", lang: "nb", pos: "substantiv" } },
+    tts:          { providers: ["dictcc_api", "pygmalion", "kaikki"], body: { query: "hus", lang: "nb", pos: "substantiv" } },
+    stt:          { providers: ["whisper"], audio: true, noPos: true },
+    translations: { providers: ["google", "bing", "deepl"], body: { query: "jeg er sulten", lang_from: "nb", lang_to: "en" }, refusesPos: true },
+    definitions:  { providers: ["ordbokene", "lexin", "kaikki", "dictcc_api", "dictcc_static", "google"], body: { query: "stille", lang: "nb", pos: "verb" } },
+    expressions:  { providers: ["ordbokene", "lexin", "kaikki", "dictcc_api", "dictcc_static"], body: { query: "stille", lang: "nb", pos: "verb" } },
+    links:        { providers: [], body: { query: "hygge", lang: "nb" }, noPos: true, noProvider: true }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var kindSel = $("tryKind"), provSel = $("tryProvider"), posSel = $("tryPos");
+  var body = $("tryBody"), result = $("tryResult");
+  var posNote = $("tryPosNote"), posWarn = $("tryPosWarn");
+
+  function opt(sel, value, text) {
+    var o = document.createElement("option");
+    o.value = value; o.textContent = text == null ? value : text;
+    sel.appendChild(o);
+  }
+  Object.keys(KINDS).forEach(function (k) { opt(kindSel, k); });
+  opt(posSel, "", "— none —");
+  POS.forEach(function (p) { opt(posSel, p); });
+
+  function pretty(obj) { return JSON.stringify(obj, null, 2); }
+
+  // Rebuild the object with "pos" placed right after "query"/"lang" (or the
+  // last of the leading request keys), or removed when value is "".
+  function withPos(obj, value) {
+    var keys = Object.keys(obj).filter(function (k) { return k !== "pos"; });
+    var out = {}, placed = false;
+    var anchor = -1;
+    keys.forEach(function (k, i) { if (k === "query" || k === "lang") anchor = i; });
+    if (anchor === -1 && value) { out.pos = value; placed = true; }
+    keys.forEach(function (k, i) {
+      out[k] = obj[k];
+      if (i === anchor && value) { out.pos = value; placed = true; }
+    });
+    if (value && !placed) out.pos = value;
+    return out;
+  }
+
+  function showWarn(text) {
+    posWarn.textContent = text || "";
+    posWarn.style.display = text ? "" : "none";
+  }
+
+  // textarea -> dropdown
+  function syncFromBody() {
+    var parsed;
+    try { parsed = JSON.parse(body.value); } catch (e) { return; } // unparseable: leave dropdown as is
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
+    var cfg = KINDS[kindSel.value];
+    if (!("pos" in parsed)) { posSel.value = ""; showWarn(""); return; }
+    var v = parsed.pos;
+    if (cfg.refusesPos) {
+      posSel.value = "";
+      showWarn("translations refuses a pos hint — the server will reject it");
+      return;
+    }
+    if (typeof v === "string" && POS.indexOf(v) !== -1) {
+      posSel.value = v; showWarn("");
+    } else {
+      posSel.value = "";
+      showWarn('"' + (typeof v === "string" ? v : JSON.stringify(v)) + '" is not a canonical PoS — the server will reject it');
+    }
+  }
+
+  // dropdown -> textarea
+  function syncToBody() {
+    var parsed;
+    try { parsed = JSON.parse(body.value); } catch (e) { return; }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
+    body.value = pretty(withPos(parsed, posSel.value));
+    showWarn("");
+  }
+
+  function onKind() {
+    var k = kindSel.value, cfg = KINDS[k];
+    provSel.innerHTML = "";
+    cfg.providers.forEach(function (p) { opt(provSel, p); });
+    $("tryProviderWrap").style.display = cfg.noProvider ? "none" : "";
+    $("tryPosWrap").style.display = cfg.noPos ? "none" : "";
+    $("tryBodyJson").style.display = cfg.audio ? "none" : "";
+    $("tryBodyAudio").style.display = cfg.audio ? "" : "none";
+    posSel.disabled = !!cfg.refusesPos;
+    posNote.textContent = cfg.refusesPos ? "translations refuses a pos hint" : "";
+    posNote.style.display = cfg.refusesPos ? "" : "none";
+    showWarn("");
+    if (cfg.body) {
+      body.value = pretty(cfg.body);
+      posSel.value = cfg.body.pos || "";
+    } else {
+      body.value = "";
+      posSel.value = "";
+    }
+    result.textContent = "";
+  }
+
+  function fakeResponse() {
+    var k = kindSel.value, p = provSel.value || null;
+    var req = {};
+    try { req = JSON.parse(body.value) || {}; } catch (e) {}
+    var hw = req.query || "stille";
+    if (k === "definitions") {
+      return { provider: p, headword: hw, candidates: [
+        { entry: "stille", pos: "verb", definitions: [
+          { definition: { nb: "legge fram" }, examples: [{ nb: "stille et spørsmål" }] },
+          { definition: { nb: "innstille, justere" }, examples: [{ nb: "stille klokka" }] } ] },
+        { entry: "stille", pos: "adjektiv", definitions: [
+          { definition: { nb: "uten lyd; rolig" }, examples: [{ nb: "det var stille i huset" }] } ] }
+      ] };
+    }
+    if (k === "expressions") {
+      return { provider: p, headword: hw, candidates: [
+        { expression: "stille seg", definitions: [
+          { definition: { nb: "gå forsiktig; liste seg" }, examples: [{ nb: "de stiller seg fram" }] } ] },
+        { expression: "stille opp", definitions: [
+          { definition: { nb: "møte fram; hjelpe til" }, examples: [{ nb: "hun stilte opp for oss" }] } ] }
+      ] };
+    }
+    if (k === "links") return { provider: null, candidates: [] };
+    return { provider: p, candidates: [] };
+  }
+
+  kindSel.addEventListener("change", onKind);
+  posSel.addEventListener("change", syncToBody);
+  body.addEventListener("input", syncFromBody);
+  $("tryForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    result.textContent = pretty(fakeResponse());
+  });
+
+  onKind();
+})();
+</script>

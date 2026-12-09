@@ -28,24 +28,24 @@ The system SHALL expose `POST /definitions` accepting `{query, lang?, provider, 
 ### Requirement: google reads its dictionary surface on the call it already makes
 *(Amended by SE16: without a target field, google on `lang: nb` answers English and German equivalents and Norwegian synonyms together.)*
 
-`provider=google` SHALL support `lang: "nb"`. It SHALL issue one `translate_a/single` request per target (`en`, `de`, and `nb` for synonyms), each with `dt=bd` and `dt=ss` and `hl` set to the source language. No new host or credential SHALL be introduced.
+`provider=google` SHALL support `lang: "nb"`. It SHALL issue exactly two `translate_a/single` requests, with targets `en` and `de`, each carrying `dt=bd` and `dt=ss` and `hl` set to the source language. No new host or credential SHALL be introduced.
 
-Candidates SHALL be grouped by `(entry, pos)` per SE2. `entry` is the group's `base_form`, and `pos` is the group's own label.
-- **For `en` and `de`:** each `dict[].entry[]` word SHALL be one item, `{definition:{<target>: word}, labels:["← " + reverse translations joined " / "]}`. Within a group, items are ordered by `score` descending.
-- **For `nb`:** each `synsets[].entry` group SHALL be one item, `{definition:{nb: synonyms deduplicated, joined " / "}}`.
+Candidates SHALL be grouped by `(entry, pos)` per SE2. `entry` is the group's `base_form`, and `pos` is the group's label passed through the canonical PoS vocabulary; an unrecognised label SHALL yield no `pos`.
+- Each `dict[].entry[]` word SHALL be one item, `{definition:{<target>: word}, labels:["← " + reverse translations joined " / "]}`, ordered by `score` descending within its group.
+- Each `synsets[].entry` group, from either response and deduplicated, SHALL be one item `{definition:{nb: synonyms deduplicated, joined " / "}, labels:["synonym"]}`.
 
-Target sections SHALL appear in the order `nb`, `en`, `de` within a candidate. A target with no data contributes nothing. No `synonyms` field SHALL exist.
+Within a candidate, items SHALL be ordered `nb`, then `en`, then `de`. google SHALL carry no `gender` and no `examples`. No `synonyms` field SHALL exist.
 
-#### Scenario: Three targets in one response
+#### Scenario: Three languages from two calls
 - **WHEN** `google` is asked for `lys`
-- **THEN** a `substantiv` candidate holds an item `{definition:{en:"candle"}, labels:["← lys"]}`, an item with a `definition.de`, and an item `{definition:{nb:"stearinlys"}}`
+- **THEN** a `substantiv` candidate holds `{definition:{nb:"stearinlys"}, labels:["synonym"]}`, then `{definition:{en:"candle"}, labels:["← lys"]}`, and at least one item with a `definition.de`
 
-#### Scenario: Part of speech comes from the source word
+#### Scenario: Part of speech is canonical
 - **WHEN** `google` is asked for `rett`
-- **THEN** candidates carry `pos` values from `substantiv`, `adjektiv` and `adverb` with no mapping table applied
+- **THEN** candidates carry `pos` values from `substantiv`, `adjektiv` and `adverb`, and no candidate carries a `pos` outside the canonical vocabulary
 
 #### Scenario: No dictionary entry
-- **WHEN** `google` is asked for a word for which Google returns neither `dict[]` nor `synsets[]` on any target
+- **WHEN** `google` is asked for a word for which neither response holds `dict[]` or `synsets[]`
 - **THEN** the response has `candidates: []` with HTTP 200
 
 ### Requirement: ordbokene answers Norwegian definitions on nb→nb only
