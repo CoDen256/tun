@@ -1,3 +1,5 @@
+> **SUPERSEDED (2026-12-10) by `stabbur-senses-model`** — written against the pre-afterfixes smia contract; do NOT build. Kept for its record; anything still valid is carried over explicitly in `stabbur-senses-model/design.md`.
+
 ## Why
 
 The `/tts` half of the batch `shadow-smia-pronunciation` package *smia

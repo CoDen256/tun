@@ -1,3 +1,5 @@
+> **SUPERSEDED (2026-12-10) by `stabbur-senses-model`** — written against the pre-afterfixes smia contract; do NOT build. Kept for its record; anything still valid is carried over explicitly in `stabbur-senses-model/design.md`.
+
 # Proposal — stabbur-examples-types
 
 > stabbur half of the *smia provider data, PoS ownership & responses* package
