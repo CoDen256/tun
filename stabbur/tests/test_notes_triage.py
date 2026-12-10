@@ -67,16 +67,26 @@ def test_direct_audio_link_is_fetched_and_stored(client, monkeypatch):
 
 
 def test_video_link_with_timecode_is_clipped(client, monkeypatch):
-    import routes.enrich as enrich_module
+    # ytdlp-client-unification moved the subprocess call into the shared
+    # pyservice.ytdlp module, so it is patched there (as test_enrich.py does);
+    # the call shape includes the progress file (stdout/stderr, no
+    # capture_output).
+    from pyservice import ytdlp as ytdlp_module
 
-    def fake_run(cmd, check, capture_output, text, timeout):
+    monkeypatch.delenv("YTDLP_COOKIES_FILE", raising=False)
+
+    def fake_run(cmd, stdout, stderr, text, timeout):
         out_index = cmd.index("-o")
         out_template = cmd[out_index + 1]
         with open(out_template.replace("%(ext)s", "mp3"), "wb") as f:
             f.write(b"generic clipped youtube audio")
-        return None
 
-    monkeypatch.setattr(enrich_module.subprocess, "run", fake_run)
+        class Result:
+            returncode = 0
+
+        return Result()
+
+    monkeypatch.setattr(ytdlp_module.subprocess, "run", fake_run)
     resp = client.post(
         "/api/enrich/manual-link",
         json={"url": "https://www.youtube.com/watch?v=abc123&t=100s"},
@@ -107,7 +117,9 @@ def test_unsafe_link_is_rejected_before_any_request(client, monkeypatch):
 
     called = []
     monkeypatch.setattr(enrich_module.requests, "get", lambda *a, **k: called.append(1))
-    monkeypatch.setattr(enrich_module.subprocess, "run", lambda *a, **k: called.append(1))
+    from pyservice import ytdlp as ytdlp_module
+
+    monkeypatch.setattr(ytdlp_module.subprocess, "run", lambda *a, **k: called.append(1))
     resp = client.post(
         "/api/enrich/manual-link", json={"url": "http://169.254.169.254/latest/meta-data"}, headers=AUTH
     )

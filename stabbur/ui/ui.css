@@ -660,3 +660,9 @@ button:disabled{cursor:default}
    reason line for a disabled refill commit. */
 a.ob{text-decoration:none}
 .sim .mwhy{font-size:12px;color:var(--mute);padding-top:10px}
+
+/* stabbur-senses-model: the plain senses list (a seam — Item C replaces it
+   with the mockup senses editor). One block per sense. */
+.f.senses .sense { border-left: 2px solid var(--line, #ddd); padding: 4px 0 6px 10px; margin: 6px 0; }
+.f.senses .sense .fl label { font-weight: 600; min-width: 1.2em; }
+.f.senses .sense span.lang { min-width: 2.2em; color: var(--mute); font-size: 12.5px; align-self: center; }

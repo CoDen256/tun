@@ -135,14 +135,19 @@ def test_missing_audio_is_the_operators_original_sweep(client):
 
 def test_lemma_and_examples_presence(client):
     _create(client, text="l-null")
-    _create(client, text="l-empty", lemma="")
-    _create(client, text="l-set", lemma="hus")
+    _create(client, text="l-empty", headword="")
+    _create(client, text="l-set", headword="hus")
     assert _texts(_get(client, "?lemma_presence=has")) == {"l-set"}
     assert _texts(_get(client, "?lemma_presence=missing")) == {"l-null", "l-empty"}
 
-    _create(client, text="c-set", examples=["Huset er stort."])
-    assert "c-set" in _texts(_get(client, "?examples_presence=has"))
-    assert "c-set" not in _texts(_get(client, "?examples_presence=missing"))
+    _create(client, text="c-set", senses=[{"definition": {"en": "house"}, "examples": [{"nb": "Huset er stort."}]}])
+    # stabbur-senses-model: the old names are aliases of the new fields.
+    for name in ("senses", "examples"):
+        assert "c-set" in _texts(_get(client, f"?{name}_presence=has"))
+        assert "c-set" not in _texts(_get(client, f"?{name}_presence=missing"))
+    assert _texts(_get(client, "?headword_presence=has")) == _texts(_get(client, "?lemma_presence=has"))
+    _create(client, text="u-set", unsorted_examples=[{"nb": "Et eksempel."}])
+    assert _texts(_get(client, "?unsorted_examples_presence=has")) == {"u-set"}
 
 
 def test_any_is_the_same_as_no_filter(client):

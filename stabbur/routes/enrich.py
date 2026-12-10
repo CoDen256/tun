@@ -25,13 +25,18 @@ import smia_client
 from db.session import session_scope
 
 # stabbur only proxies the kinds a note actually has fields for — /stt has
-# no corresponding note field today, so it's deliberately not exposed here.
-# `examples` qualifies because the note's `examples` list is that field.
-# Its candidates carry more than `text` — a corpus `source`, a dictionary
-# `sense` — and post_enrich passes every key through untouched, so the
-# suggestion sheet can show each candidate's provenance/context line
-# (stabbur-editor-redesign D8 / task 2.5; test_enrich pins this).
-ENRICHABLE_KINDS = ("ipa", "translations", "inflections", "tts", "examples")
+# its own route below (audio bytes in, not a JSON body). The body is passed
+# to smia untouched and smia's answer comes back untouched (D3), so each
+# kind's request/response shape is smia's own (stabbur-senses-model):
+#   inflections  {query, lang, pos?, provider}  -> candidates {headword, pos, paradigm}
+#   definitions  {query, lang, pos?, provider}  -> {headword, candidates: [{entry, pos, gender?, definitions: [sense]}]}
+#   expressions  {query, lang, pos?, provider}  -> {headword, candidates: [{expression, pos?, definitions?, audio?}]}
+#   ipa          {query, lang, pos?, provider}  -> candidates {ipa, dialect, pos?, ...}
+#   tts          {query, lang, pos?, provider}  -> candidates {transcript, sha256 | audio:true, dialect?, place?, voice?, senses?, pos?}
+#   translations {query, lang_from, lang_to, provider} (never pos) -> candidates [{text}]
+#   links        {query, lang} (no provider)    -> {links: [{provider, url}]}
+# `/examples` is gone from smia (senses-and-expressions) and is not proxied.
+ENRICHABLE_KINDS = ("ipa", "translations", "inflections", "tts", "definitions", "expressions", "links")
 
 
 class UnsafeUrlError(Exception):

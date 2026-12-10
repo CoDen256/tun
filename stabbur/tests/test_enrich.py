@@ -4,6 +4,8 @@ Every test mocks smia_client itself, never a real network call."""
 
 from __future__ import annotations
 
+import pytest
+
 import smia_client
 from tests.conftest import AUTH
 
@@ -611,20 +613,39 @@ def test_youtube_cookies_upload_rejects_empty_body(client, monkeypatch, tmp_path
     assert cookies_file.read_text() == "original\n"
 
 
-def test_examples_candidates_keep_their_provenance_and_context(client, monkeypatch):
-    # stabbur-editor-redesign task 2.5: the sheet shows each example's
-    # provenance/context line, so every key smia returns on a candidate —
-    # not just `text` — must reach the browser unchanged.
+def test_examples_kind_is_gone(client, monkeypatch):
+    """stabbur-senses-model task 3.7: smia removed /examples, so stabbur no
+    longer proxies it."""
+    called = []
+    monkeypatch.setattr(smia_client, "post", lambda *a, **k: called.append(a) or (200, {}))
+    resp = client.post("/api/enrich/examples", json={"query": "komme i vei", "provider": "ordbokene"}, headers=AUTH)
+    assert resp.status_code == 400
+    assert called == []
+
+
+@pytest.mark.parametrize("kind", ["definitions", "expressions", "links"])
+def test_new_kinds_pass_smias_answer_through_untouched(client, monkeypatch, kind):
+    """stabbur-senses-model: /definitions, /expressions and /links are
+    proxied like every other kind — the body to smia as sent, the answer
+    back as smia gave it (labels and all; the UI decides what to take)."""
     smia_body = {
         "provider": "ordbokene",
-        "candidates": [
-            {"text": "Vi må komme i vei.", "sense": "begynne å bevege seg"},
-            {"text": "Endelig kom det i vei.", "source": "tatoeba"},
-        ],
+        "headword": "stille",
+        "candidates": [{
+            "entry": "stille", "pos": "verb",
+            "definitions": [{"definition": {"nb": "møte opp"}, "labels": ["overført"], "complement": "for",
+                             "examples": [{"nb": "stille til start"}]}],
+        }],
     }
-    monkeypatch.setattr(smia_client, "post", lambda path, json, timeout=20.0: (200, smia_body))
-    resp = client.post(
-        "/api/enrich/examples", json={"text": "komme i vei", "provider": "ordbokene"}, headers=AUTH
-    )
+    seen = {}
+
+    def fake_post(path, json, timeout=20.0):
+        seen["path"], seen["json"] = path, json
+        return 200, smia_body
+
+    monkeypatch.setattr(smia_client, "post", fake_post)
+    body = {"query": "stille", "lang": "nb", "pos": "verb", "provider": "ordbokene"}
+    resp = client.post(f"/api/enrich/{kind}", json=body, headers=AUTH)
     assert resp.status_code == 200
     assert resp.get_json() == smia_body
+    assert seen == {"path": f"/{kind}", "json": body}

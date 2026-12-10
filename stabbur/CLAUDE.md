@@ -30,6 +30,29 @@ Do not re-derive settled decisions.
 - Separate database. **No cross-service foreign keys** — service independence
   has to be structural, not nominal.
 
+### The senses model (D172, `stabbur-senses-model`)
+
+- **A word or expression note's meaning is its `senses`** —
+  `[{definition: {nb?, en?, de?}, complement?, examples: [{nb, en?, de?}],
+  provider?}]`, mirroring smia's `/definitions` sense item (D171) minus
+  `labels` (a picking aid in the sheet, never stored). Examples no sense
+  owns yet sit in `unsorted_examples`; a promoted capture's context lands
+  there. There is no `examples` column any more and no note-level
+  complement.
+- **`translations` means machine translation of the whole text.** Expression,
+  listening, pronunciation and grammar notes use it; **word notes do not** —
+  `GET /api/notes` returns `translations: []` for them (the stored value is
+  kept, see the next point).
+- **`lemma` is now `headword`**, stored as smia writes it (`å` on verbs). Old
+  values were renamed, not rewritten — adding `å` is a later normalisation
+  package's job. Inflection slots are likewise stored as smia sends them
+  (`å kaste`, `har kastet`, `kastet/kasta`).
+- **Fields follow the note type** (`db/models.py` `NOTE_TYPE_FIELDS`, mirrored
+  by `ui.js` `TYPE_FIELDS`). **A type change hides fields; it never deletes
+  them** — every value is still saved and reappears when the type changes
+  back. Do not "clean up" hidden values on save.
+- The senses migration (`5b8e2c7d1f43`) is **one-way**; its downgrade refuses.
+
 ### Depends on
 
 `smia` for enrichment. Nothing else.
@@ -92,5 +115,10 @@ labelled. This applies to translations **and** audio.
   provider's order is left **completely alone** and no preference is
   invented.
 - No `pos` parameter is ever sent to smia. The ordering is stabbur's own.
+  *(Superseded by `stabbur-senses-model`: smia orders by a `pos` hint now
+  (provider-contract-unify), and stabbur sends the note's part of speech on
+  `/inflections`, `/ipa`, `/tts`, `/definitions` and `/expressions` — never on
+  `/translations`, which refuses it. This section is rewritten by that
+  change's task 4.6, when the client-side ordering helpers go.)*
 
 Do not turn this into a filter.

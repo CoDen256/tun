@@ -18,9 +18,10 @@ READ_API_FIELDS = {
     "translations",
     "transcription",
     "pos",
-    "lemma",
+    "headword",
     "inflections",
-    "examples",
+    "senses",
+    "unsorted_examples",
     "audio_blob",
     "audio_sel_ms",
     "grammar_rule_id",
@@ -83,30 +84,46 @@ def test_tombstoned_notes_are_excluded(client):
 
 
 def test_response_shape_matches_documented_contract_exactly(client):
+    """SM-A07 / SM11: headword, senses and unsorted_examples; no lemma,
+    examples or context_text; a word note's translations are empty."""
+    sense = {"definition": {"nb": "bygning", "en": "house"}, "complement": "for",
+             "examples": [{"nb": "Jeg bor i et hus.", "en": "I live in a house."}], "provider": "ordbokene"}
     _create(
         client,
         type="word",
         pos="substantiv",
-        lemma="hus",
+        headword="hus",
+        # Stored (a type change hides, never deletes), but not served.
         translations=[{"lang": "en", "text": "house"}],
         inflections={"article": "et", "sg_indef": "hus", "sg_def": "huset", "pl_indef": "hus", "pl_def": "husene"},
-        examples=["Jeg bor i et hus.", "Huset er gult."],
+        senses=[sense],
+        unsorted_examples=[{"nb": "Huset er gult."}],
     )
     _create(client, text="bil")
+    _create(client, type="expression", text="i det hele tatt", translations=[{"lang": "en", "text": "at all"}])
 
-    resp = client.get("/api/notes?source_lang=no", headers=AUTH)
+    resp = client.get("/api/notes?source_lang=no&status=ready", headers=AUTH)
     notes = resp.get_json()
-    assert len(notes) == 2
+    assert len(notes) == 3
     for note in notes:
         assert set(note.keys()) == READ_API_FIELDS
-        # C03 / stabbur-editor-redesign D6: examples replaces the old
-        # newline-joined text field, and is always an array of strings.
-        assert "context_text" not in note
-        assert isinstance(note["examples"], list)
-        assert all(isinstance(e, str) for e in note["examples"])
+        assert not {"context_text", "lemma", "examples"} & set(note)
+        assert isinstance(note["senses"], list)
+        assert isinstance(note["unsorted_examples"], list)
+        if note["type"] == "word":
+            assert note["translations"] == []
     by_text = {n["text"]: n for n in notes}
-    assert by_text["hus"]["examples"] == ["Jeg bor i et hus.", "Huset er gult."]
-    assert by_text["bil"]["examples"] == []
+    assert by_text["hus"]["headword"] == "hus"
+    assert by_text["hus"]["senses"] == [sense]
+    assert by_text["hus"]["unsorted_examples"] == [{"nb": "Huset er gult."}]
+    assert by_text["bil"]["senses"] == [] and by_text["bil"]["unsorted_examples"] == []
+    assert by_text["i det hele tatt"]["translations"] == [{"lang": "en", "text": "at all"}]
+
+    # The authoring API still returns what a word note stores.
+    hus_id = by_text["hus"]["id"]
+    assert client.get(f"/api/notes/{hus_id}", headers=AUTH).get_json()["translations"] == [
+        {"lang": "en", "text": "house"}
+    ]
 
 
 def test_public_response_excludes_origin_and_import_ref(client):

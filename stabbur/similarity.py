@@ -104,24 +104,42 @@ def morphology_matches(db, note: Note) -> set[str]:
     return {row[0] for row in rows}
 
 
+def _meaning_texts(note: Note) -> list[str]:
+    """Every gloss a note carries: its machine translations, plus (since
+    stabbur-senses-model) each non-`nb` definition line of its senses, split
+    on the " / " the senses migration and the merge rule join with. An `nb`
+    definition is a Norwegian explanation, not a gloss, so it is not compared."""
+    texts = [t.get("text") for t in (note.translations or []) if isinstance(t, dict)]
+    for sense in note.senses or []:
+        for lang, line in ((sense or {}).get("definition") or {}).items():
+            if lang != "nb" and isinstance(line, str):
+                texts += line.split(" / ")
+    return [t for t in texts if t and t.strip()]
+
+
 def semantic_matches(db, note: Note) -> set[str]:
-    """note ids sharing a normalised translation with `note`."""
-    normalized = {
-        normalize_translation(t["text"])
-        for t in (note.translations or [])
-        if t.get("text")
-    }
+    """note ids sharing a normalised gloss (translation or sense definition)
+    with `note`."""
+    normalized = {normalize_translation(t) for t in _meaning_texts(note)}
     if not normalized:
         return set()
 
     stmt = text(
         """
         SELECT DISTINCT n.id
-        FROM notes n, jsonb_array_elements(n.translations) t
+        FROM notes n, LATERAL (
+            SELECT t->>'text' AS gloss FROM jsonb_array_elements(n.translations) t
+            UNION ALL
+            SELECT btrim(part)
+            FROM jsonb_array_elements(n.senses) s,
+                 jsonb_each_text(COALESCE(s->'definition', '{}'::jsonb)) d,
+                 regexp_split_to_table(d.value, ' / ') part
+            WHERE d.key <> 'nb'
+        ) g
         WHERE n.id != :note_id
           AND n.source_lang = :source_lang
           AND n.deleted_at IS NULL
-          AND lower(regexp_replace(t->>'text', '^(a|an|the|to)\\s+', '')) = ANY(:normalized)
+          AND lower(regexp_replace(g.gloss, '^(a|an|the|to)\\s+', '')) = ANY(:normalized)
         """
     )
     rows = db.execute(

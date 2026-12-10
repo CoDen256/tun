@@ -706,3 +706,31 @@ driven. Check by hand behind the gateway:
   `provider-contract-unify`, `definitions-split` and `ordbokene-definitions`.
 - 9 NST/IPA tests fail in dev because `nst_lexicon.pos` is empty in the dev
   DB — pre-existing, identical on the parent commit.
+
+---
+
+## stabbur rehaul to match new smia api — `stabbur-senses-model` (stabbur)
+
+### Deploy — the one-time senses migration (task 1.2, D172)
+
+Runs by itself when `stabbur-backend` starts on the new image (`alembic
+upgrade head` behind the readiness flag). **It is one-way: its downgrade
+refuses.** The off-host daily dump from before the deploy is the only way
+back, so check that the latest dump exists before you deploy.
+
+- **Word and expression notes:** every translation and every example is
+  folded into **one sense** per note — `definition[lang]` holds that
+  language's translations joined with ` / ` (`car / automobile`), and the
+  sense's examples are the old sentences. Their `translations` list is then
+  emptied. A note with neither gets no sense.
+- **Listening, pronunciation and grammar notes: their examples are DELETED**
+  (your approval, 2026-12-10). Their translations are kept unchanged.
+- `lemma` is renamed `headword`; values are not rewritten (no `å` added).
+- The notes count is checked equal before and after; a mismatch aborts the
+  migration.
+- A second migration in the same deploy (`4a7d9e1c2b36`) drops the three
+  Examples settings and moves "Triage prefilling → Run providers" into the
+  new Prefill settings; your stored choice is carried over.
+- **Card building stays suspended** — `GET /api/notes` no longer returns
+  `lemma`/`examples`, and word notes return no `translations` (builder break
+  accepted, SM11).

@@ -33,35 +33,96 @@ def _texts(body):
     return {n["text"] for n in body["notes"]}
 
 
-# ------------------------------------------------------- examples (1.3) --
+# ------------------------------- senses (stabbur-senses-model, was 1.3) --
 
-def test_examples_are_stored_exactly_as_given(client):
-    # C05.
-    note = _create(client, examples=["Hvor er doen?", "Doet er opptatt."])
-    assert note["examples"] == ["Hvor er doen?", "Doet er opptatt."]
+SENSE = {
+    "definition": {"nb": "møte fram", "en": "to turn up"},
+    "complement": "for",
+    "examples": [{"nb": "hun stilte opp for laget"}],
+}
+
+
+def test_senses_and_tray_are_stored_exactly_as_given(client):
+    # notes-schema "A sense with its own examples" / "Two senses, different complements".
+    second = {"definition": {"nb": "stille seg opp"}, "examples": []}
+    note = _create(client, text="stille opp", senses=[SENSE, second], unsorted_examples=[{"nb": "Hun stilte opp i går."}])
+    assert note["senses"] == [SENSE, second]
+    assert "complement" not in note["senses"][1]
+    assert note["unsorted_examples"] == [{"nb": "Hun stilte opp i går."}]
     Session = get_sessionmaker()
     with Session() as db:
-        assert db.get(Note, note["id"]).examples == ["Hvor er doen?", "Doet er opptatt."]
+        assert db.get(Note, note["id"]).senses == [SENSE, second]
 
-    resp = client.patch(f"/api/notes/{note['id']}", json={"examples": ["Doet er opptatt."]}, headers=AUTH)
+    resp = client.patch(f"/api/notes/{note['id']}", json={"senses": [second]}, headers=AUTH)
     assert resp.status_code == 200
-    assert client.get(f"/api/notes/{note['id']}", headers=AUTH).get_json()["examples"] == ["Doet er opptatt."]
+    assert client.get(f"/api/notes/{note['id']}", headers=AUTH).get_json()["senses"] == [second]
 
 
-def test_examples_default_to_an_empty_list(client):
-    assert _create(client)["examples"] == []
-
-
-def test_invalid_examples_are_rejected_on_create_and_patch(client):
+def test_senses_default_to_empty_lists(client):
     note = _create(client)
-    for bad in ("one string", [""], ["  "], [1], [None], {"a": 1}):
-        resp = client.post(
-            "/api/notes", json={"type": "word", "source_lang": "no", "text": "x", "examples": bad}, headers=AUTH
-        )
+    assert note["senses"] == [] and note["unsorted_examples"] == []
+    assert "examples" not in note and "lemma" not in note
+
+
+def test_headword_is_stored_as_given(client):
+    # notes-schema "A verb's headword": stored as smia writes it.
+    note = _create(client, text="ta opp", headword="å ta opp", pos="verb")
+    assert note["headword"] == "å ta opp"
+    assert "lemma" not in note
+
+
+def test_sense_normalisation(client):
+    """An empty complement/provider is ABSENT (SM-C10), empty language lines
+    are dropped, and smia's labels are never stored (SM24)."""
+    note = _create(client, senses=[{
+        "definition": {"nb": "rett", "en": "  "},
+        "complement": "  ",
+        "provider": "",
+        "labels": ["overført"],
+        "examples": [{"nb": "Det er rett.", "de": ""}],
+    }])
+    assert note["senses"] == [{"definition": {"nb": "rett"}, "examples": [{"nb": "Det er rett."}]}]
+
+
+def test_retired_fields_are_refused(client):
+    note = _create(client)
+    for body in ({"lemma": "x"}, {"examples": ["E."]}):
+        resp = client.post("/api/notes", json={"type": "word", "source_lang": "no", "text": "x", **body}, headers=AUTH)
+        assert resp.status_code == 400, body
+        assert client.patch(f"/api/notes/{note['id']}", json=body, headers=AUTH).status_code == 400
+
+
+def test_invalid_senses_are_rejected_on_create_and_patch(client):
+    note = _create(client)
+    bad_values = (
+        {"senses": "one string"},
+        {"senses": [1]},
+        {"senses": [{"definition": "x"}]},
+        {"senses": [{"definition": {"nb": 1}}]},
+        {"senses": [{"definition": {"nb": "x"}, "examples": ["plain string"]}]},
+        {"senses": [{"definition": {"nb": "x"}, "examples": [{"en": "no nb"}]}]},
+        {"senses": [{"definition": {"nb": "x"}, "gender": "en"}]},
+        {"unsorted_examples": ["plain string"]},
+        {"unsorted_examples": [{"nb": "  "}]},
+    )
+    for bad in bad_values:
+        resp = client.post("/api/notes", json={"type": "word", "source_lang": "no", "text": "x", **bad}, headers=AUTH)
         assert resp.status_code == 400, bad
-        resp = client.patch(f"/api/notes/{note['id']}", json={"examples": bad}, headers=AUTH)
+        resp = client.patch(f"/api/notes/{note['id']}", json=bad, headers=AUTH)
         assert resp.status_code == 400, bad
-    assert client.get(f"/api/notes/{note['id']}", headers=AUTH).get_json()["examples"] == []
+    assert client.get(f"/api/notes/{note['id']}", headers=AUTH).get_json()["senses"] == []
+
+
+def test_type_change_round_trip_keeps_every_value(client):
+    """SM7 / SM-A13: a type change hides fields and never deletes them."""
+    senses = [SENSE, {"definition": {"en": "to line up"}, "examples": []}]
+    note = _create(client, text="stille opp", headword="å stille opp", pos="verb", senses=senses)
+    before = client.get(f"/api/notes/{note['id']}", headers=AUTH).get_json()
+    assert client.patch(f"/api/notes/{note['id']}", json={"type": "listening"}, headers=AUTH).status_code == 200
+    assert client.patch(f"/api/notes/{note['id']}", json={"type": "word"}, headers=AUTH).status_code == 200
+    after = client.get(f"/api/notes/{note['id']}", headers=AUTH).get_json()
+    assert after["senses"] == before["senses"] == senses
+    assert after["headword"] == "å stille opp"
 
 
 # ------------------------------------------------------ duplicate (2.1) --
@@ -76,10 +137,11 @@ def test_duplicating_a_ready_captured_note_with_audio(client):
         origin="capture",
         capture_id="cap-dup",
         pos="verb",
-        lemma="bil",
+        headword="bil",
         transcription="biːl",
         translations=[{"lang": "en", "text": "car"}, {"lang": "en", "text": "automobile"}],
-        examples=["Bilen er rød."],
+        senses=[{"definition": {"en": "car"}, "examples": [{"nb": "Bilen er rød."}]}],
+        unsorted_examples=[{"nb": "Bilen står ute."}],
         inflections=VERB_PARADIGM,
         audio_blob="a" * 64,
         audio_sel_ms=[120, 840],
@@ -97,8 +159,8 @@ def test_duplicating_a_ready_captured_note_with_audio(client):
     assert copy["capture_id"] is None
     assert copy["import_ref"] is None
     for field in (
-        "type", "source_lang", "text", "translations", "transcription", "pos", "lemma",
-        "inflections", "examples", "audio_blob", "audio_sel_ms", "grammar_rule_id",
+        "type", "source_lang", "text", "translations", "transcription", "pos", "headword",
+        "inflections", "senses", "unsorted_examples", "audio_blob", "audio_sel_ms", "grammar_rule_id",
     ):
         assert copy[field] == before[field], field
 
@@ -184,14 +246,17 @@ def test_missing_filters_are_anded(client):
     _create(client, text="bare")
     _create(client, text="ipa", transcription="x")
     _create(client, text="tr", translations=[{"lang": "en", "text": "t"}])
-    _create(client, text="ex", examples=["E."])
-    _create(client, text="lem", lemma="l")
-    _create(client, text="lem-empty", lemma="")
+    _create(client, text="ex", senses=[{"definition": {"en": "e"}, "examples": []}])
+    _create(client, text="lem", headword="l")
+    _create(client, text="lem-empty", headword="")
     assert _texts(_list(client, "?missing=ipa")) == {"bare", "tr", "ex", "lem", "lem-empty"}
     assert _texts(_list(client, "?missing=translations")) == {"bare", "ipa", "ex", "lem", "lem-empty"}
-    assert _texts(_list(client, "?missing=examples")) == {"bare", "ipa", "tr", "lem", "lem-empty"}
-    assert _texts(_list(client, "?missing=lemma")) == {"bare", "ipa", "tr", "ex", "lem-empty"}
-    body = _list(client, "?missing=ipa,translations,examples,lemma")
+    # `examples`/`lemma` are the pre-rename aliases of `senses`/`headword`.
+    for senses in ("senses", "examples"):
+        assert _texts(_list(client, f"?missing={senses}")) == {"bare", "ipa", "tr", "lem", "lem-empty"}
+    for headword in ("headword", "lemma"):
+        assert _texts(_list(client, f"?missing={headword}")) == {"bare", "ipa", "tr", "ex", "lem-empty"}
+    body = _list(client, "?missing=ipa,translations,senses,headword")
     assert _texts(body) == {"bare", "lem-empty"}
     assert body["total"] == 2
 
@@ -254,44 +319,49 @@ def _complete_word(client, text, **overrides):
     fields = dict(
         text=text,
         pos="verb",
-        lemma=text,
+        headword=text,
         inflections=VERB_PARADIGM,
         audio_blob="c" * 64,
         transcription="ɡoː",
         translations=[{"lang": "en", "text": "go"}],
-        examples=["Vi går."],
+        senses=[{"definition": {"en": "go"}, "examples": [{"nb": "Vi går."}]}],
     )
     fields.update(overrides)
     return _create(client, **fields)
 
 
 def test_least_complete_first(client):
-    # C11.
+    # C11, counted per type since stabbur-senses-model (SM5).
     _complete_word(client, "complete")
-    _complete_word(client, "lacking", transcription=None, translations=[], examples=[])
-    _complete_word(client, "nearly", examples=[])
+    _complete_word(client, "lacking", transcription=None, senses=[])
+    _complete_word(client, "nearly", senses=[])
     body = _list(client, "?sort=complete_asc")
     assert [n["text"] for n in body["notes"]] == ["lacking", "nearly", "complete"]
     by_text = {n["text"]: n["completeness"] for n in body["notes"]}
-    # verb has a paradigm: 4 word + inflections + 2 sound + 2 meaning = 9.
-    assert by_text["complete"] == {"filled": 9, "applicable": 9}
-    assert by_text["nearly"] == {"filled": 8, "applicable": 9}
-    assert by_text["lacking"] == {"filled": 6, "applicable": 9}
+    # word: text, type, audio + pos, headword + inflections (verb) + IPA +
+    # senses = 8. A word note's translations do not count (SM4).
+    assert by_text["complete"] == {"filled": 8, "applicable": 8}
+    assert by_text["nearly"] == {"filled": 7, "applicable": 8}
+    assert by_text["lacking"] == {"filled": 6, "applicable": 8}
     assert [n["text"] for n in _list(client, "?sort=complete_desc")["notes"]] == ["complete", "nearly", "lacking"]
 
 
 def test_completeness_counts_inflections_only_for_a_paradigm_pos(client):
     _complete_word(client, "verb-partial", inflections={"infinitiv": "gå", "presens": "går"})
+    # The four participle slots never count: a carried particle has none.
+    _complete_word(client, "verb-no-participles", inflections={
+        "infinitiv": "å ta", "presens": "tar", "preteritum": "tok", "perfektum": "har tatt"})
     _complete_word(client, "adverb", pos="adverb", inflections={})
     _complete_word(client, "no-pos", pos=None, inflections={})
     _complete_word(client, "noun-blank-slot", pos="substantiv",
                    inflections={"article": "en", "sg_indef": "bil", "sg_def": "bilen", "pl_indef": "biler",
                                 "pl_def": " "})
     by_text = {n["text"]: n["completeness"] for n in _list(client)["notes"]}
-    assert by_text["verb-partial"] == {"filled": 8, "applicable": 9}
-    assert by_text["adverb"] == {"filled": 8, "applicable": 8}
-    assert by_text["no-pos"] == {"filled": 7, "applicable": 8}
-    assert by_text["noun-blank-slot"] == {"filled": 8, "applicable": 9}
+    assert by_text["verb-partial"] == {"filled": 7, "applicable": 8}
+    assert by_text["verb-no-participles"] == {"filled": 8, "applicable": 8}
+    assert by_text["adverb"] == {"filled": 7, "applicable": 7}
+    assert by_text["no-pos"] == {"filled": 6, "applicable": 7}
+    assert by_text["noun-blank-slot"] == {"filled": 7, "applicable": 8}
 
 
 def test_completeness_counts_the_rule_only_on_a_grammar_note(client):
@@ -299,9 +369,21 @@ def test_completeness_counts_the_rule_only_on_a_grammar_note(client):
     _complete_word(client, "grammar", type="grammar", pos=None, inflections={}, grammar_rule_id=rule["id"])
     _complete_word(client, "word-with-rule", pos=None, inflections={}, grammar_rule_id=rule["id"])
     by_text = {n["text"]: n["completeness"] for n in _list(client)["notes"]}
-    # no pos: text, type, lemma filled of 4 word + 4 sound/meaning (+1 rule on grammar).
-    assert by_text["grammar"] == {"filled": 8, "applicable": 9}
-    assert by_text["word-with-rule"] == {"filled": 7, "applicable": 8}
+    # grammar: text, type, audio + translations + rule; no IPA, no senses.
+    assert by_text["grammar"] == {"filled": 5, "applicable": 5}
+    # word, no pos: text, type, audio, pos, headword, IPA, senses — the rule
+    # is not a word note's field.
+    assert by_text["word-with-rule"] == {"filled": 6, "applicable": 7}
+
+
+def test_completeness_of_expression_and_listening(client):
+    _create(client, type="expression", text="i det hele tatt", translations=[{"lang": "en", "text": "at all"}])
+    _create(client, type="listening", text="hei", transcription="hæi", translations=[{"lang": "en", "text": "hi"}])
+    by_text = {n["text"]: n["completeness"] for n in _list(client)["notes"]}
+    # expression: text, type, audio, IPA, senses, translations.
+    assert by_text["i det hele tatt"] == {"filled": 3, "applicable": 6}
+    # listening: text, type, audio, IPA, translations.
+    assert by_text["hei"] == {"filled": 4, "applicable": 5}
 
 
 def test_filters_page_and_total_together(client):

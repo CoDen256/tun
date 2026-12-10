@@ -8,13 +8,22 @@ from __future__ import annotations
 
 import copy
 import datetime
+import json
 
 from flask import jsonify, request
 from sqlalchemy import Float, Text, and_, case, cast, func, literal, or_, select
 from sqlalchemy.exc import IntegrityError
 
 import similarity
-from db.models import NOTE_ORIGINS, NOTE_STATUSES, NOTE_TYPES, GrammarRule, Note
+from db.models import (
+    NOTE_ORIGINS,
+    NOTE_STATUSES,
+    NOTE_TYPES,
+    SENSE_NOTE_TYPES,
+    TRANSLATION_NOTE_TYPES,
+    GrammarRule,
+    Note,
+)
 from db.session import session_scope
 
 # similar-notes-merge tasks.md 4.2: fields a merge may copy from a related
@@ -27,9 +36,10 @@ MERGE_TAKE_FIELDS = (
     "translations",
     "transcription",
     "pos",
-    "lemma",
+    "headword",
     "inflections",
-    "examples",
+    "senses",
+    "unsorted_examples",
     "audio_blob",
     "audio_sel_ms",
 )
@@ -44,7 +54,11 @@ MERGE_TAKE_FIELDS = (
 # `_join_take_value`. Everything else replaces. Declared here so the
 # distinction is readable without tracing the merge loop; the loop below is
 # what enforces it.
-MERGE_ADDITIVE_FIELDS = ("translations", "examples")
+# stabbur-senses-model: `senses` and `unsorted_examples` replaced `examples`
+# and are additive the same way — a taken sense is appended unless the
+# survivor already holds that exact sense; a tray example unless its
+# sentence is already there.
+MERGE_ADDITIVE_FIELDS = ("translations", "senses", "unsorted_examples")
 
 # stabbur-merge-fixes D1: the fields the merge request may carry as the
 # survivor's current (unsaved) form state. The same set `patch_note` accepts
@@ -60,9 +74,10 @@ MERGE_SURVIVOR_VALUE_FIELDS = (
     "translations",
     "transcription",
     "pos",
-    "lemma",
+    "headword",
     "inflections",
-    "examples",
+    "senses",
+    "unsorted_examples",
     "audio_blob",
     "audio_sel_ms",
     "grammar_rule_id",
@@ -82,9 +97,10 @@ DUPLICATED_FIELDS = (
     "translations",
     "transcription",
     "pos",
-    "lemma",
+    "headword",
     "inflections",
-    "examples",
+    "senses",
+    "unsorted_examples",
     "audio_blob",
     "audio_sel_ms",
     "grammar_rule_id",
@@ -117,10 +133,15 @@ FIELD_PRESENCE_FILTERS = (
     "audio_blob",
     "transcription",
     "inflections",
-    "examples",
+    "senses",
+    "unsorted_examples",
     "translations",
-    "lemma",
+    "headword",
 )
+# stabbur-senses-model: queues saved before the rename carry
+# `examples_presence` / `lemma_presence`; they keep filtering, on the field
+# that replaced each.
+FIELD_PRESENCE_ALIASES = {"examples": "senses", "lemma": "headword"}
 FIELD_PRESENCE_STATES = ("any", "missing", "has")
 
 # Paging (design D4). A bounded default so the response stays small whatever
@@ -143,31 +164,45 @@ def _is_missing(column):
     name = column.key
     if name in ("inflections",):
         return or_(column.is_(None), cast(column, Text) == "{}")
-    if name in ("translations", "examples"):
+    if name in ("translations", "senses", "unsorted_examples"):
         return or_(column.is_(None), cast(column, Text) == "[]")
     return or_(column.is_(None), column == "")
 
 
 # stabbur-editor-redesign notes-browser delta: the editor's done-markers,
-# computed in SQL so the list can sort on them server-side and page. The
-# applicable fields are exactly the markers' (Word | Sound | Meaning, plus
-# Grammar only on a grammar note):
-#   Word    text, type, pos, lemma, + inflections when the pos has a paradigm
-#           (every slot of that pos's field set filled)
-#   Sound   audio, transcription (IPA)
-#   Meaning translations non-empty, examples non-empty
+# computed in SQL so the list can sort on them server-side and page. Since
+# stabbur-senses-model the applicable fields follow the note TYPE (SM5,
+# db/models.py NOTE_TYPE_FIELDS), exactly as the editor's markers do (ui.js
+# `groups`):
+#   Word    text, type; on a word note also pos, headword, + inflections
+#           when the pos has a paradigm (every completeness slot filled)
+#   Sound   audio; transcription (IPA) on every type but grammar
+#   Meaning senses on word/expression; translations on expression,
+#           listening, pronunciation, grammar
 #   Grammar the linked rule — counted only when type = grammar
-# The paradigm field sets are the editor's own INFLECTION_SHAPES (ui.js);
-# adverb's single `form` slot is not a paradigm and does not count.
+# The paradigm slots are smia's canonical order (smia adapters/_paradigms.py,
+# SM17), the editor's SHAPES. Completeness counts only the slots every
+# paradigm of the pos has: a verb's four participles are absent for a
+# carried particle (`ta opp`) and stay empty by design, so they do not count.
+# Adverb's slots are not a paradigm and do not count.
 PARADIGM_FIELDS = {
     "substantiv": ("article", "sg_indef", "sg_def", "pl_indef", "pl_def"),
     "adjektiv": ("positiv", "nøytrum", "flertall", "komparativ", "superlativ"),
-    "verb": ("infinitiv", "presens", "preteritum", "perfektum"),
+    "verb": (
+        "infinitiv", "presens", "preteritum", "perfektum",
+        "presens_partisipp", "perfektum_partisipp",
+        "perfektum_partisipp_nøytrum", "perfektum_partisipp_flertall",
+    ),
 }
+COMPLETENESS_PARADIGM_FIELDS = {**PARADIGM_FIELDS, "verb": PARADIGM_FIELDS["verb"][:4]}
 
 
 def _filled(column):
     return case((_is_missing(column), 0), else_=1)
+
+
+def _when(condition, value):
+    return case((condition, value), else_=0)
 
 
 def _completeness_columns():
@@ -181,26 +216,35 @@ def _completeness_columns():
                 ),
                 1,
             )
-            for pos, keys in PARADIGM_FIELDS.items()
+            for pos, keys in COMPLETENESS_PARADIGM_FIELDS.items()
         ],
         else_=0,
     )
     paradigm_applicable = case((Note.pos.in_(tuple(PARADIGM_FIELDS)), 1), else_=0)
-    grammar_filled = case((and_(Note.type == "grammar", Note.grammar_rule_id.is_not(None)), 1), else_=0)
-    grammar_applicable = case((Note.type == "grammar", 1), else_=0)
+    is_word = Note.type == "word"
+    has_ipa = Note.type != "grammar"
+    has_senses = Note.type.in_(SENSE_NOTE_TYPES)
+    has_translations = Note.type.in_(TRANSLATION_NOTE_TYPES)
+    is_grammar = Note.type == "grammar"
+    grammar_filled = case((and_(is_grammar, Note.grammar_rule_id.is_not(None)), 1), else_=0)
     filled = (
         _filled(Note.text)
         + _filled(Note.type)
-        + _filled(Note.pos)
-        + _filled(Note.lemma)
-        + paradigm_filled
         + _filled(Note.audio_blob)
-        + _filled(Note.transcription)
-        + _filled(Note.translations)
-        + _filled(Note.examples)
+        + _when(is_word, _filled(Note.pos) + _filled(Note.headword) + paradigm_filled)
+        + _when(has_ipa, _filled(Note.transcription))
+        + _when(has_senses, _filled(Note.senses))
+        + _when(has_translations, _filled(Note.translations))
         + grammar_filled
     )
-    applicable = literal(8) + paradigm_applicable + grammar_applicable
+    applicable = (
+        literal(3)
+        + _when(is_word, 2 + paradigm_applicable)
+        + _when(has_ipa, 1)
+        + _when(has_senses, 1)
+        + _when(has_translations, 1)
+        + _when(is_grammar, 1)
+    )
     return filled, applicable
 
 
@@ -213,8 +257,11 @@ COMPLETENESS_RATIO = cast(COMPLETENESS_FILLED, Float) / cast(COMPLETENESS_APPLIC
 MISSING_FILTER_FIELDS = {
     "ipa": "transcription",
     "translations": "translations",
-    "examples": "examples",
-    "lemma": "lemma",
+    "senses": "senses",
+    "headword": "headword",
+    # Pre-rename names (stabbur-senses-model), kept for saved queues.
+    "examples": "senses",
+    "lemma": "headword",
 }
 AUDIO_FILTER_STATES = ("has", "none")
 # Rolling windows, like `updated_since` (and the same lengths): "today" is
@@ -250,9 +297,10 @@ READ_API_FIELDS = (
     "translations",
     "transcription",
     "pos",
-    "lemma",
+    "headword",
     "inflections",
-    "examples",
+    "senses",
+    "unsorted_examples",
     "audio_blob",
     "audio_sel_ms",
     "grammar_rule_id",
@@ -265,7 +313,12 @@ def _iso(dt: datetime.datetime | None) -> str | None:
 
 
 def _serialize_public(note: Note) -> dict:
-    """The exact `notes-read-api` contract (D-N4) — no more, no less."""
+    """The exact `notes-read-api` contract (D-N4) — no more, no less.
+    stabbur-senses-model SM11: `headword`, `senses` and `unsorted_examples`
+    replace `lemma` and `examples`, and a word note returns `translations:
+    []` — its meaning is its senses. A word note may still STORE
+    translations (a type change hides, never deletes, SM7); the authoring
+    API returns them, the read contract does not."""
     return {
         "id": note.id,
         "created_at": _iso(note.created_at),
@@ -273,12 +326,13 @@ def _serialize_public(note: Note) -> dict:
         "type": note.type,
         "source_lang": note.source_lang,
         "text": note.text,
-        "translations": note.translations,
+        "translations": (note.translations or []) if note.type in TRANSLATION_NOTE_TYPES else [],
         "transcription": note.transcription,
         "pos": note.pos,
-        "lemma": note.lemma,
+        "headword": note.headword,
         "inflections": note.inflections,
-        "examples": note.examples or [],
+        "senses": note.senses or [],
+        "unsorted_examples": note.unsorted_examples or [],
         "audio_blob": note.audio_blob,
         "audio_sel_ms": note.audio_sel_ms,
         "grammar_rule_id": note.grammar_rule_id,
@@ -291,6 +345,9 @@ def _serialize_authoring(note: Note) -> dict:
     public contract with the fields an editor needs (`seq`, `updated_at`,
     tombstone state) that `notes-read-api` deliberately does not expose."""
     data = _serialize_public(note)
+    # The editor needs the STORED translations of every type, so a type
+    # change back to one that uses them shows them again (SM7).
+    data["translations"] = note.translations or []
     data["seq"] = note.seq
     data["updated_at"] = _iso(note.updated_at)
     data["deleted_at"] = _iso(note.deleted_at)
@@ -299,37 +356,13 @@ def _serialize_authoring(note: Note) -> dict:
     return data
 
 
-# triage-editor-ux-fixes follow-up: smia's paradigm forms read naturally
-# with their grammatical marker in front (å ringe, har ringt, en ring) —
-# redundant once the value is filed under its own already-labeled field.
-# Mirrors ui.js's INFLECTION_FIELD_PREFIX_STOPWORDS/normalizeInflectionValue
-# — kept in sync by hand, since the two run in different languages.
-_INFLECTION_FIELD_PREFIX_STOPWORDS = {
-    "infinitiv": ("å",),
-    "perfektum": ("har", "er"),
-    "sg_indef": ("en", "et", "ei"),
-    "sg_def": ("en", "et", "ei"),
-}
-# A superlativ answer is often two "/"-joined forms (bare + its +e definite
-# variant, e.g. "strengest/strengeste") — one field holds one form, so only
-# the first is kept.
-_INFLECTION_FIELD_SLASH_VARIANT_FIELDS = {"superlativ"}
-
-
+# stabbur-senses-model SM17: slot values are stored AS SMIA SENDS THEM —
+# `å kaste` in infinitiv, `har kastet` in perfektum, `kastet/kasta` variants.
+# This used to strip those markers and keep only the first superlativ
+# variant (triage-editor-ux-fixes); that is retired. What remains is a
+# defensive copy, so a merge never shares a dict with another note's state.
 def _normalize_inflections(inflections: dict | None) -> dict:
-    if not inflections:
-        return {}
-    out = {}
-    for key, value in inflections.items():
-        if key in _INFLECTION_FIELD_SLASH_VARIANT_FIELDS and isinstance(value, str) and "/" in value:
-            value = value.split("/")[0].strip()
-        stopwords = _INFLECTION_FIELD_PREFIX_STOPWORDS.get(key)
-        if stopwords and isinstance(value, str):
-            tokens = value.strip().split()
-            if len(tokens) > 1 and tokens[0].lower() in stopwords:
-                value = " ".join(tokens[1:])
-        out[key] = value
-    return out
+    return dict(inflections or {})
 
 
 # A "take translations" wholesale-replacing the survivor's own list (the
@@ -357,23 +390,40 @@ def _merge_translation_lists(existing: list | None, incoming: list | None) -> li
     return merged
 
 
-# stabbur-editor-redesign D10 (replacing stabbur-merge-fixes D3's context
-# join): examples are a list, so the incoming sentences are appended in
-# order, skipping any exact (trimmed) duplicate of one the survivor already
-# has or one this merge already brought across. Near-duplicates are
-# deliberately left alone — deciding two sentences are "the same enough" is
-# a judgement this route has no business making silently.
-def _merge_example_lists(existing: list | None, incoming: list | None) -> list:
-    merged = list(existing or [])
-    seen = {e.strip() for e in merged if isinstance(e, str)}
-    for sentence in incoming or []:
-        if not isinstance(sentence, str) or not sentence.strip():
+# stabbur-senses-model: the senses and the Unsorted tray are lists, so the
+# incoming items are appended in order, skipping any the survivor already
+# holds EXACTLY (same JSON) or this merge already brought across. A sense
+# that differs in one character is a different sense — merging two senses
+# into one is the operator's gesture in the editor (SM21), never a guess here.
+def _merge_sense_lists(existing: list | None, incoming: list | None) -> list:
+    merged = [copy_value(e) for e in (existing or [])]
+    seen = {_json_key(e) for e in merged}
+    for item in incoming or []:
+        key = _json_key(item)
+        if key in seen:
             continue
-        if sentence.strip() in seen:
-            continue
-        seen.add(sentence.strip())
-        merged.append(sentence)
+        seen.add(key)
+        merged.append(copy_value(item))
     return merged
+
+
+def _merge_example_lists(existing: list | None, incoming: list | None) -> list:
+    """Unsorted tray: an incoming example whose (trimmed) `nb` sentence the
+    tray already holds is skipped. Near-duplicates are left alone."""
+    merged = [copy_value(e) for e in (existing or [])]
+    seen = {(e.get("nb") or "").strip() for e in merged if isinstance(e, dict)}
+    for item in incoming or []:
+        if not isinstance(item, dict) or not (item.get("nb") or "").strip():
+            continue
+        if item["nb"].strip() in seen:
+            continue
+        seen.add(item["nb"].strip())
+        merged.append(copy_value(item))
+    return merged
+
+
+def _json_key(value) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False)
 
 
 # stabbur-small-fixes D2: text and every inflection slot are JOINED by a
@@ -415,13 +465,119 @@ def _join_inflections(kept: dict | None, taken: dict | None) -> dict:
     return out
 
 
-def _validate_examples(value) -> str | None:
-    """notes-schema: `examples` is an ordered list of non-empty sentences."""
+# stabbur-senses-model: the two pre-rename fields. A client still sending
+# them would otherwise have the value silently dropped — refused instead,
+# with the name that replaced it.
+RETIRED_FIELDS = {
+    "lemma": "lemma was renamed headword (stabbur-senses-model SM8)",
+    "examples": "examples was replaced by senses[].examples and unsorted_examples (stabbur-senses-model SM1/SM3)",
+}
+SENSE_KEYS = ("definition", "complement", "examples", "provider")
+
+
+def _retired_field_error(body: dict) -> str | None:
+    for field, message in RETIRED_FIELDS.items():
+        if field in body:
+            return message
+    return None
+
+
+def _clean_example(item, where: str):
+    """An example is {nb, <lang>?...}: `nb` required and non-empty, every
+    other language optional. Empty optional languages are dropped. Returns
+    (cleaned, error)."""
+    if not isinstance(item, dict):
+        return None, f"{where} must be an object {{nb, en?, de?}}"
+    if not isinstance(item.get("nb"), str) or not item["nb"].strip():
+        return None, f"{where} needs a non-empty nb sentence"
+    out = {}
+    for lang, text in item.items():
+        if not isinstance(lang, str) or not isinstance(text, str):
+            return None, f"{where}: every language value must be a string"
+        if text.strip():
+            out[lang] = text
+    return out, None
+
+
+def _clean_senses(value):
+    """notes-schema (SM1): an ordered list of {definition: {lang: str},
+    complement?, examples: [example], provider?}. Normalised on the way in:
+    an empty complement/provider key is ABSENT (SM-C10), an empty language
+    line is dropped, and smia's `labels` are never stored (SM24) — a picking
+    aid copied along with a suggestion is discarded here rather than
+    refused. Any other key is refused. Returns (cleaned, error)."""
     if not isinstance(value, list):
-        return "examples must be a list of strings"
-    for item in value:
-        if not isinstance(item, str) or not item.strip():
-            return "every example must be a non-empty string"
+        return None, "senses must be a list"
+    out = []
+    for i, sense in enumerate(value):
+        where = f"senses[{i}]"
+        if not isinstance(sense, dict):
+            return None, f"{where} must be an object"
+        unknown = sorted(set(sense) - set(SENSE_KEYS) - {"labels"})
+        if unknown:
+            return None, f"{where}: unknown key(s) {unknown}"
+        definition = sense.get("definition") or {}
+        if not isinstance(definition, dict):
+            return None, f"{where}.definition must be an object keyed by language"
+        clean_def = {}
+        for lang, text in definition.items():
+            if not isinstance(lang, str) or not isinstance(text, str):
+                return None, f"{where}.definition: every language value must be a string"
+            if text.strip():
+                clean_def[lang] = text
+        # An EMPTY definition is accepted: the senses migration (SM10) gives
+        # a note that had examples but no translations exactly that — one
+        # sense holding the examples — and a save must not refuse what the
+        # migration itself stored. The operator fills it in the editor.
+        cleaned = {"definition": clean_def}
+        complement = sense.get("complement")
+        if complement is not None and not isinstance(complement, str):
+            return None, f"{where}.complement must be a string"
+        if complement and complement.strip():
+            cleaned["complement"] = complement.strip()
+        examples = sense.get("examples") or []
+        if not isinstance(examples, list):
+            return None, f"{where}.examples must be a list"
+        cleaned["examples"] = []
+        for j, ex in enumerate(examples):
+            ex, error = _clean_example(ex, f"{where}.examples[{j}]")
+            if error:
+                return None, error
+            cleaned["examples"].append(ex)
+        provider = sense.get("provider")
+        if provider is not None and not isinstance(provider, str):
+            return None, f"{where}.provider must be a string"
+        if provider:
+            cleaned["provider"] = provider
+        out.append(cleaned)
+    return out, None
+
+
+def _clean_unsorted(value):
+    if not isinstance(value, list):
+        return None, "unsorted_examples must be a list"
+    out = []
+    for i, ex in enumerate(value):
+        ex, error = _clean_example(ex, f"unsorted_examples[{i}]")
+        if error:
+            return None, error
+        out.append(ex)
+    return out, None
+
+
+def _clean_meaning_fields(values: dict) -> str | None:
+    """Validates and normalises `senses` / `unsorted_examples` IN PLACE in
+    `values` (a request body or merge form state). Returns an error or None."""
+    if "senses" in values:
+        cleaned, error = _clean_senses(values["senses"])
+        if error:
+            return error
+        values["senses"] = cleaned
+    if "unsorted_examples" in values:
+        cleaned, error = _clean_unsorted(values["unsorted_examples"])
+        if error:
+            return error
+        values["unsorted_examples"] = cleaned
     return None
 
 
@@ -431,6 +587,9 @@ def _validate_form_values(values: dict, note: Note, role: str = "survivor") -> s
     anything is written, so an invalid value can never be partially applied.
     Used for the survivor's values and (stabbur-editor-redesign D10) for an
     absorbed note's values. Returns an error message, or None."""
+    error = _retired_field_error(values)
+    if error:
+        return error
     unknown = [f for f in values if f not in PATCHABLE_FIELDS and f not in ("origin", "import_ref")]
     if unknown:
         return f"cannot set field {unknown[0]!r} on the {role}"
@@ -450,12 +609,7 @@ def _validate_form_values(values: dict, note: Note, role: str = "survivor") -> s
     if missing:
         return f"missing required fields: {missing}"
 
-    if "examples" in values:
-        error = _validate_examples(values["examples"])
-        if error:
-            return error
-
-    return None
+    return _clean_meaning_fields(values)
 
 
 def _apply_form_values(note: Note, values: dict) -> None:
@@ -493,24 +647,26 @@ def _serialize_similar_match(note: Note, signals: dict) -> dict:
         "has_audio": note.audio_blob is not None,
         "has_transcription": note.transcription is not None,
         "has_inflections": bool(note.inflections),
-        "has_examples": bool(note.examples),
+        "has_senses": bool(note.senses),
+        "has_unsorted_examples": bool(note.unsorted_examples),
         "has_translations": bool(note.translations),
         "has_pos": note.pos is not None,
-        # stabbur-merge-fixes task 3.1: `lemma` gained a take control, which
-        # is shown only when the match actually has one. `text` needs no
-        # such flag — every note has a text by construction.
-        "has_lemma": note.lemma is not None and note.lemma != "",
+        # stabbur-merge-fixes task 3.1: `headword` (was `lemma`) has a take
+        # control, which is shown only when the match actually has one.
+        # `text` needs no such flag — every note has a text by construction.
+        "has_headword": note.headword is not None and note.headword != "",
         # triage-editor-ux-fixes D4: the actual values, not just presence —
         # reading fields already loaded on `note` to compute the booleans
         # above, not an extra query. The booleans stay too; existing UI
         # logic still branches on them for which take-buttons to render.
         "translations": note.translations or [],
-        "examples": note.examples or [],
+        "senses": note.senses or [],
+        "unsorted_examples": note.unsorted_examples or [],
         "inflections": _normalize_inflections(note.inflections),
         "transcription": note.transcription,
         "audio_blob": note.audio_blob,
         "pos": note.pos,
-        "lemma": note.lemma,
+        "headword": note.headword,
         # stabbur-duplicates: the refill picker filters by the merged-away
         # note's language, which may be this match.
         "source_lang": note.source_lang,
@@ -524,14 +680,15 @@ def _serialize_similar_match(note: Note, signals: dict) -> dict:
 # (kept), source_lang (kept), created_at.
 REFILL_FIELDS = (
     "text",
-    "lemma",
+    "headword",
     "pos",
     "inflections",
     "transcription",
     "audio_blob",
     "audio_sel_ms",
     "translations",
-    "examples",
+    "senses",
+    "unsorted_examples",
     "grammar_rule_id",
     "origin",
     "capture_id",
@@ -620,10 +777,9 @@ def register_notes_routes(app):
         if error:
             return jsonify({"error": error}), 400
 
-        if "examples" in body:
-            error = _validate_examples(body["examples"])
-            if error:
-                return jsonify({"error": error}), 400
+        error = _retired_field_error(body) or _clean_meaning_fields(body)
+        if error:
+            return jsonify({"error": error}), 400
 
         note = Note(
             type=body["type"],
@@ -636,9 +792,10 @@ def register_notes_routes(app):
             translations=body.get("translations", []),
             transcription=body.get("transcription"),
             pos=body.get("pos"),
-            lemma=body.get("lemma"),
+            headword=body.get("headword"),
             inflections=body.get("inflections", {}),
-            examples=body.get("examples", []),
+            senses=body.get("senses", []),
+            unsorted_examples=body.get("unsorted_examples", []),
             audio_blob=body.get("audio_blob"),
             audio_sel_ms=body.get("audio_sel_ms"),
             grammar_rule_id=body.get("grammar_rule_id"),
@@ -685,10 +842,9 @@ def register_notes_routes(app):
             if "import_ref" in body and body["import_ref"] != note.import_ref:
                 return jsonify({"error": "import_ref is immutable once set"}), 400
 
-            if "examples" in body:
-                error = _validate_examples(body["examples"])
-                if error:
-                    return jsonify({"error": error}), 400
+            error = _retired_field_error(body) or _clean_meaning_fields(body)
+            if error:
+                return jsonify({"error": error}), 400
 
             for field in PATCHABLE_FIELDS:
                 if field in body:
@@ -820,8 +976,9 @@ def register_notes_routes(app):
             stmt = stmt.where(
                 or_(
                     Note.text.ilike(needle),
-                    Note.lemma.ilike(needle),
+                    Note.headword.ilike(needle),
                     cast(Note.translations, Text).ilike(needle),
+                    cast(Note.senses, Text).ilike(needle),
                 )
             )
 
@@ -845,7 +1002,7 @@ def register_notes_routes(app):
         # task 1.2/1.3: three-state field presence. An unknown state is a
         # 400, never silently ignored — a queue that quietly stopped
         # filtering would look like a queue with different contents.
-        for field in FIELD_PRESENCE_FILTERS:
+        for field in (*FIELD_PRESENCE_FILTERS, *FIELD_PRESENCE_ALIASES):
             state = request.args.get(f"{field}_presence")
             if state is None or state == "any":
                 continue
@@ -854,7 +1011,7 @@ def register_notes_routes(app):
                     jsonify({"error": f"{field}_presence must be one of {list(FIELD_PRESENCE_STATES)}"}),
                     400,
                 )
-            column = getattr(Note, field)
+            column = getattr(Note, FIELD_PRESENCE_ALIASES.get(field, field))
             predicate = _is_missing(column)
             stmt = stmt.where(predicate if state == "missing" else ~predicate)
 
@@ -1142,10 +1299,10 @@ def register_notes_routes(app):
     #   note must be a draft — stored AND as submitted — or the request is
     #   refused (the UI disables this direction for a ready note).
     #
-    # `take` keys: lemma, pos, audio_blob, audio_sel_ms, transcription (all
+    # `take` keys: headword, pos, audio_blob, audio_sel_ms, transcription (all
     # REPLACE), text and inflections (JOIN "kept / taken", inflections slot
-    # by slot — stabbur-small-fixes D2), translations, examples (both ADD
-    # with de-duplication). Taking `inflections` also brings the source's pos.
+    # by slot — stabbur-small-fixes D2), translations, senses,
+    # unsorted_examples (all ADD with de-duplication). Taking `inflections` also brings the source's pos.
     #
     # stabbur-duplicates D2 — a READY note may be merged away only by
     # REFILLING it: `refill: {<ready absorbed id>: <draft id>}`. The takes
@@ -1347,8 +1504,10 @@ def register_notes_routes(app):
                 elif field in MERGE_ADDITIVE_FIELDS and source is not survivor:
                     if field == "translations":
                         value = _merge_translation_lists(survivor.translations, value)
+                    elif field == "senses":
+                        value = _merge_sense_lists(survivor.senses, value)
                     else:
-                        value = _merge_example_lists(survivor.examples, value)
+                        value = _merge_example_lists(survivor.unsorted_examples, value)
                 setattr(survivor, field, value)
                 if field == "inflections" and source is not survivor and source.pos is not None:
                     # D2: the paradigm's part of speech comes with it, always

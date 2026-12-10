@@ -4,6 +4,8 @@ the public read API's unchanged contract."""
 
 from __future__ import annotations
 
+import pytest
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -39,23 +41,26 @@ def test_ingestion_writes_both_rows(client):
     assert note["text"] == "hunden løper"
 
 
-def test_promotion_seeds_the_first_example_from_the_capture_context(client):
-    # C04 / captures-ingestion delta: the context becomes the draft's single
-    # example, and the capture itself keeps its context unchanged.
+def test_promotion_puts_the_capture_context_in_the_unsorted_tray(client):
+    # stabbur-senses-model SM3 / SM-A08: the context lands in the Unsorted
+    # tray of a word note with no senses; the capture keeps its context.
     resp = client.post(
         "/api/captures",
-        json=_capture_payload(selected_text="komme i vei", context_text="Vi må komme i vei nå."),
+        json=_capture_payload(selected_text="stilte opp", context_text="Hun stilte opp i går."),
         headers=AUTH,
     )
     assert resp.status_code == 201
     body = resp.get_json()
-    assert body["note"]["examples"] == ["Vi må komme i vei nå."]
-    assert body["capture"]["context_text"] == "Vi må komme i vei nå."
+    assert body["note"]["unsorted_examples"] == [{"nb": "Hun stilte opp i går."}]
+    assert body["note"]["senses"] == []
+    assert "examples" not in body["note"]
+    assert body["capture"]["context_text"] == "Hun stilte opp i går."
 
     Session = get_sessionmaker()
     with Session() as db:
-        assert db.get(Capture, "cap-1").context_text == "Vi må komme i vei nå."
-        assert db.scalar(select(Note).where(Note.capture_id == "cap-1")).examples == ["Vi må komme i vei nå."]
+        assert db.get(Capture, "cap-1").context_text == "Hun stilte opp i går."
+        note = db.scalar(select(Note).where(Note.capture_id == "cap-1"))
+        assert note.unsorted_examples == [{"nb": "Hun stilte opp i går."}]
 
 
 def test_promotion_without_context_has_no_examples(client):
@@ -63,13 +68,25 @@ def test_promotion_without_context_has_no_examples(client):
         payload = _capture_payload(id=f"cap-empty-{i}", context_text=context)
         resp = client.post("/api/captures", json=payload, headers=AUTH)
         assert resp.status_code == 201
-        assert resp.get_json()["note"]["examples"] == []
+        assert resp.get_json()["note"]["unsorted_examples"] == []
     payload = _capture_payload(id="cap-missing")
     del payload["context_text"]
     resp = client.post("/api/captures", json=payload, headers=AUTH)
     assert resp.status_code == 201
-    assert resp.get_json()["note"]["examples"] == []
+    assert resp.get_json()["note"]["unsorted_examples"] == []
 
+
+@pytest.mark.parametrize("type_", ["listening", "pronunciation"])
+def test_promotion_to_a_type_without_examples_writes_none(client, type_):
+    # SM3/SM5: listening, pronunciation (and grammar) have no examples at all.
+    resp = client.post(
+        "/api/captures",
+        json=_capture_payload(id=f"cap-{type_}", type=type_, context_text="Hei, hvordan går det?"),
+        headers=AUTH,
+    )
+    assert resp.status_code == 201
+    note = resp.get_json()["note"]
+    assert note["unsorted_examples"] == [] and note["senses"] == []
 
 def test_replaying_the_same_id_creates_nothing_new(client):
     first = client.post("/api/captures", json=_capture_payload(), headers=AUTH)

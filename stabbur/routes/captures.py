@@ -12,7 +12,7 @@ from flask import jsonify, request
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from db.models import NOTE_TYPES, Capture, Note
+from db.models import NOTE_TYPES, SENSE_NOTE_TYPES, Capture, Note
 from db.session import session_scope
 from routes.notes import _integrity_error_message, _serialize_authoring
 
@@ -111,10 +111,16 @@ def register_capture_routes(app):
                 source_lang=body.get("source_lang", "no"),
                 text=body["selected_text"],
                 translations=translations,
-                # captures-ingestion (stabbur-editor-redesign): the context
-                # seeds the note's first example; the capture keeps its own
-                # context_text unchanged, as provenance.
-                examples=[context_text.strip()] if isinstance(context_text, str) and context_text.strip() else [],
+                # stabbur-senses-model SM3: the context sentence lands in the
+                # Unsorted tray — it illustrates the note, but no sense owns
+                # it yet. Only word and expression notes have the tray (SM5);
+                # for any other type nothing is written. The capture keeps its
+                # own context_text unchanged, as provenance.
+                unsorted_examples=(
+                    [{"nb": context_text.strip()}]
+                    if type_ in SENSE_NOTE_TYPES and isinstance(context_text, str) and context_text.strip()
+                    else []
+                ),
                 audio_blob=audio_blob,
                 audio_sel_ms=audio_sel_ms,
             )

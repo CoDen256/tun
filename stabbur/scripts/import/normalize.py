@@ -38,7 +38,15 @@ SOUND_REF_RE = re.compile(r"\[sound:([^\]]+)\]")
 # control and by tun/docs/03-data-model.md's deck table (C20-C25).
 # ---------------------------------------------------------------------------
 
-CANONICAL_POS = frozenset({"substantiv", "adjektiv", "verb", "adverb", "preposisjon", "konjunksjon"})
+# stabbur-senses-model SM17: widened to smia's thirteen values (smia/pos.py
+# CANONICAL_POS), identical in smia and stabbur. pos_map.json is NOT widened
+# here: which source labels map onto the new values is the import tool's own
+# decision, so the six-value mapping stays as it was (the vocabulary is a
+# superset, so every value it produces is still canonical).
+CANONICAL_POS = frozenset({
+    "substantiv", "verb", "adjektiv", "adverb", "preposisjon", "konjunksjon", "subjunksjon",
+    "pronomen", "determinativ", "interjeksjon", "egennavn", "tallord", "uttrykk",
+})
 
 _POS_MAP_PATH = Path(__file__).resolve().parent / "pos_map.json"
 

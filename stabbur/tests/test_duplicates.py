@@ -283,10 +283,11 @@ def test_refill_rewrites_the_ready_note(client):
         client,
         text="å vaske",
         pos="verb",
-        lemma="vaske",
+        headword="vaske",
         transcription="ɔ ˈʋɑ̂skə",
         translations=[{"lang": "en", "text": "to wash"}],
-        examples=["Jeg må vaske bilen."],
+        senses=[{"definition": {"en": "to wash"}, "examples": [{"nb": "Jeg må vaske bilen."}]}],
+        unsorted_examples=[{"nb": "Vask hendene."}],
         inflections={"infinitiv": "vaske", "presens": "vasker"},
         audio_blob="a" * 64,
         audio_sel_ms=[10, 500],
@@ -321,10 +322,11 @@ def test_refill_rewrites_the_ready_note(client):
     assert refilled["deleted_at"] is None
     assert refilled["text"] == "å vaske"
     assert refilled["pos"] == "verb"
-    assert refilled["lemma"] == "vaske"
+    assert refilled["headword"] == "vaske"
     assert refilled["transcription"] == "ɔ ˈʋɑ̂skə"
     assert refilled["translations"] == [{"lang": "en", "text": "to wash"}]
-    assert refilled["examples"] == ["Jeg må vaske bilen."]
+    assert refilled["senses"] == [{"definition": {"en": "to wash"}, "examples": [{"nb": "Jeg må vaske bilen."}]}]
+    assert refilled["unsorted_examples"] == [{"nb": "Vask hendene."}]
     assert refilled["inflections"] == {"infinitiv": "vaske", "presens": "vasker"}
     assert refilled["audio_blob"] == "a" * 64
     assert refilled["audio_sel_ms"] == [10, 500]

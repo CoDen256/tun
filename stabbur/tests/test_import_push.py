@@ -122,10 +122,13 @@ def test_payload_is_always_draft_never_ready():
 
 
 def test_payload_carries_merged_fields():
+    """stabbur-senses-model: a word candidate's translations and examples
+    are written as ONE sense, folded exactly as the senses migration (SM10)
+    folds a pre-migration note."""
     fields = {
         "text": "hund",
         "note_type": "word",
-        "translations": [{"lang": "en", "text": "dog"}],
+        "translations": [{"lang": "en", "text": "dog"}, {"lang": "en", "text": "hound"}],
         "pos": "noun",
         "examples": ["Jeg har en hund."],
         "transcription": "/hun/",
@@ -133,26 +136,35 @@ def test_payload_carries_merged_fields():
     }
     payload = import_push.build_note_payload(fields, {"text": "ntnu"}, "sha256hash", "n1", run_id=1)
     assert payload["text"] == "hund"
-    assert payload["translations"] == [{"lang": "en", "text": "dog"}]
+    assert payload["translations"] == []
+    assert payload["senses"] == [{"definition": {"en": "dog / hound"}, "examples": [{"nb": "Jeg har en hund."}]}]
+    assert payload["unsorted_examples"] == []
+    assert "examples" not in payload and "lemma" not in payload
     assert payload["pos"] == "noun"
-    assert payload["examples"] == ["Jeg har en hund."]
     assert payload["transcription"] == "/hun/"
     assert payload["inflections"] == {"sg_indef": "hund"}
     assert payload["audio_blob"] == "sha256hash"
 
 
-def test_payload_carries_lemma():
-    """Task 4.4: push.py already sends `pos`; the payload now also sends
-    `lemma`."""
+def test_payload_for_a_type_without_senses_keeps_translations_and_drops_examples():
+    fields = {"text": "hei", "note_type": "listening", "translations": [{"lang": "en", "text": "hi"}], "examples": ["Hei!"]}
+    payload = import_push.build_note_payload(fields, {"text": "ntnu"}, None, "n1", run_id=1)
+    assert payload["translations"] == [{"lang": "en", "text": "hi"}]
+    assert payload["senses"] == [] and payload["unsorted_examples"] == []
+
+
+def test_payload_carries_headword():
+    """Task 4.4 (`lemma` since renamed `headword`, SM8)."""
     fields = {"text": "katt", "note_type": "word", "lemma": "katt"}
     payload = import_push.build_note_payload(fields, {"text": "ntnu"}, None, "n1", run_id=1)
-    assert payload["lemma"] == "katt"
+    assert payload["headword"] == "katt"
 
 
-def test_payload_lemma_is_none_when_absent():
+def test_payload_headword_is_none_when_absent():
     fields = {"text": "bli kvitt", "note_type": "expression"}
     payload = import_push.build_note_payload(fields, {"text": "herpaberget"}, None, "n1", run_id=1)
-    assert payload["lemma"] is None
+    assert payload["headword"] is None
+    assert payload["senses"] == []
 
 
 # ---------------------------------------------------------------------------

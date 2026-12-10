@@ -106,7 +106,7 @@ def test_migration_splits_context_and_translations_exactly_once(migration_db_url
         )
     engine.dispose()
 
-    _alembic(migration_db_url, "upgrade", "head")
+    _alembic(migration_db_url, "upgrade", "d5e1a7c39f20")
 
     engine = create_engine(migration_db_url)
     with engine.connect() as conn:

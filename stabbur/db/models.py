@@ -39,6 +39,21 @@ NOTE_TYPES = ("word", "expression", "listening", "pronunciation", "grammar")
 NOTE_STATUSES = ("draft", "ready")
 NOTE_ORIGINS = ("manual", "capture", "import")
 
+# stabbur-senses-model SM5: which fields each note type USES. A type change
+# hides the fields the new type lacks; it never deletes them (SM7), so these
+# are display/contract rules, never constraints on stored data. The one
+# server-side consequence is the public read API: a word note's meaning is
+# its senses, so it returns `translations: []` (SM11).
+NOTE_TYPE_FIELDS = {
+    "word": ("headword", "pos", "inflections", "transcription", "audio", "senses", "unsorted_examples"),
+    "expression": ("transcription", "audio", "senses", "unsorted_examples", "translations"),
+    "listening": ("transcription", "audio", "translations"),
+    "pronunciation": ("transcription", "audio", "translations"),
+    "grammar": ("audio", "translations", "grammar_rule_id"),
+}
+SENSE_NOTE_TYPES = tuple(t for t, fields in NOTE_TYPE_FIELDS.items() if "senses" in fields)
+TRANSLATION_NOTE_TYPES = tuple(t for t, fields in NOTE_TYPE_FIELDS.items() if "translations" in fields)
+
 
 class Base(DeclarativeBase):
     pass
@@ -152,14 +167,18 @@ class Note(Base):
     translations: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     transcription: Mapped[str | None] = mapped_column(Text, nullable=True)
     pos: Mapped[str | None] = mapped_column(Text, nullable=True)
-    lemma: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # stabbur-senses-model SM8: the citation form, smia's term, stored as smia
+    # writes it (a verb with `å`). Renamed from `lemma` with values kept.
+    headword: Mapped[str | None] = mapped_column(Text, nullable=True)
     inflections: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
-    # stabbur-editor-redesign D4: an ordered list of non-empty plain
-    # sentences, one example each. Replaced the newline-joined text column
-    # (migration d5e1a7c39f20 split it once); a JSONB array rather than a
-    # child table because it mirrors `translations`, travels whole with the
-    # note (read API, merge, duplicate) and nothing queries one example.
-    examples: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    # stabbur-senses-model SM1: a word/expression note's meanings, an ordered
+    # list mirroring smia's sense item minus labels —
+    # {definition: {nb?, en?, de?}, complement?, examples: [{nb, en?, de?}],
+    # provider?}. Replaced the flat `examples` column (and, on word notes,
+    # `translations`) once, in migration 5b8e2c7d1f43.
+    senses: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    # SM3: examples no sense owns yet, [{nb, en?, de?}].
+    unsorted_examples: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
 
     # A reference (sha256), not the bytes (D-N2) — not required for
     # status=ready, only for Mjolnir eligibility, which stabbur never checks.
@@ -182,25 +201,10 @@ class Note(Base):
 SETTINGS_THEMES = ("auto", "light", "dark")
 SETTINGS_VALUE_COLORS = ("blue", "teal", "violet", "orange", "custom")
 SETTINGS_VALUE_COLOR_CUSTOM_PATTERN = "^#[0-9a-fA-F]{6}$"
-# note-triage design D6: whether prefill runs the moment a triage note is
-# presented, or only when the operator presses the fill control.
-SETTINGS_PREFILL_TIMINGS = ("on_open", "on_demand")
 # triage-editor-ux-fixes design D3: whether Send to back/Skip/Go to previous
 # save the card being left before moving on (autosave), or never do (manual —
 # only the explicit Save action persists edits).
 SETTINGS_TRIAGE_NAVIGATE_SAVE_MODES = ("autosave", "manual")
-# triage-editor-ux-fixes examples-prefill follow-up: bounds on the two
-# examples-prefill scalars below — generous enough for any real use, tight
-# enough to reject a fat-fingered value outright rather than let the walk
-# hammer every configured provider or paste in an unreadable wall of text.
-SETTINGS_EXAMPLES_COUNT_RANGE = (1, 10)
-SETTINGS_EXAMPLES_MAX_PROVIDERS_RANGE = (1, 10)
-# stabbur-prefill-and-settings-fixes D5: K, how many sentences the Examples
-# SUGGESTION SHEET asks each enabled provider for. Every examples lookup is
-# made at this size and prefill slices its own M from the same answer, which
-# is why M <= K is an invariant the API enforces. Capped at 10 because smia
-# clamps `limit` to 1-10.
-SETTINGS_EXAMPLES_SHEET_COUNT_RANGE = (1, 10)
 # ytdlp-client-unification follow-up: how many seconds before and after a
 # filmot/manual-link timecode to capture — NOT symmetrical (operator
 # feedback: a word can sit asymmetrically relative to where a given
@@ -237,38 +241,8 @@ class Settings(Base):
             name="ck_settings_value_color_custom",
         ),
         CheckConstraint(
-            f"prefill_timing IS NULL OR prefill_timing IN {SETTINGS_PREFILL_TIMINGS!r}",
-            name="ck_settings_prefill_timing",
-        ),
-        CheckConstraint(
             f"triage_navigate_save IS NULL OR triage_navigate_save IN {SETTINGS_TRIAGE_NAVIGATE_SAVE_MODES!r}",
             name="ck_settings_triage_navigate_save",
-        ),
-        CheckConstraint(
-            "examples_count IS NULL OR examples_count BETWEEN "
-            f"{SETTINGS_EXAMPLES_COUNT_RANGE[0]} AND {SETTINGS_EXAMPLES_COUNT_RANGE[1]}",
-            name="ck_settings_examples_count",
-        ),
-        CheckConstraint(
-            "examples_max_providers IS NULL OR examples_max_providers BETWEEN "
-            f"{SETTINGS_EXAMPLES_MAX_PROVIDERS_RANGE[0]} AND {SETTINGS_EXAMPLES_MAX_PROVIDERS_RANGE[1]}",
-            name="ck_settings_examples_max_providers",
-        ),
-        CheckConstraint(
-            "examples_sheet_count IS NULL OR examples_sheet_count BETWEEN "
-            f"{SETTINGS_EXAMPLES_SHEET_COUNT_RANGE[0]} AND {SETTINGS_EXAMPLES_SHEET_COUNT_RANGE[1]}",
-            name="ck_settings_examples_sheet_count",
-        ),
-        # D5: M <= K, enforced on the PAIR. routes/settings.py checks it
-        # first for a readable 400, but that check is a read-then-write: two
-        # concurrent PATCHes, one raising M and one lowering K, can each read
-        # a state its own change is valid against and both pass. Optimistic
-        # saves make overlapping writes ordinary, so the invariant lives
-        # where it cannot be raced.
-        CheckConstraint(
-            "examples_count IS NULL OR examples_sheet_count IS NULL "
-            "OR examples_count <= examples_sheet_count",
-            name="ck_settings_examples_count_within_sheet_count",
         ),
         CheckConstraint(
             "youtube_clip_before_sec IS NULL OR youtube_clip_before_sec BETWEEN "
@@ -289,20 +263,22 @@ class Settings(Base):
     provider_prefs: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     override_prefill: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     default_target_langs: Mapped[list | None] = mapped_column(JSONB, nullable=True)
-    prefill_timing: Mapped[str | None] = mapped_column(Text, nullable=True)
     triage_navigate_save: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # examples-prefill: how many example sentences the triage belt's
-    # automatic context-text fill aims for, and how many configured
-    # providers (in order, skipping any that answer empty) it's allowed to
-    # draw from to reach that count — was a hardcoded "first provider that
-    # answers, exactly 3 sentences" walk before this.
-    examples_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    examples_max_providers: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # stabbur-prefill-and-settings-fixes D5: K. NULL means "not chosen yet",
-    # which read_scalars resolves to max(5, examples_count) rather than a
-    # flat 5 — an operator whose M was already above 5 before this column
-    # existed must not be handed a stored state that breaks M <= K.
-    examples_sheet_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # stabbur-senses-model: one JSONB object per Settings section, each a
+    # PARTIAL override of the code-level defaults in settings_store.py (NULL
+    # or a missing key means "the default"). Shapes and validation live in
+    # settings_store.py; the database only guarantees they are objects.
+    #   prefill_prefs      SM15 — on_open, inflection_gate, auto_continue, stages
+    #   definitions_prefs  SM22/SM23/SM25 — languages, grouping, prefill caps
+    #   ipa_prefs          SM30 — dialect order/off
+    #   audio_prefs        SM30 — dialect order/off incl. "unassigned"
+    #   expressions_prefs  SM36 — grouping
+    # Provider ORDER and on/off of every kind stay in `provider_prefs`.
+    prefill_prefs: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    definitions_prefs: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    ipa_prefs: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    audio_prefs: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    expressions_prefs: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     # stabbur-triage-queues D1: the operator's own saved triage queues, each
     # a named filter set with its own sort. Stored here rather than in the
     # browser because a queue is most useful on the phone and localStorage

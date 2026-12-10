@@ -123,9 +123,34 @@ def upload_audio(audio_bytes: bytes) -> str:
     return response.json()["sha256"]
 
 
+# stabbur-senses-model: the import tool's candidate store keeps its own flat
+# shape (translations + examples + lemma); the note payload is written in
+# stabbur's senses model, folded exactly as the senses migration (SM10) folds
+# a pre-migration note, so an imported note and a migrated one look alike.
+SENSE_NOTE_TYPES = ("word", "expression")
+
+
+def _fold_meaning(note_type: str, translations: list, examples: list) -> dict:
+    if note_type not in SENSE_NOTE_TYPES:
+        # SM5: listening/pronunciation/grammar have no examples at all.
+        return {"translations": translations, "senses": [], "unsorted_examples": []}
+    definition: dict = {}
+    for row in translations or []:
+        text = (row.get("text") or "").strip() if isinstance(row, dict) else ""
+        if not text:
+            continue
+        lang = row.get("lang") or ""
+        definition[lang] = f"{definition[lang]} / {text}" if lang in definition else text
+    sentences = [{"nb": e.strip()} for e in examples or [] if isinstance(e, str) and e.strip()]
+    if not definition and not sentences:
+        return {"translations": [], "senses": [], "unsorted_examples": []}
+    return {"translations": [], "senses": [{"definition": definition, "examples": sentences}], "unsorted_examples": []}
+
+
 def build_note_payload(fields: dict, sources: dict, audio_blob: str | None, source_note_id: str, run_id: int) -> dict:
+    note_type = fields.get("note_type", "word")
     return {
-        "type": fields.get("note_type", "word"),
+        "type": note_type,
         "source_lang": SOURCE_LANG,
         "text": fields["text"],
         "status": "draft",  # D12: never "ready", under any flag or option
@@ -135,12 +160,11 @@ def build_note_payload(fields: dict, sources: dict, audio_blob: str | None, sour
             "source_note_id": source_note_id,
             "run_id": run_id,
         },
-        "translations": fields.get("translations", []),
+        **_fold_meaning(note_type, fields.get("translations", []), fields.get("examples") or []),
         "transcription": fields.get("transcription"),
         "pos": fields.get("pos"),
-        "lemma": fields.get("lemma"),
+        "headword": fields.get("lemma"),
         "inflections": fields.get("inflections", {}),
-        "examples": fields.get("examples") or [],
         "audio_blob": audio_blob,
     }
 

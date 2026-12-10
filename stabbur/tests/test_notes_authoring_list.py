@@ -47,8 +47,8 @@ def test_filters_by_status_type_pos(client):
 
 
 def test_search_matches_text_lemma_and_translations(client):
-    _create(client, text="hus", lemma="hus", translations=[{"lang": "en", "text": "house"}])
-    _create(client, text="bil", lemma="bil", translations=[{"lang": "en", "text": "car"}])
+    _create(client, text="hus", headword="hus", translations=[{"lang": "en", "text": "house"}])
+    _create(client, text="bil", headword="bil", translations=[{"lang": "en", "text": "car"}])
 
     resp = client.get("/api/notes/authoring?q=house", headers=AUTH)
     assert {n["text"] for n in _rows(resp)} == {"hus"}

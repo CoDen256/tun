@@ -43,24 +43,18 @@ def test_reading_before_anything_configured_returns_full_defaults(client, monkey
     assert body["value_color_custom"] is None
     assert body["override_prefill"] is True
     assert body["default_target_langs"] == ["en", "de"]
-    assert body["prefill_timing"] == "on_open"
     assert body["triage_navigate_save"] == "autosave"
-    assert body["examples_count"] == 3
-    assert body["examples_max_providers"] == 1
+    # stabbur-senses-model task 3.7: the examples settings are retired.
+    assert not {"examples_count", "examples_max_providers", "examples_sheet_count", "prefill_timing"} & set(body)
     assert body["providers"]["ipa"]["order"] == ["wikipron", "nst"]
     assert body["providers"]["ipa"]["primary"] == "wikipron"
 
 
-def test_prefill_timing_can_be_set_to_on_demand(client, monkeypatch):
+def test_prefill_timing_is_retired(client, monkeypatch):
+    """stabbur-senses-model: Triage's prefill-on-open lives in
+    prefill.on_open.triage now; the old key is refused."""
     _mock_catalogue(monkeypatch, {})
     resp = client.patch("/api/settings", json={"prefill_timing": "on_demand"}, headers=AUTH)
-    assert resp.status_code == 200
-    assert resp.get_json()["prefill_timing"] == "on_demand"
-
-
-def test_prefill_timing_rejects_unknown_value(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {})
-    resp = client.patch("/api/settings", json={"prefill_timing": "sometimes"}, headers=AUTH)
     assert resp.status_code == 400
 
 
@@ -84,40 +78,11 @@ def test_triage_navigate_save_rejects_unknown_value(client, monkeypatch):
     assert resp.status_code == 400
 
 
-def test_examples_count_can_be_set_within_range(client, monkeypatch):
+@pytest.mark.parametrize("key", ["examples_count", "examples_max_providers", "examples_sheet_count"])
+def test_examples_settings_are_retired(client, monkeypatch, key):
+    """task 3.7: smia removed /examples, so its settings are refused."""
     _mock_catalogue(monkeypatch, {})
-    # D5: M <= K, so the sheet count comes up first. Raising M alone past
-    # the default K of 5 is refused by design, not by accident.
-    resp = client.patch("/api/settings", json={"examples_sheet_count": 6}, headers=AUTH)
-    assert resp.status_code == 200
-    resp = client.patch("/api/settings", json={"examples_count": 6}, headers=AUTH)
-    assert resp.status_code == 200
-    assert resp.get_json()["examples_count"] == 6
-
-
-def test_examples_count_rejects_out_of_range_value(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {})
-    resp = client.patch("/api/settings", json={"examples_count": 11}, headers=AUTH)
-    assert resp.status_code == 400
-
-
-def test_examples_count_rejects_non_integer(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {})
-    resp = client.patch("/api/settings", json={"examples_count": "3"}, headers=AUTH)
-    assert resp.status_code == 400
-
-
-def test_examples_max_providers_can_be_set_within_range(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {})
-    resp = client.patch("/api/settings", json={"examples_max_providers": 4}, headers=AUTH)
-    assert resp.status_code == 200
-    assert resp.get_json()["examples_max_providers"] == 4
-
-
-def test_examples_max_providers_rejects_out_of_range_value(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {})
-    resp = client.patch("/api/settings", json={"examples_max_providers": 0}, headers=AUTH)
-    assert resp.status_code == 400
+    assert client.patch("/api/settings", json={key: 3}, headers=AUTH).status_code == 400
 
 
 def test_settings_requires_auth(client):
@@ -378,18 +343,18 @@ def test_pos_and_stt_have_their_own_provider_order(client, monkeypatch):
     """stabbur-editor-redesign C17: part of speech is reconciled against the
     inflections catalogue but ordered independently; stt against smia's own
     stt catalogue."""
-    _mock_catalogue(monkeypatch, {"inflections": ["ordbank", "dictcc_api"], "stt": ["hf_whisper"]})
+    _mock_catalogue(monkeypatch, {"inflections": ["ordbank", "kaikki"], "stt": ["hf_whisper"]})
     body = client.get("/api/settings", headers=AUTH).get_json()
-    assert body["providers"]["pos"]["order"] == ["ordbank", "dictcc_api"]
+    assert body["providers"]["pos"]["order"] == ["ordbank", "kaikki"]
     assert body["providers"]["stt"]["order"] == ["hf_whisper"]
 
     resp = client.patch(
-        "/api/settings", json={"providers": {"pos": {"order": ["dictcc_api", "ordbank"], "disabled": ["ordbank"]}}}, headers=AUTH
+        "/api/settings", json={"providers": {"pos": {"order": ["kaikki", "ordbank"], "disabled": ["ordbank"]}}}, headers=AUTH
     )
     assert resp.status_code == 200
     providers = resp.get_json()["providers"]
-    assert providers["pos"] == {"order": ["dictcc_api", "ordbank"], "disabled": ["ordbank"], "primary": "dictcc_api"}
-    assert providers["inflections"]["order"] == ["ordbank", "dictcc_api"]  # untouched
+    assert providers["pos"] == {"order": ["kaikki", "ordbank"], "disabled": ["ordbank"], "primary": "kaikki"}
+    assert providers["inflections"]["order"] == ["ordbank", "kaikki"]  # untouched
 
 
 # --------------------- stabbur-editor-fixes D4: per-language translations --
@@ -398,84 +363,86 @@ def test_pos_and_stt_have_their_own_provider_order(client, monkeypatch):
 
 
 def test_a_translations_order_is_served_per_target_language(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {"translations": ["dictcc", "google"]})
+    _mock_catalogue(monkeypatch, {"translations": ["yandex", "google"]})
     body = client.get("/api/settings", headers=AUTH).get_json()
-    assert body["providers"]["translations:en"]["order"] == ["dictcc", "google"]
-    assert body["providers"]["translations:de"]["order"] == ["dictcc", "google"]
+    # google leads by default (DEFAULT_PROVIDER_ORDER, SM-E03); a provider
+    # the default does not name follows in catalogue order.
+    assert body["providers"]["translations:en"]["order"] == ["google", "yandex"]
+    assert body["providers"]["translations:de"]["order"] == ["google", "yandex"]
 
 
 def test_adding_a_target_language_adds_its_list(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {"translations": ["dictcc", "google"]})
+    _mock_catalogue(monkeypatch, {"translations": ["yandex", "google"]})
     client.patch("/api/settings", json={"default_target_langs": ["en", "de", "fr"]}, headers=AUTH)
     body = client.get("/api/settings", headers=AUTH).get_json()
     assert "translations:fr" in body["providers"]
 
 
 def test_a_new_language_inherits_the_configured_generic_order(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {"translations": ["dictcc", "google"]})
+    _mock_catalogue(monkeypatch, {"translations": ["yandex", "google"]})
     # The order the operator configured before any language had its own list.
     client.patch(
         "/api/settings",
-        json={"providers": {"translations": {"order": ["google", "dictcc"]}}},
+        json={"providers": {"translations": {"order": ["google", "yandex"]}}},
         headers=AUTH,
     )
     client.patch("/api/settings", json={"default_target_langs": ["en", "fr"]}, headers=AUTH)
     body = client.get("/api/settings", headers=AUTH).get_json()
-    assert body["providers"]["translations:fr"]["order"] == ["google", "dictcc"]
+    assert body["providers"]["translations:fr"]["order"] == ["google", "yandex"]
     assert body["providers"]["translations:fr"]["primary"] == "google"
 
 
 def test_one_languages_order_does_not_touch_anothers(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {"translations": ["dictcc", "google"]})
+    _mock_catalogue(monkeypatch, {"translations": ["yandex", "google"]})
     resp = client.patch(
         "/api/settings",
-        json={"providers": {"translations:de": {"order": ["google", "dictcc"]}}},
+        json={"providers": {"translations:de": {"order": ["yandex", "google"]}}},
         headers=AUTH,
     )
     assert resp.status_code == 200
     providers = resp.get_json()["providers"]
-    assert providers["translations:de"]["order"] == ["google", "dictcc"]
-    assert providers["translations:en"]["order"] == ["dictcc", "google"]
+    assert providers["translations:de"]["order"] == ["yandex", "google"]
+    assert providers["translations:en"]["order"] == ["google", "yandex"]
 
 
 def test_a_per_language_order_survives_a_second_read(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {"translations": ["dictcc", "google"]})
+    _mock_catalogue(monkeypatch, {"translations": ["yandex", "google"]})
     client.patch(
         "/api/settings",
-        json={"providers": {"translations:de": {"order": ["google", "dictcc"], "disabled": ["dictcc"]}}},
+        json={"providers": {"translations:de": {"order": ["google", "yandex"], "disabled": ["yandex"]}}},
         headers=AUTH,
     )
     providers = client.get("/api/settings", headers=AUTH).get_json()["providers"]
-    assert providers["translations:de"]["order"] == ["google", "dictcc"]
-    assert providers["translations:de"]["disabled"] == ["dictcc"]
+    assert providers["translations:de"]["order"] == ["google", "yandex"]
+    assert providers["translations:de"]["disabled"] == ["yandex"]
     assert providers["translations:de"]["primary"] == "google"
 
 
 def test_a_language_removed_from_settings_keeps_its_stored_order(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {"translations": ["dictcc", "google"]})
+    _mock_catalogue(monkeypatch, {"translations": ["yandex", "google"]})
     client.patch(
         "/api/settings",
-        json={"providers": {"translations:de": {"order": ["google", "dictcc"]}}},
+        json={"providers": {"translations:de": {"order": ["google", "yandex"]}}},
         headers=AUTH,
     )
     client.patch("/api/settings", json={"default_target_langs": ["en"]}, headers=AUTH)
     providers = client.get("/api/settings", headers=AUTH).get_json()["providers"]
-    assert providers["translations:de"]["order"] == ["google", "dictcc"]
+    assert providers["translations:de"]["order"] == ["google", "yandex"]
 
 
 def test_other_kinds_stay_single_however_many_languages_exist(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {"translations": ["dictcc"], "ipa": ["nst"]})
+    _mock_catalogue(monkeypatch, {"translations": ["yandex"], "ipa": ["nst"]})
     client.patch("/api/settings", json={"default_target_langs": ["en", "de", "fr"]}, headers=AUTH)
     providers = client.get("/api/settings", headers=AUTH).get_json()["providers"]
     assert [k for k in providers if k.startswith("ipa")] == ["ipa"]
-    assert [k for k in providers if k.startswith("examples")] == ["examples"]
+    assert [k for k in providers if k.startswith("ipa")] == ["ipa"]
 
 
 def test_a_malformed_per_language_kind_is_rejected(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {"translations": ["dictcc"]})
+    _mock_catalogue(monkeypatch, {"translations": ["yandex"]})
     resp = client.patch(
         "/api/settings",
-        json={"providers": {"translations:NOT A LANG": {"order": ["dictcc"]}}},
+        json={"providers": {"translations:NOT A LANG": {"order": ["yandex"]}}},
         headers=AUTH,
     )
     assert resp.status_code == 400
@@ -485,24 +452,24 @@ def test_a_language_configured_in_the_same_request_can_be_ordered(client, monkey
     """The Settings page writes the language list and an order for it in one
     session; the key must not be refused merely because the language was not
     stored when the request arrived."""
-    _mock_catalogue(monkeypatch, {"translations": ["dictcc", "google"]})
+    _mock_catalogue(monkeypatch, {"translations": ["yandex", "google"]})
     resp = client.patch(
         "/api/settings",
         json={
             "default_target_langs": ["en", "sv"],
-            "providers": {"translations:sv": {"order": ["google", "dictcc"]}},
+            "providers": {"translations:sv": {"order": ["google", "yandex"]}},
         },
         headers=AUTH,
     )
     assert resp.status_code == 200
-    assert resp.get_json()["providers"]["translations:sv"]["order"] == ["google", "dictcc"]
+    assert resp.get_json()["providers"]["translations:sv"]["order"] == ["google", "yandex"]
 
 
 def test_target_languages_are_normalised_on_write(client, monkeypatch):
     """A target language is a provider-preference storage key since D4, so a
     duplicate would render the same list twice and an upper-cased one would
     be served by GET and refused by PATCH."""
-    _mock_catalogue(monkeypatch, {"translations": ["dictcc"]})
+    _mock_catalogue(monkeypatch, {"translations": ["yandex"]})
     resp = client.patch(
         "/api/settings",
         json={"default_target_langs": [" EN ", "de", "en", "", "DE"]},
@@ -520,43 +487,6 @@ def test_target_languages_are_normalised_on_write(client, monkeypatch):
 # ------------------------------------- stabbur-prefill-and-settings-fixes --
 # D5 (the sheet sentence count K) and D4 (the catalogue is reused for up to
 # 60 s, and a failed fetch is never held).
-
-
-def test_sheet_count_defaults_to_five(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {})
-    body = client.get("/api/settings", headers=AUTH).get_json()
-    assert body["examples_sheet_count"] == 5
-
-
-def test_sheet_count_defaults_to_sentences_per_provider_when_that_is_larger(client, monkeypatch):
-    """An operator whose M was already above 5 before this column existed
-    must not be served a default that breaks M <= K."""
-    _mock_catalogue(monkeypatch, {})
-    client.patch("/api/settings", json={"examples_sheet_count": 8}, headers=AUTH)
-    client.patch("/api/settings", json={"examples_count": 8}, headers=AUTH)
-    # Clear the stored K, leaving M = 8 — the pre-migration shape.
-    import settings_store
-    from db.session import session_scope
-    with session_scope() as db:
-        settings_store.write(db, {"examples_sheet_count": None}, ())
-    body = client.get("/api/settings", headers=AUTH).get_json()
-    assert body["examples_count"] == 8
-    assert body["examples_sheet_count"] == 8
-
-
-def test_sheet_count_rejects_out_of_range_value(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {})
-    assert client.patch("/api/settings", json={"examples_sheet_count": 11}, headers=AUTH).status_code == 400
-    assert client.patch("/api/settings", json={"examples_sheet_count": 0}, headers=AUTH).status_code == 400
-    assert client.patch("/api/settings", json={"examples_sheet_count": "5"}, headers=AUTH).status_code == 400
-
-
-def test_sentences_per_provider_cannot_exceed_the_sheet_count(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {})
-    resp = client.patch("/api/settings", json={"examples_count": 6}, headers=AUTH)
-    assert resp.status_code == 400
-    assert "sheet" in resp.get_json()["error"]
-    assert client.get("/api/settings", headers=AUTH).get_json()["examples_count"] == 3
 
 
 # ------------------------------------------- ytdlp-client-unification -----
@@ -598,25 +528,6 @@ def test_youtube_clip_window_rejects_out_of_range_value(client, monkeypatch):
     assert client.patch("/api/settings", json={"youtube_clip_after_sec": "5"}, headers=AUTH).status_code == 400
 
 
-def test_lowering_the_sheet_count_below_sentences_per_provider_is_refused(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {})
-    client.patch("/api/settings", json={"examples_sheet_count": 6}, headers=AUTH)
-    client.patch("/api/settings", json={"examples_count": 6}, headers=AUTH)
-    resp = client.patch("/api/settings", json={"examples_sheet_count": 4}, headers=AUTH)
-    assert resp.status_code == 400
-    assert client.get("/api/settings", headers=AUTH).get_json()["examples_sheet_count"] == 6
-
-
-def test_the_pair_can_be_raised_in_one_request(client, monkeypatch):
-    _mock_catalogue(monkeypatch, {})
-    resp = client.patch(
-        "/api/settings", json={"examples_count": 7, "examples_sheet_count": 7}, headers=AUTH
-    )
-    assert resp.status_code == 200
-    body = resp.get_json()
-    assert (body["examples_count"], body["examples_sheet_count"]) == (7, 7)
-
-
 def test_two_settings_reads_within_the_window_make_one_catalogue_call(client, monkeypatch):
     calls = []
 
@@ -628,7 +539,7 @@ def test_two_settings_reads_within_the_window_make_one_catalogue_call(client, mo
     monkeypatch.setattr(smia_client, "get", fake_get)
     client.get("/api/settings", headers=AUTH)
     client.get("/api/settings", headers=AUTH)
-    client.patch("/api/settings", json={"examples_max_providers": 2}, headers=AUTH)
+    client.patch("/api/settings", json={"theme": "dark"}, headers=AUTH)
     assert calls == ["/providers"]
 
 
@@ -649,20 +560,133 @@ def test_a_failed_catalogue_fetch_is_not_cached(client, monkeypatch):
     assert client.get("/api/settings", headers=AUTH).get_json()["providers"]["ipa"]["order"] == ["nst"]
 
 
-def test_writing_sentences_per_provider_freezes_the_shown_sheet_count(client, monkeypatch):
-    """D5: an unset sheet count resolves to max(5, M), so writing M while K
-    is NULL would move a number the operator never touched."""
-    _mock_catalogue(monkeypatch, {})
-    # The pre-migration shape, written straight onto the row: M above 5
-    # with K never set. The API itself can no longer produce it, because
-    # raising M past the resolved K is refused.
-    from db.models import Settings
-    from db.session import session_scope
-    with session_scope() as db:
-        db.add(Settings(id=1, provider_prefs={}, examples_count=8, examples_sheet_count=None))
-    assert client.get("/api/settings", headers=AUTH).get_json()["examples_sheet_count"] == 8
 
-    resp = client.patch("/api/settings", json={"examples_count": 3}, headers=AUTH)
+
+# ----------------------------------------------- stabbur-senses-model ------
+# The Settings sections (prefill, definitions, ipa, audio, expressions), the
+# new provider kinds and the providers a kind may no longer list.
+
+SMIA_CATALOGUE = {
+    "inflections": ["kaikki", "ordbank", "dictcc_api"],
+    "ipa": ["kaikki", "nst"],
+    "tts": ["dictcc_api", "kaikki", "pygmalion", "forvo", "filmot"],
+    "translations": ["bing", "dictcc", "google", "lexin"],
+    "definitions": ["dictcc_api", "dictcc_static", "google", "kaikki", "lexin", "ordbokene"],
+    "expressions": ["dictcc_api", "dictcc_static", "kaikki", "lexin", "ordbokene"],
+    "links": ["filmot", "forvo"],
+}
+
+
+def test_section_defaults(client, monkeypatch):
+    """SM-B06 / SM15, SM23, SM30, SM36 defaults."""
+    _mock_catalogue(monkeypatch, SMIA_CATALOGUE)
+    body = client.get("/api/settings", headers=AUTH).get_json()
+    assert body["prefill"] == {
+        "on_open": {"triage": True, "editor": False},
+        "inflection_gate": True,
+        "auto_continue": {"triage": 0, "editor": 0},
+        "stages": {"definitions": 2, "ipa": 2, "audio": 2, "expressions": 2},
+    }
+    assert body["definitions"]["grouping"] == "provider"
+    assert body["definitions"]["prefill_senses"] == 3
+    assert body["definitions"]["prefill_examples"] == 2
+    langs = body["definitions"]["languages"]
+    assert langs["ordbokene"] == ["nb"]
+    assert langs["lexin"] == ["nb"]
+    assert langs["dictcc_api"] == ["en", "de"]
+    assert langs["kaikki"] == ["en"]
+    assert langs["google"] == ["nb", "en", "de"]
+    assert body["ipa"]["dialects"] == {
+        "order": ["standard", "east", "southwest", "west", "central", "north"], "disabled": []
+    }
+    assert body["audio"]["dialects"]["order"][-1] == "unassigned"
+    assert body["audio"]["dialects"]["order"][:6] == body["ipa"]["dialects"]["order"]
+    assert body["expressions"] == {"grouping": "provider"}
+
+
+def test_new_kinds_and_default_provider_orders(client, monkeypatch):
+    _mock_catalogue(monkeypatch, SMIA_CATALOGUE)
+    providers = client.get("/api/settings", headers=AUTH).get_json()["providers"]
+    # SM-C setup order; dictcc_static (catalogue-only) appended.
+    assert providers["definitions"]["order"] == ["ordbokene", "lexin", "dictcc_api", "kaikki", "google", "dictcc_static"]
+    assert providers["expressions"]["order"][:4] == ["ordbokene", "lexin", "dictcc_api", "kaikki"]
+    assert providers["links"]["order"] == ["forvo", "filmot"]
+    assert providers["translations:en"]["order"] == ["google", "bing"]
+    assert "examples" not in providers
+
+
+def test_excluded_providers_are_never_listed(client, monkeypatch):
+    """SM17 (dict.cc out of inflections), SM33 (dict.cc and lexin out of
+    translations), SM30 (forvo/filmot out of /tts) — even when the catalogue
+    or a stored order still names them."""
+    _mock_catalogue(monkeypatch, SMIA_CATALOGUE)
+    client.patch(
+        "/api/settings",
+        json={"providers": {"translations:en": {"order": ["dictcc", "lexin", "bing", "google"]}}},
+        headers=AUTH,
+    )
+    providers = client.get("/api/settings", headers=AUTH).get_json()["providers"]
+    assert providers["inflections"]["order"] == ["kaikki", "ordbank"]
+    assert providers["pos"]["order"] == ["kaikki", "ordbank"]
+    assert providers["translations:en"]["order"] == ["bing", "google"]
+    assert providers["tts"]["order"] == ["dictcc_api", "kaikki", "pygmalion"]
+
+
+def test_a_section_patch_is_partial_and_merges(client, monkeypatch):
+    _mock_catalogue(monkeypatch, SMIA_CATALOGUE)
+    resp = client.patch("/api/settings", json={"prefill": {"auto_continue": {"triage": 5}}}, headers=AUTH)
     assert resp.status_code == 200
-    body = resp.get_json()
-    assert (body["examples_count"], body["examples_sheet_count"]) == (3, 8)
+    resp = client.patch("/api/settings", json={"prefill": {"stages": {"ipa": 1}}}, headers=AUTH)
+    prefill = resp.get_json()["prefill"]
+    assert prefill["auto_continue"] == {"triage": 5, "editor": 0}
+    assert prefill["stages"] == {"definitions": 2, "ipa": 1, "audio": 2, "expressions": 2}
+    assert prefill["on_open"] == {"triage": True, "editor": False}
+
+    resp = client.patch(
+        "/api/settings",
+        json={"definitions": {"languages": {"dictcc_api": ["en"]}, "grouping": "pos", "prefill_senses": 2}},
+        headers=AUTH,
+    )
+    d = resp.get_json()["definitions"]
+    assert d["languages"]["dictcc_api"] == ["en"]
+    assert d["languages"]["google"] == ["nb", "en", "de"]
+    assert (d["grouping"], d["prefill_senses"], d["prefill_examples"]) == ("pos", 2, 2)
+
+
+def test_ipa_and_audio_dialect_lists_are_independent(client, monkeypatch):
+    """SM-D11."""
+    _mock_catalogue(monkeypatch, SMIA_CATALOGUE)
+    client.patch(
+        "/api/settings",
+        json={"audio": {"dialects": {"order": ["unassigned", "west"], "disabled": ["north"]}}},
+        headers=AUTH,
+    )
+    body = client.get("/api/settings", headers=AUTH).get_json()
+    assert body["audio"]["dialects"]["order"] == [
+        "unassigned", "west", "standard", "east", "southwest", "central", "north"
+    ]
+    assert body["audio"]["dialects"]["disabled"] == ["north"]
+    assert body["ipa"]["dialects"]["order"] == ["standard", "east", "southwest", "west", "central", "north"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"prefill": {"auto_continue": {"triage": 31}}},
+        {"prefill": {"auto_continue": {"triage": True}}},
+        {"prefill": {"stages": {"inflections": 2}}},
+        {"prefill": {"stages": {"ipa": 3}}},
+        {"prefill": {"on_open": {"triage": "yes"}}},
+        {"prefill": {"bogus": 1}},
+        {"definitions": {"grouping": "expression"}},
+        {"definitions": {"prefill_senses": 0}},
+        {"definitions": {"languages": {"lexin": "nb"}}},
+        {"ipa": {"dialects": {"order": ["unassigned"]}}},
+        {"audio": {"dialects": {"order": ["east", "east"]}}},
+        {"expressions": {"grouping": "pos"}},
+        {"providers": {"examples": {"order": []}}},
+    ],
+)
+def test_invalid_section_values_are_refused(client, monkeypatch, body):
+    _mock_catalogue(monkeypatch, SMIA_CATALOGUE)
+    assert client.patch("/api/settings", json=body, headers=AUTH).status_code == 400

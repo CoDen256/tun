@@ -65,7 +65,7 @@ def test_similar_match_includes_actual_field_values(client):
         client,
         text="en opplevelse",
         translations=[{"lang": "en", "text": "an experience"}],
-        examples=["en spennende opplevelse"],
+        unsorted_examples=[{"nb": "en spennende opplevelse"}],
         inflections={"article": "en", "sg_indef": "opplevelse", "sg_def": "opplevelsen"},
         transcription="/ɔ.plɛ.vɛl.sə/",
     )
@@ -74,15 +74,17 @@ def test_similar_match_includes_actual_field_values(client):
     by_id = {m["id"]: m for m in matches}
     match = by_id[b["id"]]
     assert match["translations"] == [{"lang": "en", "text": "an experience"}]
-    assert match["examples"] == ["en spennende opplevelse"]
-    assert match["has_examples"] is True
+    assert match["unsorted_examples"] == [{"nb": "en spennende opplevelse"}]
+    assert match["has_unsorted_examples"] is True
     assert match["inflections"] == {"article": "en", "sg_indef": "opplevelse", "sg_def": "opplevelsen"}
     assert match["transcription"] == "/ɔ.plɛ.vɛl.sə/"
     assert match["audio_blob"] is None
     assert match["has_audio"] is False
 
 
-def test_similar_match_inflections_strip_grammatical_marker_prefix(client):
+def test_similar_match_inflections_are_served_as_stored(client):
+    """stabbur-senses-model SM17 retired the marker stripping: slot values
+    are kept as smia sends them."""
     a = _create(client, text="å oppleve")
     b = _create(
         client,
@@ -92,14 +94,11 @@ def test_similar_match_inflections_strip_grammatical_marker_prefix(client):
 
     matches = _similar(client, a["id"])
     by_id = {m["id"]: m for m in matches}
-    # sg_indef's stored "en opplevelse" is the marker-plus-form shape a
-    # dictionary reads naturally; article already carries "en" on its own
-    # field, so the prefix is redundant once sg_indef is labeled by key.
-    assert by_id[b["id"]]["inflections"]["sg_indef"] == "opplevelse"
+    assert by_id[b["id"]]["inflections"]["sg_indef"] == "en opplevelse"
     assert by_id[b["id"]]["inflections"]["article"] == "en"
 
 
-def test_similar_match_superlativ_keeps_only_first_slash_variant(client):
+def test_similar_match_superlativ_keeps_every_slash_variant(client):
     a = _create(client, text="å oppleve")
     b = _create(
         client,
@@ -109,7 +108,7 @@ def test_similar_match_superlativ_keeps_only_first_slash_variant(client):
 
     matches = _similar(client, a["id"])
     by_id = {m["id"]: m for m in matches}
-    assert by_id[b["id"]]["inflections"]["superlativ"] == "strengest"
+    assert by_id[b["id"]]["inflections"]["superlativ"] == "strengest/strengeste"
 
 
 def test_similar_match_without_fields_returns_empty_values(client):
@@ -120,8 +119,8 @@ def test_similar_match_without_fields_returns_empty_values(client):
     by_id = {m["id"]: m for m in matches}
     match = by_id[b["id"]]
     assert match["translations"] == []
-    assert match["examples"] == []
-    assert match["has_examples"] is False
+    assert match["unsorted_examples"] == []
+    assert match["has_unsorted_examples"] is False
     assert match["inflections"] == {}
     assert match["transcription"] is None
     assert match["audio_blob"] is None
@@ -243,7 +242,7 @@ def test_permitted_merge_deletes_absorbed_and_bumps_survivor(client):
         json={
             "survivor_id": survivor["id"],
             "absorbed_ids": [absorbed["id"]],
-            "take": {"examples": absorbed["id"]},
+            "take": {"unsorted_examples": absorbed["id"]},
         },
         headers=AUTH,
     )
@@ -277,7 +276,7 @@ def test_taking_audio_copies_hash_without_duplicating_blob(client):
     assert resp.get_json()["audio_blob"] == "deadbeef" * 8
 
 
-def test_taking_inflections_strips_grammatical_marker_prefix(client):
+def test_taking_inflections_keeps_values_as_smia_sent_them(client):
     survivor = _create(client, text="hus", status="draft")
     absorbed = _create(
         client,
@@ -296,7 +295,7 @@ def test_taking_inflections_strips_grammatical_marker_prefix(client):
         headers=AUTH,
     )
     assert resp.status_code == 200
-    assert resp.get_json()["inflections"] == {"infinitiv": "ringe", "perfektum": "ringt", "presens": "ringer"}
+    assert resp.get_json()["inflections"] == {"infinitiv": "å ringe", "perfektum": "har ringt", "presens": "ringer"}
 
 
 def test_taking_translations_adds_separate_rows_never_a_joined_one(client):
@@ -409,7 +408,7 @@ def test_failed_merge_rolls_back_entirely(client):
         json={
             "survivor_id": survivor["id"],
             "absorbed_ids": [absorbed_ok["id"], absorbed_forbidden["id"]],
-            "take": {"examples": absorbed_ok["id"]},
+            "take": {"unsorted_examples": absorbed_ok["id"]},
         },
         headers=AUTH,
     )
@@ -419,7 +418,7 @@ def test_failed_merge_rolls_back_entirely(client):
     still_ok = client.get(f"/api/notes/{absorbed_ok['id']}", headers=AUTH)
     assert still_ok.status_code == 200
     survivor_after = client.get(f"/api/notes/{survivor['id']}", headers=AUTH).get_json()
-    assert survivor_after["examples"] == []
+    assert survivor_after["unsorted_examples"] == []
 
 
 def test_merge_rejects_absorbing_self(client):
@@ -447,7 +446,7 @@ def test_unsaved_form_value_survives_a_merge_that_takes_nothing(client):
             "survivor_id": survivor["id"],
             "absorbed_ids": [absorbed["id"]],
             "take": {},
-            "survivor_values": {"transcription": "ˈhuːs", "examples": ["Et stort hus."]},
+            "survivor_values": {"transcription": "ˈhuːs", "unsorted_examples": [{"nb": "Et stort hus."}]},
         },
         headers=AUTH,
     )
@@ -455,7 +454,7 @@ def test_unsaved_form_value_survives_a_merge_that_takes_nothing(client):
 
     stored = client.get(f"/api/notes/{survivor['id']}", headers=AUTH).get_json()
     assert stored["transcription"] == "ˈhuːs"
-    assert stored["examples"] == ["Et stort hus."]
+    assert stored["unsorted_examples"] == [{"nb": "Et stort hus."}]
 
 
 def test_merge_without_survivor_values_leaves_the_stored_row_alone(client):
@@ -500,14 +499,14 @@ def test_survivor_values_are_saved_even_for_fields_a_take_does_not_touch(client)
             "survivor_id": survivor["id"],
             "absorbed_ids": [absorbed["id"]],
             "take": {"transcription": absorbed["id"]},
-            "survivor_values": {"transcription": "typed", "lemma": "hus"},
+            "survivor_values": {"transcription": "typed", "headword": "hus"},
         },
         headers=AUTH,
     )
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["transcription"] == "ˈhʉːs"
-    assert body["lemma"] == "hus"
+    assert body["headword"] == "hus"
 
 
 def test_invalid_survivor_values_roll_the_whole_merge_back(client):
@@ -619,73 +618,73 @@ def test_merge_with_survivor_values_still_bumps_updated_at(client):
 
 
 def test_taking_examples_appends_them_in_order(client):
-    survivor = _create(client, text="hus", status="draft", examples=["Han gikk på doen."])
-    absorbed = _create(client, text="hus2", status="draft", examples=["Døra var låst.", "Lyset var av."])
+    survivor = _create(client, text="hus", status="draft", unsorted_examples=[{"nb": "Han gikk på doen."}])
+    absorbed = _create(client, text="hus2", status="draft", unsorted_examples=[{"nb": "Døra var låst."}, {"nb": "Lyset var av."}])
 
     resp = client.post(
         "/api/notes/merge",
         json={
             "survivor_id": survivor["id"],
             "absorbed_ids": [absorbed["id"]],
-            "take": {"examples": absorbed["id"]},
+            "take": {"unsorted_examples": absorbed["id"]},
         },
         headers=AUTH,
     )
     assert resp.status_code == 200, resp.get_json()
-    assert resp.get_json()["examples"] == ["Han gikk på doen.", "Døra var låst.", "Lyset var av."]
+    assert resp.get_json()["unsorted_examples"] == [{"nb": "Han gikk på doen."}, {"nb": "Døra var låst."}, {"nb": "Lyset var av."}]
 
 
 def test_taking_examples_appends_to_the_submitted_form_value_not_the_stored_one(client):
-    survivor = _create(client, text="hus", status="draft", examples=["stored"])
-    absorbed = _create(client, text="hus2", status="draft", examples=["Døra var låst."])
+    survivor = _create(client, text="hus", status="draft", unsorted_examples=[{"nb": "stored"}])
+    absorbed = _create(client, text="hus2", status="draft", unsorted_examples=[{"nb": "Døra var låst."}])
 
     resp = client.post(
         "/api/notes/merge",
         json={
             "survivor_id": survivor["id"],
             "absorbed_ids": [absorbed["id"]],
-            "take": {"examples": absorbed["id"]},
-            "survivor_values": {"examples": ["Han gikk på doen."]},
+            "take": {"unsorted_examples": absorbed["id"]},
+            "survivor_values": {"unsorted_examples": [{"nb": "Han gikk på doen."}]},
         },
         headers=AUTH,
     )
     assert resp.status_code == 200, resp.get_json()
-    assert resp.get_json()["examples"] == ["Han gikk på doen.", "Døra var låst."]
+    assert resp.get_json()["unsorted_examples"] == [{"nb": "Han gikk på doen."}, {"nb": "Døra var låst."}]
 
 
 def test_taking_examples_when_both_share_a_sentence_keeps_the_union_without_duplicate(client):
     # C09.
-    survivor = _create(client, text="hus", status="draft", examples=["Døra var låst.", "Huset er stort."])
-    absorbed = _create(client, text="hus2", status="draft", examples=["  Døra var låst. ", "Ny setning."])
+    survivor = _create(client, text="hus", status="draft", unsorted_examples=[{"nb": "Døra var låst."}, {"nb": "Huset er stort."}])
+    absorbed = _create(client, text="hus2", status="draft", unsorted_examples=[{"nb": "  Døra var låst. "}, {"nb": "Ny setning."}])
 
     resp = client.post(
         "/api/notes/merge",
         json={
             "survivor_id": survivor["id"],
             "absorbed_ids": [absorbed["id"]],
-            "take": {"examples": absorbed["id"]},
+            "take": {"unsorted_examples": absorbed["id"]},
         },
         headers=AUTH,
     )
     assert resp.status_code == 200, resp.get_json()
-    assert resp.get_json()["examples"] == ["Døra var låst.", "Huset er stort.", "Ny setning."]
+    assert resp.get_json()["unsorted_examples"] == [{"nb": "Døra var låst."}, {"nb": "Huset er stort."}, {"nb": "Ny setning."}]
 
 
 def test_taking_examples_onto_an_empty_survivor_just_takes_them(client):
     survivor = _create(client, text="hus", status="draft")
-    absorbed = _create(client, text="hus2", status="draft", examples=["Døra var låst."])
+    absorbed = _create(client, text="hus2", status="draft", unsorted_examples=[{"nb": "Døra var låst."}])
 
     resp = client.post(
         "/api/notes/merge",
         json={
             "survivor_id": survivor["id"],
             "absorbed_ids": [absorbed["id"]],
-            "take": {"examples": absorbed["id"]},
+            "take": {"unsorted_examples": absorbed["id"]},
         },
         headers=AUTH,
     )
     assert resp.status_code == 200, resp.get_json()
-    assert resp.get_json()["examples"] == ["Døra var låst."]
+    assert resp.get_json()["unsorted_examples"] == [{"nb": "Døra var låst."}]
 
 
 def test_taking_only_pos_changes_pos_and_leaves_inflections_alone(client):
@@ -712,7 +711,7 @@ def test_taking_only_pos_changes_pos_and_leaves_inflections_alone(client):
 
 
 def test_open_note_absorbed_into_other_carries_its_unsaved_form_values(client):
-    other = _create(client, text="hus", status="ready", examples=["Huset er stort."])
+    other = _create(client, text="hus", status="ready", unsorted_examples=[{"nb": "Huset er stort."}])
     open_note = _create(client, text="huset", status="draft", transcription="stored")
 
     resp = client.post(
@@ -720,9 +719,9 @@ def test_open_note_absorbed_into_other_carries_its_unsaved_form_values(client):
         json={
             "survivor_id": other["id"],
             "absorbed_ids": [open_note["id"]],
-            "take": {"transcription": open_note["id"], "examples": open_note["id"], "pos": open_note["id"]},
+            "take": {"transcription": open_note["id"], "unsorted_examples": open_note["id"], "pos": open_note["id"]},
             "absorbed_values": {
-                open_note["id"]: {"transcription": "ˈhʉːsə", "examples": ["Huset er rødt."], "pos": "substantiv"}
+                open_note["id"]: {"transcription": "ˈhʉːsə", "unsorted_examples": [{"nb": "Huset er rødt."}], "pos": "substantiv"}
             },
         },
         headers=AUTH,
@@ -732,34 +731,34 @@ def test_open_note_absorbed_into_other_carries_its_unsaved_form_values(client):
     assert body["id"] == other["id"]
     assert body["absorbed_ids"] == [open_note["id"]]
     assert body["transcription"] == "ˈhʉːsə"
-    assert body["examples"] == ["Huset er stort.", "Huset er rødt."]
+    assert body["unsorted_examples"] == [{"nb": "Huset er stort."}, {"nb": "Huset er rødt."}]
     assert body["pos"] == "substantiv"
     assert body["status"] == "ready"
     assert client.get(f"/api/notes/{open_note['id']}", headers=AUTH).status_code == 404
 
 
 def test_both_directions_produce_the_mirror_survivor(client):
-    a = _create(client, text="bil", status="draft", examples=["A."])
-    b = _create(client, text="bilen", status="draft", examples=["B."])
+    a = _create(client, text="bil", status="draft", unsorted_examples=[{"nb": "A."}])
+    b = _create(client, text="bilen", status="draft", unsorted_examples=[{"nb": "B."}])
     # Into this note (a survives).
     resp = client.post(
         "/api/notes/merge",
-        json={"survivor_id": a["id"], "absorbed_ids": [b["id"]], "take": {"examples": b["id"]}},
+        json={"survivor_id": a["id"], "absorbed_ids": [b["id"]], "take": {"unsorted_examples": b["id"]}},
         headers=AUTH,
     )
-    assert resp.status_code == 200 and resp.get_json()["examples"] == ["A.", "B."]
+    assert resp.status_code == 200 and resp.get_json()["unsorted_examples"] == [{"nb": "A."}, {"nb": "B."}]
 
-    c = _create(client, text="bil", status="draft", examples=["C."])
-    d = _create(client, text="bilen", status="draft", examples=["D."])
+    c = _create(client, text="bil", status="draft", unsorted_examples=[{"nb": "C."}])
+    d = _create(client, text="bilen", status="draft", unsorted_examples=[{"nb": "D."}])
     # This note (c) into the other (d survives).
     resp = client.post(
         "/api/notes/merge",
-        json={"survivor_id": d["id"], "absorbed_ids": [c["id"]], "take": {"examples": c["id"], "text": c["id"]}},
+        json={"survivor_id": d["id"], "absorbed_ids": [c["id"]], "take": {"unsorted_examples": c["id"], "text": c["id"]}},
         headers=AUTH,
     )
     assert resp.status_code == 200
     assert resp.get_json()["id"] == d["id"]
-    assert resp.get_json()["examples"] == ["D.", "C."]
+    assert resp.get_json()["unsorted_examples"] == [{"nb": "D."}, {"nb": "C."}]
     # stabbur-small-fixes D2: the text take joins.
     assert resp.get_json()["text"] == "bilen / bil"
     assert client.get(f"/api/notes/{c['id']}", headers=AUTH).status_code == 404
@@ -801,7 +800,7 @@ def test_absorbed_values_are_validated_and_must_name_an_absorbed_note(client):
     open_note = _create(client, text="huset", status="draft")
     for absorbed_values in (
         {other["id"]: {"text": "x"}},
-        {open_note["id"]: {"examples": [""]}},
+        {open_note["id"]: {"unsorted_examples": [{"nb": ""}]}},
         {open_note["id"]: {"origin": "import"}},
         {open_note["id"]: "not an object"},
     ):
@@ -932,23 +931,23 @@ def test_transcription_still_replaces(client):
     assert resp.get_json()["transcription"] == "ˈhʉːs"
 
 
-def test_text_take_joins_and_lemma_take_replaces(client):
-    survivor = _create(client, text="hus", status="draft", lemma="hus")
-    absorbed = _create(client, text="huset", status="draft", lemma="huset")
+def test_text_take_joins_and_headword_take_replaces(client):
+    survivor = _create(client, text="hus", status="draft", headword="hus")
+    absorbed = _create(client, text="huset", status="draft", headword="huset")
 
     resp = client.post(
         "/api/notes/merge",
         json={
             "survivor_id": survivor["id"],
             "absorbed_ids": [absorbed["id"]],
-            "take": {"text": absorbed["id"], "lemma": absorbed["id"]},
+            "take": {"text": absorbed["id"], "headword": absorbed["id"]},
         },
         headers=AUTH,
     )
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["text"] == "hus / huset"
-    assert body["lemma"] == "huset"
+    assert body["headword"] == "huset"
 
 
 # ---------------------------------------------------- stabbur-small-fixes --
@@ -1063,3 +1062,38 @@ def test_text_take_joins_onto_the_submitted_survivor_value(client):
     )
     assert resp.status_code == 200
     assert resp.get_json()["text"] == "dass / doen"
+
+
+# ------------------------------------------------ stabbur-senses-model ----
+
+def test_taking_senses_appends_the_ones_the_survivor_lacks(client):
+    one = {"definition": {"en": "house"}, "examples": [{"nb": "Huset er stort."}]}
+    two = {"definition": {"de": "Haus"}, "complement": "for", "examples": []}
+    survivor = _create(client, text="hus", status="draft", senses=[one])
+    absorbed = _create(client, text="hus2", status="draft", senses=[one, two])
+    resp = client.post(
+        "/api/notes/merge",
+        json={"survivor_id": survivor["id"], "absorbed_ids": [absorbed["id"]], "take": {"senses": absorbed["id"]}},
+        headers=AUTH,
+    )
+    assert resp.status_code == 200, resp.get_json()
+    assert resp.get_json()["senses"] == [one, two]
+
+
+def test_similar_match_carries_senses(client):
+    a = _create(client, text="å oppleve")
+    sense = {"definition": {"en": "an experience"}, "examples": []}
+    b = _create(client, text="en opplevelse", senses=[sense])
+    match = {m["id"]: m for m in _similar(client, a["id"])}[b["id"]]
+    assert match["senses"] == [sense]
+    assert match["has_senses"] is True
+
+
+def test_a_shared_sense_gloss_is_a_semantic_match(client):
+    """The semantic signal reads sense definitions too (a word note's
+    meaning is its senses since the senses model)."""
+    a = _create(client, text="bil", senses=[{"definition": {"en": "car / automobile"}, "examples": []}])
+    b = _create(client, text="vogn", senses=[{"definition": {"nb": "kjøretøy", "en": "car"}, "examples": []}])
+    match = {m["id"]: m for m in _similar(client, a["id"])}.get(b["id"])
+    assert match is not None
+    assert any(r["signal"] == "semantic" for r in match["reasons"])

@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import re
 
+import copy
+
 from db.models import (
-    SETTINGS_EXAMPLES_SHEET_COUNT_RANGE,
     SETTINGS_THEMES,
     SETTINGS_VALUE_COLOR_CUSTOM_PATTERN,
     SETTINGS_VALUE_COLORS,
@@ -30,35 +31,13 @@ VALUE_COLORS = SETTINGS_VALUE_COLORS
 VALUE_COLOR_CUSTOM_RE = re.compile(SETTINGS_VALUE_COLOR_CUSTOM_PATTERN)
 DEFAULT_THEME = "auto"
 DEFAULT_VALUE_COLOR = "blue"
-# note-triage design D6: "on_open" prefills a triage note's empty fields the
-# moment it's presented; "on_demand" waits for the operator's fill control.
-PREFILL_TIMINGS = ("on_open", "on_demand")
 # triage-editor-ux-fixes design D3: "autosave" extends today's Send-to-back
 # behavior to Skip and Go to previous too; "manual" means none of the three
 # save — only the explicit triage Save action does.
 TRIAGE_NAVIGATE_SAVE_MODES = ("autosave", "manual")
-# triage-editor-ux-fixes examples-prefill follow-up: both bound 1-10 (D43's
-# own CheckConstraint is the enforced source of truth; mirrored here only
-# for the validation error message in routes/settings.py).
-EXAMPLES_COUNT_RANGE = (1, 10)
-EXAMPLES_MAX_PROVIDERS_RANGE = (1, 10)
-# stabbur-prefill-and-settings-fixes D5: K, the Examples SHEET's per-provider
-# sentence count. Mirrors the model's check constraint for the 400 message.
-EXAMPLES_SHEET_COUNT_RANGE = SETTINGS_EXAMPLES_SHEET_COUNT_RANGE
-
 DEFAULT_OVERRIDE_PREFILL = True
 DEFAULT_TARGET_LANGS = ("en", "de")
-DEFAULT_PREFILL_TIMING = "on_open"
 DEFAULT_TRIAGE_NAVIGATE_SAVE = "autosave"
-# Matches the hardcoded "3 sentences, first provider that answers" walk this
-# replaces — ships with no behavior change until the operator opts into a
-# larger count or provider budget.
-DEFAULT_EXAMPLES_COUNT = 3
-DEFAULT_EXAMPLES_MAX_PROVIDERS = 1
-# D5: the sheet asks for at least 5, but never fewer than prefill's own M —
-# an operator who had already set M above 5 must not be served a default
-# that breaks the M <= K rule the API enforces.
-DEFAULT_EXAMPLES_SHEET_COUNT_FLOOR = 5
 # ytdlp-client-unification follow-up: not symmetrical — independent
 # before/after values. Both default to 5, matching the original hardcoded
 # +/-5s until the operator tunes either one.
@@ -66,10 +45,6 @@ YOUTUBE_CLIP_BEFORE_SEC_RANGE = SETTINGS_YOUTUBE_CLIP_BEFORE_SEC_RANGE
 YOUTUBE_CLIP_AFTER_SEC_RANGE = SETTINGS_YOUTUBE_CLIP_AFTER_SEC_RANGE
 DEFAULT_YOUTUBE_CLIP_BEFORE_SEC = 5
 DEFAULT_YOUTUBE_CLIP_AFTER_SEC = 5
-
-
-def default_examples_sheet_count(examples_count: int) -> int:
-    return max(DEFAULT_EXAMPLES_SHEET_COUNT_FLOOR, examples_count)
 
 # --------------------------------------------------------- triage queues --
 # stabbur-triage-queues D1. A queue is a named filter set plus its own sort.
@@ -94,8 +69,15 @@ QUEUE_FILTER_KEYS = (
     "audio_blob_presence",
     "transcription_presence",
     "inflections_presence",
-    "examples_presence",
+    "senses_presence",
+    "unsorted_examples_presence",
     "translations_presence",
+    "headword_presence",
+    # stabbur-senses-model: the pre-rename names, still accepted (and served
+    # by the notes list as aliases) so a queue saved before the senses model
+    # keeps filtering — examples_presence reads senses, lemma_presence
+    # reads headword.
+    "examples_presence",
     "lemma_presence",
     # stabbur-editor-redesign notes-browser delta: "Triage these" saves the
     # browser's own filters, so a queue may carry them too.
@@ -204,17 +186,10 @@ def read_scalars(db) -> dict:
     """Stored scalar preferences with defaults applied (D2) — no catalogue
     involved, since these aren't provider-ordering preferences."""
     row = _row(db)
-    examples_count = (row.examples_count if row else None) or DEFAULT_EXAMPLES_COUNT
     return {
         "override_prefill": DEFAULT_OVERRIDE_PREFILL if row is None or row.override_prefill is None else row.override_prefill,
         "default_target_langs": (row.default_target_langs if row else None) or list(DEFAULT_TARGET_LANGS),
-        "prefill_timing": (row.prefill_timing if row else None) or DEFAULT_PREFILL_TIMING,
         "triage_navigate_save": (row.triage_navigate_save if row else None) or DEFAULT_TRIAGE_NAVIGATE_SAVE,
-        "examples_count": examples_count,
-        "examples_max_providers": (row.examples_max_providers if row else None) or DEFAULT_EXAMPLES_MAX_PROVIDERS,
-        # D5: NULL is "never chosen", not 5 — see default_examples_sheet_count.
-        "examples_sheet_count": (row.examples_sheet_count if row else None)
-        or default_examples_sheet_count(examples_count),
         "theme": (row.theme if row else None) or DEFAULT_THEME,
         "value_color": (row.value_color if row else None) or DEFAULT_VALUE_COLOR,
         # No default: unset means "no custom colour picked yet".
@@ -224,6 +199,234 @@ def read_scalars(db) -> dict:
         "youtube_clip_after_sec": (row.youtube_clip_after_sec if row else None)
         or DEFAULT_YOUTUBE_CLIP_AFTER_SEC,
     }
+
+
+# ------------------------------------------------------ settings sections --
+# stabbur-senses-model. Each Settings section is ONE JSON object in the API
+# (`prefill`, `definitions`, `ipa`, `audio`, `expressions`), stored as a
+# PARTIAL override in its own JSONB column and served with every default
+# filled in. A PATCH carries any subset of a section; nested objects merge,
+# lists and scalars replace.
+#
+# Provider ORDER and on/off are NOT in these objects: they stay under
+# `providers.<kind>` like every other kind (definitions, expressions, ipa,
+# tts, links).
+
+SECTION_COLUMNS = {
+    "prefill": "prefill_prefs",
+    "definitions": "definitions_prefs",
+    "ipa": "ipa_prefs",
+    "audio": "audio_prefs",
+    "expressions": "expressions_prefs",
+}
+
+PREFILL_CONTEXTS = ("triage", "editor")
+# SM15: inflections is fixed at Stage 1 and is therefore not a choice here.
+PREFILL_STAGE_KINDS = ("definitions", "ipa", "audio", "expressions")
+PREFILL_STAGES = (1, 2)
+# SM15: "Off or 1-30 s"; 0 is Off.
+AUTO_CONTINUE_RANGE = (0, 30)
+
+# SM30: smia's six dialects (ipa-afterfixes / tts-afterfixes), default order.
+DIALECTS = ("standard", "east", "southwest", "west", "central", "north")
+# SM27/SM29: dict.cc speakers carry no dialect; their place in the AUDIO
+# walk is configurable, default last.
+UNASSIGNED_DIALECT = "unassigned"
+AUDIO_DIALECTS = (*DIALECTS, UNASSIGNED_DIALECT)
+
+DEFINITIONS_GROUPINGS = ("provider", "pos")
+EXPRESSIONS_GROUPINGS = ("provider", "expression")
+DEFINITION_LANGS = ("nb", "en", "de")
+# SM23: which languages each definitions provider returns, all ticked by
+# default. A provider smia gains later gets every language (it is the
+# operator's to untick).
+DEFAULT_DEFINITION_LANGUAGES = {
+    "ordbokene": ["nb"],
+    "lexin": ["nb"],
+    "dictcc_api": ["en", "de"],
+    "dictcc_static": ["en", "de"],
+    "kaikki": ["en"],
+    "google": ["nb", "en", "de"],
+}
+# SM25: Prefill N senses / M examples each (tier-2 defaults, DECISIONS-MADE).
+PREFILL_SENSES_RANGE = (1, 10)
+PREFILL_EXAMPLES_RANGE = (0, 10)
+DEFAULT_PREFILL_SENSES = 3
+DEFAULT_PREFILL_EXAMPLES = 2
+
+SECTION_DEFAULTS = {
+    "prefill": {
+        "on_open": {"triage": True, "editor": False},
+        "inflection_gate": True,
+        "auto_continue": {"triage": 0, "editor": 0},
+        "stages": {kind: 2 for kind in PREFILL_STAGE_KINDS},
+    },
+    "definitions": {
+        "languages": {},  # filled per provider at read time
+        "grouping": "provider",
+        "prefill_senses": DEFAULT_PREFILL_SENSES,
+        "prefill_examples": DEFAULT_PREFILL_EXAMPLES,
+    },
+    "ipa": {"dialects": {"order": list(DIALECTS), "disabled": []}},
+    "audio": {"dialects": {"order": list(AUDIO_DIALECTS), "disabled": []}},
+    "expressions": {"grouping": "provider"},
+}
+
+
+def _deep_merge(base: dict, override: dict) -> dict:
+    out = copy.deepcopy(base)
+    for key, value in (override or {}).items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = _deep_merge(out[key], value)
+        else:
+            out[key] = copy.deepcopy(value)
+    return out
+
+
+def _resolve_dialects(stored: dict, known: tuple[str, ...]) -> dict:
+    """Same reconciliation as providers (D3): known dialects in stored
+    order, any missing one appended, unknown names dropped."""
+    order = [d for d in (stored.get("order") or []) if d in known]
+    order += [d for d in known if d not in order]
+    disabled = [d for d in order if d in set(stored.get("disabled") or [])]
+    return {"order": order, "disabled": disabled}
+
+
+def read_sections(db, definition_providers: list[str]) -> dict:
+    """Every section with its defaults filled in. `definition_providers` is
+    the effective definitions provider order, so the language chips cover
+    exactly the providers the Settings list shows."""
+    row = _row(db)
+    out = {}
+    for section, column in SECTION_COLUMNS.items():
+        stored = (getattr(row, column) if row else None) or {}
+        out[section] = _deep_merge(SECTION_DEFAULTS[section], stored)
+    langs = out["definitions"]["languages"]
+    out["definitions"]["languages"] = {
+        p: list(langs.get(p, DEFAULT_DEFINITION_LANGUAGES.get(p, list(DEFINITION_LANGS))))
+        for p in (*definition_providers, *[p for p in langs if p not in definition_providers])
+    }
+    out["ipa"]["dialects"] = _resolve_dialects(out["ipa"]["dialects"], DIALECTS)
+    out["audio"]["dialects"] = _resolve_dialects(out["audio"]["dialects"], AUDIO_DIALECTS)
+    return out
+
+
+def _is_int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _check_keys(obj, allowed, where) -> str | None:
+    if not isinstance(obj, dict):
+        return f"{where} must be an object"
+    unknown = sorted(set(obj) - set(allowed))
+    if unknown:
+        return f"unknown key(s) in {where}: {unknown}"
+    return None
+
+
+def _check_dialects(value, known, where) -> str | None:
+    error = _check_keys(value, ("order", "disabled"), where)
+    if error:
+        return error
+    for key in ("order", "disabled"):
+        if key in value:
+            items = value[key]
+            if not isinstance(items, list) or not all(isinstance(d, str) for d in items):
+                return f"{where}.{key} must be a list of dialect names"
+            bad = [d for d in items if d not in known]
+            if bad:
+                return f"{where}.{key}: unknown dialect(s) {bad}; must be from {list(known)}"
+            if len(items) != len(set(items)):
+                return f"{where}.{key} must not repeat a dialect"
+    return None
+
+
+def validate_section(section: str, value) -> str | None:
+    """Validates one PATCH fragment of a section. Returns an error or None."""
+    if section == "prefill":
+        error = _check_keys(value, ("on_open", "inflection_gate", "auto_continue", "stages"), "prefill")
+        if error:
+            return error
+        for key in ("on_open", "auto_continue"):
+            if key in value:
+                error = _check_keys(value[key], PREFILL_CONTEXTS, f"prefill.{key}")
+                if error:
+                    return error
+        for ctx, on in (value.get("on_open") or {}).items():
+            if not isinstance(on, bool):
+                return f"prefill.on_open.{ctx} must be a boolean"
+        if "inflection_gate" in value and not isinstance(value["inflection_gate"], bool):
+            return "prefill.inflection_gate must be a boolean"
+        lo, hi = AUTO_CONTINUE_RANGE
+        for ctx, secs in (value.get("auto_continue") or {}).items():
+            if not _is_int(secs) or not (lo <= secs <= hi):
+                return f"prefill.auto_continue.{ctx} must be an integer between {lo} (Off) and {hi}"
+        if "stages" in value:
+            error = _check_keys(value["stages"], PREFILL_STAGE_KINDS, "prefill.stages")
+            if error:
+                return error
+            for kind, stage in value["stages"].items():
+                if stage not in PREFILL_STAGES or isinstance(stage, bool):
+                    return f"prefill.stages.{kind} must be 1 or 2"
+        return None
+    if section == "definitions":
+        error = _check_keys(value, ("languages", "grouping", "prefill_senses", "prefill_examples"), "definitions")
+        if error:
+            return error
+        if "languages" in value:
+            if not isinstance(value["languages"], dict):
+                return "definitions.languages must be an object keyed by provider"
+            for provider, langs in value["languages"].items():
+                if not isinstance(langs, list) or not all(isinstance(lang, str) and lang for lang in langs):
+                    return f"definitions.languages.{provider} must be a list of language codes"
+        if "grouping" in value and value["grouping"] not in DEFINITIONS_GROUPINGS:
+            return f"definitions.grouping must be one of {list(DEFINITIONS_GROUPINGS)}"
+        for key, (lo, hi) in (("prefill_senses", PREFILL_SENSES_RANGE), ("prefill_examples", PREFILL_EXAMPLES_RANGE)):
+            if key in value and (not _is_int(value[key]) or not (lo <= value[key] <= hi)):
+                return f"definitions.{key} must be an integer between {lo} and {hi}"
+        return None
+    if section in ("ipa", "audio"):
+        error = _check_keys(value, ("dialects",), section)
+        if error:
+            return error
+        if "dialects" in value:
+            return _check_dialects(
+                value["dialects"], DIALECTS if section == "ipa" else AUDIO_DIALECTS, f"{section}.dialects"
+            )
+        return None
+    if section == "expressions":
+        error = _check_keys(value, ("grouping",), "expressions")
+        if error:
+            return error
+        if "grouping" in value and value["grouping"] not in EXPRESSIONS_GROUPINGS:
+            return f"expressions.grouping must be one of {list(EXPRESSIONS_GROUPINGS)}"
+        return None
+    return f"unknown settings section {section!r}"
+
+
+# ---------------------------------------------------- provider defaults --
+# stabbur-senses-model: the order a kind starts at before the operator has
+# ever saved one (a stored order always wins). Catalogue providers missing
+# here are appended after, as before; names smia does not list are skipped.
+DEFAULT_PROVIDER_ORDER = {
+    # SM-C (setup): ordbokene, lexin, dictcc_api, kaikki, google.
+    "definitions": ["ordbokene", "lexin", "dictcc_api", "kaikki", "google"],
+    "expressions": ["ordbokene", "lexin", "dictcc_api", "kaikki"],
+    "links": ["forvo", "filmot"],
+    # SM-E03 reads google as the default first machine provider.
+    "translations": ["google", "bing", "deepl"],
+}
+# Providers a kind must never list, even if a stale smia catalogue (or a
+# stored order) still names them: dict.cc left inflections (SM17); dict.cc
+# and lexin left /translations for /definitions (SM33); forvo and filmot left
+# /tts for /links (SM30).
+_DICTCC = ("dictcc", "dictcc_api", "dictcc_static")
+EXCLUDED_PROVIDERS = {
+    "inflections": _DICTCC,
+    "pos": _DICTCC,
+    "translations": (*_DICTCC, "lexin"),
+    "tts": ("forvo", "filmot"),
+}
 
 
 def resolve_kind_order(stored: dict, catalogue_providers: list[str]) -> dict:
@@ -265,8 +468,11 @@ def _stored_for_kind(prefs: dict, kind: str) -> dict:
     empty dict is not "never written" — only a missing key is."""
     if kind in prefs:
         return prefs[kind] or {}
-    if ":" in kind:
-        return prefs.get(kind.split(":", 1)[0], {}) or {}
+    base = kind.split(":", 1)[0]
+    if ":" in kind and base in prefs:
+        return prefs.get(base, {}) or {}
+    if base in DEFAULT_PROVIDER_ORDER:
+        return {"order": list(DEFAULT_PROVIDER_ORDER[base])}
     return {}
 
 
@@ -278,10 +484,12 @@ def resolve_providers(db, catalogue: dict, kinds: tuple[str, ...]) -> dict:
     — it just means nothing new gets appended this time."""
     row = _row(db)
     provider_prefs = (row.provider_prefs if row else None) or {}
-    return {
-        kind: resolve_kind_order(_stored_for_kind(provider_prefs, kind), catalogue.get(kind, []))
-        for kind in kinds
-    }
+    out = {}
+    for kind in kinds:
+        excluded = set(EXCLUDED_PROVIDERS.get(kind.split(":", 1)[0], ()))
+        listed = [p for p in catalogue.get(kind, []) if p not in excluded]
+        out[kind] = resolve_kind_order(_stored_for_kind(provider_prefs, kind), listed)
+    return out
 
 
 def write(db, updates: dict, kinds: tuple[str, ...]) -> None:
@@ -297,28 +505,18 @@ def write(db, updates: dict, kinds: tuple[str, ...]) -> None:
         row.override_prefill = updates["override_prefill"]
     if "default_target_langs" in updates:
         row.default_target_langs = updates["default_target_langs"]
-    if "prefill_timing" in updates:
-        row.prefill_timing = updates["prefill_timing"]
-    if "triage_navigate_save" in updates:
-        row.triage_navigate_save = updates["triage_navigate_save"]
-    if "examples_count" in updates:
-        # D5: an UNSET sheet count resolves to max(5, examples_count), which
-        # makes K a function of M. Writing M while K is still NULL would
-        # therefore move a number the operator never touched — lowering M
-        # from 8 to 3 would drop a displayed sheet count of 8 to 5. So the
-        # value currently being SHOWN is frozen into storage first.
-        if row.examples_sheet_count is None and "examples_sheet_count" not in updates:
-            row.examples_sheet_count = default_examples_sheet_count(
-                row.examples_count or DEFAULT_EXAMPLES_COUNT
-            )
-        row.examples_count = updates["examples_count"]
-    if "examples_max_providers" in updates:
-        row.examples_max_providers = updates["examples_max_providers"]
-    if "examples_sheet_count" in updates:
-        row.examples_sheet_count = updates["examples_sheet_count"]
-    for key in ("theme", "value_color", "value_color_custom", "youtube_clip_before_sec", "youtube_clip_after_sec"):
+    for key in (
+        "triage_navigate_save", "theme", "value_color", "value_color_custom",
+        "youtube_clip_before_sec", "youtube_clip_after_sec",
+    ):
         if key in updates:
             setattr(row, key, updates[key])
+
+    for section, column in SECTION_COLUMNS.items():
+        if section in updates:
+            # Merged into what is stored (a PATCH is partial), reassigned as
+            # a new object so the plain JSONB column is tracked as dirty.
+            setattr(row, column, _deep_merge(getattr(row, column) or {}, updates[section]))
 
     if "providers" in updates:
         # Reassigned as a new dict (not mutated in place) so SQLAlchemy's

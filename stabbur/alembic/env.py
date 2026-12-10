@@ -18,7 +18,9 @@ if config.config_file_name is not None:
 
 # DATABASE_URL env var (see db/session.py) always wins over alembic.ini's placeholder,
 # so one env var controls both the app and its migrations consistently.
-config.set_main_option("sqlalchemy.url", DATABASE_URL)
+# configparser treats "%" as interpolation, and a URL-encoded password
+# (`%3C...`) is full of them — escaped so any password round-trips.
+config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
 
 target_metadata = Base.metadata
 

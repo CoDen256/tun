@@ -15,7 +15,6 @@ import time
 import uuid
 
 from flask import jsonify, request
-from sqlalchemy.exc import IntegrityError
 
 import settings_store
 import smia_client
@@ -76,10 +75,11 @@ def _lang_provider_kinds(db) -> tuple[str, ...]:
     return tuple(out)
 
 ALLOWED_SETTINGS_KEYS = {
-    "override_prefill", "default_target_langs", "providers", "prefill_timing",
-    "triage_navigate_save", "examples_count", "examples_max_providers",
-    "examples_sheet_count", "theme", "value_color", "value_color_custom",
+    "override_prefill", "default_target_langs", "providers",
+    "triage_navigate_save", "theme", "value_color", "value_color_custom",
     "youtube_clip_before_sec", "youtube_clip_after_sec",
+    # stabbur-senses-model: one object per Settings section (settings_store).
+    *settings_store.SECTION_COLUMNS,
 }
 
 # stabbur-prefill-and-settings-fixes D4: the catalogue is reused for up to
@@ -142,6 +142,8 @@ def _serialize(db) -> dict:
     sources = {**CATALOGUE_SOURCE, **{kind: TRANSLATIONS_KIND for kind in lang_kinds}}
     catalogue = {**catalogue, **{kind: catalogue.get(src, []) for kind, src in sources.items()}}
     scalars["providers"] = settings_store.resolve_providers(db, catalogue, (*PROVIDER_KINDS, *lang_kinds))
+    # stabbur-senses-model: prefill, definitions, ipa, audio, expressions.
+    scalars.update(settings_store.read_sections(db, scalars["providers"]["definitions"]["order"]))
     # stabbur-triage-queues D1: the triage selector reads its queues from
     # here, so they ride along with every settings read.
     scalars["triage_queues"] = settings_store.read_queues(db)
@@ -168,29 +170,8 @@ def _validate_patch_body(body: dict) -> str | None:
     if "override_prefill" in body and not isinstance(body["override_prefill"], bool):
         return "override_prefill must be a boolean"
 
-    if "prefill_timing" in body and body["prefill_timing"] not in settings_store.PREFILL_TIMINGS:
-        return f"prefill_timing must be one of {settings_store.PREFILL_TIMINGS}"
-
     if "triage_navigate_save" in body and body["triage_navigate_save"] not in settings_store.TRIAGE_NAVIGATE_SAVE_MODES:
         return f"triage_navigate_save must be one of {settings_store.TRIAGE_NAVIGATE_SAVE_MODES}"
-
-    if "examples_count" in body:
-        lo, hi = settings_store.EXAMPLES_COUNT_RANGE
-        value = body["examples_count"]
-        if not isinstance(value, int) or isinstance(value, bool) or not (lo <= value <= hi):
-            return f"examples_count must be an integer between {lo} and {hi}"
-
-    if "examples_max_providers" in body:
-        lo, hi = settings_store.EXAMPLES_MAX_PROVIDERS_RANGE
-        value = body["examples_max_providers"]
-        if not isinstance(value, int) or isinstance(value, bool) or not (lo <= value <= hi):
-            return f"examples_max_providers must be an integer between {lo} and {hi}"
-
-    if "examples_sheet_count" in body:
-        lo, hi = settings_store.EXAMPLES_SHEET_COUNT_RANGE
-        value = body["examples_sheet_count"]
-        if not isinstance(value, int) or isinstance(value, bool) or not (lo <= value <= hi):
-            return f"examples_sheet_count must be an integer between {lo} and {hi}"
 
     if "youtube_clip_before_sec" in body:
         lo, hi = settings_store.YOUTUBE_CLIP_BEFORE_SEC_RANGE
@@ -203,6 +184,12 @@ def _validate_patch_body(body: dict) -> str | None:
         value = body["youtube_clip_after_sec"]
         if not isinstance(value, int) or isinstance(value, bool) or not (lo <= value <= hi):
             return f"youtube_clip_after_sec must be an integer between {lo} and {hi}"
+
+    for section in settings_store.SECTION_COLUMNS:
+        if section in body:
+            error = settings_store.validate_section(section, body[section])
+            if error:
+                return error
 
     if "default_target_langs" in body:
         langs = body["default_target_langs"]
@@ -338,24 +325,6 @@ def register_settings_routes(app):
             body = {**body, "default_target_langs": normalize_target_langs(body["default_target_langs"])}
 
         with session_scope() as db:
-            # stabbur-prefill-and-settings-fixes D5: M <= K, checked against
-            # the MERGED state, because either number can arrive on its own.
-            # The page disables the stepper that would break the rule, but
-            # the rule lives here — the page is a convenience, not the
-            # enforcement, and prefill slicing M out of a K-sized answer is
-            # only coherent while this holds.
-            if "examples_count" in body or "examples_sheet_count" in body:
-                stored = settings_store.read_scalars(db)
-                per = body.get("examples_count", stored["examples_count"])
-                sheet = body.get("examples_sheet_count", stored["examples_sheet_count"])
-                if per > sheet:
-                    return jsonify({
-                        "error": (
-                            f"examples_count ({per}) cannot exceed examples_sheet_count "
-                            f"({sheet}) — raise the sheet count first"
-                        )
-                    }), 400
-
             # D12: "custom" means "use value_color_custom", so it needs one —
             # from this request or already stored.
             if body.get("value_color") == "custom" or "value_color_custom" in body:
@@ -373,18 +342,5 @@ def register_settings_routes(app):
                 if TRANSLATIONS_LANG_KEY_RE.match(kind) and kind not in writable
             )
             settings_store.write(db, body, writable)
-            try:
-                db.flush()
-            except IntegrityError as exc:
-                # The M <= K pair constraint. The check above is a
-                # read-then-write, so two concurrent saves can each pass it;
-                # the database is what actually holds the invariant, and the
-                # loser gets a readable conflict rather than a 500.
-                db.rollback()
-                if "ck_settings_examples_count_within_sheet_count" not in str(exc.orig):
-                    raise
-                return jsonify({
-                    "error": "examples_count cannot exceed examples_sheet_count "
-                             "— another save changed them at the same time"
-                }), 409
+            db.flush()
             return jsonify(_serialize(db)), 200

@@ -62,8 +62,44 @@
 
   /* ------------------------------------------------------------ domain -- */
   const TYPES = ['word', 'expression', 'listening', 'pronunciation', 'grammar'];
-  const POS = ['substantiv', 'adjektiv', 'verb', 'adverb', 'preposisjon', 'konjunksjon'];
-  const POSAB = { substantiv: 'subst', adjektiv: 'adj', verb: 'verb', adverb: 'adv', preposisjon: 'prep', konjunksjon: 'konj' };
+  // stabbur-senses-model SM17: smia's thirteen values (smia/pos.py), in
+  // smia's order. Only substantiv, verb, adjektiv and adverb have slots.
+  const POS = ['substantiv', 'verb', 'adjektiv', 'adverb', 'preposisjon', 'konjunksjon', 'subjunksjon', 'pronomen', 'determinativ', 'interjeksjon', 'egennavn', 'tallord', 'uttrykk'];
+  const POSAB = { substantiv: 'subst', adjektiv: 'adj', verb: 'verb', adverb: 'adv', preposisjon: 'prep', konjunksjon: 'konj', subjunksjon: 'sbu', pronomen: 'pron', determinativ: 'det', interjeksjon: 'interj', egennavn: 'egen', tallord: 'tall', uttrykk: 'uttr' };
+
+  // stabbur-senses-model SM5: the fields each note type USES — the same
+  // table as db/models.py NOTE_TYPE_FIELDS. The editor shows only these. A
+  // type change HIDES the others and never deletes them (SM7): the form
+  // keeps every value and a save sends every value, so changing the type
+  // back shows them again.
+  const TYPE_FIELDS = {
+    word: ['headword', 'pos', 'inflections', 'transcription', 'audio', 'senses', 'unsorted_examples'],
+    expression: ['transcription', 'audio', 'senses', 'unsorted_examples', 'translations'],
+    listening: ['transcription', 'audio', 'translations'],
+    pronunciation: ['transcription', 'audio', 'translations'],
+    grammar: ['audio', 'translations', 'grammar_rule_id'],
+  };
+  // A note's one-line gloss for lists and banners: its type's own meaning
+  // field — the first sense's first non-nb (else nb) line on a word or
+  // expression note, the first machine translation otherwise.
+  function glossOf(n) {
+    if (!n) return '';
+    const fields = TYPE_FIELDS[n.type] || TYPE_FIELDS.word;
+    const sense = fields.includes('senses') && (n.senses || [])[0];
+    if (sense) {
+      const d = sense.definition || {};
+      const k = Object.keys(d).find((l) => l !== 'nb') || 'nb';
+      if (d[k]) return d[k];
+    }
+    if (fields.includes('translations') && n.translations && n.translations[0]) return n.translations[0].text;
+    return '';
+  }
+  const typeHas = (field, type) => (TYPE_FIELDS[type || (E && E.f.type)] || TYPE_FIELDS.word).includes(field);
+  // Which note field a lookup kind fills — a kind whose field the type
+  // lacks is neither prefilled nor offered (SM-E04: no translations
+  // request on a word note).
+  const KIND_FIELD = { pos: 'pos', inflections: 'inflections', ipa: 'transcription', translations: 'translations', audio: 'audio', stt: 'text' };
+  const kindApplies = (kind) => kind === 'stt' || typeHas(KIND_FIELD[kind] || kind);
 
   // The stored inflection keys per part of speech, with the label the editor
   // shows for each. The keys are the data model's (unchanged); the labels are
@@ -72,8 +108,9 @@
   const SHAPES = {
     substantiv: [['article', 'artikkel'], ['sg_indef', 'ubestemt entall'], ['sg_def', 'bestemt entall'], ['pl_indef', 'ubestemt flertall'], ['pl_def', 'bestemt flertall']],
     adjektiv: [['positiv', 'hankjønn / hunkjønn'], ['nøytrum', 'intetkjønn'], ['flertall', 'flertall / bestemt'], ['komparativ', 'komparativ'], ['superlativ', 'superlativ']],
-    verb: [['infinitiv', 'infinitiv'], ['presens', 'presens'], ['preteritum', 'preteritum'], ['perfektum', 'perfektum']],
-    adverb: [['form', 'form']],
+    // SM17: the four participle slots, in smia's canonical slot order.
+    verb: [['infinitiv', 'infinitiv'], ['presens', 'presens'], ['preteritum', 'preteritum'], ['perfektum', 'perfektum'], ['presens_partisipp', 'presens partisipp'], ['perfektum_partisipp', 'perfektum partisipp'], ['perfektum_partisipp_nøytrum', 'perfektum partisipp intetkjønn'], ['perfektum_partisipp_flertall', 'perfektum partisipp flertall']],
+    adverb: [['form', 'form'], ['komparativ', 'komparativ'], ['superlativ', 'superlativ']],
   };
   // Inflections count toward the done-markers only for these — the same
   // three routes/notes.py's completeness (and so the list's Complete column
@@ -85,13 +122,16 @@
     return key.replace(/_/g, ' ');
   };
 
-  const KINDS = { pos: 'Part of speech', ipa: 'Pronunciation', translations: 'Translations', inflections: 'Inflections', examples: 'Examples', audio: 'Audio', stt: 'Text from audio' };
+  // stabbur-senses-model task 3.7: `examples` is gone (smia removed /examples).
+  const KINDS = { pos: 'Part of speech', ipa: 'Pronunciation', translations: 'Translations', inflections: 'Inflections', audio: 'Audio', stt: 'Text from audio' };
   // Which smia endpoint (and which Settings provider list) a sheet reads.
   // Part of speech has no endpoint of its own: it reads the inflections
   // lookup's reported `pos` (smia-enrichment-panel design D5).
-  const API_KIND = { pos: 'inflections', inflections: 'inflections', ipa: 'ipa', translations: 'translations', examples: 'examples', audio: 'tts' };
-  // forvo/filmot have no API — smia answers `{candidates: [], url}` — so they
-  // are links at the bottom of the audio sheet, never boxes (design D9).
+  const API_KIND = { pos: 'inflections', inflections: 'inflections', ipa: 'ipa', translations: 'translations', audio: 'tts' };
+  // forvo/filmot have no API, so they are links at the bottom of the audio
+  // sheet, never boxes (design D9). Since tts-afterfixes they come from
+  // smia's own `/links` kind (one call, no provider), ordered and switched
+  // by the `links` provider list — never from /tts (SM30).
   const LINKP = ['forvo', 'filmot'];
   // Settings lists, in the reference's order. `pos` is its own list (served
   // from the inflections lookup, ordered independently); `stt` is smia's.
@@ -104,12 +144,14 @@
     ['ipa', 'Pronunciation'],
     ...targetLangs().map((lang) => [trKey(lang), `Translations · ${lang}`]),
     ['inflections', 'Inflections'],
-    ['examples', 'Examples'],
+    ['definitions', 'Definitions'],
+    ['expressions', 'Expressions'],
     ['tts', 'Audio'],
+    ['links', 'Audio links'],
     ['stt', 'Text from audio'],
   ];
   // Which Settings provider list a sheet follows (the endpoint is API_KIND).
-  const PREF_KIND = { pos: 'pos', inflections: 'inflections', ipa: 'ipa', translations: 'translations', examples: 'examples', audio: 'tts', stt: 'stt' };
+  const PREF_KIND = { pos: 'pos', inflections: 'inflections', ipa: 'ipa', translations: 'translations', audio: 'tts', stt: 'stt' };
   const LANG_FALLBACK = ['en', 'de', 'fr', 'sv', 'es'];
   // stabbur-duplicates: Duplicates sits between Notes and Grammar.
   const NAV = [['triage', 'Triage'], ['notes', 'Notes'], ['dups', 'Duplicates'], ['grammar', 'Grammar'], ['settings', 'Settings']];
@@ -164,16 +206,11 @@
   // the marker is stripped. A superlativ "strengest/strengeste" keeps the
   // first form.
   const INFL_PREFIX_STOPWORDS = { infinitiv: ['å'], perfektum: ['har', 'er'], sg_indef: ['en', 'et', 'ei'], sg_def: ['en', 'et', 'ei'] };
+  // stabbur-senses-model SM17 retires that stripping: slot values are stored
+  // AS SMIA SENDS THEM (`å kaste`, `har kastet`, `kastet/kasta`). The
+  // function stays as the one seam every slot value passes through.
   function normalizeInflectionValue(field, value) {
-    if (typeof value !== 'string') return value;
-    let out = value;
-    if (field === 'superlativ' && out.includes('/')) out = out.split('/')[0].trim();
-    const stop = INFL_PREFIX_STOPWORDS[field];
-    if (stop) {
-      const tokens = out.trim().split(/\s+/);
-      if (tokens.length > 1 && stop.includes(tokens[0].toLowerCase())) out = tokens.slice(1).join(' ');
-    }
-    return out;
+    return value;
   }
   // The article cut off sg_indef/sg_def is the noun's own `article` field.
   function deriveArticleToken(paradigm) {
@@ -272,9 +309,16 @@
 
   /* -------------------------------------------------- settings + look -- */
   const DEFAULT_SETTINGS = {
-    default_target_langs: ['en', 'de'], providers: {}, prefill_timing: 'on_open', triage_navigate_save: 'autosave',
-    examples_count: 3, examples_max_providers: 1, examples_sheet_count: 5, override_prefill: true, theme: 'auto', value_color: 'blue', value_color_custom: null,
+    default_target_langs: ['en', 'de'], providers: {}, triage_navigate_save: 'autosave',
+    override_prefill: true, theme: 'auto', value_color: 'blue', value_color_custom: null,
     youtube_clip_before_sec: 5, youtube_clip_after_sec: 5,
+    // stabbur-senses-model: the Settings sections (settings_store.py
+    // SECTION_DEFAULTS), used only until the first settings read lands.
+    prefill: { on_open: { triage: true, editor: false }, inflection_gate: true, auto_continue: { triage: 0, editor: 0 }, stages: { definitions: 2, ipa: 2, audio: 2, expressions: 2 } },
+    definitions: { languages: {}, grouping: 'provider', prefill_senses: 3, prefill_examples: 2 },
+    ipa: { dialects: { order: ['standard', 'east', 'southwest', 'west', 'central', 'north'], disabled: [] } },
+    audio: { dialects: { order: ['standard', 'east', 'southwest', 'west', 'central', 'north', 'unassigned'], disabled: [] } },
+    expressions: { grouping: 'provider' },
   };
   const settings = () => S.settings || DEFAULT_SETTINGS;
 
@@ -369,13 +413,29 @@
   // of the Settings page; a key with no entry reports on "exs".
   const SETTING_SECTION = {
     theme: 'appearance', value_color: 'appearance', value_color_custom: 'appearance',
-    prefill_timing: 'triage', triage_navigate_save: 'triage',
+    prefill: 'triage', triage_navigate_save: 'triage',
     override_prefill: 'lookups', default_target_langs: 'lookups',
     youtube_clip_before_sec: 'lookups', youtube_clip_after_sec: 'lookups',
   };
   function patchSettings(updates) {
-    const key = SETTING_SECTION[Object.keys(updates)[0]] || 'exs';
+    const key = SETTING_SECTION[Object.keys(updates)[0]] || 'lookups';
     return saveSettings(key, () => { S.settings = { ...settings(), ...updates }; }, updates);
+  }
+  // stabbur-senses-model: a Settings SECTION (prefill, definitions, ipa,
+  // audio, expressions) is one object, and a PATCH carries any part of it —
+  // the server deep-merges. Locally it is deep-merged the same way, so a
+  // partial change never drops the section's other keys.
+  const deepMerge = (a, b) => {
+    const out = { ...(a || {}) };
+    Object.entries(b || {}).forEach(([k, v]) => {
+      out[k] = v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) ? deepMerge(out[k], v) : v;
+    });
+    return out;
+  };
+  function patchSection(section, fragment, statusKey) {
+    return saveSettings(statusKey || SETTING_SECTION[section] || section, () => {
+      S.settings = { ...settings(), [section]: deepMerge(settings()[section], fragment) };
+    }, { [section]: fragment });
   }
   async function loadCatalog() {
     if (S.catalog) return S.catalog;
@@ -511,16 +571,37 @@
     Object.entries(infl || {}).forEach(([k, v]) => { out[k] = normalizeInflectionValue(k, v == null ? '' : String(v)); });
     return out;
   }
+  // stabbur-senses-model: a sense is {definition: {lang: text}, complement?,
+  // examples: [{nb, en?, de?}], provider?} (SM1); the form holds a deep copy.
+  const copySense = (x) => ({
+    ...x,
+    definition: { ...((x && x.definition) || {}) },
+    examples: ((x && x.examples) || []).map((ex) => ({ ...ex })),
+  });
   function formFrom(n) {
     return {
-      text: n.text || '', type: n.type || 'word', pos: n.pos || '', lemma: n.lemma || '',
+      text: n.text || '', type: n.type || 'word', pos: n.pos || '', headword: n.headword || '',
       inflections: normInfl(n.inflections), audio_blob: n.audio_blob || null, audio_sel_ms: n.audio_sel_ms || null,
       transcription: n.transcription || '',
       translations: (n.translations || []).map((t) => ({ lang: t.lang || '', text: t.text || '' })),
-      examples: (n.examples || []).slice(), grammar_rule_id: n.grammar_rule_id ?? null,
+      senses: (n.senses || []).map(copySense),
+      unsorted_examples: (n.unsorted_examples || []).map((ex) => ({ ...ex })),
+      grammar_rule_id: n.grammar_rule_id ?? null,
       status: n.status || 'draft', source_lang: n.source_lang || 'no',
     };
   }
+  // What a sense/example looks like on the wire: empty language lines
+  // dropped, an empty complement ABSENT (SM-C10), an example without its
+  // `nb` sentence not a value.
+  const cleanLines = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v));
+  const cleanExample = (ex) => { const c = cleanLines(ex); return c.nb ? c : null; };
+  function cleanSense(x) {
+    const out = { definition: cleanLines(x.definition), examples: (x.examples || []).map(cleanExample).filter(Boolean) };
+    if (x.complement && String(x.complement).trim()) out.complement = String(x.complement).trim();
+    if (x.provider) out.provider = x.provider;
+    return out;
+  }
+  const senseIsBlank = (x) => !Object.keys(x.definition).length && !x.examples.length && !x.complement;
   // What a save sends. Translations and examples are separate values end to
   // end; blank rows are simply not values. Inflections carry only the
   // current part of speech's fields — or, for a part of speech without a
@@ -541,11 +622,13 @@
       inflections = (E && E.stored && E.stored.inflections) || {};
     }
     const p = {
-      text: f.text.trim(), type: f.type, pos: f.pos.trim() || null, lemma: f.lemma.trim() || null, inflections,
+      text: f.text.trim(), type: f.type, pos: f.pos.trim() || null, headword: f.headword.trim() || null, inflections,
       audio_blob: f.audio_blob || null, audio_sel_ms: f.audio_blob ? (f.audio_sel_ms || null) : null,
       transcription: f.transcription.trim() || null,
       translations: f.translations.filter((t) => t.text.trim()).map((t) => ({ lang: (t.lang || '').trim(), text: t.text.trim() })),
-      examples: f.examples.map((e) => e.trim()).filter(Boolean),
+      // Every field travels whatever the type (SM7: hidden, never deleted).
+      senses: f.senses.map(cleanSense).filter((x) => !senseIsBlank(x)),
+      unsorted_examples: f.unsorted_examples.map(cleanExample).filter(Boolean),
       grammar_rule_id: f.grammar_rule_id ?? null, source_lang: f.source_lang || 'no',
     };
     if (withStatus) p.status = f.status;
@@ -558,7 +641,7 @@
       ctx, id: note && note.id ? note.id : null, stored: note && note.id ? note : null,
       f: formFrom(note || {}), base: '', sim: [], simLoaded: false, dup: [], dupSig: null, dupSeq: 0,
       cands: {}, prov: {}, audioFrom: note && note.audio_blob ? 'stored' : '',
-      lemmaDirty: false, customPos: false, prefilling: false, seq: (E ? E.seq : 0) + 1,
+      headwordDirty: false, customPos: false, prefilling: false, seq: (E ? E.seq : 0) + 1,
     };
     E.customPos = !!(E.f.pos && !POS.includes(E.f.pos));
     E.shapeSeen = E.f.pos; // the form's inflections are the stored ones
@@ -580,9 +663,9 @@
   function deriveLemmaOnOpen() {
     if (!E) return;
     const raw = E.f.text;
-    if (E.f.lemma.trim() && E.f.lemma.trim() !== raw.trim()) return;
+    if (E.f.headword.trim() && E.f.headword.trim() !== raw.trim()) return;
     const guess = deriveLemmaGuess(raw);
-    if (guess && guess !== E.f.lemma.trim()) { E.f.lemma = guess; E.prov.lemma = 'derived from text'; }
+    if (guess && guess !== E.f.headword.trim()) { E.f.headword = guess; E.prov.headword = 'derived from text'; }
   }
   // After a save or a merge: the stored row is the new baseline; everything
   // the session learned (candidates, provenance) stays.
@@ -641,11 +724,21 @@
 
   /* --------------------------------------------------------- markers -- */
   const hasText = (s) => !!(s && String(s).trim());
+  // The same fields routes/notes.py's completeness counts, per type (SM5).
+  // A verb's four participles do not count: a carried particle has none.
+  const COMPLETE_KEYS = (pos) => (pos === 'verb' ? shapeKeys(pos).slice(0, 4) : shapeKeys(pos));
   function groups(f) {
-    const w = [hasText(f.text), hasText(f.type), hasText(f.pos), hasText(f.lemma)];
-    if (PARADIGM_POS.includes(f.pos)) w.push(shapeKeys(f.pos).every((k) => hasText(f.inflections[k])));
-    const s = [!!f.audio_blob, hasText(f.transcription)];
-    const m = [f.translations.some((t) => hasText(t.text)), f.examples.some(hasText)];
+    const has = (field) => typeHas(field, f.type);
+    const w = [hasText(f.text), hasText(f.type)];
+    if (has('headword')) {
+      w.push(hasText(f.pos), hasText(f.headword));
+      if (PARADIGM_POS.includes(f.pos)) w.push(COMPLETE_KEYS(f.pos).every((k) => hasText(f.inflections[k])));
+    }
+    const s = [!!f.audio_blob, ...(has('transcription') ? [hasText(f.transcription)] : [])];
+    const m = [
+      ...(has('senses') ? [f.senses.length > 0] : []),
+      ...(has('translations') ? [f.translations.some((t) => hasText(t.text))] : []),
+    ];
     const g = f.type === 'grammar' ? [f.grammar_rule_id != null] : [];
     const c = (a) => [a.filter(Boolean).length, a.length];
     return { word: c(w), sound: c(s), meaning: c(m), grammar: g.length ? c(g) : [f.grammar_rule_id != null ? 1 : 0, 0] };
@@ -679,24 +772,6 @@
   // design D4: translations are ordered per target language, under
   // "translations:<lang>". Every other kind keeps one list.
   const trKey = (lang) => `translations:${lang}`;
-  // design D3: two example sentences are THE SAME when they match after
-  // trimming, collapsing internal whitespace, lower-casing, and dropping
-  // trailing terminal punctuation and closing quotes/brackets. This is what
-  // lets a sentence stored before smia started normalising examples
-  // ("komme seg opp") match the normalised candidate ("Komme seg opp.")
-  // instead of being added a second time.
-  const exKey = (t) => String(t || '').trim().replace(/\s+/g, ' ')
-    .replace(/[\s.!?…"'»”’)\]]+$/u, '')
-    .toLocaleLowerCase('nb');
-  // D5/D6: how many sentences THIS provider is asked for — the per-note
-  // override if the operator set one in the sheet, otherwise the stored
-  // sheet count K. smia clamps to 1-10 and so does this.
-  function examplesLimit(st, p) {
-    const own = st && st.pc ? st.pc[p] : undefined;
-    const k = own !== undefined ? own : (settings().examples_sheet_count || 5);
-    return Math.min(10, Math.max(1, k));
-  }
-
   function kindProviders(kind, lang) {
     const prefs = settings().providers || {};
     if (kind === 'stt' && !prefs.stt) {
@@ -713,8 +788,9 @@
     let enabled = order.filter((p) => !dis.has(p));
     let links = [];
     if (kind === 'audio') {
-      links = enabled.filter((p) => LINKP.includes(p));
       enabled = enabled.filter((p) => !LINKP.includes(p));
+      const li = prefs.links || { order: [], disabled: [] };
+      links = (li.order || []).filter((p) => !(li.disabled || []).includes(p));
     }
     return { enabled, off: order.filter((p) => dis.has(p)).length, links };
   }
@@ -732,10 +808,9 @@
   // editor-session-hygiene D1: each kind queries from one named field.
   function defaultQuery(kind) {
     const f = E.f;
-    if (kind === 'inflections') return f.lemma.trim();
-    if (kind === 'examples') return deriveExamplesQuery(f.text);
-    if (kind === 'pos') return f.lemma.trim() || f.text.trim();
-    if (kind === 'audio') return deriveExamplesQuery(f.lemma.trim() || f.text.trim());
+    if (kind === 'inflections') return f.headword.trim();
+    if (kind === 'pos') return f.headword.trim() || f.text.trim();
+    if (kind === 'audio') return deriveExamplesQuery(f.headword.trim() || f.text.trim());
     if (kind === 'stt') return 'current audio';
     return f.text.trim();
   }
@@ -756,8 +831,13 @@
 
   // One provider's answer for one kind, normalised to a list of candidate
   // objects with a display value `v`.
-  async function providerLookup(kind, p, q, force, limit) {
+  // stabbur-senses-model: every lookup sends smia's request shape —
+  // `{query, lang, pos?}` (inflections never `lemma`; IPA and audio carry the
+  // note's part of speech as smia's ordering hint, SM14), and translations
+  // `{query, lang_from, lang_to}` with NO pos (smia refuses it, SM33).
+  async function providerLookup(kind, p, q, force) {
     const lang = smiaLang(E.f.source_lang);
+    const posHint = E.f.pos && POS.includes(E.f.pos) ? { pos: E.f.pos } : {};
     if (kind === 'stt') {
       if (!E.f.audio_blob) return { list: [], note: 'No audio to transcribe yet' };
       const r = await api('/api/enrich/stt', jsonReq('POST', { provider: p, audio_blob: E.f.audio_blob, lang }));
@@ -769,7 +849,7 @@
       // Only the languages whose own order enables this provider (D4).
       const langs = langsFor(p);
       if (!langs.length) return { list: [] };
-      const answers = await Promise.all(langs.map((to) => enrich('translations', p, { text: q, from: lang, to }, force)));
+      const answers = await Promise.all(langs.map((to) => enrich('translations', p, { query: q, lang_from: lang, lang_to: to }, force)));
       const list = [];
       // Per language, so that a 502 on de alone is reported in the de group
       // rather than showing there as "nothing for this word".
@@ -781,30 +861,28 @@
           errs[langs[i]] = errMsg(r, 'Lookup failed');
           return;
         }
+        // SM33: a machine provider answers one `{text}` — the whole text's
+        // translation, taken as it is.
         const seen = new Set();
         r.body.candidates.forEach((c) => {
-          // design D9: a provider answering "hurry/rush" is offering two
-          // alternatives, not one value — with or without spaces round the
-          // slash. Each becomes its own candidate, so using one can never
-          // write a joined string into a row.
-          splitAlternatives(c.text || '').forEach((v) => {
-            if (!v || seen.has(v)) return;
-            seen.add(v);
-            list.push({ lang: langs[i], v, ctx: c.context || '', tag: contextPosTag(c.context) });
-          });
+          const v = (c.text || '').trim();
+          if (!v || seen.has(v)) return;
+          seen.add(v);
+          list.push({ lang: langs[i], v, ctx: '' });
         });
       });
       if (failed === langs.length) return { list: [], errs, error: errMsg(answers[0], 'Lookup failed') };
       return { list, errs };
     }
-    const fields = kind === 'ipa' ? { text: q, lang }
-      : (kind === 'pos' || kind === 'inflections') ? { word: q, lang }
-          // D5: EVERY examples lookup asks for K — the sheet's count, or
-          // this provider's ad-hoc override. Prefill slices its own M out
-          // of the same answer, so opening the sheet after a prefill needs
-          // no new request.
-        : kind === 'examples' ? { text: q, lang, limit }
-          : { text: q, lang };
+    if (kind === 'audio' && LINKP.includes(p)) {
+      // ONE /links call answers every link provider (shared via the cache).
+      const r = await enrich('links', undefined, { query: q, lang }, force);
+      if (r.status !== 200 || !r.body) return { list: [], error: errMsg(r, 'Lookup failed') };
+      const hit = (r.body.links || []).find((l) => l.provider === p);
+      return { list: [], url: hit ? hit.url : null };
+    }
+    // `pos` asks WHICH part of speech, so it sends no hint of its own.
+    const fields = kind === 'pos' ? { query: q, lang } : { query: q, lang, ...posHint };
     const r = await enrich(API_KIND[kind], p, fields, force);
     if (r.status !== 200 || !r.body) return { list: [], error: errMsg(r, 'Lookup failed') };
     const b = r.body;
@@ -820,8 +898,9 @@
       return { list, tokens: b.tokens || [], joined: b.joined || null, perWord: true };
     }
     const cs = Array.isArray(b.candidates) ? b.candidates : [];
-    if (kind === 'ipa') return { list: cs.map((c) => ({ v: c.ipa || c.phonemic || c.phonetic || '', ctx: c.variety || '' })) };
-    if (kind === 'inflections') return { list: cs.map((c) => ({ v: c.paradigm || {}, pos: c.pos, lemma: c.lemma, ctx: [c.lemma, c.pos].filter(Boolean).join(' · ') })) };
+    if (kind === 'ipa') return { list: cs.map((c) => ({ v: c.ipa || c.phonemic || c.phonetic || '', ctx: [c.dialect, c.place].filter(Boolean).join(' · ') })) };
+    // inflections-afterfixes: a candidate is {headword, pos (scalar), paradigm}.
+    if (kind === 'inflections') return { list: cs.map((c) => ({ v: c.paradigm || {}, pos: c.pos, headword: c.headword, ctx: [c.headword, c.pos].filter(Boolean).join(' · ') })) };
     if (kind === 'pos') {
       const seen = new Set();
       const list = [];
@@ -830,20 +909,27 @@
         const key = mapped || `raw:${c.pos}`;
         if (seen.has(key)) return;
         seen.add(key);
-        list.push({ v: mapped, raw: c.pos, ctx: mapped ? [c.lemma, c.pos].filter(Boolean).join(' · ') : `${c.pos || '—'} · no canonical part of speech` });
+        list.push({ v: mapped, raw: c.pos, ctx: mapped ? [c.headword, c.pos].filter(Boolean).join(' · ') : `${c.pos || '—'} · no canonical part of speech` });
       });
       return { list };
-    }
-    if (kind === 'examples') {
-      return {
-        list: cs.filter((c) => c.text).map((c) => ({ v: c.text, ctx: [p, c.sense, c.source].filter(Boolean).join(' · ') })),
-      };
     }
     // stabbur-small-fixes D1: a provider's `voice` (Pygmalion's dialect,
     // "Oslo", "Bergen", …) is the candidate's grey context line, after its
     // context when it has one ("ei avis · Oslo"). Any provider, no
     // branching; a candidate without a voice keeps no context line.
-    if (kind === 'audio') return { list: cs.map((c) => ({ sha: c.sha256, v: c.context || q, tag: contextPosTag(c.context), ctx: c.voice ? [c.context, c.voice].filter(Boolean).join(' · ') : '' })) };
+    // tts-afterfixes: {transcript, sha256 | audio:true, dialect?, place?,
+    // voice?, senses?, pos?: [..]}. Only a recording with bytes (`sha256`)
+    // is listed here; supersets (`audio: true`) are Item D's on-demand rows.
+    if (kind === 'audio') {
+      return {
+        list: cs.filter((c) => c.sha256).map((c) => ({
+          sha: c.sha256,
+          v: c.transcript || q,
+          tag: Array.isArray(c.pos) && c.pos.includes(E.f.pos) ? E.f.pos : (Array.isArray(c.pos) ? c.pos[0] : null),
+          ctx: [c.dialect, c.place, c.voice].filter(Boolean).join(' · '),
+        })),
+      };
+    }
     return { list: [] };
   }
 
@@ -867,13 +953,12 @@
     const tasks = targets.map((p) => {
       const own = st.pq[p] !== undefined && st.pq[p].trim() ? st.pq[p].trim() : null;
       const q = own || st.q.trim();
-      const limit = kind === 'examples' ? examplesLimit(st, p) : undefined;
-      st.P[p] = { ...(st.P[p] || {}), loading: true, query: q, asked: limit };
+      st.P[p] = { ...(st.P[p] || {}), loading: true, query: q };
       const task = (async () => {
         let res;
-        try { res = await providerLookup(kind, p, q, !!opts.force, limit); } catch (err) { res = { list: [], error: err.message }; }
+        try { res = await providerLookup(kind, p, q, !!opts.force); } catch (err) { res = { list: [], error: err.message }; }
         if (E !== e0) return;
-        st.P[p] = { ...res, loading: false, query: q, asked: limit };
+        st.P[p] = { ...res, loading: false, query: q };
         scheduleRender();
       })();
       st.W[p] = task;
@@ -892,8 +977,7 @@
   // would ask every provider a second time.
   function kindReady(st, kind, q, force) {
     if (force || !st || !st.fetched || st.q !== q) return false;
-    return enabledFor(kind).every((p) => st.P[p] && st.P[p].query === q
-      && (kind !== 'examples' || st.P[p].asked === examplesLimit(st, p)));
+    return enabledFor(kind).every((p) => st.P[p] && st.P[p].query === q);
   }
   // Synchronous: starts the lookup if one is needed and returns the state
   // at once, with `st.W[p]` already holding each provider's promise. Not
@@ -957,7 +1041,7 @@
     <div class="f">${lab('Part of speech', 'pos')}
       ${custom ? `<input class="in" id="f_posc" data-f="posc" value="${esc(f.pos)}" placeholder="custom part of speech" aria-label="Custom part of speech">`
     : pickBtn('pos', `<span>${f.pos ? esc(f.pos) : '—'}</span>${ic('caret')}`, `selbtn${f.pos ? '' : ' none'}`)}</div>
-    <div class="f">${lab('Lemma', null, 'f_lemma')}<input class="in" id="f_lemma" data-f="lemma" value="${esc(f.lemma)}" placeholder="dictionary form"></div>
+    <div class="f">${lab('Headword', null, 'f_headword')}<input class="in" id="f_headword" data-f="headword" value="${esc(f.headword)}" placeholder="dictionary form"></div>
     <div class="f">${lab('Inflections', shape ? 'inflections' : null)}
       ${shape ? `<div class="para">${shape.map(([k, l], i) => `<div class="f"><span class="k">${esc(l)}</span><input class="in" id="f_inf${i}" aria-label="${esc(l)}" data-f="infl" data-k="${esc(k)}" value="${esc(f.inflections[k] || '')}"></div>`).join('')}</div>`
     : `<div class="nopara">${f.pos ? `No paradigm for ${esc(f.pos)}` : 'Choose a part of speech to see its paradigm'}</div>`}</div>`;
@@ -998,21 +1082,43 @@
     : `<div class="noaudio">${ic('snd')} No audio yet</div>`}
       ${audioActions()}
     </div>
-    <div class="f">${lab('Pronunciation · IPA', 'ipa', 'f_ipa')}<input class="in ipa" id="f_ipa" data-f="ipa" value="${esc(f.transcription)}" placeholder="/ … /" spellcheck="false"></div>`;
+    ${typeHas('transcription') ? `<div class="f">${lab('Pronunciation · IPA', 'ipa', 'f_ipa')}<input class="in ipa" id="f_ipa" data-f="ipa" value="${esc(f.transcription)}" placeholder="/ … /" spellcheck="false"></div>` : ''}`;
   }
-  // stabbur-duplicates D5: the phone's Grammar tab exists only for a grammar
-  // note or a note with a rule linked — so a linked rule is never hidden.
-  const showGrammarTab = () => E.f.type === 'grammar' || E.f.grammar_rule_id != null;
-  function secMeaning(phoneNoGrammar) {
+  // stabbur-senses-model SM5: the grammar rule belongs to grammar notes
+  // only. A rule linked to a note of another type stays stored (SM7) and
+  // shows again if the type changes back; it is just not drawn.
+  const showGrammarTab = () => E.f.type === 'grammar';
+  // SEAM for the senses editor (stabbur-senses-model Item C): a plain,
+  // complete read/edit list so nothing is lost while the mockup editor is
+  // built — every language line, the complement and every example of every
+  // sense are editable, plus the Unsorted tray. Item C replaces this whole
+  // function (and its `sn*`/`ux*` actions and inputs) with the mockup editor.
+  const SENSE_LANGS = ['nb', 'en', 'de'];
+  function secSenses() {
     const f = E.f;
-    return `
-    <div class="f">${lab('Translations', 'translations')}
+    const senseRow = (x, i) => {
+      const langs = [...SENSE_LANGS, ...Object.keys(x.definition || {}).filter((l) => !SENSE_LANGS.includes(l))];
+      const lines = langs.map((l) => `<div class="row"><span class="lang">${esc(l)}</span><input class="in" data-f="sndef" data-i="${i}" data-l="${esc(l)}" value="${esc((x.definition || {})[l] || '')}" aria-label="Sense ${i + 1} ${esc(l)}"></div>`).join('');
+      const exs = (x.examples || []).map((ex, j) => `<div class="row"><textarea class="in" rows="1" data-f="snex" data-i="${i}" data-j="${j}" aria-label="Sense ${i + 1} example ${j + 1}">${esc(ex.nb || '')}</textarea><button class="x" data-act="snexdel" data-i="${i}" data-j="${j}" aria-label="Remove example">${ic('x')}</button></div>`).join('');
+      return `<div class="sense" data-sense="${i}"><div class="fl"><label>${i + 1}</label><input class="in" data-f="sncomp" data-i="${i}" value="${esc(x.complement || '')}" placeholder="complement" aria-label="Sense ${i + 1} complement" style="max-width:9em"><span class="grow"></span><button class="x" data-act="sndel" data-i="${i}" aria-label="Remove sense ${i + 1}">${ic('x')}</button></div>
+        <div class="rows">${lines}</div><div class="rows">${exs}</div><button class="add" data-act="snexadd" data-i="${i}">+ Example</button></div>`;
+    };
+    const tray = f.unsorted_examples.map((ex, j) => `<div class="row"><textarea class="in" rows="1" data-f="uxt" data-j="${j}" aria-label="Unsorted example ${j + 1}">${esc(ex.nb || '')}</textarea><button class="x" data-act="uxdel" data-j="${j}" aria-label="Remove example">${ic('x')}</button></div>`).join('');
+    return `<div class="f senses">${lab('Senses')}
+      <div class="rows">${f.senses.map(senseRow).join('') || '<div class="empty">No senses</div>'}</div>
+      <button class="add" data-act="snadd">+ Add sense</button></div>
+    <div class="f ex">${lab('Unsorted')}
+      <div class="rows">${tray || '<div class="empty">No unsorted examples</div>'}</div>
+      <button class="add" data-act="uxadd">+ Add example</button></div>`;
+  }
+  function secTranslations() {
+    const f = E.f;
+    return `<div class="f">${lab('Translations', 'translations')}
       <div class="rows">${f.translations.map((t, i) => `<div class="row">${pickBtn(`trl:${i}`, esc(t.lang || '—'), 'lang', `aria-label="Language ${esc(t.lang)}"`)}<input class="in" data-f="trt" data-i="${i}" value="${esc(t.text)}" aria-label="Translation"><button class="x" data-act="trdel" data-i="${i}" aria-label="Remove translation">${ic('x')}</button></div>`).join('') || '<div class="empty">No translations</div>'}</div>
-      <button class="add" data-act="tradd">+ Add translation</button></div>
-    <div class="f ex">${lab('Examples', 'examples')}
-      <div class="rows">${f.examples.map((e, i) => `<div class="row"><textarea class="in" rows="1" data-f="ex" data-i="${i}" aria-label="Example ${i + 1}">${esc(e)}</textarea><button class="x" data-act="exdel" data-i="${i}" aria-label="Remove example">${ic('x')}</button></div>`).join('') || '<div class="empty">No examples</div>'}</div>
-      <button class="add" data-act="exadd">+ Add example</button></div>
-    ${phoneNoGrammar ? `<div class="rulelink">No grammar rule <span class="grow" style="flex:1"></span>${pickBtn('rule', '+ Link a rule', 'add')}</div>` : ''}`;
+      <button class="add" data-act="tradd">+ Add translation</button></div>`;
+  }
+  function secMeaning() {
+    return `${typeHas('senses') ? secSenses() : ''}${typeHas('translations') ? secTranslations() : ''}`;
   }
   function ruleBtn() {
     const r = ruleById(E.f.grammar_rule_id);
@@ -1020,8 +1126,7 @@
   }
   function secGrammar() {
     const r = ruleById(E.f.grammar_rule_id);
-    const unlink = E.f.type !== 'grammar' && E.f.grammar_rule_id != null;
-    return `<div class="f"><div class="fl"><label>Grammar rule</label>${E.f.type === 'grammar' ? '' : '<span class="opt-tag">optional</span>'}${unlink ? '<span class="grow"></span><button class="lnk" data-act="unlinkrule" style="font-size:12.5px">Unlink</button>' : ''}</div>${ruleBtn()}
+    return `<div class="f"><div class="fl"><label>Grammar rule</label></div>${ruleBtn()}
       ${r ? `<div class="rule rhtml-inline">${sanitizeHtml(r.html)}</div><a class="add" href="#/grammar/${r.id}">Open rule</a>` : ''}</div>`;
   }
 
@@ -1066,7 +1171,7 @@
   }
   function dupRows() {
     return E.dup.map((o) => {
-      const tr = o.translations && o.translations[0] ? o.translations[0].text : '';
+      const tr = glossOf(o);
       // An unsaved New note has nothing to merge yet: Open only.
       const merge = E.id ? `<button class="lnk" data-act="dupmerge" data-v="${esc(o.id)}">${ic('merge')} Merge…</button>` : '';
       return `<div class="dm"><div class="dmt"><b>${esc(o.text)}</b><small><span class="st ${o.status}">${o.status}</span> · ${esc(o.type)}${o.pos ? ` · ${esc(o.pos)}` : ''}${tr ? ` · ${esc(tr)}` : ''}</small></div>
@@ -1101,9 +1206,10 @@
       // operator was missing these. Rendered only when there is a match.
       const chip = sim.length ? `<button class="chip simbadge" data-act="similar">${ic('merge', 's')} ${sim.length} similar</button>` : '';
       const showG = showGrammarTab();
-      const tabs = [['word', 'Word'], ['sound', 'Sound'], ['meaning', 'Meaning'], ...(showG ? [['grammar', 'Grammar']] : [])];
-      if (!tabs.some(([k]) => k === S.tab)) S.tab = 'word';
-      const body = { word: secWord, sound: secSound, meaning: () => secMeaning(!showG), grammar: secGrammar }[S.tab]();
+      // SM5: the Word tab only on a word note, Grammar only on a grammar note.
+      const tabs = [...(typeHas('headword') ? [['word', 'Word']] : []), ['sound', 'Sound'], ['meaning', 'Meaning'], ...(showG ? [['grammar', 'Grammar']] : [])];
+      if (!tabs.some(([k]) => k === S.tab)) S.tab = tabs[0][0];
+      const body = { word: secWord, sound: secSound, meaning: secMeaning, grammar: secGrammar }[S.tab]();
       const ban = dupBanner();
       return `<div class="wrap">${belt}${ban}
         <div class="eh" style="${ban ? 'padding-top:12px' : ''}"><div class="meta">${typePill()}${metaBits()}${chip}</div>
@@ -1120,12 +1226,12 @@
       <div class="dmeta" style="${ban ? 'padding-top:18px' : ''}"><div class="meta">${metaBits()}</div><div class="simline">${simline}</div></div>
       <div class="hwrow">${hwIn}${typePill()}</div>
       <div class="zones">
-        <section class="zone"><div class="zh">Word <span data-mk="word">${mkr('word', E.f)}</span></div>${secWord()}</section>
+        ${typeHas('headword') ? `<section class="zone"><div class="zh">Word <span data-mk="word">${mkr('word', E.f)}</span></div>${secWord()}</section>` : ''}
         <section class="zone"><div class="zh">Sound <span data-mk="sound">${mkr('sound', E.f)}</span></div>${secSound()}</section>
         <section class="zone"><div class="zh">Meaning <span data-mk="meaning">${mkr('meaning', E.f)}</span></div>${secMeaning()}</section>
       </div>
-      <div class="gline"><span class="zh">Grammar <span data-mk="grammar">${mkr('grammar', E.f)}</span></span>${E.f.type === 'grammar' ? '' : '<span class="opt-tag">optional</span>'}${ruleBtn()}${r ? `<a class="add" style="padding:0" href="#/grammar/${r.id}">Open rule</a>` : ''}</div>
-      ${r ? `<div class="gbody"><div class="rule">${sanitizeHtml(r.html)}</div></div>` : ''}
+      ${showGrammarTab() ? `<div class="gline"><span class="zh">Grammar <span data-mk="grammar">${mkr('grammar', E.f)}</span></span>${ruleBtn()}${r ? `<a class="add" style="padding:0" href="#/grammar/${r.id}">Open rule</a>` : ''}</div>
+      ${r ? `<div class="gbody"><div class="rule">${sanitizeHtml(r.html)}</div></div>` : ''}` : ''}
     </div>`;
   }
   function editorPage(ctx) {
@@ -1191,7 +1297,7 @@
     pos: { l: 'Part of speech', o: POS.map((t) => [t, t]) },
     origin: { l: 'Origin', o: [['manual', 'Manual'], ['capture', 'Capture'], ['import', 'Import']] },
     audio: { l: 'Audio', single: 1, o: [['any', 'Any'], ['has', 'Has audio'], ['none', 'No audio']] },
-    missing: { l: 'Missing', o: [['ipa', 'No IPA'], ['translations', 'No translation'], ['examples', 'No examples'], ['lemma', 'No lemma']] },
+    missing: { l: 'Missing', o: [['ipa', 'No IPA'], ['translations', 'No translation'], ['senses', 'No senses'], ['headword', 'No headword']] },
     within: { l: 'Updated', single: 1, o: [['any', 'Any time'], ['today', 'Today'], ['week', 'This week'], ['month', 'This month']] },
   };
   const SORTS = [['updated', 'Recently updated'], ['created', 'Recently created'], ['az', 'Text A–Z'], ['complete', 'Least complete first']];
@@ -1273,10 +1379,6 @@
   function used(k, c) {
     const f = E.f;
     if (k === 'translations') return f.translations.some((t) => t.text === c.v && t.lang === c.lang);
-    // D6: by the SAME loose comparison prefill de-duplicates with, and
-    // read from the note as it is right now — so deleting an example makes
-    // its candidate usable again.
-    if (k === 'examples') return f.examples.some((t) => exKey(t) === exKey(c.v));
     if (k === 'pos') return !!c.v && f.pos === c.v;
     if (k === 'ipa') return c.asm ? f.transcription.trim() === c.v : ` ${f.transcription.trim()} `.includes(` ${c.v} `);
     if (k === 'inflections') {
@@ -1293,10 +1395,10 @@
     const pm = (E.f.pos && c.tag && c.tag === normalizePosTag(E.f.pos) && (k === 'translations' || k === 'audio')) ? `<span class="pm" title="matches ${esc(E.f.pos)}">${esc(POSAB[E.f.pos] || E.f.pos)}</span>` : '';
     const busy = S.sheet.busy === `${p}:${i}`;
     const confirmStt = k === 'stt' && S.sheet.confirmStt === `${p}:${i}`;
-    let label = u ? (k === 'examples' ? 'On note' : 'Used') : (k === 'ipa' && c.asm ? 'Replace' : 'Use');
+    let label = u ? 'Used' : (k === 'ipa' && c.asm ? 'Replace' : 'Use');
     if (busy) label = '…';
     if (confirmStt) label = 'Replace?';
-    const disabled = (k === 'pos' && !c.v) || busy || (k === 'examples' && u);
+    const disabled = (k === 'pos' && !c.v) || busy;
     const btn = (k === 'pos' && !c.v) ? '' : `<button class="use ${u ? 'done' : ''}" data-act="use" data-p="${esc(p)}" data-i="${i}" ${disabled ? 'disabled' : ''}>${label}</button>`;
     if (k === 'inflections') {
       const order = shapeKeys(c.pos);
@@ -1344,9 +1446,8 @@
     const R = st.P[p] || { loading: true, list: [] };
     const over = st.pq[p] !== undefined && st.pq[p].trim() && st.pq[p].trim() !== q.trim();
     const pqv = over ? st.pq[p].trim() : q;
-    // D6: only Examples takes a count, because no other kind does.
-    const cnt = k === 'examples' ? examplesLimit(st, p) : null;
-    const cOver = k === 'examples' && st.pc && st.pc[p] !== undefined && st.pc[p] !== (settings().examples_sheet_count || 5);
+    const cnt = null;
+    const cOver = false;
     const all = R.list || [];
     const langs = k === 'translations' ? langsFor(p) : null;
     const list = langs ? all.filter((c) => langs.includes(c.lang)) : all;
@@ -1403,7 +1504,7 @@
       ? [...new Set(targetLangs().flatMap((lang) => ((settings().providers || {})[trKey(lang)] || {}).order || []))]
         .filter((pr) => !enabled.includes(pr)).length
       : off;
-    body += `<div class="shf">Order follows Settings · <button data-act="go" data-v="settings">Provider order</button>${offCount ? ` · ${offCount} switched off` : ''}${k === 'examples' ? ` · each asked for ${settings().examples_sheet_count || 5} (<button data-act="go" data-v="settings">Examples</button>) · a per-provider count lasts until the note closes` : ''}</div>`;
+    body += `<div class="shf">Order follows Settings · <button data-act="go" data-v="settings">Provider order</button>${offCount ? ` · ${offCount} switched off` : ''}</div>`;
     const spinning = S.sheet.spin && enabled.some((p) => st.P[p] && st.P[p].loading);
     return sheetShell(`${KINDS[k]} suggestions`, KINDS[k], `<div class="shq"><input class="in" id="shq" data-f="q" value="${esc(q)}" aria-label="Shared query" spellcheck="false" ${k === 'stt' ? 'readonly' : ''}><button class="ib ${spinning ? 'spin' : ''}" data-act="rerun" aria-label="Run all providers again">${ic('rerun')}</button></div><div class="shb">${body}</div>`);
   }
@@ -1417,26 +1518,30 @@
     else if (R.rows) {
       rows = R.rows.map((n) => {
         const key = `reuse:${n.id}`;
-        const tr = n.translations && n.translations[0] ? n.translations[0].text : '';
+        const tr = glossOf(n);
         return `<div class="cd"><button class="pl" data-act="cplay" data-key="${esc(key)}" data-url="${esc(blobUrl(n.audio_blob))}" aria-label="Play">${ic(S.playKey === key ? 'pause' : 'play')}</button><div class="v"><b>${esc(n.text)}</b><small>${esc([n.status, n.origin, tr].filter(Boolean).join(' · '))}</small></div><button class="use" data-act="rattach" data-v="${esc(n.id)}">${E.f.audio_blob === n.audio_blob ? 'Used' : 'Attach'}</button></div>`;
       }).join('');
     }
-    return `<div class="reuse"><span class="t">Reuse from another note</span><div class="srch"><label class="box">${ic('search')}<input class="in" data-f="reuseq" placeholder="Text, lemma or translation" value="${esc(R.q)}" aria-label="Search your notes' audio"></label><button class="btn-s" data-act="rsearch">Search</button></div>${rows}</div>`;
+    return `<div class="reuse"><span class="t">Reuse from another note</span><div class="srch"><label class="box">${ic('search')}<input class="in" data-f="reuseq" placeholder="Text, headword or translation" value="${esc(R.q)}" aria-label="Search your notes' audio"></label><button class="btn-s" data-act="rsearch">Search</button></div>${rows}</div>`;
   }
 
   /* --------------------------------------------------- similar / merge -- */
-  const TAKES = [['text', 'Text'], ['lemma', 'Lemma'], ['pos', 'Part of speech'], ['infl', 'Inflections'], ['audio', 'Audio'], ['ipa', 'IPA'], ['tr', 'Translations'], ['ex', 'Examples']];
-  const TAKE_FIELDS = { text: ['text'], lemma: ['lemma'], pos: ['pos'], infl: ['inflections'], audio: ['audio_blob', 'audio_sel_ms'], ipa: ['transcription'], tr: ['translations'], ex: ['examples'] };
+  // stabbur-senses-model: `headword` replaced `lemma`; senses (`sn`) and the
+  // Unsorted tray (`ux`) replaced examples — both ADD on the server.
+  const TAKES = [['text', 'Text'], ['headword', 'Headword'], ['pos', 'Part of speech'], ['infl', 'Inflections'], ['audio', 'Audio'], ['ipa', 'IPA'], ['tr', 'Translations'], ['sn', 'Senses'], ['ux', 'Unsorted examples']];
+  const TAKE_FIELDS = { text: ['text'], headword: ['headword'], pos: ['pos'], infl: ['inflections'], audio: ['audio_blob', 'audio_sel_ms'], ipa: ['transcription'], tr: ['translations'], sn: ['senses'], ux: ['unsorted_examples'] };
   function valsOfMatch(m) {
-    return { text: m.text || '', lemma: m.lemma || '', pos: m.pos || '', infl: m.inflections || {}, audio: m.audio_blob || null, ipa: m.transcription || '', tr: m.translations || [], ex: m.examples || [] };
+    return { text: m.text || '', headword: m.headword || '', pos: m.pos || '', infl: m.inflections || {}, audio: m.audio_blob || null, ipa: m.transcription || '', tr: m.translations || [], sn: m.senses || [], ux: m.unsorted_examples || [] };
   }
   function valsOfForm() {
     const p = payload(E.f, false);
-    return { text: p.text, lemma: p.lemma || '', pos: p.pos || '', infl: p.inflections || {}, audio: p.audio_blob, ipa: p.transcription || '', tr: p.translations, ex: p.examples };
+    return { text: p.text, headword: p.headword || '', pos: p.pos || '', infl: p.inflections || {}, audio: p.audio_blob, ipa: p.transcription || '', tr: p.translations, sn: p.senses, ux: p.unsorted_examples };
   }
+  const senseLine = (x) => Object.values(x.definition || {}).join(' · ');
   function tval(o, k) {
     if (k === 'tr') return o.tr.map((t) => `${t.lang} ${t.text}`).join(', ');
-    if (k === 'ex') return o.ex.join(' · ');
+    if (k === 'sn') return o.sn.map((x, i) => `${i + 1}. ${senseLine(x)}${x.examples && x.examples.length ? ` (+${x.examples.length})` : ''}`).join('  ');
+    if (k === 'ux') return o.ux.map((x) => x.nb).join(' · ');
     if (k === 'infl') return Object.values(o.infl).filter(Boolean).join(' · ');
     if (k === 'audio') {
       if (!o.audio) return '';
@@ -1478,7 +1583,7 @@
     const t = {};
     TAKES.forEach(([k]) => {
       const mine = tval(keep, k); const theirs = tval(from, k);
-      t[k] = !!theirs && (!mine || k === 'tr' || k === 'ex') && mine !== theirs;
+      t[k] = !!theirs && (!mine || k === 'tr' || k === 'sn' || k === 'ux') && mine !== theirs;
     });
     return t;
   }
@@ -1580,7 +1685,7 @@
         <div class="rfhint">Only ${esc(away.type)} drafts are shown — ${qt(away.text)} is a ${esc(away.type)}.${rf.other ? ` ${rf.other} draft${rf.other === 1 ? '' : 's'} of other types hidden.` : ''}</div>
         <div class="rfl">${list.map((o) => {
     const on = !!rf.draft && rf.draft.id === o.id;
-    const tr = o.translations && o.translations[0] ? o.translations[0].text : 'no translation';
+    const tr = glossOf(o) || 'no translation';
     return `<div class="cd rf ${on ? 'sel' : ''}" data-act="pickdraft" data-v="${esc(o.id)}"><div class="v"><b>${esc(o.text)}</b><small>${esc([o.pos || '—', tr].join(' · '))}</small></div><span class="ad ${o.audio_blob ? '' : 'off'}" title="${o.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}" data-act="pickdraft" data-v="${esc(o.id)}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`;
   }).join('') || `<div class="none">No ${esc(away.type)} draft matches “${esc(rf.q)}”</div>`}</div>`;
     }
@@ -1650,7 +1755,7 @@
       }
       return `${html}</div>`;
     }).join('');
-    return sheetShell('Similar notes', 'Similar notes', `<div class="shb">${body || '<div class="none">No similar notes</div>'}<div class="shf">Text and inflections are joined with “ / ” (inflections slot by slot). Translations and examples are added. IPA, audio, lemma and part of speech replace the survivor's value.</div></div>`, '', extra);
+    return sheetShell('Similar notes', 'Similar notes', `<div class="shb">${body || '<div class="none">No similar notes</div>'}<div class="shf">Text and inflections are joined with “ / ” (inflections slot by slot). Translations, senses and unsorted examples are added. IPA, audio, headword and part of speech replace the survivor's value.</div></div>`, '', extra);
   }
 
   // The merge sheet the identical-note banner (src 'editor') and a
@@ -1678,7 +1783,7 @@
       <div class="mstep"><span class="n">1</span>${editorSrc ? 'Direction' : 'Keep — the survivor'}</div>${dir}
       <div class="dirnote"><b>${esc(md.keep.text)}</b> survives. Take from <b>${esc(md.away.text)}</b>, which is then ${md.awayReady ? 'refilled' : 'deleted'}.</div>
       <div class="mstep"><span class="n">2</span>Take from ${qt(md.away.text)}</div>${takesHtml(sh, md, `take:${md.awayId}`)}
-      <div class="shf" style="padding-top:8px">Text and inflections are joined with “ / ” (inflections slot by slot). Translations and examples are added. IPA, audio, lemma and part of speech replace the survivor's value.</div>
+      <div class="shf" style="padding-top:8px">Text and inflections are joined with “ / ” (inflections slot by slot). Translations, senses and unsorted examples are added. IPA, audio, headword and part of speech replace the survivor's value.</div>
       ${md.awayReady ? refillStep(sh, md) : ''}</div>`;
     const foot = `<div class="shfoot col">${ci.why ? `<div class="why">${ci.why}</div>` : ''}<button class="pri" data-act="mcommit" ${ci.disabled || sh.busy ? 'disabled' : ''}>${sh.busy ? 'Merging…' : ci.label}</button></div>`;
     return sheetShell('Merge', editorSrc ? 'Similar notes · merge' : 'Merge duplicates', inner, foot, confirmHtml(sh, md));
@@ -1750,14 +1855,14 @@
     const d = S.vp === 'desktop'; const L = N.rows; const A = activeChips();
     const sortL = SORTS.find((s) => s[0] === N.sort)[1];
     const chips = A.length ? `<div class="achips">${A.map(([f, v, l]) => `<button class="ac" data-act="frm" data-k="${f}" data-v="${v}" aria-label="Remove filter ${esc(l)}">${esc(l)} ${ic('x')}</button>`).join('')}<button class="clr" data-act="freset">Clear all</button></div>` : '';
-    const sub = (n) => [n.type, n.pos, n.translations && n.translations[0] && n.translations[0].text, rel(n.updated_at)].filter(Boolean).map(esc).join(' · ');
+    const sub = (n) => [n.type, n.pos, glossOf(n), rel(n.updated_at)].filter(Boolean).map(esc).join(' · ');
     const pct = (n) => (n.completeness && n.completeness.applicable ? Math.round(n.completeness.filled / n.completeness.applicable * 100) : 0);
     let rows;
     if (N.error) rows = `<div class="nores">${esc(N.error)}</div>`;
     else if (!L.length) rows = `<div class="nores">${N.loading ? 'Loading…' : (N.total ? 'No notes on this page — the filters changed under it.' : 'No notes match these filters.')}</div>`;
     else if (d) {
       rows = `<div class="tblw"><table class="tbl"><thead><tr><th>Text</th><th>Type</th><th>Part of speech</th><th>Translation</th><th>Origin</th><th>Status</th><th>Audio</th><th>Complete</th><th>Updated</th></tr></thead><tbody>
-      ${L.map((n) => `<tr data-act="open" data-v="${esc(n.id)}" tabindex="0"><td>${esc(n.text)}</td><td>${esc(n.type)}</td><td>${n.pos ? esc(n.pos) : '<span style="color:var(--faint)">—</span>'}</td><td>${esc(n.translations && n.translations[0] ? n.translations[0].text : '')}</td><td>${esc(n.origin)}</td><td><span class="st ${n.status}">${n.status}</span></td><td style="color:var(--faint)">${n.audio_blob ? ic('snd', 's') : '—'}</td><td><span class="cbar" title="${n.completeness ? `${n.completeness.filled}/${n.completeness.applicable}` : ''}"><i style="width:${pct(n)}%"></i></span></td><td class="num">${esc(rel(n.updated_at))}</td></tr>`).join('')}</tbody></table></div>`;
+      ${L.map((n) => `<tr data-act="open" data-v="${esc(n.id)}" tabindex="0"><td>${esc(n.text)}</td><td>${esc(n.type)}</td><td>${n.pos ? esc(n.pos) : '<span style="color:var(--faint)">—</span>'}</td><td>${esc(glossOf(n))}</td><td>${esc(n.origin)}</td><td><span class="st ${n.status}">${n.status}</span></td><td style="color:var(--faint)">${n.audio_blob ? ic('snd', 's') : '—'}</td><td><span class="cbar" title="${n.completeness ? `${n.completeness.filled}/${n.completeness.applicable}` : ''}"><i style="width:${pct(n)}%"></i></span></td><td class="num">${esc(rel(n.updated_at))}</td></tr>`).join('')}</tbody></table></div>`;
     } else {
       rows = `<div class="nlist">${L.map((n) => `<button class="nrow" data-act="open" data-v="${esc(n.id)}"><div class="ntop"><span class="nhw">${esc(n.text)}</span><span class="ngl"><span class="${n.audio_blob ? '' : 'off'}" title="${n.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><span class="sdot ${n.status}" title="${n.status}"></span></span></div><div class="nsub">${sub(n)}</div></button>`).join('')}</div>`;
     }
@@ -1788,9 +1893,6 @@
       const m = cur <= 1 || offMinus; const pl = cur >= 10 || offPlus;
       return `<div class="stepper"><button data-act="step" data-k="${key}" data-v="-1" aria-label="Fewer" ${m ? `disabled title="${esc(offMinus ? why : 'at least 1')}"` : ''}>−</button><span>${cur}</span><button data-act="step" data-k="${key}" data-v="1" aria-label="More" ${pl ? `disabled title="${esc(offPlus ? why : 'at most 10')}"` : ''}>+</button></div>`;
     };
-    const EXN = s.examples_max_providers || 1; const EXM = s.examples_count || 3;
-    const EXK = s.examples_sheet_count || 5;
-    const atCap = EXM >= EXK;
     const custom = s.value_color_custom || '#c2185b';
     const providers = s.providers || {};
     return `<div class="wrap"><div class="ph"><h1>Settings</h1></div><div class="sets">
@@ -1799,12 +1901,12 @@
         <div class="si"><div class="t">Value colour<small>the colour of everything you type</small></div><div class="swr">${[['blue', '#0b5cff'], ['teal', '#00897b'], ['violet', '#7c3aed'], ['orange', '#d9480f']].map(([k, c]) => `<button class="sw" data-act="set" data-k="value_color" data-v="${k}" aria-pressed="${s.value_color === k}" aria-label="${k}" title="${k}" style="--c:${c}"></button>`).join('')}<label class="sw swc" title="Custom" aria-pressed="${s.value_color === 'custom'}" style="--c:${esc(custom)}"><input type="color" id="s_valc" data-f="valc" value="${esc(custom)}" aria-label="Custom value colour"></label></div></div>
         <div class="si"><div class="t" style="flex:1 1 100%"><small>Preview</small><span style="color:var(--val);font-size:16px">komme i vei · get going</span></div></div></section>
       <section class="sg2"><h2>Triage prefilling ${saveStatusSpan('triage')}</h2>
-        <div class="si"><div class="t">Run providers<small>for every empty field</small></div>${seg('prefill_timing', [['on_open', 'On open'], ['on_demand', 'On Prefill']])}</div>
+        <div class="si"><div class="t">Run providers<small>for every empty field</small></div><div class="seg">${[[true, 'On open'], [false, 'On Prefill']].map(([v, l]) => `<button data-act="prefill-open" data-v="${v}" aria-pressed="${((s.prefill || {}).on_open || {}).triage !== false === v}">${l}</button>`).join('')}</div></div>
         <div class="si"><div class="t">Leaving a note<small>Send to back, Skip, Previous</small></div>${seg('triage_navigate_save', [['autosave', 'Autosave'], ['manual', 'Manual']])}</div></section>
       <section class="sg2"><h2>Provider order</h2><p class="hint">Drag to reorder. The first enabled provider prefills; suggestion sheets list them in this order.</p>
         ${settingsKinds().map(([k, label]) => {
     const info = providers[k] || { order: [], disabled: [] };
-    const hint = k === 'tts' ? '<small>forvo and filmot open externally</small>' : '';
+    const hint = k === 'links' ? '<small>forvo and filmot open externally, from the audio sheet</small>' : '';
     return `<div class="pk"><div class="kh">${label}${hint}${saveStatusSpan(k)}</div>
           ${info.order.length ? `<ul class="plist" data-kind="${k}">${info.order.map((p, i) => { const off = (info.disabled || []).includes(p); return `<li data-p="${esc(p)}" class="${off ? 'off' : ''}"><span class="h" tabindex="0" role="button" aria-label="Move ${esc(p)}">${ic('drag')}</span><span class="o">${i + 1}</span><span class="nm">${esc(p)}</span>${LINKP.includes(p) ? '<span class="lk">link</span>' : ''}<button class="tg" data-act="poff" data-k="${k}" data-v="${esc(p)}" aria-pressed="${!off}" aria-label="Enable ${esc(p)}"></button></li>`; }).join('')}</ul>` : '<div class="nopara">No providers — smia did not list any for this kind.</div>'}</div>`;
   }).join('')}</section>
@@ -1812,11 +1914,6 @@
         <div class="si"><div class="t">Query starts prefilled<small>per-provider queries start from the shared one</small></div><button class="tg" data-act="qpre" aria-pressed="${s.override_prefill !== false}" aria-label="Query starts prefilled"></button></div>
         <div class="si"><div class="t">Translation languages</div><input class="txt-in" id="s_langs" data-f="langs" value="${esc((s.default_target_langs || []).join(', '))}" aria-label="Translation languages"></div>
         <div class="si"><div class="t">YouTube clip window<small>seconds captured before and after a pasted link's timecode — not symmetrical</small></div><div style="display:flex;gap:16px;align-items:center"><label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)">Before<input class="num-in" type="number" min="1" max="30" id="s_ytclip_before" data-f="ytclipBefore" value="${s.youtube_clip_before_sec || 5}" aria-label="Seconds before the timecode"></label><label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)">After<input class="num-in" type="number" min="1" max="30" id="s_ytclip_after" data-f="ytclipAfter" value="${s.youtube_clip_after_sec || 5}" aria-label="Seconds after the timecode"></label></div></div></section>
-      <section class="sg2"><h2>Examples ${saveStatusSpan('exs')}</h2>
-        <div class="si"><div class="t">Providers to ask<small>the first N in the Examples order</small></div>${step('examples_max_providers')}</div>
-        <div class="si"><div class="t">Sentences per provider<small>taken from each of them${atCap ? ` — <em>can’t exceed the sheet’s ${EXK}</em>` : ''}</small></div>${step('examples_count', false, atCap, `can’t exceed the sheet’s ${EXK} — raise that first`)}</div>
-        <div class="si"><div class="t">Sentences in the suggestion sheet<small>asked from every enabled provider when the sheet opens${atCap ? ` — <em>at least prefill’s ${EXM}</em>` : ''}</small></div>${step('examples_sheet_count', atCap, false, `at least prefill’s ${EXM} — lower that first`)}</div>
-        <div class="si"><div class="t" style="flex:1 1 100%"><small>Prefill takes at most ${EXN} × ${EXM} sentences and adds only ones the note doesn’t already have. The Examples sheet asks each enabled provider for ${EXK}.</small></div></div></section>
     </div></div>`;
   }
 
@@ -1838,7 +1935,7 @@
 
   /* -------------------------------------------------------- queue sheet -- */
   const QUEUE_SORT_LABELS = [['updated_asc', 'Oldest updated'], ['updated_desc', 'Newest updated'], ['created_asc', 'Oldest created'], ['created_desc', 'Newest created'], ['text_asc', 'A–Z'], ['text_desc', 'Z–A'], ['complete_asc', 'Least complete'], ['complete_desc', 'Most complete']];
-  const PRESENCE_FIELDS = [['audio_blob', 'Audio'], ['transcription', 'IPA'], ['inflections', 'Inflections'], ['examples', 'Examples'], ['translations', 'Translations'], ['lemma', 'Lemma']];
+  const PRESENCE_FIELDS = [['audio_blob', 'Audio'], ['transcription', 'IPA'], ['inflections', 'Inflections'], ['senses', 'Senses'], ['unsorted_examples', 'Unsorted examples'], ['translations', 'Translations'], ['headword', 'Headword']];
   function openQueueEditor(asNew) {
     const q = activeQueue();
     const isNew = asNew || !q || q.builtin || q.adhoc;
@@ -1865,7 +1962,7 @@
       ${sec('Source language', chips('source_lang', [['', 'Any'], ['no', 'no'], ['de', 'de'], ['en', 'en']], true))}
       ${sec('Updated since', chips('updated_since', [['', 'Any time'], ['24h', '24 hours'], ['7d', '7 days'], ['30d', '30 days']], true))}
       ${PRESENCE_FIELDS.map(([key, label]) => sec(label, chips(`${key}_presence`, [['', 'Any'], ['missing', 'Missing'], ['has', 'Has']], true))).join('')}
-      ${sec('Text search', `<input class="in" data-f="qq" value="${esc(f.q || '')}" placeholder="Text, lemma or translation" aria-label="Text search">`)}
+      ${sec('Text search', `<input class="in" data-f="qq" value="${esc(f.q || '')}" placeholder="Text, headword or translation" aria-label="Text search">`)}
       ${sec('Order the belt by', `<div class="chips">${QUEUE_SORT_LABELS.map(([v, l]) => `<button class="fc" data-act="qsort" data-v="${v}" aria-pressed="${qe.sort === v}">${l}</button>`).join('')}</div>`)}
       <div class="shf">${qe.isNew ? (activeQueue() && activeQueue().builtin ? 'A built-in queue cannot be edited — this saves a new queue.' : 'Saved as a new queue.') : 'The order is stored with the queue, not globally.'}</div></div>`;
     const foot = `<div class="shfoot">${qe.isNew ? '<button class="sec" data-act="close">Cancel</button>' : '<button class="sec" data-act="qdel" style="color:var(--danger)">Delete queue</button>'}<button class="pri" data-act="qsave">${qe.isNew ? 'Save as new queue' : 'Save queue'}</button></div>`;
@@ -1982,7 +2079,6 @@
     if (k === 'pos') { setPos(c.v); }
     else if (k === 'ipa') { if (c.asm) E.f.transcription = c.v; else { appendTranscription(c.v); msg = `Appended from ${p}`; } }
     else if (k === 'translations') { E.f.translations.push({ lang: c.lang, text: c.v }); msg = `Added ${c.lang.toUpperCase()} translation from ${p}`; }
-    else if (k === 'examples') { E.f.examples.push(c.v); }
     else if (k === 'inflections') { const n = applyParadigm(c); msg = n ? `${n} form${n === 1 ? '' : 's'} filled from ${p}` : `Nothing to apply from ${p}`; }
     else if (k === 'stt') {
       // `text` is the note's primary content: replacing a different text
@@ -1990,7 +2086,7 @@
       const key = `${p}:${i}`;
       if (E.f.text.trim() && E.f.text.trim() !== c.v && S.sheet.confirmStt !== key) { S.sheet.confirmStt = key; render(); return; }
       E.f.text = c.v;
-      if (!E.lemmaDirty) E.f.lemma = deriveLemmaGuess(c.v);
+      if (!E.headwordDirty) E.f.headword = deriveLemmaGuess(c.v);
     } else if (k === 'audio') {
       S.sheet.busy = `${p}:${i}`; render();
       const r = await api('/api/enrich/tts/use', jsonReq('POST', { sha256: c.sha }));
@@ -2081,7 +2177,7 @@
       return any;
     },
     async inflections(force) {
-      if (!SHAPES[E.f.pos] || !E.f.lemma.trim()) return false;
+      if (!SHAPES[E.f.pos] || !E.f.headword.trim()) return false;
       const hit = await walkKind('inflections', force, (P) => (P.list[0] && P.list[0].v ? P.list[0] : null));
       const c = hit && hit.v;
       if (!c || !c.v) return false;
@@ -2095,59 +2191,6 @@
       }
       if (any) { E.prov.inflections = hit.p; E.shapeSeen = E.f.pos; }
       return any;
-    },
-    // A grid, not a pool (design D3): the first N = `examples_max_providers`
-    // enabled providers are asked, and up to M = `examples_count` sentences
-    // are taken from EACH of them, so a full answer is N x M. A provider
-    // with fewer than M contributes what it has and is not backfilled from
-    // the others — the operator's ruling — so each provider's share stays
-    // its own.
-    //
-    // design D3: plain Prefill APPENDS. The note's own examples stay where
-    // they are, the new sentences go after them, and a sentence the note
-    // already holds is skipped — by the loose `exKey` comparison, so a row
-    // stored before smia normalised its examples still matches. Force
-    // prefill still replaces (operator decision).
-    async examples(force) {
-      if (!defaultQuery('examples')) return false;
-      const per = settings().examples_count || 3;
-      const maxP = settings().examples_max_providers || 1;
-      const st = kindState('examples', force);
-      // Under FORCE the note's own examples are about to be discarded, so
-      // they must not seed the skip set: seeding it meant every sentence a
-      // provider returned that the note already held was skipped, nothing
-      // was "added", and the replace never happened — force behaved as a
-      // no-op and left behind rows no provider had returned.
-      const seen = new Set(force ? [] : E.f.examples.filter(hasText).map(exKey).filter(Boolean));
-      const added = []; const usedP = [];
-      // Force replaces, but only once a replacement is actually in hand —
-      // clearing up front and finding that no provider answered would
-      // delete the operator's examples and then report nothing filled.
-      let replaced = !force;
-      // Provider by provider, in the operator's order, writing each one's
-      // rows as it answers: a later provider's sentences can never appear
-      // above an earlier one's.
-      for (const p of kindProviders('examples').enabled.slice(0, maxP)) {
-        await (st.W ? st.W[p] : undefined);
-        if (!E || E.cands.examples !== st) return false;
-        const P = st.P[p];
-        // The budget is M per provider counted BEFORE de-duplication
-        // (D3) — a provider's shortfall is never backfilled from another.
-        const add = ((P && !P.error && P.list) || [])
-          .map((c) => c.v).filter(Boolean)
-          .slice(0, per)
-          .filter((t) => { const k = exKey(t); if (!k || seen.has(k)) return false; seen.add(k); return true; });
-        if (!add.length) continue;
-        added.push(...add);
-        usedP.push(p);
-        if (!replaced) { E.f.examples = add.slice(); replaced = true; } else E.f.examples = E.f.examples.concat(add);
-        scheduleRender();
-      }
-      // "Filled" only when a row was actually added — a run that found
-      // nothing new must not be counted in the toast.
-      if (!added.length) return false;
-      E.prov.examples = usedP.join(', ');
-      return true;
     },
     // Only a real recording (a sha256) auto-attaches; manual-link providers
     // answer nothing and are walked past.
@@ -2172,7 +2215,7 @@
       return true;
     },
   };
-  const PREFILL_ORDER = ['pos', 'ipa', 'translations', 'inflections', 'examples', 'audio'];
+  const PREFILL_ORDER = ['pos', 'ipa', 'translations', 'inflections', 'audio'];
   async function prefill(force) {
     if (!E || E.prefilling) return;
     const e0 = E;
@@ -2181,9 +2224,9 @@
     // from, so Prefill derives it itself rather than refusing for want of
     // one (design D2) — a note whose lemma the operator cleared still
     // prefills.
-    if (!E.f.lemma.trim()) {
+    if (!E.f.headword.trim()) {
       const guess = deriveLemmaGuess(E.f.text);
-      if (guess) { E.f.lemma = guess; E.prov.lemma = 'derived from text'; }
+      if (guess) { E.f.headword = guess; E.prov.headword = 'derived from text'; }
     }
     render();
     // Fetch every kind in parallel up front, so the suggestion badges fill
@@ -2191,7 +2234,7 @@
     // force, where nothing counts as ready: the warm-up and the step's own
     // fetch would then both be in flight, asking every provider twice with
     // the cache bypassed on both.
-    if (!force) PREFILL_ORDER.forEach((k) => { if (defaultQuery(k)) kindState(k, false); });
+    if (!force) PREFILL_ORDER.forEach((k) => { if (kindApplies(k) && defaultQuery(k)) kindState(k, false); });
     // design D1: THE STEPS RUN CONCURRENTLY, and each one resolves as soon
     // as the provider it will actually use has answered. Only part of
     // speech has dependents — inflections need its shape, and translations
@@ -2203,13 +2246,14 @@
     const run = (name, after) => (async () => {
       if (after) await after;
       if (E !== e0) return false;
+      // SM5: a field the note's type lacks is never prefilled.
+      if (!kindApplies(name)) return false;
       try { return await PREFILL_STEPS[name](force); } catch (err) { console.error('prefill step failed:', name, err); return false; }
     })();
     const posStep = run('pos');
     const steps = {
       pos: posStep,
       ipa: run('ipa'),
-      examples: run('examples'),
       translations: run('translations', posStep),
       inflections: run('inflections', posStep),
       audio: run('audio', posStep),
@@ -2295,7 +2339,8 @@
     newEditor('triage', note);
     render();
     loadSimilar();
-    if (opts.prefill !== false && (settings().prefill_timing || 'on_open') === 'on_open') prefill();
+    // stabbur-senses-model SM15: Triage's "Prefill on open".
+    if (opts.prefill !== false && ((settings().prefill || {}).on_open || {}).triage !== false) prefill();
   }
   const autosaveOnNavigate = () => (settings().triage_navigate_save || 'autosave') !== 'manual';
   async function saveTriage() {
@@ -3040,25 +3085,19 @@
       case 'pqreset': { if (!st) break; const p = b.dataset.p; delete st.pq[p]; if (st.pc) delete st.pc[p]; st.pqOpen[p] = false; fetchKind(S.sheet.kind, { only: p }); render(); toast(`${p} uses the shared query again`); break; }
       // D6: ad hoc, this note only, never written to settings and never
       // read by prefill. The provider is re-asked at the new count.
-      case 'pc': {
-        if (!st) break;
-        const p = b.dataset.p;
-        const next = Math.max(1, Math.min(10, examplesLimit(st, p) + Number(v)));
-        if (!st.pc) st.pc = {};
-        st.pc[p] = next;
-        // Stepping does NOT re-ask: rerun (or Enter in the query input)
-        // does, once, so walking 5 -> 8 is one request and not three.
-        render();
-        break;
-      }
       case 'prerun': { if (!st) break; const p = b.dataset.p; S.sheet.pspin = p; fetchKind(S.sheet.kind, { only: p, force: true }).then(() => { if (S.sheet) { S.sheet.pspin = null; toast(`Ran ${p} with “${(st.P[p] && st.P[p].query) || st.q}”`); } }); render(); break; }
       case 'use': useCand(b.dataset.p, +b.dataset.i); break;
       case 'cplay': previewToggle(b.dataset.key, b.dataset.url); break;
       case 'play': playSelection(); break;
       case 'tradd': E.f.translations.push({ lang: (settings().default_target_langs || [])[0] || 'en', text: '' }); render(); { const A = app.querySelectorAll('[data-f="trt"]'); A[A.length - 1]?.focus(); } afterEdit(); break;
       case 'trdel': E.f.translations.splice(+b.dataset.i, 1); render(); break;
-      case 'exadd': E.f.examples.push(''); render(); { const A = app.querySelectorAll('[data-f="ex"]'); A[A.length - 1]?.focus(); } break;
-      case 'exdel': E.f.examples.splice(+b.dataset.i, 1); render(); break;
+      // The plain senses list (Item C replaces these with the mockup editor).
+      case 'snadd': E.f.senses.push({ definition: {}, examples: [] }); render(); afterEdit(); break;
+      case 'sndel': E.f.senses.splice(+b.dataset.i, 1); render(); afterEdit(); break;
+      case 'snexadd': E.f.senses[+b.dataset.i].examples.push({ nb: '' }); render(); afterEdit(); break;
+      case 'snexdel': E.f.senses[+b.dataset.i].examples.splice(+b.dataset.j, 1); render(); afterEdit(); break;
+      case 'uxadd': E.f.unsorted_examples.push({ nb: '' }); render(); { const A = app.querySelectorAll('[data-f="uxt"]'); A[A.length - 1]?.focus(); } afterEdit(); break;
+      case 'uxdel': E.f.unsorted_examples.splice(+b.dataset.j, 1); render(); afterEdit(); break;
       case 'clip': clipCapture(); break;
       case 'upload': document.getElementById('fileIn').click(); break;
       case 'rsearch': runReuse(); break;
@@ -3180,19 +3219,7 @@
         break;
       }
       case 'set': patchSettings({ [b.dataset.k]: v }); break;
-      case 'step': {
-        const k = b.dataset.k; const sc = settings();
-        const cur = sc[k] || 1;
-        let next = Math.max(1, Math.min(10, cur + Number(v)));
-        // D5: M <= K. The disabled button is the first line of defence and
-        // the API is the last; this stops a keyboard-activated press in
-        // between from sending a body that would come back 400.
-        const per = k === 'examples_count' ? next : (sc.examples_count || 3);
-        const sheet = k === 'examples_sheet_count' ? next : (sc.examples_sheet_count || 5);
-        if (per > sheet) next = cur;
-        if (next !== cur) patchSettings({ [k]: next });
-        break;
-      }
+      case 'prefill-open': patchSection('prefill', { on_open: { triage: v === 'true' } }, 'triage'); break;
       case 'qpre': patchSettings({ override_prefill: !(settings().override_prefill !== false) }); break;
       case 'poff': {
         const li = b.closest('li'); li.classList.toggle('off');
@@ -3257,9 +3284,9 @@
     if (f === 'text') {
       F.text = el.value.replace(/\n/g, ' ');
       if (el.value !== F.text) el.value = F.text;
-      if (!E.lemmaDirty) { F.lemma = deriveLemmaGuess(F.text); const l = app.querySelector('#f_lemma'); if (l) l.value = F.lemma; }
+      if (!E.headwordDirty) { F.headword = deriveLemmaGuess(F.text); const l = app.querySelector('#f_headword'); if (l) l.value = F.headword; }
       if (!CSS.supports('field-sizing', 'content')) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }
-    } else if (f === 'lemma') { F.lemma = el.value; E.lemmaDirty = true; delete E.prov.lemma; }
+    } else if (f === 'headword') { F.headword = el.value; E.headwordDirty = true; delete E.prov.headword; }
     else if (f === 'ipa') { F.transcription = el.value; delete E.prov.ipa; }
     else if (f === 'posc') {
       F.pos = el.value.trim(); delete E.prov.pos;
@@ -3268,7 +3295,10 @@
     }
     else if (f === 'infl') { F.inflections[el.dataset.k] = el.value; delete E.prov.inflections; }
     else if (f === 'trt') { F.translations[+el.dataset.i].text = el.value; delete E.prov.translations; }
-    else if (f === 'ex') { F.examples[+el.dataset.i] = el.value; el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; delete E.prov.examples; }
+    else if (f === 'sndef') { F.senses[+el.dataset.i].definition[el.dataset.l] = el.value; }
+    else if (f === 'sncomp') { F.senses[+el.dataset.i].complement = el.value; }
+    else if (f === 'snex') { F.senses[+el.dataset.i].examples[+el.dataset.j].nb = el.value; el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }
+    else if (f === 'uxt') { F.unsorted_examples[+el.dataset.j].nb = el.value; el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }
     afterEdit();
   });
 
