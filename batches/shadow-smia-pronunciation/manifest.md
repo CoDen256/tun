@@ -117,6 +117,7 @@ smia playground try it yourself should prefill "pos" field and provide some drop
 - there is one for the dedicated example of usage, there is occurance in the freetext and there is quotation, which i think we shoul just drop from kaikii completley,
 - rename those types
 - also rename "translations" to "definitions"
+IMPORTANT: HEADWORD SHOULD INCLUDE ARTICLE, EXACTLY AS SMIA RETURNS IT!
 
 lexin
 eksempel - example (no sense)
