@@ -172,12 +172,71 @@ displayed to allow for easy select"*
 Accepted mockup: `mockups/stabbur-senses.html` (v4), implemented **1-1**. Its
 MOCKUP chrome is mockup only, and its sense texts are invented filler.
 
+## What changes — Item D: IPA, audio and links (locked 2026-12-10)
+
+Backlog items 4–5 (verbatim): *"/links should be incorporated in the audio
+suggestion as before, but as separate providers/separate option, also an
+additional option in the settings to turn off/on order them"* / *"audio and
+ipa should have their settings to order the dialects for each of them,
+turn/off/on rendering +fetching of some of themf. should be implemented the
+audio on demand as well."*
+
+- **IPA sheet:**
+  - grouped by dialect, in the operator's IPA dialect order; only enabled
+    dialects are fetched and shown;
+  - PoS badge on every row;
+  - partial rows marked;
+  - **Use replaces** the field (the append asymmetry is retired).
+- **Audio sheet:**
+  - render order: **Links** (forvo, filmot) at the very top, then
+    **Unassigned** speakers, then dialects in the operator's audio dialect
+    order;
+  - PoS badge on every row;
+  - supersets shown subtly as longer phrases.
+- **Audio on demand:** only the Prefill pick is preloaded. Every other row
+  fetches its audio when ▶ is clicked; a superset first fetches its
+  `transcript` via `/tts`.
+- **Prefill picks by configured priority, not by render order.**
+  - Audio: the first exact (non-superset) recording of the first provider in
+    the first dialect, with Unassigned in its configured place (default last).
+  - IPA: the first non-partial candidate, walking dialects first.
+- **Settings:**
+  - IPA: dialect list and provider list, each drag-ordered with on/off.
+  - Audio: dialect list including Unassigned, provider list and link
+    providers, each drag-ordered with on/off.
+
+Accepted mockup: `mockups/stabbur-sound.html` (v2), implemented **1-1**.
+
+## Build order and archiving (locked 2026-12-10)
+
+Backlog (verbatim): *"archive all the changes for smia api and stabbur api
+afterwards"*
+
+- **At the end of this build**, after the stabbur work is verified, the
+  builder archives the seven unarchived smia changes **with spec sync, in
+  dependency order**:
+  1. `smia-provider-unification`
+  2. `provider-contract-unify`
+  3. `definitions-split`
+  4. `ordbokene-definitions`
+  5. `ipa-afterfixes`, `tts-afterfixes`, `inflections-afterfixes`
+  6. `senses-and-expressions`
+
+  It checks each sync before the next. Then it archives this change.
+- The five superseded stabbur changes are archived with **`--skip-specs`**,
+  so nothing of them is synced.
+- The empty leftover `smia/openspec/changes/provider-unification/` is
+  removed.
+
 ## Out of scope (operator, package text: "later, not in this package")
 
 - hover-translate rehaul to the new smia API.
 - Builder adjustments to the new stabbur model.
 - Retrospective normalisation of notes: IPA, inflections, headword +
-  complement, examples/definitions, maybe a new queue.
+  complement, examples/definitions, maybe a new queue. This includes the
+  notation-only rewrite of stored transcriptions (`'`/`"` → `¹`/`²`) that the
+  superseded `stabbur-ipa-dialects` S6 planned; old notes show the old marks
+  until then.
 
 ## Capabilities
 

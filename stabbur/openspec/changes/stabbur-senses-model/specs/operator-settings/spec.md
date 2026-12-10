@@ -33,3 +33,20 @@ NOT be taken by Use, merge or Prefill.
 #### Scenario: PoS grouping
 - **WHEN** grouping is set to PoS on a verb note
 - **THEN** the sheet shows one box per PoS·gender with the verb box first, each row marked with its provider
+
+### Requirement: IPA and audio each have their own dialect, provider and link lists
+Settings → IPA SHALL offer:
+- a drag-ordered list of the six dialects with on/off (default order
+  standard, east, southwest, west, central, north);
+- a drag-ordered provider list with on/off.
+
+Settings → Audio SHALL offer:
+- the same six dialects plus Unassigned (default last), each with on/off;
+- a provider list with on/off;
+- a link-provider list (forvo, filmot) with on/off.
+
+The two dialect lists SHALL be independent.
+
+#### Scenario: Independent lists
+- **WHEN** `west` is moved to the top of the audio dialect list
+- **THEN** the IPA dialect list is unchanged

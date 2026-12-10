@@ -193,3 +193,50 @@ N=2, M=2.
 - **SM-C17.** No request to `/api/enrich/examples` is sent anywhere in the
   app, and Settings has no "Sentences per provider" / "Providers to ask"
   examples controls.
+
+## Item D — IPA, audio, links (locked 2026-12-10)
+
+Mockup `mockups/stabbur-sound.html` v2 is the visual reference (1-1).
+
+- **SM-D01.** On a word note `tanken` agreed as `tanke`/substantiv, open the
+  IPA sheet:
+  - one sub-header per enabled dialect in the configured order;
+  - every transcription is shown without slashes;
+  - every row with a `pos` shows a PoS badge, highlighted for `substantiv`.
+- **SM-D02.** Use a candidate while the field already holds a different
+  transcription: the field holds only the used candidate's text.
+- **SM-D03.** Switch `north` off in Settings → IPA and reopen the sheet: no
+  north group, and the `/api/enrich/ipa` request(s) carry no north result
+  into the sheet.
+- **SM-D04.** On a word note `ta opp` (verb), Prefill fills IPA with the
+  first non-partial candidate of the first enabled dialect, and the field
+  shows `¹`/`²` marks, never `'` or `"`.
+- **SM-D05.** On a word note `rett` (adjektiv) with forvo and filmot enabled,
+  open the audio sheet:
+  - the first box is Links (forvo, filmot), then the Unassigned group, then
+    the dialect groups in the configured order;
+  - each Links row opens a new tab.
+- **SM-D06.** In that sheet:
+  - every recording row with a `pos` shows a PoS badge, and rows whose list
+    contains `adjektiv` are highlighted;
+  - a superset such as `rett og slett` is drawn as a longer phrase and is
+    visibly different from exact rows.
+- **SM-D07.** When the audio sheet opens, the network panel shows exactly one
+  audio-bytes fetch: the Prefill pick's. Pressing ▶ on another exact row
+  makes one fetch for that row only. Pressing ▶ on a superset row first makes
+  an `/api/enrich/tts` request whose query is that row's transcript, then one
+  bytes fetch, then it plays.
+- **SM-D08.** With default settings, Prefill on `rett` attaches a recording
+  from the first enabled dialect that has an exact recording (e.g. an east
+  pygmalion take). It is never the Unassigned dict.cc row and never a
+  superset, even though the Unassigned row is drawn higher.
+- **SM-D09.** Move Unassigned to the top of the audio dialect list, then
+  Force-Prefill: the attached recording is now the Unassigned dict.cc exact
+  `rett` recording.
+- **SM-D10.** Turn Unassigned off: the Unassigned group disappears from the
+  sheet. Turn forvo off: the Links box shows only filmot. Turn both link
+  providers off: there is no Links box.
+- **SM-D11.** Settings → IPA and Settings → Audio each have their own dialect
+  list. Reordering one leaves the other unchanged after a reload.
+- **SM-D12.** No `/api/enrich/tts` request names `forvo` or `filmot` as a
+  provider. Links come from one `/api/enrich/links` request.

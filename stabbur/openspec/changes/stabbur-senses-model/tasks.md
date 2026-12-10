@@ -57,3 +57,33 @@ Superseded changes are listed in `proposal.md`. Do not build any of them.
 - [ ] 3.7 Retire the `/examples` call, its settings
       (`examples_max_providers`, `examples_count`, `examples_sheet_count`
       and their CHECK) and the Examples sheet.
+
+## 4. Item D — IPA, audio, links
+
+- [ ] 4.1 IPA sheet by dialect, PoS badges, Use replaces; requests per SM14
+      (SM26). Rewrite the "IPA asymmetry" section of `stabbur/CLAUDE.md`.
+- [ ] 4.2 Audio sheet render order (Links, Unassigned, dialects), PoS badges,
+      superset display (SM27); `/tts` fields `transcript`, `senses`,
+      `dialect`, `place`, `voice`. No `context`, no `gender`.
+- [ ] 4.3 Audio on demand (SM28).
+- [ ] 4.4 Prefill pick order (SM29).
+- [ ] 4.5 Settings → IPA / Audio / Links (SM30); `/links` replaces forvo and
+      filmot as `/tts` providers.
+- [ ] 4.6 Remove the client-side helpers smia now covers (`contextPosTag`,
+      `POS_TAG_ALIASES`, `normalizePosTag`, `orderByPos`,
+      `splitAlternatives`, `assembleFromTokens`), and rewrite
+      `stabbur/CLAUDE.md` "Part of speech orders candidates": the ordering is
+      smia's, and stabbur sends `pos`.
+
+## 9. Close (last)
+
+- [ ] 9.1 After all stabbur criteria pass: archive the seven smia changes with
+      spec sync in the SM32 order, checking each sync.
+- [ ] 9.2 `openspec archive --skip-specs` the five superseded stabbur changes.
+      Remove the empty `smia/openspec/changes/provider-unification/`.
+- [ ] 9.3 Archive this change (with sync). Append the deploy steps to
+      OPERATOR-CHECKLIST.md, including:
+      - smia and stabbur deploy **together**;
+      - the senses migration, and that it deletes examples on listening,
+        pronunciation and grammar notes;
+      - card building stays suspended until the builder package.

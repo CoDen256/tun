@@ -189,7 +189,76 @@ copied.
 - It never merges across providers.
 - It skips a note that already has senses unless Force is used.
 
+## Item D — IPA, audio, links (locked 2026-12-10)
+
+Mockup: `mockups/stabbur-sound.html` (v2), implemented 1-1.
+
+**SM26. IPA sheet.**
+- One box with a collapsible sub-header per dialect, in the IPA dialect
+  order. Only enabled dialects are requested and drawn.
+- Within a dialect, providers come in their configured order.
+- Each row shows the transcription with no `/…/`, a PoS badge from the
+  candidate's `pos` list (highlighted when it matches the note's PoS, absent
+  when there is none), and place · provider muted.
+- Partial rows (`…`) are greyed.
+- **Use replaces** the field. This supersedes `stabbur-triage-queues` D6 and
+  the "IPA asymmetry" section of `stabbur/CLAUDE.md`: smia assembles phrases
+  now, so appending tokens is gone (the merge's Take IPA still replaces).
+- Requests send `{query: headword, lang, pos}` (SM14) and never `lemma`.
+
+**SM27. Audio sheet render order** (render only):
+1. Links box, when any link provider is on.
+2. Unassigned speakers.
+3. Dialect groups in the audio dialect order.
+
+Each row shows ▶, the `transcript` once as its headline, a PoS badge as in
+SM26, and `senses` (subtle) · place/voice muted. A superset shows the query in
+normal ink inside a greyed longer phrase.
+
+**SM28. Audio on demand.**
+- Only the Prefill pick's audio is fetched when the sheet loads (to preview
+  it).
+- Every other row fetches its audio when its ▶ is clicked, with a small
+  loading state.
+- A superset (`audio: true`, no `sha256`) first calls `/tts` with its own
+  `transcript`, then plays.
+- Use on a row that hasn't loaded yet waits for the load, then attaches.
+
+**SM29. Prefill picks by configured priority, never by render order.**
+- **Audio:** walk the audio dialect list (Unassigned at its configured place,
+  default last) → providers in order, and take the first **exact**
+  (non-superset) recording. Supersets are never auto-picked.
+- **IPA:** walk the IPA dialect list → providers, and take the first
+  non-partial candidate.
+
+Carried over from the superseded `stabbur-ipa-dialects`: the dialect-major
+walk.
+
+**SM30. Settings → IPA and Settings → Audio.** Each list is drag-ordered with
+on/off per row; an off dialect is neither fetched nor drawn.
+- **IPA:** the six dialects (default order standard, east, southwest, west,
+  central, north) and the providers.
+- **Audio:** the six dialects + Unassigned (default last), the providers, and
+  the link providers (forvo, filmot).
+
+`/links` is one smia call with no provider. stabbur filters and orders its
+result by these settings.
+
+**SM31. Old transcriptions are not rewritten here.** The `'`/`"` → `¹`/`²`
+rewrite is the later normalisation package's job (operator, package text).
+
+## Build order and archiving (locked 2026-12-10)
+
+**SM32.** The stabbur work is built and verified first. Then:
+- the seven smia changes are archived with spec sync, in dependency order
+  (proposal), each sync checked;
+- the five superseded stabbur changes are archived with `--skip-specs`;
+- `smia/openspec/changes/provider-unification/` (an empty leftover) is
+  removed;
+- this change is archived last.
+
 ### Carried over from the superseded changes
 
 - From `stabbur-tts-audio`: the two-stage Prefill idea, reworked as Item B.
 - From `stabbur-inflections`: SM17.
+- From `stabbur-ipa-dialects`: the dialect-major Prefill walk (SM29).
