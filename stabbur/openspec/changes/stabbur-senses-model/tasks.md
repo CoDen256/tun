@@ -81,6 +81,20 @@ Superseded changes are listed in `proposal.md`. Do not build any of them.
       `pos`, one `{text}`); settings lists reconciled without dict.cc and
       lexin.
 
+## 6. Item F — expressions
+
+- [ ] 6.1 Related pill + drawer, implemented 1-1 from
+      `mockups/stabbur-expressions.html` v2 (SM34). Add `expressions` to
+      `ENRICHABLE_KINDS`; request `{query: headword or text, lang:"nb",
+      pos?}`.
+- [ ] 6.2 ✓ for existing notes, using the identical-note normalisation (SM35).
+- [ ] 6.3 Automatic cross-provider merge + Provider | Expression grouping;
+      Settings → Expressions (SM36).
+- [ ] 6.4 Create popup, in-place updates only, no extra lookups; audio only
+      when `audio: true` (SM37).
+- [ ] 6.5 Manual merge into the popup with Undo (SM38).
+- [ ] 6.6 Create → separate draft note, toast, ✓ (SM39).
+
 ## 9. Close (last)
 
 - [ ] 9.1 After all stabbur criteria pass: archive the seven smia changes with

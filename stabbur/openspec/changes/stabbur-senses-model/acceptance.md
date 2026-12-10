@@ -255,3 +255,59 @@ Mockup `mockups/stabbur-sound.html` v2 is the visual reference (1-1).
   row now comes from bing. After a reload, the order is still bing first.
 - **SM-E04.** On a word note, no Translations field and no
   `/api/enrich/translations` request appear.
+
+## Item F — expressions (locked 2026-12-10)
+
+Mockup `mockups/stabbur-expressions.html` v2 is the visual reference, to be
+implemented **1-1**. Setup: a word note `ta` (verb), all expressions
+providers on, grouping Provider.
+
+- **SM-F01.** The note header shows a **Related** pill with a number.
+  Opening it shows a side drawer on desktop and a bottom sheet at ≈390 px,
+  and the editor behind is unchanged. No Expressions tab or field exists
+  anywhere.
+- **SM-F02.** The drawer lists the expressions grouped by provider. Each row
+  shows the expression, a PoS badge when smia gave one (e.g. `ta opp` →
+  verb), the first definition muted, and **+**.
+- **SM-F03.** Create a note `å ta igjen` first. In the drawer, `ta igjen`'s
+  row shows ✓ instead of +, and clicking ✓ opens the `å ta igjen` note.
+- **SM-F04.** Switch grouping to **Expression**:
+  - an expression returned by two providers (e.g. kaikki `ta feil` and
+    dict.cc `å ta feil`) is one row with two provider marks;
+  - switching back gives one row per provider.
+  - Set the default to Expression in Settings → Expressions and reload: the
+    drawer opens grouped by Expression.
+- **SM-F05.** Click + on the merged `ta feil` row. The popup holds:
+  - the senses of both providers, in provider order;
+  - every sense unfolded with all its examples;
+  - the first available PoS;
+  - an audio row if either provider had `audio: true`.
+- **SM-F06.** Click + on `ta opp`, where smia gave no PoS for this candidate
+  or any other: the PoS picker is visible, lists 13 values plus empty, and
+  is settable.
+- **SM-F07.** While the popup is open, the network panel shows **no**
+  `/api/enrich/ipa`, `inflections`, `translations` or `definitions`
+  request. For a candidate without `audio: true` there is no audio section
+  and no `/api/enrich/tts` request. For one with it, there is one `tts`
+  request for that expression, and ▶ plays.
+- **SM-F08.** In the popup, edit the text, remove an example, change the
+  type, change the PoS, and toggle No audio. After each action:
+  - the popup does not close, flash or reset;
+  - earlier edits are still there;
+  - the scroll position is unchanged;
+  - no new network request is made.
+- **SM-F09.** Desktop: with the popup open, click ⤵ on another row. Its
+  senses are appended to the popup and a toast with Undo shows. Undo
+  restores the popup exactly. Dragging a row onto the popup does the same.
+- **SM-F10.** Phone: the popup's "+ from…" opens a picker of the other
+  expressions. Choosing one appends its senses, with Undo.
+- **SM-F11.** Labels on a candidate's senses appear faintly in the popup, but
+  are absent from the created note (UI and `GET`).
+- **SM-F12.** Click Create with type `word`:
+  - a new **draft** word note exists with the popup's text, PoS and senses
+    (examples inside them);
+  - the `ta` note is unchanged;
+  - a "Created · Open" toast shows, and the row now shows ✓.
+  - Opening the new note and pressing Prefill shows the inflection gate.
+- **SM-F13.** Typing, in the popup, the text of an existing note shows the
+  identical-note banner inside the popup.

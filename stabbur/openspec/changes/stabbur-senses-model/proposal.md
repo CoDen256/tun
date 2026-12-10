@@ -219,6 +219,39 @@ Accepted mockup: `mockups/stabbur-sound.html` (v2), implemented **1-1**.
 - **Prefill:** fills one row per target language from the first provider
   that answers.
 
+## What changes — Item F: expressions (locked 2026-12-10)
+
+Backlog item 7 (verbatim): *"last but not least the /expressions endpoint as
+a completely new tab i guess or a new button, and also an easy way to create
+notes, with popup preview where i can edit it before and check it out, with
+audio fetching and then i can create it as a new note of some type,
+prefilled with examples and defintions provided"*
+
+- **Where:** a **Related** pill in the note header (word and expression
+  notes) opens a drawer: a side drawer on desktop, a bottom sheet on phone.
+  Nothing about expressions is stored on the note.
+- **Rows:** expression, PoS badge, first definition muted, and **+**. A row
+  matching an existing note shows **✓**, which opens that note.
+- **Automatic merge:** identical expressions across providers merge (ignoring
+  `å`, articles, case and final punctuation). Their senses are concatenated
+  in provider order, with the first PoS and any audio.
+- **Grouping toggle** Provider | Expression, in the drawer header and as a
+  default in Settings → Expressions, with the provider order and on/off.
+- **Create popup:** filled **only** from the `/expressions` data. There are
+  no other lookups, no Prefill and no gate.
+  - text, type (word or expression);
+  - a PoS picker, always available;
+  - senses, always unfolded with all their examples;
+  - audio only when the candidate has `audio: true`.
+- **Manual merge** from any other expression into the open popup (⤵, drag
+  on desktop, "+ from…" on phone), with Undo.
+- **Create** makes a separate draft note; the current note is unchanged.
+  Every edit inside the popup updates in place: no re-render, no reload.
+
+Accepted mockup: `mockups/stabbur-expressions.html` (v2), implemented
+**1-1** (operator: "this should 1-1 implemented"). Its yellow mockup chrome
+is mockup only.
+
 ## Build order and archiving (locked 2026-12-10)
 
 Backlog (verbatim): *"archive all the changes for smia api and stabbur api

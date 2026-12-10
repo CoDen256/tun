@@ -98,3 +98,31 @@ actions SHALL be available from menus, without drag.
 #### Scenario: Labels are not taken
 - **WHEN** a suggestion labelled `i overført betydning` is added as a new sense
 - **THEN** the new sense has no labels and the label text appears nowhere in the note
+
+### Requirement: Expressions are a source of new notes, opened from a Related pill
+Word and expression notes SHALL show a Related pill in the header. It opens
+a drawer (side on desktop, bottom sheet on phone) listing smia's
+`/expressions` candidates. Nothing about them SHALL be stored on the note.
+
+In the list:
+- A row whose normalised text equals an existing note's SHALL show ✓ and
+  open that note.
+- Identical expressions from several providers SHALL merge.
+- A Provider | Expression grouping toggle SHALL switch how rows are listed.
+
+The create popup:
+- SHALL be filled only from the candidate, with no other lookup;
+- SHALL always show the PoS picker and every sense unfolded;
+- SHALL show audio only when the candidate has `audio: true`;
+- SHALL update in place on every edit;
+- SHALL accept manual merges from other rows, with Undo.
+
+Create SHALL make a separate draft note and leave the current note unchanged.
+
+#### Scenario: Creating a word note from a particle verb
+- **WHEN** the operator presses + on `ta opp`, sets type word and PoS verb, and presses Create
+- **THEN** a new draft word note `ta opp` with the candidate's senses exists, the current note is unchanged, and the row shows ✓
+
+#### Scenario: No extra lookups
+- **WHEN** the popup is open for a candidate without audio
+- **THEN** no ipa, inflections, translations, definitions or tts request has been made

@@ -258,6 +258,64 @@ rewrite is the later normalisation package's job (operator, package text).
 - Prefill takes, per target language, the first provider that answers.
 - No mockup: the UI is unchanged apart from the shorter provider list.
 
+## Item F — expressions (locked 2026-12-10)
+
+Mockup: `mockups/stabbur-expressions.html` (v2), implemented **1-1**.
+
+**SM34. Placement.** The note header of word and expression notes gets a
+**Related** pill with a count. It opens a drawer: on the side on desktop, a
+bottom sheet on phone. The editor itself is unchanged. Expressions are
+fetched when the drawer opens; a stage-2 Prefill fetches the count only.
+
+**SM35. Nothing is stored on the note.**
+- A row whose normalised text equals an existing note's shows ✓ and opens
+  that note. The normalisation ignores leading `å`, an `en/ei/et` article,
+  case and final punctuation, the same rule as the identical-note check.
+- Every other row shows **+**.
+
+**SM36. Automatic merge and grouping.**
+- Identical expressions (same normalisation) from several providers are
+  **one** popup: senses concatenated in provider order, never merged into
+  each other; `pos` from the first provider having one; audio if any has
+  `audio: true`.
+- A grouping toggle sets how rows are listed:
+  - **Provider:** one group per provider.
+  - **Expression:** merged rows, each with tiny provider marks.
+- The toggle is in the drawer header. Its default is set in Settings →
+  Expressions, alongside the drag-ordered provider list with on/off.
+
+**SM37. The create popup is filled only from `/expressions`.**
+- It holds:
+  - text (editable);
+  - type: word or expression; the default is word when a PoS is known;
+  - a **PoS picker, always shown**, with 13 values and empty allowed, even
+    when the candidate has no PoS;
+  - the candidate's senses as sense rows, **always unfolded** with every
+    example;
+  - the complement token;
+  - labels, shown only as a faint picking aid and never copied;
+  - an audio row with ▶ and "No audio", **only when `audio: true`**, its
+    bytes fetched from `/tts` for that expression.
+- No `/ipa`, `/inflections`, `/translations` or `/definitions` call is made
+  from the popup. Prefill and the gate run later, on the new note.
+- Every edit (text, sense or example removal, type, PoS, audio toggle, play,
+  merge, undo) updates the popup in place. There is no re-render or reload,
+  and scroll and focus are kept.
+
+**SM38. Manual merge into the popup.**
+- **Desktop:** the drawer stays visible beside the popup. Each row has ⤵
+  and can be dragged onto the popup.
+- **Phone:** "+ from…" in the popup opens a picker of the other expressions.
+- A merge appends the row's senses and fills `pos` or audio only if the
+  popup has none. A toast offers Undo.
+
+**SM39. Create.**
+- It makes a separate draft note of the chosen type, with origin `manual`.
+- The current note is unchanged.
+- A toast shows "Created · Open", and the row becomes ✓.
+- An identical-note banner shows live in the popup if the edited text
+  matches an existing note.
+
 ## Build order and archiving (locked 2026-12-10)
 
 **SM32.** The stabbur work is built and verified first. Then:
