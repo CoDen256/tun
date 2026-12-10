@@ -66,59 +66,51 @@ making `origin=capture` a reachable, referentially-backed state for the first
 time. Relevant docs: `docs/03-data-model.md`, `02-services.md`,
 `06-smia.md`, and **D74** for why `item` became `note`.
 
-## The IPA asymmetry between merge and the suggest panel — do not "fix" it
+## IPA: both gestures replace (the old asymmetry is gone)
 
-Two controls touch `transcription` and they behave **deliberately
-differently**. Both are the operator's explicit choice, made in one design
-session (`stabbur-merge-fixes` D2, `stabbur-triage-queues` D6):
+*(Rewritten by `stabbur-senses-model` SM26. Until then this section was "The
+IPA asymmetry between merge and the suggest panel — do not 'fix' it": the
+suggest panel's Use APPENDED a candidate, space-separated, because the
+operator assembled a phrase's transcription from its tokens, while merge's
+"Take IPA" replaced — `stabbur-merge-fixes` D2, `stabbur-triage-queues` D6.)*
 
-- **Merge's "Take IPA" REPLACES.** Taking a field from another note is a
-  swap — you are choosing that note's value over your own.
-- **The suggest panel's "Use" on an IPA candidate APPENDS**, separated by a
-  single space. Using a suggestion is assembly — the operator is building
-  one transcription of a multiword expression out of its tokens, which is
-  why the separator is a space and not `" / "`.
+smia assembles a phrase's transcription itself now (`ipa-afterfixes`), a
+partial one marked with `…`, so there is nothing left for stabbur to
+assemble:
 
-Same column, two gestures, two intents. A change that makes them
-consistent is undoing a decision, not fixing a bug.
+- **The IPA sheet's Use REPLACES** the field with that candidate.
+- **Merge's "Take IPA" REPLACES**, as before.
 
-There is a **second, smaller asymmetry inside the suggest panel itself**,
-also deliberate: a candidate row's Use *appends*, while the
-"assembled from single words" row's Use *replaces*. A candidate is one
-token of a phrase; the assembled row is a transcription of the whole
-phrase, so appending it to the tokens it was built from would duplicate
-them. `stabbur-triage-queues` D6 and the `smia-enrichment` spec both state
-it.
+There is no "assembled from single words" row and no append path. The sheet
+is one box with a collapsible sub-header per dialect in the Settings → IPA
+dialect order (only enabled dialects drawn); within a dialect, providers in
+their configured order. Rows show the transcription without `/…/`, a PoS
+badge (highlighted when it is the note's), and place · provider muted;
+partial rows are greyed. Prefill takes the first non-partial candidate
+walking that dialect list, then providers — never the render order (SM29).
 
-Related: part of speech **orders** candidates and never filters them, and
-the ordering is stabbur's own, done on the `context` string smia returns.
-See `smia/CLAUDE.md` for smia's half.
+## Part of speech orders candidates; it never filters them — smia orders
 
-## Part of speech orders candidates; it never filters them
+`stabbur-triage-queues` D5, as reworked by `stabbur-senses-model` task 4.6.
+The operator's complaint was that dict.cc "picked the wrong PoS", and his
+diagnosis was precise: **the right candidate was already in the response and
+simply was not first**. So nothing is ever withheld — part of speech decides
+the ORDER only.
 
-`stabbur-triage-queues` D5. The operator's complaint was that dict.cc
-"picks the wrong PoS", and his diagnosis was more precise than that: **the
-right candidate was already in the response and simply was not first**, and
-`walkProviders` takes `candidates[0]`.
+Since `stabbur-senses-model` that ordering is **smia's**, not stabbur's:
 
-So nothing is ever withheld. Candidates matching the note's part of speech
-sort to the top — which is what makes automatic prefill pick the right
-sense — and the panel groups them with the note's own group first and
-labelled. This applies to translations **and** audio.
+- stabbur sends the note's part of speech as a `pos` hint on
+  `/inflections`, `/ipa`, `/tts`, `/definitions` and `/expressions` — never
+  on `/translations`, which refuses it, and never on the gate's Stage-1
+  lookup, which runs before a part of speech is agreed;
+- smia returns candidates already ordered by it, each carrying `pos` as a
+  list (`ipa-afterfixes` candidate contract), and stabbur draws them in
+  smia's order with a PoS badge, highlighted when it matches the note's;
+- the client-side helpers that parsed a leading bracketed `context` tag and
+  re-ordered (`contextPosTag`, `POS_TAG_ALIASES`, `normalizePosTag`,
+  `orderByPos`), with `splitAlternatives` and `assembleFromTokens`, are
+  gone.
 
-- The tag is read from a **leading bracketed** `context` (`[verb] å komme
-  i vei`). `dictcc_static`'s unbracketed `noun Br.` is deliberately
-  **untagged**, grouped last, never parsed by a word list that could drift.
-- Tags are normalised on both sides: dict.cc is English (`noun`), stabbur
-  stores Norwegian (`substantiv`).
-- With no part of speech on the note, or no candidate matching it, the
-  provider's order is left **completely alone** and no preference is
-  invented.
-- No `pos` parameter is ever sent to smia. The ordering is stabbur's own.
-  *(Superseded by `stabbur-senses-model`: smia orders by a `pos` hint now
-  (provider-contract-unify), and stabbur sends the note's part of speech on
-  `/inflections`, `/ipa`, `/tts`, `/definitions` and `/expressions` — never on
-  `/translations`, which refuses it. This section is rewritten by that
-  change's task 4.6, when the client-side ordering helpers go.)*
-
-Do not turn this into a filter.
+Prefill no longer takes "the first candidate of the first provider" for
+IPA and audio: it walks the configured dialect list, then providers (SM29).
+Do not turn any of this into a filter.

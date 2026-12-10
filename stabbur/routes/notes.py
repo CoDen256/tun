@@ -1245,6 +1245,30 @@ def register_notes_routes(app):
             matches.sort(key=_identical_sort_key)
             return jsonify([_serialize_identical_match(m["note"], m["reason"]) for m in matches]), 200
 
+    @app.route("/api/notes/identity_keys", methods=["GET"])
+    def note_identity_keys():
+        """stabbur-senses-model SM35/SM39: every live word and expression
+        note's identity key (the same `similarity.identity_key` the
+        identical check uses), so the Related drawer can mark an expression
+        that is already a note with ✓ and the create popup can show the
+        identical banner as its text is edited, without a request per row
+        or per keystroke."""
+        source_lang = request.args.get("source_lang") or "no"
+        with session_scope() as db:
+            rows = db.execute(
+                select(Note.id, Note.text, Note.type, Note.status).where(
+                    Note.deleted_at.is_(None),
+                    Note.source_lang == source_lang,
+                    Note.type.in_(("word", "expression")),
+                )
+            ).all()
+            out = []
+            for note_id, text, type_, status in rows:
+                key = similarity.identity_key(text)
+                if key:
+                    out.append({"id": note_id, "text": text, "type": type_, "status": status, "key": key})
+            return jsonify(out), 200
+
     @app.route("/api/notes/duplicates", methods=["GET"])
     def duplicate_groups():
         """stabbur-duplicates tasks 1.3: every group of identical notes,

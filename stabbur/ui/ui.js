@@ -26,6 +26,16 @@
   // proxy's X-Forwarded-Prefix header.
   const API_BASE = window.STABBUR_PREFIX || '';
   const app = document.getElementById('app');
+  // `render()` rebuilds `mainEl` only. `xLayer` (Item F's Related drawer and
+  // create popup) is a sibling it never touches, so the popup's DOM, scroll
+  // and focus survive any render (SM37). `display: contents` keeps the
+  // page's own children laid out as children of #app.
+  const mainEl = document.createElement('div');
+  mainEl.id = 'main';
+  mainEl.style.display = 'contents';
+  const xLayer = document.createElement('div');
+  xLayer.id = 'xlayer';
+  app.append(mainEl, xLayer);
 
   /* ------------------------------------------------------------- icons -- */
   const P = {
@@ -61,6 +71,7 @@
     dna: '<path d="M12 5v14M6.5 13.5L12 19l5.5-5.5"/>',
     split: '<path d="M6 4.5v5a3 3 0 003 3h6a3 3 0 013 3v4"/><path d="M15.5 17l2.5 2.5 2.5-2.5"/><path d="M6 12.5v7"/>',
     tray: '<path d="M4.5 13.5l2-8h11l2 8v5h-15z"/><path d="M4.5 13.5h4.5a3 3 0 006 0h4.5"/>',
+    into: '<path d="M5 5.5h6a5 5 0 015 5v8"/><path d="M12 15l4 4 4-4"/>',
   };
   const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -128,11 +139,11 @@
   };
 
   // stabbur-senses-model task 3.7: `examples` is gone (smia removed /examples).
-  const KINDS = { pos: 'Part of speech', ipa: 'Pronunciation', translations: 'Translations', inflections: 'Inflections', audio: 'Audio', stt: 'Text from audio', definitions: 'Senses' };
+  const KINDS = { pos: 'Part of speech', ipa: 'Pronunciation', translations: 'Translations', inflections: 'Inflections', audio: 'Audio', stt: 'Text from audio', definitions: 'Senses', expressions: 'Expressions' };
   // Which smia endpoint (and which Settings provider list) a sheet reads.
   // Part of speech has no endpoint of its own: it reads the inflections
   // lookup's reported `pos` (smia-enrichment-panel design D5).
-  const API_KIND = { pos: 'inflections', inflections: 'inflections', ipa: 'ipa', translations: 'translations', audio: 'tts', definitions: 'definitions' };
+  const API_KIND = { pos: 'inflections', inflections: 'inflections', ipa: 'ipa', translations: 'translations', audio: 'tts', definitions: 'definitions', expressions: 'expressions' };
   // forvo/filmot have no API, so they are links at the bottom of the audio
   // sheet, never boxes (design D9). Since tts-afterfixes they come from
   // smia's own `/links` kind (one call, no provider), ordered and switched
@@ -144,32 +155,24 @@
   // entry expanded to one list per target language (design D4) — the
   // generic translations list is not shown, it is only the seed a new
   // language's list resolves from.
+  // stabbur-senses-model SM30/SM36: IPA, audio (+ links) and expressions
+  // have their own Settings sections now, beside their dialect lists and
+  // grouping; this generic list keeps the rest.
   const settingsKinds = () => [
     ['pos', 'Part of speech'],
-    ['ipa', 'Pronunciation'],
     ...targetLangs().map((lang) => [trKey(lang), `Translations · ${lang}`]),
     ['inflections', 'Inflections'],
-    ['expressions', 'Expressions'],
-    ['tts', 'Audio'],
-    ['links', 'Audio links'],
     ['stt', 'Text from audio'],
   ];
   // Which Settings provider list a sheet follows (the endpoint is API_KIND).
-  const PREF_KIND = { pos: 'pos', inflections: 'inflections', ipa: 'ipa', translations: 'translations', audio: 'tts', stt: 'stt', definitions: 'definitions' };
+  const PREF_KIND = { pos: 'pos', inflections: 'inflections', ipa: 'ipa', translations: 'translations', audio: 'tts', stt: 'stt', definitions: 'definitions', expressions: 'expressions' };
+  // SM26/SM27/SM30: smia's six dialects; the audio list adds `unassigned`
+  // (speakers with no dialect, dict.cc's). The defaults are the server's
+  // (settings_store.py) and are read from GET /api/settings.
+  const UNASSIGNED = 'unassigned';
   const LANG_FALLBACK = ['en', 'de', 'fr', 'sv', 'es'];
   // stabbur-duplicates: Duplicates sits between Notes and Grammar.
   const NAV = [['triage', 'Triage'], ['notes', 'Notes'], ['dups', 'Duplicates'], ['grammar', 'Grammar'], ['settings', 'Settings']];
-
-  // design D9, the one slash rule, shared by the candidate normaliser here
-  // and by the migration that split the stored rows: a translation value is
-  // split on EVERY "/", spaces or no spaces; each part is trimmed; an empty
-  // part is dropped; a value that yields no part is kept as it was.
-  function splitAlternatives(text) {
-    const raw = String(text == null ? '' : text);
-    if (!raw.includes('/')) return [raw];
-    const parts = raw.split('/').map((x) => x.trim()).filter(Boolean);
-    return parts.length ? parts : [raw];
-  }
 
   // smia's `_pos_for()` fallback tokens, mapped onto the canonical six.
   const POS_FALLBACK_MAP = { prep: 'preposisjon', konj: 'konjunksjon', sbu: 'konjunksjon', subst: 'substantiv' };
@@ -178,32 +181,11 @@
     return POS.includes(raw) ? raw : (POS_FALLBACK_MAP[raw] || null);
   }
 
-  // stabbur-triage-queues D5: part of speech ORDERS candidates, it never
-  // filters them. Only a LEADING BRACKETED tag counts ("[verb] å komme i
-  // vei"); dictcc_static's unbracketed "noun Br." is deliberately untagged.
-  // Tags are normalised on both sides — dict.cc is English, stabbur Norwegian.
-  const POS_TAG_ALIASES = {
-    noun: 'substantiv', substantiv: 'substantiv', verb: 'verb', adj: 'adjektiv', adjective: 'adjektiv', adjektiv: 'adjektiv',
-    adv: 'adverb', adverb: 'adverb', prep: 'preposisjon', preposisjon: 'preposisjon', conj: 'konjunksjon', konjunksjon: 'konjunksjon',
-  };
-  function normalizePosTag(raw) {
-    if (!raw) return null;
-    const key = String(raw).trim().toLowerCase().replace(/\.$/, '');
-    return POS_TAG_ALIASES[key] || key || null;
-  }
-  function contextPosTag(context) {
-    const m = context ? /^\s*\[([^\]]+)\]/.exec(context) : null;
-    return m ? normalizePosTag(m[1]) : null;
-  }
-  // A stable partition: candidates matching the note's part of speech first.
-  // With no part of speech, or no match, the provider's order is untouched.
-  function orderByPos(list, notePos) {
-    const wanted = normalizePosTag(notePos);
-    if (!wanted) return list.slice();
-    const match = list.filter((c) => c.tag === wanted);
-    if (!match.length) return list.slice();
-    return match.concat(list.filter((c) => c.tag !== wanted));
-  }
+  // stabbur-senses-model task 4.6: part of speech still ORDERS candidates
+  // and never filters them (stabbur-triage-queues D5), but the ordering is
+  // smia's now — stabbur sends the note's `pos` as a hint and draws what
+  // comes back in smia's order. The client-side tag parsing and re-ordering
+  // (`contextPosTag`, `normalizePosTag`, `orderByPos`) are gone with it.
 
   // Norwegian paradigm forms carry their grammatical marker in running text
   // (å ringe, har ringt, en ring); once filed under their own labelled field
@@ -250,10 +232,6 @@
 
   // stabbur stores the macro-language "no"; smia's providers want "nb".
   const smiaLang = (sourceLang) => (sourceLang === 'no' ? 'nb' : (sourceLang || 'nb'));
-
-  // The gap marker for a token smia resolved nothing for — an assembled
-  // transcription with a hole in it must LOOK like one.
-  const TRANSCRIPTION_GAP = '…';
 
   /* --------------------------------------------------------------- api -- */
   async function api(path, options = {}) {
@@ -662,10 +640,11 @@
       headwordDirty: false, customPos: false, prefilling: false, seq: (E ? E.seq : 0) + 1,
       // stabbur-senses-model: the inflection gate (Item B) and the senses
       // editor's own state (Item C: open rows, taken suggestions, flash).
-      gate: null, s1q: {}, pend: {},
+      gate: null, s1q: {}, pend: {}, au: {},
       sx: { open: {}, used: {}, cg: {}, flash: null, undo: null },
     };
     clearInterval(gateTick);
+    xClose();
     E.customPos = !!(E.f.pos && !POS.includes(E.f.pos));
     E.shapeSeen = E.f.pos; // the form's inflections are the stored ones
     E.base = snapshot(E.f, ctx);
@@ -831,6 +810,15 @@
     targetLangs().forEach((lang) => kindProviders('translations', lang).enabled.forEach((p) => { if (!out.includes(p)) out.push(p); }));
     return out;
   }
+  // SM26/SM29/SM30: a Settings dialect list (`ipa` or `audio`), its order
+  // and on/off. An off dialect is neither drawn nor picked; smia takes no
+  // dialect filter, so "not requested" means filtered out of its answer
+  // before anything reads it.
+  function dialectList(section) {
+    const d = ((settings()[section] || {}).dialects) || ((DEFAULT_SETTINGS[section] || {}).dialects) || { order: [], disabled: [] };
+    return { order: d.order || [], disabled: d.disabled || [] };
+  }
+  const enabledDialects = (section) => { const d = dialectList(section); return d.order.filter((x) => !d.disabled.includes(x)); };
   // Which of the target languages this provider is enabled for.
   const langsFor = (p) => targetLangs().filter((lang) => kindProviders('translations', lang).enabled.includes(p));
   // editor-session-hygiene D1: each kind queries from one named field.
@@ -917,29 +905,11 @@
       if (failed === langs.length) return { list: [], errs, error: errMsg(answers[0], 'Lookup failed') };
       return { list, errs };
     }
-    if (kind === 'audio' && LINKP.includes(p)) {
-      // ONE /links call answers every link provider (shared via the cache).
-      const r = await enrich('links', undefined, { query: q, lang }, force);
-      if (r.status !== 200 || !r.body) return { list: [], error: errMsg(r, 'Lookup failed') };
-      const hit = (r.body.links || []).find((l) => l.provider === p);
-      return { list: [], url: hit ? hit.url : null };
-    }
     // `pos` asks WHICH part of speech, so it sends no hint of its own.
     const fields = kind === 'pos' ? { query: q, lang } : { query: q, lang, ...posHint };
     const r = await enrich(API_KIND[kind], p, fields, force);
     if (r.status !== 200 || !r.body) return { list: [], error: errMsg(r, 'Lookup failed') };
     const b = r.body;
-    if (kind === 'audio' && Array.isArray(b.candidates) && !b.candidates.length && b.url) return { list: [], url: b.url };
-    if (kind === 'ipa' && b.mode === 'per_word') {
-      const list = [];
-      if (b.joined) list.push({ asm: true, v: b.joined, ctx: 'assembled from single words' });
-      (b.tokens || []).forEach((t) => {
-        const cs = Array.isArray(t.candidates) ? t.candidates : [];
-        if (!cs.length) list.push({ gap: true, token: t.text });
-        cs.forEach((c) => list.push({ v: c.ipa || c.phonemic || c.phonetic || '', ctx: [t.text, c.variety].filter(Boolean).join(' · ') }));
-      });
-      return { list, tokens: b.tokens || [], joined: b.joined || null, perWord: true };
-    }
     const cs = Array.isArray(b.candidates) ? b.candidates : [];
     // SM19/SM24: smia's `/definitions` answer — candidates
     // `{entry, pos, gender?, definitions: [sense]}`, the leading (pos,
@@ -957,7 +927,31 @@
       }));
       return { list: cands.flatMap((c) => c.senses), cands };
     }
-    if (kind === 'ipa') return { list: cs.map((c) => ({ v: c.ipa || c.phonemic || c.phonetic || '', ctx: [c.dialect, c.place].filter(Boolean).join(' · ') })) };
+    // SM26 (ipa-afterfixes): {ipa, dialect, place?, pos?: [..], partial?}.
+    // smia assembles a phrase itself now; a partial one carries `…`. The
+    // value is shown and stored without `/…/` delimiters.
+    if (kind === 'ipa') {
+      return {
+        list: cs.map((c) => {
+          const v = String(c.ipa || c.phonemic || c.phonetic || '').trim().replace(/^[/[]\s*|\s*[/\]]$/g, '');
+          return { v, provider: p, dialect: c.dialect || 'standard', place: c.place || '', pos: Array.isArray(c.pos) ? c.pos : [], partial: !!c.partial || v.includes('…') };
+        }).filter((c) => c.v),
+      };
+    }
+    // SM36: smia's `/expressions` candidates {expression, pos?, audio?,
+    // definitions: [sense]} — a sense as in /definitions, `labels` kept for
+    // the popup's faint picking aid only (never copied, SM24/SM37).
+    if (kind === 'expressions') {
+      return {
+        list: cs.filter((c) => c && String(c.expression || '').trim()).map((c, i) => ({
+          id: `${p}-${i}`, provider: p, text: String(c.expression).trim(), pos: typeof c.pos === 'string' ? c.pos : (Array.isArray(c.pos) ? c.pos[0] || '' : ''), audio: c.audio === true,
+          senses: (c.definitions || []).map((x) => ({
+            def: { ...(x.definition || {}) }, complement: x.complement || '', labels: Array.isArray(x.labels) ? x.labels : [],
+            examples: (x.examples || []).filter((ex) => ex && ex.nb).map((ex) => ({ ...ex })),
+          })),
+        })),
+      };
+    }
     // inflections-afterfixes: a candidate is {headword, pos (scalar), paradigm}.
     if (kind === 'inflections') return { list: cs.map((c) => ({ v: c.paradigm || {}, pos: c.pos, headword: c.headword, ctx: [c.headword, c.pos].filter(Boolean).join(' · ') })) };
     if (kind === 'pos') {
@@ -972,20 +966,19 @@
       });
       return { list };
     }
-    // stabbur-small-fixes D1: a provider's `voice` (Pygmalion's dialect,
-    // "Oslo", "Bergen", …) is the candidate's grey context line, after its
-    // context when it has one ("ei avis · Oslo"). Any provider, no
-    // branching; a candidate without a voice keeps no context line.
-    // tts-afterfixes: {transcript, sha256 | audio:true, dialect?, place?,
-    // voice?, senses?, pos?: [..]}. Only a recording with bytes (`sha256`)
-    // is listed here; supersets (`audio: true`) are Item D's on-demand rows.
+    // SM27 (tts-afterfixes): {transcript, sha256 | audio:true, dialect?,
+    // place?, voice?, senses?: [..], pos?: [..]} — no `context`, no
+    // `gender`. An exact recording has `sha256`; a SUPERSET (a longer phrase
+    // holding the query) has `audio: true` and no bytes until it is asked
+    // for by its own transcript (SM28). A speaker without a dialect is
+    // `unassigned`.
     if (kind === 'audio') {
       return {
-        list: cs.filter((c) => c.sha256).map((c) => ({
-          sha: c.sha256,
-          v: c.transcript || q,
-          tag: Array.isArray(c.pos) && c.pos.includes(E.f.pos) ? E.f.pos : (Array.isArray(c.pos) ? c.pos[0] : null),
-          ctx: [c.dialect, c.place, c.voice].filter(Boolean).join(' · '),
+        list: cs.filter((c) => c.sha256 || c.audio === true).map((c) => ({
+          sha: c.sha256 || null, sup: !c.sha256, provider: p,
+          v: String(c.transcript || q),
+          pos: Array.isArray(c.pos) ? c.pos : [], senses: Array.isArray(c.senses) ? c.senses : [],
+          dialect: c.dialect || UNASSIGNED, place: c.place || '', voice: c.voice || '',
         })),
       };
     }
@@ -1001,9 +994,11 @@
     const st = E.cands[kind] || (E.cands[kind] = { q: defaultQuery(kind), pq: {}, pc: {}, pqOpen: {}, P: {}, edited: false });
     if (!st.pc) st.pc = {};
     if (opts.q !== undefined) st.q = opts.q;
-    const { links } = kindProviders(kind);
-    const targets = opts.only ? [opts.only] : enabledFor(kind).concat(links);
+    const targets = opts.only ? [opts.only] : enabledFor(kind);
     if (!opts.only) st.fetched = true;
+    // SM30/SM-D12: the audio sheet's links come from ONE `/links` call with
+    // no provider; stabbur orders and switches them by the links list.
+    if (kind === 'audio' && !opts.only) fetchLinks(st, st.q.trim(), e0);
     // One promise PER PROVIDER, recorded on `st.W`, so a prefill step can
     // wait for exactly the provider it is about to use instead of for every
     // enabled provider of the kind (design D1). Nothing here rejects: a
@@ -1019,6 +1014,7 @@
         if (E !== e0) return;
         st.P[p] = { ...res, loading: false, query: q };
         scheduleRender();
+        if (kind === 'expressions') xDataChanged();
       })();
       st.W[p] = task;
       return task;
@@ -1026,6 +1022,14 @@
     scheduleRender();
     await Promise.all(tasks);
     return st;
+  }
+  async function fetchLinks(st, q, e0) {
+    if (!kindProviders('audio').links.length || !q) { st.L = null; return; }
+    const L = st.L = { loading: true, q, links: [] };
+    const r = await api('/api/enrich/links', jsonReq('POST', { query: q, lang: smiaLang(E.f.source_lang) }));
+    if (E !== e0 || st.L !== L) return;
+    st.L = { loading: false, q, links: r.status === 200 && r.body && Array.isArray(r.body.links) ? r.body.links : [], error: r.status === 200 ? null : errMsg(r, 'Lookup failed') };
+    scheduleRender();
   }
   // The answers a prefill can use as they stand: asked for the field's
   // current default query (and, for examples, at the current count).
@@ -1226,7 +1230,7 @@
   function fIPA() {
     if (!typeHas('transcription')) return '';
     const f = E.f;
-    return `<div class="f">${lab('Pronunciation · IPA', 'ipa', 'f_ipa')}${pending('ipa', 1, !hasText(f.transcription)) || `<input class="in ipa" id="f_ipa" data-f="ipa" value="${esc(f.transcription)}" placeholder="/ … /" spellcheck="false">`}</div>`;
+    return `<div class="f">${lab('Pronunciation · IPA', 'ipa', 'f_ipa')}${pending('ipa', 1, !hasText(f.transcription)) || `<input class="in ipa" id="f_ipa" data-f="ipa" value="${esc(f.transcription)}" spellcheck="false">`}</div>`;
   }
   function secSound() { return fAudio() + fIPA(); }
   // stabbur-senses-model SM5: the grammar rule belongs to grammar notes
@@ -1632,7 +1636,7 @@
     if (!desk) {
       // design D6: a filled accent badge, not a quiet outline chip — the
       // operator was missing these. Rendered only when there is a match.
-      const chip = sim.length ? `<button class="chip simbadge" data-act="similar">${ic('merge', 's')} ${sim.length} similar</button>` : '';
+      const chip = (sim.length ? `<button class="chip simbadge" data-act="similar">${ic('merge', 's')} ${sim.length} similar</button>` : '') + relPill();
       const showG = showGrammarTab();
       // SM5: the Word tab only on a word note, Grammar only on a grammar note.
       const tabs = [...(typeHas('headword') ? [['word', 'Word']] : []), ['sound', 'Sound'], ['meaning', 'Meaning'], ...(showG ? [['grammar', 'Grammar']] : [])];
@@ -1651,7 +1655,7 @@
       : '<span style="color:var(--faint)">No similar notes</span>';
     const ban = dupBanner();
     return `<div class="wrap">${belt}${ban}
-      <div class="dmeta" style="${ban ? 'padding-top:18px' : ''}"><div class="meta">${metaBits()}</div><div class="simline">${simline}</div></div>
+      <div class="dmeta" style="${ban ? 'padding-top:18px' : ''}"><div class="meta">${metaBits()}</div><div class="simline">${simline}${relPill()}</div></div>
       <div class="hwrow">${hwIn}${typePill()}</div>
       <div class="zones">
         ${typeHas('headword') ? `<section class="zone"><div class="zh">Word <span data-mk="word">${mkr('word', E.f)}</span><span class="sp"></span>${gateOn() && !gateOpen() ? reopenBtn() : ''}</div>${secWord()}</section>` : ''}
@@ -1775,7 +1779,7 @@
     const on = (v) => (D.multi ? val.includes(v) : val === v);
     return `<div class="menu ${S.pick.up ? 'up' : ''}" role="listbox" style="left:${S.pick.x}px;top:${S.pick.y}px">${D.h ? `<div class="mh">${D.h}</div>` : ''}${D.o.map(([v, l]) => `<button class="mi" role="option" data-act="pickv" data-v="${esc(v)}" aria-checked="${on(v)}"><span class="ck">${on(v) ? ic('check', 's') : ''}</span>${esc(l)}</button>`).join('')}${D.acts ? `<div class="sep"></div>${D.acts.map(([v, l]) => `<button class="mi act" data-act="pickv" data-v="${esc(v)}"><span class="ck"></span>${esc(l)}</button>`).join('')}` : ''}</div>`;
   }
-  const scroller = () => app.querySelector('.scroll');
+  const scroller = () => mainEl.querySelector('.scroll');
   function openPick(btn) {
     const r = btn.getBoundingClientRect(); const d = app.getBoundingClientRect();
     const x = Math.max(8, Math.min(r.left - d.left, d.width - 232));
@@ -1803,28 +1807,29 @@
     if (k === 'merge') return mergeSheet();
     if (k === 'dups') return E.dup.length ? dupsSheet() : '';
     if (k === 'definitions') return sensesSheet();
+    if (k === 'ipa') return ipaSheet();
+    if (k === 'audio') return audioSheet();
     return suggestSheet(k);
   }
   function used(k, c) {
     const f = E.f;
     if (k === 'translations') return f.translations.some((t) => t.text === c.v && t.lang === c.lang);
     if (k === 'pos') return !!c.v && f.pos === c.v;
-    if (k === 'ipa') return c.asm ? f.transcription.trim() === c.v : ` ${f.transcription.trim()} `.includes(` ${c.v} `);
+    if (k === 'ipa') return f.transcription.trim() === c.v;
     if (k === 'inflections') {
       const keys = shapeKeys(f.pos).filter((x) => x in c.v);
       return keys.length > 0 && keys.every((x) => (f.inflections[x] || '') === normalizeInflectionValue(x, c.v[x]));
     }
     if (k === 'stt') return f.text.trim() === c.v;
-    if (k === 'audio') return !!E.usedSha && E.usedSha === c.sha && f.audio_blob === E.usedBlob;
+    if (k === 'audio') { const A = E.au[audKey(c)]; const sha = c.sha || (A && A.sha); return !!sha && E.usedSha === sha && f.audio_blob === E.usedBlob; }
     return false;
   }
   function candRow(k, p, c, i) {
     if (c.gap) return `<div class="none">No entry for “${esc(c.token)}”</div>`;
     const u = used(k, c);
-    const pm = (E.f.pos && c.tag && c.tag === normalizePosTag(E.f.pos) && (k === 'translations' || k === 'audio')) ? `<span class="pm" title="matches ${esc(E.f.pos)}">${esc(POSAB[E.f.pos] || E.f.pos)}</span>` : '';
     const busy = S.sheet.busy === `${p}:${i}`;
     const confirmStt = k === 'stt' && S.sheet.confirmStt === `${p}:${i}`;
-    let label = u ? 'Used' : (k === 'ipa' && c.asm ? 'Replace' : 'Use');
+    let label = u ? 'Used' : 'Use';
     if (busy) label = '…';
     if (confirmStt) label = 'Replace?';
     const disabled = (k === 'pos' && !c.v) || busy;
@@ -1837,27 +1842,21 @@
       });
       return `<div class="cd inf"><div class="v"><table class="mt">${entries.map(([a, b]) => `<tr><th>${esc(shapeLabel(a))}</th><td>${esc(b)}</td></tr>`).join('')}</table>${c.ctx ? `<small>${esc(c.ctx)}</small>` : ''}</div>${btn}</div>`;
     }
-    if (k === 'audio') {
-      const key = `cand:${c.sha}`;
-      const dur = c.sha ? durationOf(previewUrl(c.sha)) : null;
-      return `<div class="cd"><button class="pl" data-act="cplay" data-key="${esc(key)}" data-url="${esc(previewUrl(c.sha))}" aria-label="Play">${ic(S.playKey === key ? 'pause' : 'play')}</button><div class="v"><b>${esc(c.v || p)}</b>${pm}${c.ctx ? `<small>${esc(c.ctx)}</small>` : ''}<small>${dur ? `${dur.toFixed(2)} s` : (dur === 0 ? '—' : '… s')}</small></div>${btn}</div>`;
-    }
-    const v = k === 'ipa' ? `<b class="ipa">${esc(c.v)}</b>` : `<b>${esc(c.v || c.raw || '')}</b>`;
+    const v = `<b>${esc(c.v || c.raw || '')}</b>`;
     const lead = k === 'translations' ? `<span class="lg">${esc(c.lang)}</span>` : '';
-    return `<div class="cd ${c.asm ? 'asm' : ''}">${lead}<div class="v">${v}${pm}${c.ctx ? `<small>${esc(c.ctx)}</small>` : ''}</div>${btn}</div>`;
+    return `<div class="cd">${lead}<div class="v">${v}${c.ctx ? `<small>${esc(c.ctx)}</small>` : ''}</div>${btn}</div>`;
   }
   function orderedList(k, list) {
     // One box per provider covers several languages now, so rows are
-    // grouped by language in the operator's own target-language order and
-    // each group is ordered by part of speech — the box reads top to
-    // bottom the way the Translations field does.
+    // grouped by language in the operator's own target-language order —
+    // the box reads top to bottom the way the Translations field does.
+    // Within a language smia's order stands (task 4.6).
     if (k === 'translations') {
       const langs = targetLangs();
-      const grouped = langs.flatMap((l) => orderByPos(list.filter((c) => c.lang === l), E.f.pos));
+      const grouped = langs.flatMap((l) => list.filter((c) => c.lang === l));
       const rest = list.filter((c) => !langs.includes(c.lang));
       return grouped.concat(rest);
     }
-    if (k === 'audio') return orderByPos(list, E.f.pos);
     if (k === 'pos' && E.f.pos) {
       const m = list.filter((c) => c.v === E.f.pos);
       return m.length ? m.concat(list.filter((c) => c.v !== E.f.pos)) : list.slice();
@@ -1904,7 +1903,7 @@
   function suggestSheet(k) {
     const st = E.cands[k] || { q: defaultQuery(k), pq: {}, pc: {}, pqOpen: {}, P: {} };
     const q = st.q;
-    const { off, links } = kindProviders(k);
+    const { off } = kindProviders(k);
     const enabled = enabledFor(k);
     let body = '';
     if (!enabled.length) body += `<div class="none" style="margin-top:14px">No providers answer ${esc(KINDS[k].toLowerCase())} right now${k === 'stt' ? '' : ' — check Settings → Provider order, or whether smia is reachable'}.</div>`;
@@ -1914,17 +1913,6 @@
     if (k === 'translations') {
       const bare = targetLangs().filter((lang) => !kindProviders('translations', lang).enabled.length);
       if (bare.length) body += `<div class="none">No provider is enabled for ${bare.map(esc).join(', ')} — Settings → Provider order.</div>`;
-    }
-    if (k === 'audio') {
-      body += reuseBox();
-      if (links.length) {
-        body += `<div class="ext"><span class="t">Open elsewhere</span>${links.map((p) => {
-          const R = st.P[p];
-          const url = (R && R.url) || (p === 'forvo' ? `https://forvo.com/search/${encodeURIComponent(q)}/no/` : `https://filmot.com/search/${encodeURIComponent(q)}/1?lang=no`);
-          return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(p)}<span class="sp"></span>${ic('ext')}</a>`;
-        }).join('')}</div>`;
-      }
-      body += audioActions();
     }
     // One box per provider, so the count is providers switched off for
     // EVERY target language — summing per-language would count the same
@@ -1953,6 +1941,651 @@
     }
     return `<div class="reuse"><span class="t">Reuse from another note</span><div class="srch"><label class="box">${ic('search')}<input class="in" data-f="reuseq" placeholder="Text, headword or translation" value="${esc(R.q)}" aria-label="Search your notes' audio"></label><button class="btn-s" data-act="rsearch">Search</button></div>${rows}</div>`;
   }
+
+  /* ------------------------------------- IPA and Audio sheets (Item D) -- */
+  // stabbur-senses-model Item D, implemented 1-1 from mockups/
+  // stabbur-sound.html v2. Both sheets dock on desktop like Senses; both
+  // group by DIALECT with collapsible sub-headers (`.dh`), providers in
+  // their configured order inside each dialect.
+  const PMARK = { ordbokene: 'ob', lexin: 'lx', kaikki: 'kk', dictcc_api: 'dc', dictcc_static: 'ds', google: 'gg' };
+  // A candidate's PoS badges (`pos` list): highlighted when it is the
+  // note's own part of speech, muted otherwise, absent when there is none.
+  const pmb = (c) => (c.pos || []).map((x) => `<span class="pm ${x === E.f.pos ? '' : 'off'}">${esc(POSAB[x] || x)}</span>`).join('');
+  function dhBtn(kind, d, n) {
+    const k = `${kind}:${d}`; const o = !(S.sheet.dh && S.sheet.dh[k] === false);
+    return `<button class="dh" data-act="dh" data-v="${esc(k)}" aria-expanded="${o}">${ic('caret')}${esc(d)}<span class="c">${n}</span></button>`;
+  }
+  const dhOpen = (kind, d) => !(S.sheet.dh && S.sheet.dh[`${kind}:${d}`] === false);
+  // Rows per enabled dialect, in the section's dialect order; inside a
+  // dialect the enabled providers in their order (SM26/SM27). `i` is the
+  // row's index in its provider's own answer, which the Use button carries.
+  function dialectGroups(kind, section, st) {
+    const provs = enabledFor(kind);
+    return enabledDialects(section).map((d) => ({
+      d, rows: provs.flatMap((p) => (((st.P[p] && st.P[p].list) || []).map((c, i) => ({ c, p, i })).filter((x) => x.c.dialect === d))),
+    })).filter((g) => g.rows.length);
+  }
+  function soundShell(kind, title, st, body) {
+    const spinning = S.sheet.spin && enabledFor(kind).some((p) => st.P[p] && st.P[p].loading);
+    const errs = enabledFor(kind).filter((p) => st.P[p] && st.P[p].error).map((p) => `<div class="err">${esc(p)}: ${esc(st.P[p].error)}</div>`).join('');
+    return `<div class="sheetwrap ${S.vp === 'desktop' ? 'dock' : ''} ${S.sheet.anim ? 'anim' : ''}"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-label="${title} suggestions">
+    <div class="grab"></div><div class="sh"><h3>${title}</h3><span class="sp"></span><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>
+    <div class="shq"><input class="in" id="shq" data-f="q" value="${esc(st.q)}" aria-label="Shared query" spellcheck="false"><button class="ib ${spinning ? 'spin' : ''}" data-act="rerun" aria-label="Ask again">${ic('rerun')}</button></div>
+    <div class="shb">${body}${errs}<div class="shf">Order follows Settings · <button data-act="go-set" data-v="${kind === 'ipa' ? 'ipa' : 'audio'}">${title}</button></div></div></div></div>`;
+  }
+  const kindLoading = (kind, st) => enabledFor(kind).some((p) => !st.P[p] || st.P[p].loading);
+
+  // SM26: the IPA sheet.
+  function ipaRow({ c, p, i }) {
+    const u = E.f.transcription.trim() === c.v;
+    const v = c.partial ? esc(c.v).replace(/…/g, '<span class="el">…</span>') : esc(c.v);
+    return `<div class="cd ${c.partial ? 'part' : ''}"><div class="v"><b class="ipa">${v}</b>${pmb(c)}<small>${c.place ? `${esc(c.place)} · ` : ''}<span class="pv">${esc(p)}</span></small></div>
+    <button class="use ${u ? 'done' : ''}" data-act="use" data-p="${esc(p)}" data-i="${i}">${u ? 'Used' : 'Use'}</button></div>`;
+  }
+  function ipaSheet() {
+    const st = E.cands.ipa || { q: defaultQuery('ipa'), P: {} };
+    const gs = dialectGroups('ipa', 'ipa', st);
+    const loading = kindLoading('ipa', st);
+    let body;
+    if (!enabledFor('ipa').length) body = '<div class="none" style="margin-top:14px">No IPA provider is switched on — Settings → IPA.</div>';
+    else if (gs.length) body = `<div class="prv">${gs.map((g) => dhBtn('ipa', g.d, g.rows.length) + (dhOpen('ipa', g.d) ? g.rows.map(ipaRow).join('') : '')).join('')}${loading ? '<div class="skel"></div>' : ''}</div>`;
+    else body = `<div class="prv">${loading ? '<div class="skel"></div>' : `<div class="none" style="border:0">No entry for “${esc(st.q)}”</div>`}</div>`;
+    return soundShell('ipa', 'IPA', st, body);
+  }
+  // SM29: Prefill's IPA — the dialect list, then providers, the first
+  // candidate that is not partial. Never by render order.
+  function ipaPick(st) {
+    for (const g of dialectGroups('ipa', 'ipa', st)) for (const r of g.rows) if (!r.c.partial) return r;
+    return null;
+  }
+
+  // SM27/SM28: the Audio sheet. A row's audio is fetched only on demand
+  // (▶ or Use); the Prefill pick's is fetched when the sheet loads. A
+  // superset first asks `/tts` for its own transcript, then fetches bytes.
+  // `E.au[key]` = { st: 'ld' | 'ok' | 'err', sha, url (object URL), dur }.
+  const audKey = (c) => (c.sha ? `sha:${c.sha}` : `sup:${c.provider}:${c.v}`);
+  function audLoad(c) {
+    const k = audKey(c);
+    const A = E.au[k];
+    if (A && (A.st === 'ok' || A.st === 'ld')) return A.p;
+    const e0 = E;
+    const rec = E.au[k] = { st: 'ld' };
+    scheduleRender();
+    rec.p = (async () => {
+      let sha = c.sha;
+      if (!sha) {
+        const r = await enrich('tts', c.provider, { query: c.v, lang: smiaLang(E.f.source_lang) }, false);
+        const cs = (r.status === 200 && r.body && Array.isArray(r.body.candidates)) ? r.body.candidates.filter((x) => x.sha256) : [];
+        const hit = cs.find((x) => String(x.transcript || '').trim().toLowerCase() === c.v.trim().toLowerCase()) || cs[0];
+        if (!hit) throw new Error('no recording');
+        sha = hit.sha256;
+      }
+      const resp = await fetch(previewUrl(sha), { cache: 'no-store' });
+      if (!resp.ok) throw new Error(`audio ${resp.status}`);
+      const url = URL.createObjectURL(await resp.blob());
+      const dur = await metaDuration(url);
+      Object.assign(rec, { st: 'ok', sha, url, dur });
+      return rec;
+    })().catch(() => {
+      rec.st = 'err';
+      if (E === e0) toast('Could not load that recording');
+      return null;
+    }).finally(() => { if (E === e0) scheduleRender(); });
+    return rec.p;
+  }
+  async function audPlay(c) {
+    const k = audKey(c);
+    if (S.playKey === k) { stopAudio(); render(); return; }
+    const A0 = E.au[k];
+    if (A0 && A0.st === 'ld') return;
+    const e0 = E;
+    const A = await audLoad(c);
+    if (!A || E !== e0) return;
+    stopAudio();
+    PREVIEW.src = A.url;
+    S.playKey = k;
+    PREVIEW.play().catch(() => { S.playKey = null; toast('Could not play that recording'); render(); });
+    render();
+  }
+  // SM29: Prefill's audio — the audio dialect list (Unassigned at its
+  // configured place), then providers, the first EXACT recording.
+  // Supersets are never picked.
+  function audioPick(st) {
+    for (const g of dialectGroups('audio', 'audio', st)) for (const r of g.rows) if (r.c.sha && !r.c.sup) return r;
+    return null;
+  }
+  async function audioSheetLoaded() {
+    const e0 = E; const st = E.cands.audio;
+    if (!st) return;
+    await Promise.all(enabledFor('audio').map((p) => st.W && st.W[p]));
+    if (E !== e0 || !S.sheet || S.sheet.kind !== 'audio' || E.cands.audio !== st) return;
+    const pk = audioPick(st);
+    if (pk) audLoad(pk.c);
+  }
+  const hostOf = (url) => { try { return new URL(url).host.replace(/^www\./, ''); } catch { return ''; } };
+  function linkUrl(st, p, q) {
+    const hit = st.L && (st.L.links || []).find((l) => l.provider === p);
+    return hit ? hit.url : null;
+  }
+  // The query in normal ink inside a superset's longer, greyed phrase.
+  function hlq(t, q) {
+    const qs2 = [q, String(q).split(/\s+/).pop()].filter(Boolean);
+    for (const x of qs2) {
+      const i = t.toLowerCase().indexOf(x.toLowerCase());
+      if (i >= 0) return `${esc(t.slice(0, i))}<mark>${esc(t.slice(i, i + x.length))}</mark>${esc(t.slice(i + x.length))}`;
+    }
+    return esc(t);
+  }
+  function audRow(r, prev, take, q) {
+    const { c, p, i } = r;
+    const k = audKey(c); const A = E.au[k]; const st = A ? A.st : null;
+    const loaded = st === 'ok'; const on = S.playKey === k;
+    const u = used('audio', c); const busy = S.sheet.busy === k;
+    const rep = !!prev && prev.c.v === c.v && !c.sup && !prev.c.sup;
+    const who = c.place ? (take > 1 ? `${c.place} · ${take}` : c.place) : c.voice || p;
+    const meta = [c.senses.length ? `<span class="sn2">${c.senses.map(esc).join(' ')}</span>` : '', esc(who), loaded && A.dur ? `<span class="du">${A.dur.toFixed(2)} s</span>` : ''].filter(Boolean).join(' · ');
+    const cls = st === 'ld' ? 'ld' : on ? 'on' : loaded ? '' : 'cold';
+    const badges = pmb(c);
+    return `<div class="cd au ${c.sup ? 'sup' : ''} ${rep ? 'rep' : ''}"><button class="pl ${cls}" data-act="aplay" data-p="${esc(p)}" data-i="${i}" aria-label="Play">${ic(on ? 'pause' : 'play')}</button>
+    <div class="v">${rep ? '' : `<b>${c.sup ? hlq(c.v, q) : esc(c.v)}</b>${badges}`}<small>${rep ? badges.replace(/class="pm/g, 'style="margin:0 6px 0 0" class="pm') : ''}${meta}</small></div>
+    <button class="use ${u ? 'done' : ''}" data-act="use" data-p="${esc(p)}" data-i="${i}" ${busy ? 'disabled' : ''}>${busy ? '…' : u ? 'Used' : 'Use'}</button></div>`;
+  }
+  function audioSheet() {
+    const st = E.cands.audio || { q: defaultQuery('audio'), P: {} };
+    const q = st.q.trim();
+    let body = '';
+    // 1. Links, when any link provider is on (one /links answer).
+    const ls = kindProviders('audio').links;
+    if (ls.length) {
+      body += `<div class="prv">${ls.map((l) => {
+        const url = linkUrl(st, l, q);
+        if (!url) return `<div class="cd lk"><div class="v"><b>${esc(l)}</b><small>${st.L && st.L.loading ? '…' : '—'}</small></div></div>`;
+        return `<a class="cd lk" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><div class="v"><b>${esc(l)}</b><small>${esc(hostOf(url))}</small></div><span class="ex">${ic('ext')}</span></a>`;
+      }).join('')}</div>`;
+    }
+    // 2. Unassigned speakers, 3. dialects in the audio dialect order.
+    const gs0 = dialectGroups('audio', 'audio', st);
+    const gs = [...gs0.filter((g) => g.d === UNASSIGNED), ...gs0.filter((g) => g.d !== UNASSIGNED)];
+    const loading = kindLoading('audio', st);
+    if (!enabledFor('audio').length) body += '<div class="none" style="margin-top:14px">No audio provider is switched on — Settings → Audio.</div>';
+    else if (gs.length) {
+      body += `<div class="prv">${gs.map((g) => {
+        const seen = {};
+        return dhBtn('tts', g.d, g.rows.length) + (dhOpen('tts', g.d) ? g.rows.map((r, j) => {
+          const tk = `${r.c.place}|${r.c.v}`; seen[tk] = (seen[tk] || 0) + 1;
+          return audRow(r, g.rows[j - 1], r.c.place ? seen[tk] : 0, q);
+        }).join('') : '');
+      }).join('')}${loading ? '<div class="skel"></div>' : ''}</div>`;
+    } else body += `<div class="prv">${loading ? '<div class="skel"></div>' : `<div class="none" style="border:0">No recording for “${esc(q)}”</div>`}</div>`;
+    // stabbur-triage-queues D9's reuse search stays, below the recordings.
+    body += reuseBox();
+    return soundShell('audio', 'Audio', st, body);
+  }
+
+  /* ------------------------------------- Related expressions (Item F) -- */
+  // stabbur-senses-model Item F, implemented 1-1 from mockups/
+  // stabbur-expressions.html v2. A Related pill in the note header opens a
+  // drawer (side on desktop, bottom sheet on phone) of smia's
+  // `/expressions` candidates; + opens a create popup filled ONLY from the
+  // candidate. Nothing is stored on the note (SM35).
+  //
+  // The drawer, the popup and their menus live in `xLayer`, outside the
+  // part of #app that `render()` rebuilds: every popup edit patches the DOM
+  // in place, so a render triggered by anything else (a lookup landing, a
+  // waveform decoding) never resets, flashes or scrolls it (SM37, SM-F08).
+  const POS_TYPES = ['word', 'expression'];
+  // The identical-note rule (similarity.identity_key, stabbur-duplicates
+  // D1), mirrored here because the popup's identical banner follows the
+  // edited text with no request (SM39, SM-F08): lowercase, punctuation
+  // out, whitespace collapsed, a leading `å` and article and a trailing
+  // `seg` dropped.
+  function identityKey(v) {
+    if (typeof v !== 'string') return '';
+    const s0 = v.toLowerCase().replace(/[^\p{L}\p{N}\s]|_/gu, '').replace(/\s+/g, ' ').trim();
+    return s0.replace(/^å\s+/, '').replace(/^(en|et|ei|den|det)\s+/, '').replace(/\s+seg$/, '').trim();
+  }
+  const X = { open: false, anim: false, group: null, pop: null, menu: null, undo: null, fresh: null, ids: null, idsP: null, xdr: null };
+  let xSeq = 0;
+  const xL = (id) => document.getElementById(id);
+  // Every live word/expression note's identity key, asked when the drawer
+  // opens (and by a Prefill's count): a row matching one shows ✓ (SM35).
+  function loadIdKeys(force) {
+    if (X.idsP && !force) return X.idsP;
+    X.idsP = api('/api/notes/identity_keys').then((r) => {
+      const m = new Map();
+      if (r.status === 200 && Array.isArray(r.body)) r.body.forEach((n) => { if (n.key && !m.has(n.key)) m.set(n.key, n); });
+      X.ids = m;
+      xDataChanged(); scheduleRender();
+      return m;
+    });
+    return X.idsP;
+  }
+  const noteFor = (k) => (X.ids && X.ids.get(k)) || null;
+  // SM36: one group per identity across the enabled providers, in
+  // provider order — identical expressions are ONE row/popup.
+  function xGroups() {
+    const st = E && E.cands.expressions; const m = new Map();
+    if (!st) return [];
+    enabledFor('expressions').forEach((p) => ((st.P[p] && st.P[p].list) || []).forEach((c) => {
+      const k = identityKey(c.text);
+      if (!k) return;
+      if (!m.has(k)) m.set(k, { k, cands: [] });
+      m.get(k).cands.push(c);
+    }));
+    return [...m.values()];
+  }
+  const xFirst = (c) => { const d = c && c.senses && c.senses[0]; return d ? senseHead(d.def)[1] : ''; };
+  // The pill's number: expressions that are not notes yet, once known.
+  function relCount() {
+    const st = E && E.cands.expressions;
+    if (!st || !st.fetched || !X.ids || kindLoading('expressions', st)) return null;
+    return xGroups().filter((g) => !noteFor(g.k)).length;
+  }
+  function relPill() {
+    if (!E || !POS_TYPES.includes(E.f.type)) return '';
+    const n = relCount();
+    return `<button class="chip" data-act="x-drawer">Related${n != null ? ` <b class="xc">${n}</b>` : ''}</button>`;
+  }
+  function xSense(x, provider) {
+    return {
+      id: `xs${++xSeq}`, def: { ...x.def }, complement: x.complement || '', labels: (x.labels || []).slice(), provider,
+      examples: (x.examples || []).map((e) => ({ ...e, id: `xe${++xSeq}` })),
+    };
+  }
+  // The union a popup opens with (SM36): senses concatenated in provider
+  // order, never merged into each other; the first PoS; audio if any has it.
+  function xUnion(k) {
+    const g = xGroups().find((x) => x.k === k);
+    if (!g) return null;
+    const cs = g.cands; const ac = cs.find((c) => c.audio);
+    return {
+      k, text: cs[0].text, pos: (cs.find((c) => c.pos) || {}).pos || '',
+      audio: !!ac, audioText: ac ? ac.text : '', audioProv: ac ? ac.provider : '',
+      senses: cs.flatMap((c) => c.senses.map((x) => xSense(x, c.provider))),
+    };
+  }
+
+  /* the drawer */
+  function xRow(k, label, pos, def, marks) {
+    const n = noteFor(k); const p = X.pop; const inpop = !!(p && p.keys.includes(k)); const canM = !!(p && S.vp === 'desktop' && !inpop);
+    const btn = n
+      ? `<button class="xa ok ${X.fresh === k ? 'new' : ''}" data-act="x-open" data-v="${esc(n.id)}" aria-label="Open ${esc(n.text)}" title="Open note">${ic('check')}</button>`
+      : `<button class="xa" data-act="x-create" data-v="${esc(k)}" aria-label="Create note: ${esc(label)}" title="Create note">${ic('plus')}</button>`;
+    const mb = canM ? `<button class="xa xm" data-act="x-merge" data-v="${esc(k)}" aria-label="Merge into popup" title="Merge into popup">${ic('into')}</button>` : '';
+    const mk = marks ? `<span class="lgs">${marks.map((m) => `<span class="lg" title="${esc(m)}">${esc(PMARK[m] || m)}</span>`).join('')}</span>` : '';
+    return `<div class="xr ${n ? 'has' : ''} ${inpop ? 'inpop' : ''}" ${canM ? `draggable="true" data-xm="${esc(k)}"` : ''}><div class="v"><b>${esc(label)}</b>${pos ? `<span class="pm">${esc(POSAB[pos] || pos)}</span>` : ''}${mk}${def ? `<small>${esc(def)}</small>` : ''}</div>${mb}${btn}</div>`;
+  }
+  const xSkel = () => `<div class="skw">${'<div class="skel"></div>'.repeat(6)}</div>`;
+  function xListHtml() {
+    if (!E) return '';
+    const provs = enabledFor('expressions');
+    if (!provs.length) return '<div class="none">No expressions provider is switched on — Settings → Expressions.</div>';
+    const st = E.cands.expressions;
+    if (!st || !X.ids) return xSkel();
+    const loading = kindLoading('expressions', st);
+    const errs = provs.filter((p) => st.P[p] && st.P[p].error).map((p) => `<div class="err">${esc(p)}: ${esc(st.P[p].error)}</div>`).join('');
+    let out;
+    if (X.group === 'expression') {
+      out = xGroups().map((g) => {
+        const pc = g.cands.find((c) => c.pos); const dc = g.cands.find((c) => xFirst(c));
+        return xRow(g.k, g.cands[0].text, pc && pc.pos, dc ? xFirst(dc) : '', [...new Set(g.cands.map((c) => c.provider))]);
+      }).join('') + (loading ? '<div class="skel"></div>' : '');
+    } else {
+      out = provs.map((p) => {
+        const R = st.P[p];
+        if (!R || R.loading) return `<div class="xg">${esc(p)}<span class="c">…</span></div><div class="skel"></div>`;
+        const cs = R.list || [];
+        if (!cs.length) return '';
+        return `<div class="xg">${esc(p)}<span class="c">${cs.length}</span></div>${cs.map((c) => xRow(identityKey(c.text), c.text, c.pos, xFirst(c), null)).join('')}`;
+      }).join('');
+    }
+    if (!out && !loading) out = `<div class="none">No expressions for “${esc(st.q)}”</div>`;
+    return out + errs;
+  }
+  const xGroupSeg = (act, v) => `<div class="seg" role="group" aria-label="Group by">${[['provider', 'Provider'], ['expression', 'Expression']].map(([k, l]) => `<button data-act="${act}" data-v="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
+  function xSheetHtml() {
+    return `<div class="sheetwrap ${X.anim ? 'anim' : ''}"><div class="scrim" data-act="x-close"></div><div class="sheet" role="dialog" aria-label="Related">
+    <div class="grab"></div><div class="sh"><h3>Related</h3><span class="sp"></span><span id="xgrp">${xGroupSeg('x-grp', X.group)}</span><button class="ib" data-act="x-close" aria-label="Close">${ic('x')}</button></div>
+    <div class="shb" id="xlist">${xListHtml()}</div></div></div>`;
+  }
+
+  /* the create popup */
+  const XLANGS = SENSE_LANGS;
+  function xExHtml(s, x) {
+    return `<div class="ex2" data-e="${x.id}"><span class="eg"></span><div class="et"><span contenteditable="plaintext-only" spellcheck="false" data-ed="xex:${s.id}:${x.id}">${esc(x.nb)}</span>${XLANGS.filter((l) => l !== 'nb' && x[l]).map((l) => `<small>${esc(x[l])}</small>`).join('')}</div><button class="x" data-act="x-exdel" data-c="${s.id}" data-e="${x.id}" aria-label="Remove example">${ic('x')}</button></div>`;
+  }
+  // A popup sense is always open (SM37): every language line, every
+  // example, the complement token; labels faint, never copied.
+  function xSenseRow(s, i) {
+    const [hl, ht] = senseHead(s.def);
+    const others = XLANGS.filter((l) => l !== hl && s.def[l] != null);
+    const cpx = `<span class="cpx" contenteditable="plaintext-only" spellcheck="false" data-ed="xcpl:${s.id}" data-ph="+ complement" title="Complement">${esc(s.complement)}</span>`;
+    const lbt = s.labels.length ? `<span class="lbt">${esc(s.labels.join(' · '))}</span>` : '';
+    const meta = `<span class="smt">${XLANGS.filter((l) => l !== hl && hasL(s.def, l)).join(' ')}${s.examples.length ? `<b class="exn">+${s.examples.length}</b>` : ''}</span>`;
+    const lines = others.map((l) => `<div class="tl"><span class="lang">${l}</span><span class="v" contenteditable="plaintext-only" spellcheck="false" data-ed="xdef:${s.id}:${l}">${esc(s.def[l])}</span><button class="x" data-act="x-ldel" data-c="${s.id}" data-l="${l}" aria-label="Remove ${l}">${ic('x')}</button></div>`).join('');
+    const miss = XLANGS.filter((l) => s.def[l] == null);
+    const body = `<div class="snb">${lines}${miss.length ? `<div class="addl">${miss.map((l) => `<button data-act="x-addlang" data-c="${s.id}" data-l="${l}">+ ${l}</button>`).join('')}</div>` : ''}
+      <div class="exl">${s.examples.map((x) => xExHtml(s, x)).join('')}</div>
+      <button class="add" data-act="x-exadd" data-c="${s.id}">+ Example</button></div>`;
+    return `<div class="sn open" data-s="${s.id}"><div class="snh"><span class="nn">${i + 1}</span>
+    <div class="snt">${hl !== 'nb' ? `<span class="hl2">${hl}</span>` : ''}<span class="d" contenteditable="plaintext-only" spellcheck="false" data-ed="xdef:${s.id}:${hl}">${esc(ht)}</span>${cpx}${lbt}</div>
+    ${meta}<button class="snk sx" data-act="x-sdel" data-c="${s.id}" aria-label="Remove sense">${ic('x')}</button></div>${body}</div>`;
+  }
+  function xDupHtml() {
+    const n = noteFor(identityKey(X.pop.text));
+    return n ? `<div class="dupwrap"><button class="dupban" data-act="x-open" data-v="${esc(n.id)}"><span class="ico">${ic('dup')}</span><span class="t"><span class="lbl">Identical</span><span class="nm">${esc(n.text)}</span></span><span class="cta"><span>Open</span></span></button></div>` : '';
+  }
+  function xWave(peaks) {
+    const n = 64; const W = 640; const H = 34; let bars = '';
+    for (let i = 0; i < n; i += 1) {
+      const p0 = peaks ? peaks[i] || 0 : 0.12; const h = Math.max(3, (0.06 + 0.94 * p0) * (H - 8));
+      bars += `<rect x="${(i * (W / n) + 2).toFixed(1)}" y="${((H - h) / 2).toFixed(1)}" width="5" height="${h.toFixed(1)}" rx="2" fill="var(--wave)"/>`;
+    }
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg>`;
+  }
+  function xPopHtml(anim) {
+    const p = X.pop;
+    return `<div class="xdw ${anim ? 'anim' : ''} ${S.vp === 'desktop' && X.open ? 'side' : ''}"><div class="scrim" data-act="x-pclose"></div><div class="xd" role="dialog" aria-modal="true" aria-label="New note">
+    <div class="xdh"><button class="tpill" id="x_type" data-act="x-pmenu" data-v="type">${esc(p.type)} ${ic('caret')}</button><span class="sp"></span><button class="ib" data-act="x-pclose" aria-label="Close">${ic('x')}</button></div>
+    <div class="xdb">
+      <div class="hwrow"><textarea class="hw xt" id="x_text" rows="1" spellcheck="false" aria-label="Norwegian text">${esc(p.text)}</textarea></div>
+      <div id="xdup">${xDupHtml()}</div>
+      <div class="f" id="x_posf" ${POS_TYPES.includes(p.type) ? '' : 'hidden'}><div class="fl"><label>Part of speech</label></div><button class="selbtn ${p.pos ? '' : 'none'}" id="x_pos" data-act="x-pmenu" data-v="pos"><span>${esc(p.pos || 'part of speech')}</span>${ic('caret')}</button></div>
+      <div class="f"><div class="fl"><label>Senses</label></div><div class="sns" id="x_sns">${p.senses.map((x, i) => xSenseRow(x, i)).join('')}</div>
+        <div class="xadd"><button class="add" data-act="x-paddsense">+ Add sense</button><button class="add xfrom" data-act="x-pmenu" data-v="from">+ from…</button></div></div>
+      <div class="f" id="x_audf" ${p.audio ? '' : 'hidden'}><div class="fl"><label>Audio</label></div><div class="aud ${p.noAudio ? 'off' : ''}" id="x_aud"><button class="pl" data-act="x-play" aria-label="Play">${ic('play')}</button><div class="wv" id="x_wv">${xWave(p.aud && p.aud.peaks)}</div><button class="ch" data-act="x-noaud" aria-pressed="${p.noAudio}">No audio</button></div></div>
+    </div>
+    <div class="xdf"><button class="sec" data-act="x-pclose">Cancel</button><button class="pri" id="x_create" data-act="x-go" ${p.text.trim() ? '' : 'disabled'}>Create</button></div>
+  </div></div>`;
+  }
+  function xMenuHtml() {
+    const m = X.menu; const p = X.pop;
+    if (!m || !p) return '';
+    const pos = `left:${m.at.x}px;top:${m.at.y}px;z-index:60`;
+    if (m.kind === 'from') {
+      const gs = xGroups().filter((g) => !p.keys.includes(g.k));
+      return `<div class="menu from ${m.at.up ? 'up' : ''}" style="${pos};width:${m.at.w}px">${gs.map((g) => {
+        const dc = g.cands.find((c) => xFirst(c));
+        return `<button class="mi" data-act="x-mfrom" data-v="${esc(g.k)}"><span class="tx"><b>${esc(g.cands[0].text)}</b><small>${esc(dc ? xFirst(dc) : '')}</small></span></button>`;
+      }).join('')}</div>`;
+    }
+    const opts = m.kind === 'type' ? TYPES : ['', ...POS]; const cur = m.kind === 'type' ? p.type : p.pos;
+    return `<div class="menu ${m.at.up ? 'up' : ''}" style="${pos}">${opts.map((o, i) => `<button class="mi ${(m.kind === 'type' && i > 1) || o === '' ? 'dim' : ''}" role="menuitemradio" aria-checked="${o === cur}" data-act="x-pick" data-v="${esc(o)}"><span class="ck">${o === cur ? ic('check', 's') : ''}</span>${esc(o || '—')}</button>`).join('')}</div>`;
+  }
+  function xEnsure() { if (!xL('x-lyS')) xLayer.innerHTML = '<div id="x-lyS"></div><div id="x-lyP"></div><div id="x-lyM"></div>'; }
+  function xFlags() {
+    app.classList.toggle('popopen', !!X.pop);
+    app.classList.toggle('drw', S.vp === 'desktop' && X.open);
+    const w = xLayer.querySelector('.xdw'); if (w) w.classList.toggle('side', S.vp === 'desktop' && X.open);
+  }
+  function renderXSheet() { xEnsure(); xL('x-lyS').innerHTML = X.open && E ? xSheetHtml() : ''; X.anim = false; xFlags(); }
+  function renderXList() { const b = xL('xlist'); if (!b) return; const t = b.scrollTop; b.innerHTML = xListHtml(); b.scrollTop = t; }
+  function renderXPop(anim = false) { xEnsure(); xL('x-lyP').innerHTML = X.pop ? xPopHtml(anim) : ''; xFlags(); }
+  function renderXMenu() { xEnsure(); xL('x-lyM').innerHTML = xMenuHtml(); }
+  function xDataChanged() { if (X.open && !X.xdr) renderXList(); }
+  function xOpen() {
+    if (!E) return;
+    S.sheet = null; S.sact = null; S.spop = null; S.pick = null;
+    X.open = true; X.anim = true;
+    if (!X.group) X.group = (settings().expressions || {}).grouping === 'expression' ? 'expression' : 'provider';
+    // SM34: expressions are fetched when the drawer opens.
+    const st = E.cands.expressions; const q = defaultQuery('expressions');
+    if (!st || !st.fetched || st.q !== q) fetchKind('expressions', { q });
+    loadIdKeys(true);
+    render();
+    renderXSheet();
+  }
+  function xClose() {
+    if (!X.open && !X.pop) return;
+    X.open = false; X.pop = null; X.menu = null; X.undo = null; X.xdr = null;
+    xLayer.innerHTML = '';
+    xFlags();
+    if (S.playKey === 'xpop') stopAudio();
+  }
+  function xRenumber() { const box = xL('x_sns'); if (box) box.querySelectorAll(':scope > .sn > .snh > .nn').forEach((n, i) => { n.textContent = i + 1; }); }
+  // Patch the popup's fields from X.pop — nothing is re-rendered.
+  function xSync() {
+    const p = X.pop; if (!p) return;
+    const tp = xL('x_type'); if (tp) tp.innerHTML = `${esc(p.type)} ${ic('caret')}`;
+    const pf = xL('x_posf'); if (pf) pf.hidden = !POS_TYPES.includes(p.type);
+    const pb = xL('x_pos'); if (pb) { pb.classList.toggle('none', !p.pos); pb.querySelector('span').textContent = p.pos || 'part of speech'; }
+    const af = xL('x_audf'); if (af) af.hidden = !p.audio;
+    const au = xL('x_aud'); if (au) { au.classList.toggle('off', p.noAudio); au.querySelector('[data-act="x-noaud"]').setAttribute('aria-pressed', String(p.noAudio)); }
+    xRenumber();
+  }
+  const xSenseEl = (id) => xLayer.querySelector(`#x_sns [data-s="${CSS.escape(id)}"]`);
+  function xRefreshSense(id) {
+    const p = X.pop; const i = p.senses.findIndex((x) => x.id === id); const el = xSenseEl(id);
+    if (i >= 0 && el) el.outerHTML = xSenseRow(p.senses[i], i);
+  }
+  const xFind = (id) => (X.pop ? X.pop.senses.find((x) => x.id === id) : null);
+  // SM37: the audio row's bytes come from `/tts` for that expression — one
+  // request when the popup gets audio, the bytes themselves on ▶.
+  async function xFetchAudio() {
+    const P0 = X.pop;
+    if (!P0 || !P0.audio || P0.aud) return;
+    P0.aud = { st: 'ld' };
+    const r = await enrich('tts', P0.audioProv, { query: P0.audioText, lang: 'nb' }, false);
+    if (X.pop !== P0) return;
+    const cs = r.status === 200 && r.body && Array.isArray(r.body.candidates) ? r.body.candidates.filter((x) => x.sha256) : [];
+    const hit = cs.find((x) => identityKey(x.transcript) === identityKey(P0.audioText)) || cs[0];
+    P0.aud = hit ? { st: 'ready', sha: hit.sha256 } : { st: 'none' };
+  }
+  async function xPlay() {
+    const P0 = X.pop; const el = xL('x_aud');
+    if (!P0 || !el) return;
+    if (S.playKey === 'xpop') { stopAudio(); el.classList.remove('playing'); return; }
+    if (!P0.aud || P0.aud.st === 'ld') { toast('Still looking for the recording…'); return; }
+    if (!P0.aud.sha) { toast('No recording found for this expression'); return; }
+    if (!P0.aud.url) {
+      try {
+        const buf = await (await fetch(previewUrl(P0.aud.sha), { cache: 'no-store' })).arrayBuffer();
+        P0.aud.url = URL.createObjectURL(new Blob([buf]));
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext; const ctx = new AC();
+          const dec = await ctx.decodeAudioData(buf.slice(0)); if (ctx.close) ctx.close();
+          const data = dec.getChannelData(0); const step = Math.max(1, Math.floor(data.length / 64)); const pk = [];
+          for (let i = 0; i < 64; i += 1) { let m = 0; for (let j = 0; j < step; j += 1) { const v = Math.abs(data[i * step + j] || 0); if (v > m) m = v; } pk.push(m); }
+          const mx = Math.max(...pk) || 1; P0.aud.peaks = pk.map((v) => v / mx); P0.aud.dur = dec.duration;
+          const wv = xL('x_wv'); if (wv && X.pop === P0) wv.innerHTML = xWave(P0.aud.peaks);
+        } catch { /* plays without a waveform */ }
+      } catch { toast('Could not load the recording'); return; }
+    }
+    if (X.pop !== P0) return;
+    stopAudio();
+    PREVIEW.src = P0.aud.url; S.playKey = 'xpop';
+    el.style.setProperty('--pd', `${(P0.aud.dur || 1.3).toFixed(2)}s`);
+    el.classList.remove('playing'); void el.offsetWidth; el.classList.add('playing');
+    PREVIEW.play().catch(() => { S.playKey = null; el.classList.remove('playing'); toast('Could not play that recording'); });
+  }
+  PREVIEW.addEventListener('ended', () => { const el = xL('x_aud'); if (el) el.classList.remove('playing'); });
+  function xStartPop(k) {
+    const u = xUnion(k);
+    if (!u) return;
+    X.pop = { keys: [k], text: u.text, type: u.pos && u.pos !== 'uttrykk' ? 'word' : 'expression', pos: u.pos, audio: u.audio, audioText: u.audioText, audioProv: u.audioProv, noAudio: false, senses: u.senses, aud: null };
+    X.menu = null; X.undo = null;
+    renderXPop(true); renderXMenu(); renderXList();
+    xFetchAudio();
+  }
+  function xClosePop() {
+    X.pop = null; X.menu = null; X.undo = null;
+    if (S.playKey === 'xpop') stopAudio();
+    renderXPop(); renderXMenu(); renderXList();
+    if (toastEl.dataset.x === 'undo') { toastEl.classList.remove('on', 'act'); delete toastEl.dataset.x; }
+  }
+  // A toast with one action: "Merged … · Undo", "Created · Open".
+  function toastAct(msg, label, act, v, tag) {
+    toastEl.innerHTML = `<span>${esc(msg)}</span><span class="sepd">·</span><button data-act="${act}" data-v="${esc(v || '')}">${esc(label)}</button>`;
+    toastEl.dataset.x = tag || '';
+    toastEl.classList.add('on', 'act');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.classList.remove('on', 'act'); delete toastEl.dataset.x; }, 5000);
+  }
+  // SM38: a merge appends the row's senses and fills PoS or audio only if
+  // the popup has none; Undo restores the popup exactly.
+  function xMerge(k) {
+    const p = X.pop;
+    if (!p || p.keys.includes(k)) return;
+    const u = xUnion(k);
+    if (!u) return;
+    X.undo = { k, pos: p.pos, audio: p.audio, audioText: p.audioText, audioProv: p.audioProv, ids: u.senses.map((x) => x.id) };
+    const start = p.senses.length;
+    p.keys.push(k); p.senses.push(...u.senses);
+    if (!p.pos && u.pos) p.pos = u.pos;
+    if (!p.audio && u.audio) { p.audio = true; p.audioText = u.audioText; p.audioProv = u.audioProv; }
+    const box = xL('x_sns');
+    if (box) {
+      box.insertAdjacentHTML('beforeend', u.senses.map((x, i) => xSenseRow(x, start + i)).join(''));
+      u.senses.forEach((x) => { const el = xSenseEl(x.id); if (el) el.classList.add('fading'); });
+      const f1 = u.senses[0] && xSenseEl(u.senses[0].id); if (f1 && f1.scrollIntoView) f1.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    X.menu = null; renderXMenu(); xSync(); renderXList();
+    xFetchAudio();
+    toastAct(`Merged ${u.text}`, 'Undo', 'x-undo', '', 'undo');
+  }
+  function xUndo() {
+    const p = X.pop; const u = X.undo;
+    toastEl.classList.remove('on', 'act'); delete toastEl.dataset.x;
+    if (!p || !u) return;
+    p.senses = p.senses.filter((x) => !u.ids.includes(x.id));
+    u.ids.forEach((id) => { const el = xSenseEl(id); if (el) el.remove(); });
+    p.keys = p.keys.filter((x) => x !== u.k); p.pos = u.pos; p.audio = u.audio; p.audioText = u.audioText; p.audioProv = u.audioProv;
+    X.undo = null;
+    xSync(); renderXList();
+  }
+  // SM39: a separate DRAFT note of the chosen type, origin manual; the
+  // current note is untouched.
+  async function xCreate() {
+    const P0 = X.pop;
+    if (!P0) return;
+    const text = P0.text.trim();
+    if (!text) return;
+    const btn = xL('x_create'); if (btn) btn.disabled = true;
+    const body = { text, type: P0.type, source_lang: 'no', status: 'draft', origin: 'manual' };
+    if (POS_TYPES.includes(P0.type) && P0.pos) body.pos = P0.pos;
+    if ((TYPE_FIELDS[P0.type] || []).includes('senses')) {
+      body.senses = P0.senses.map((x) => cleanSense({ definition: x.def, complement: x.complement, provider: x.provider, examples: x.examples.map(({ id, ...e }) => e) })).filter((x) => !senseIsBlank(x));
+    }
+    if (P0.audio && !P0.noAudio) {
+      if (P0.aud && P0.aud.st === 'ld') { await new Promise((res) => { const t = setInterval(() => { if (!P0.aud || P0.aud.st !== 'ld') { clearInterval(t); res(); } }, 100); }); }
+      if (P0.aud && P0.aud.sha) {
+        const r = await api('/api/enrich/tts/use', jsonReq('POST', { sha256: P0.aud.sha }));
+        if (r.status === 200 && r.body && r.body.sha256) body.audio_blob = r.body.sha256;
+      }
+    }
+    const r = await api('/api/notes', jsonReq('POST', body));
+    if (X.pop !== P0) return;
+    if (r.status !== 201) { if (btn) btn.disabled = false; toast(errMsg(r, 'Could not create the note')); return; }
+    const k = identityKey(text);
+    if (!X.ids) X.ids = new Map();
+    if (k) X.ids.set(k, { id: r.body.id, text: r.body.text, type: r.body.type, key: k });
+    X.fresh = k;
+    X.pop = null; X.menu = null; X.undo = null;
+    if (S.playKey === 'xpop') stopAudio();
+    renderXPop(); renderXMenu(); renderXList();
+    scheduleRender(); // the pill's count
+    toastAct('Created', 'Open', 'x-open', r.body.id, 'open');
+  }
+  function xAnchor(b, w = 190, h = 240) {
+    const r = b.getBoundingClientRect(); const a = app.getBoundingClientRect();
+    const x = Math.max(8, Math.min(r.left - a.left, a.width - w - 8));
+    const below = r.bottom - a.top + 4;
+    const up = below + h > a.height - 8 && r.top - a.top - 4 - h > 8;
+    return { x, y: up ? r.top - a.top - 4 : Math.max(8, Math.min(below, a.height - h - 8)), up, w };
+  }
+  function xFocusEd(k) { const el = xLayer.querySelector(`[data-ed="${CSS.escape(k)}"]`); if (el) { el.focus(); placeCaret(el, null); } }
+  function xClick(e) {
+    const b = e.target.closest('[data-act]');
+    if (e.target.closest('[contenteditable]') && !b) return;
+    if (X.menu && !e.target.closest('.menu') && !(b && b.dataset.act === 'x-pmenu')) { X.menu = null; renderXMenu(); if (!b) return; }
+    if (!b || b.disabled) return;
+    const a = b.dataset.act; const v = b.dataset.v; const c = b.dataset.c;
+    switch (a) {
+      case 'x-drawer': if (X.open) { xClose(); } else xOpen(); return;
+      case 'x-close': xClose(); return;
+      case 'x-grp': X.group = v; xLayer.querySelectorAll('#xgrp button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === v))); renderXList(); return;
+      case 'x-sgrp': X.group = v; patchSection('expressions', { grouping: v }, 'expressions'); return;
+      case 'x-create': xStartPop(v); return;
+      case 'x-open': xClose(); toastEl.classList.remove('on', 'act'); go(`notes/${v}`); return;
+      case 'x-pclose': xClosePop(); return;
+      case 'x-pmenu': {
+        if (X.menu && X.menu.kind === v) X.menu = null;
+        else X.menu = { kind: v, at: v === 'from' ? xAnchor(b, Math.min(300, app.getBoundingClientRect().width - 24), 340) : xAnchor(b, 190, v === 'pos' ? 320 : 200) };
+        renderXMenu(); return;
+      }
+      case 'x-pick': if (X.menu.kind === 'type') X.pop.type = v; else X.pop.pos = v; X.menu = null; renderXMenu(); xSync(); return;
+      case 'x-mfrom': case 'x-merge': xMerge(v); return;
+      case 'x-undo': xUndo(); return;
+      case 'x-go': xCreate(); return;
+      case 'x-play': xPlay(); return;
+      case 'x-noaud': X.pop.noAudio = !X.pop.noAudio; if (X.pop.noAudio && S.playKey === 'xpop') { stopAudio(); const el = xL('x_aud'); if (el) el.classList.remove('playing'); } xSync(); return;
+      case 'x-paddsense': {
+        const x = xSense({ def: { nb: '' } }, ''); X.pop.senses.push(x);
+        xL('x_sns').insertAdjacentHTML('beforeend', xSenseRow(x, X.pop.senses.length - 1));
+        xFocusEd(`xdef:${x.id}:nb`); return;
+      }
+      case 'x-sdel': {
+        X.pop.senses = X.pop.senses.filter((x) => x.id !== c);
+        const el = xSenseEl(c); if (el) el.remove(); xRenumber(); return;
+      }
+      case 'x-ldel': { const x = xFind(c); if (x) delete x.def[b.dataset.l]; xRefreshSense(c); return; }
+      case 'x-addlang': { const x = xFind(c); if (x) x.def[b.dataset.l] = ''; xRefreshSense(c); xFocusEd(`xdef:${c}:${b.dataset.l}`); return; }
+      case 'x-exadd': {
+        const x = xFind(c); if (!x) return;
+        const ex = { id: `xe${++xSeq}`, nb: '' }; x.examples.push(ex);
+        const exl = xLayer.querySelector(`#x_sns [data-s="${CSS.escape(c)}"] .exl`); if (exl) exl.insertAdjacentHTML('beforeend', xExHtml(x, ex));
+        xFocusEd(`xex:${c}:${ex.id}`); return;
+      }
+      case 'x-exdel': {
+        const x = xFind(c); if (x) x.examples = x.examples.filter((ex) => ex.id !== b.dataset.e);
+        const row = b.closest('.ex2'); if (row) row.remove();
+        const n = xSenseEl(c) && xSenseEl(c).querySelector('.smt .exn'); if (n && x) { if (x.examples.length) n.textContent = `+${x.examples.length}`; else n.remove(); }
+        return;
+      }
+      default:
+    }
+  }
+  function xInput(e) {
+    const el = e.target;
+    if (el.id === 'x_text' && X.pop) {
+      X.pop.text = el.value.replace(/\n/g, ' ');
+      if (el.value !== X.pop.text) el.value = X.pop.text;
+      const d = xL('xdup'); if (d) d.innerHTML = xDupHtml();
+      const cr = xL('x_create'); if (cr) cr.disabled = !X.pop.text.trim();
+      return;
+    }
+    const ed = el.closest && el.closest('[data-ed]');
+    if (!ed || !X.pop) return;
+    const [k, c, x] = ed.dataset.ed.split(':'); const t = ed.textContent; const f = xFind(c);
+    if (!f) return;
+    if (k === 'xdef') f.def[x] = t;
+    else if (k === 'xex') { const ex = f.examples.find((y) => y.id === x); if (ex) ex.nb = t; }
+    else if (k === 'xcpl') f.complement = t.trim();
+  }
+  // Drawer rows dragged onto the popup (desktop, SM38).
+  xLayer.addEventListener('dragstart', (e) => {
+    const r = e.target.closest && e.target.closest('[data-xm]');
+    if (!r || !X.pop) return;
+    e.stopPropagation();
+    X.xdr = r.dataset.xm; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', X.xdr);
+    setTimeout(() => r.classList.add('dragsrc'), 0);
+  });
+  xLayer.addEventListener('dragover', (e) => {
+    if (!X.xdr) return;
+    const xd = e.target.closest && e.target.closest('.xd'); const cur = xLayer.querySelector('.xd');
+    if (xd) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; xd.classList.add('over'); } else if (cur) cur.classList.remove('over');
+  });
+  xLayer.addEventListener('drop', (e) => {
+    if (!X.xdr) return;
+    const xd = e.target.closest && e.target.closest('.xd'); const k = X.xdr; X.xdr = null;
+    xLayer.querySelectorAll('.xd.over,.dragsrc').forEach((x) => x.classList.remove('over', 'dragsrc'));
+    if (xd) { e.preventDefault(); xMerge(k); }
+  });
+  xLayer.addEventListener('dragend', () => {
+    if (X.xdr === null && !xLayer.querySelector('.xd.over,.xr.dragsrc')) return;
+    X.xdr = null; xLayer.querySelectorAll('.xd.over,.xr.dragsrc').forEach((x) => x.classList.remove('over', 'dragsrc'));
+  });
+  xLayer.addEventListener('scroll', (e) => { if (X.menu && !(e.target.closest && e.target.closest('.menu'))) { X.menu = null; renderXMenu(); } }, true);
 
   /* --------------------------------------------------- similar / merge -- */
   // stabbur-senses-model: `headword` replaced `lemma`; senses (`sn`) and the
@@ -2347,6 +2980,31 @@
       <div class="pfr"><span class="lb2">Sheet</span><div class="seg" role="group" aria-label="Group suggestions by">${[['provider', 'Provider'], ['pos', 'PoS']].map(([k, l]) => `<button data-act="s-grp" data-v="${k}" aria-pressed="${(d.grouping || 'provider') === k}">${l}</button>`).join('')}</div></div>
     </section>`;
   }
+  // SM30 (sound mockup "Settings → IPA / Audio", 1-1) and SM36
+  // (expressions mockup "Settings → Expressions", 1-1). Every list is a
+  // drag-ordered `.plist` with on/off; the two dialect lists are separate.
+  function plistHtml(kind, order, disabled) {
+    if (!order.length) return '<div class="nopara">No providers — smia did not list any for this kind.</div>';
+    return `<ul class="plist" data-kind="${esc(kind)}">${order.map((p, i) => { const off = disabled.includes(p); return `<li data-p="${esc(p)}" class="${off ? 'off' : ''}"><span class="h" tabindex="0" role="button" aria-label="Move ${esc(p)}">${ic('drag')}</span><span class="o">${i + 1}</span><span class="nm">${esc(p)}</span><button class="tg" data-act="poff" data-k="${esc(kind)}" data-v="${esc(p)}" aria-pressed="${!off}" aria-label="${esc(p)} on"></button></li>`; }).join('')}</ul>`;
+  }
+  const provInfo = (s, k) => ((s.providers || {})[k]) || { order: [], disabled: [] };
+  const pickCls = (id) => (S.setPick === id ? 'pick' : '');
+  function ipaSection(s) {
+    const d = dialectList('ipa'); const pv = provInfo(s, 'ipa');
+    return `<section class="sg2 ${pickCls('ipa')}" id="set-ipa"><h2>IPA ${saveStatusSpan('ipa')}</h2>
+      <div class="slb">Dialects</div>${plistHtml('dia:ipa', d.order, d.disabled)}<div class="slb">Providers</div>${plistHtml('ipa', pv.order, pv.disabled || [])}</section>`;
+  }
+  function audioSection(s) {
+    const d = dialectList('audio'); const pv = provInfo(s, 'tts'); const lk = provInfo(s, 'links');
+    return `<section class="sg2 ${pickCls('audio')}" id="set-audio"><h2>Audio ${saveStatusSpan('audio')}</h2>
+      <div class="slb">Dialects</div>${plistHtml('dia:audio', d.order, d.disabled)}<div class="slb">Providers</div>${plistHtml('tts', pv.order.filter((p) => !LINKP.includes(p)), pv.disabled || [])}<div class="slb">Links</div>${plistHtml('links', lk.order, lk.disabled || [])}</section>`;
+  }
+  function expressionsSection(s) {
+    const pv = provInfo(s, 'expressions'); const g = (s.expressions || {}).grouping === 'expression' ? 'expression' : 'provider';
+    return `<section class="sg2" id="set-expressions"><h2>Expressions ${saveStatusSpan('expressions')}</h2>
+      ${plistHtml('expressions', pv.order, pv.disabled || [])}
+      <div class="si"><span class="t">Group by</span><div class="seg" role="group" aria-label="Group by">${[['provider', 'Provider'], ['expression', 'Expression']].map(([k, l]) => `<button data-act="x-sgrp" data-v="${k}" aria-pressed="${g === k}">${l}</button>`).join('')}</div></div></section>`;
+  }
   function settingsPage() {
     const s = settings();
     if (!S.settings) return '<div class="wrap"><div class="ph"><h1>Settings</h1></div><div class="loading">Loading…</div></div>';
@@ -2370,12 +3028,14 @@
       <section class="sg2"><h2>Triage ${saveStatusSpan('triage')}</h2>
         <div class="si"><div class="t">Leaving a note<small>Send to back, Skip, Previous</small></div>${seg('triage_navigate_save', [['autosave', 'Autosave'], ['manual', 'Manual']])}</div></section>
       ${definitionsSection(s)}
+      ${ipaSection(s)}
+      ${audioSection(s)}
+      ${expressionsSection(s)}
       <section class="sg2"><h2>Provider order</h2><p class="hint">Drag to reorder. The first enabled provider prefills; suggestion sheets list them in this order.</p>
         ${settingsKinds().map(([k, label]) => {
     const info = providers[k] || { order: [], disabled: [] };
-    const hint = k === 'links' ? '<small>forvo and filmot open externally, from the audio sheet</small>' : '';
-    return `<div class="pk"><div class="kh">${label}${hint}${saveStatusSpan(k)}</div>
-          ${info.order.length ? `<ul class="plist" data-kind="${k}">${info.order.map((p, i) => { const off = (info.disabled || []).includes(p); return `<li data-p="${esc(p)}" class="${off ? 'off' : ''}"><span class="h" tabindex="0" role="button" aria-label="Move ${esc(p)}">${ic('drag')}</span><span class="o">${i + 1}</span><span class="nm">${esc(p)}</span>${LINKP.includes(p) ? '<span class="lk">link</span>' : ''}<button class="tg" data-act="poff" data-k="${k}" data-v="${esc(p)}" aria-pressed="${!off}" aria-label="Enable ${esc(p)}"></button></li>`; }).join('')}</ul>` : '<div class="nopara">No providers — smia did not list any for this kind.</div>'}</div>`;
+    return `<div class="pk"><div class="kh">${label}${saveStatusSpan(k)}</div>
+          ${info.order.length ? `<ul class="plist" data-kind="${k}">${info.order.map((p, i) => { const off = (info.disabled || []).includes(p); return `<li data-p="${esc(p)}" class="${off ? 'off' : ''}"><span class="h" tabindex="0" role="button" aria-label="Move ${esc(p)}">${ic('drag')}</span><span class="o">${i + 1}</span><span class="nm">${esc(p)}</span><button class="tg" data-act="poff" data-k="${k}" data-v="${esc(p)}" aria-pressed="${!off}" aria-label="Enable ${esc(p)}"></button></li>`; }).join('')}</ul>` : '<div class="nopara">No providers — smia did not list any for this kind.</div>'}</div>`;
   }).join('')}</section>
       <section class="sg2"><h2>Lookups ${saveStatusSpan('lookups')}</h2>
         <div class="si"><div class="t">Query starts prefilled<small>per-provider queries start from the shared one</small></div><button class="tg" data-act="qpre" aria-pressed="${s.override_prefill !== false}" aria-label="Query starts prefilled"></button></div>
@@ -2440,6 +3100,8 @@
   const editorCtx = () => (['triage', 'note', 'new'].includes(S.page) ? S.page : null);
   function captureFocus() {
     const el = document.activeElement;
+    // The Related layer keeps its own focus: render() never touches it.
+    if (el && xLayer.contains(el)) return null;
     // A senses line or example being typed in (contenteditable): its key
     // and the caret's offset in its text.
     if (el && app.contains(el) && el.dataset && el.dataset.ed) {
@@ -2488,18 +3150,18 @@
   function render(opts = {}) {
     document.documentElement.classList.toggle('vp-phone', S.vp === 'phone');
     document.documentElement.classList.toggle('vp-desktop', S.vp === 'desktop');
-    const sc = app.querySelector('.scroll'); const st = (!opts.top && sc) ? sc.scrollTop : 0;
-    const shb = app.querySelector('.shb'); const shst = shb ? shb.scrollTop : 0;
+    const sc = mainEl.querySelector('.scroll'); const st = (!opts.top && sc) ? sc.scrollTop : 0;
+    const shb = mainEl.querySelector('.shb'); const shst = shb ? shb.scrollTop : 0;
     const fc = opts.top ? null : captureFocus();
     const ctx = editorCtx();
     const navAt = { triage: 'triage', note: 'notes', new: 'notes', notes: 'notes', dups: 'dups', settings: 'settings', grammar: 'grammar' }[S.page];
     const top = `<div class="wrap"><div class="top"><a class="wm" href="#/notes">stabbur<i>.</i></a><nav class="nav">${NAV.map(([k, l]) => `<a href="#/${k}" ${navAt === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav></div></div>`;
     const main = ctx ? editorPage(ctx) : S.page === 'notes' ? notesPage() : S.page === 'dups' ? dupPage() : S.page === 'settings' ? settingsPage() : grammarPage();
-    app.classList.toggle('docked', S.vp === 'desktop' && !!ctx && !!E && !!S.sheet && S.sheet.kind === 'definitions');
-    app.innerHTML = `<div class="scroll" id="scroll">${top}${main}</div>${ctx && E ? bar(ctx) : ''}${pop()}${sheet()}${sOverlay()}${menuHtml()}`;
-    app.appendChild(toastEl);
-    app.querySelector('.scroll').scrollTop = st;
-    const nb = app.querySelector('.shb');
+    app.classList.toggle('docked', S.vp === 'desktop' && !!ctx && !!E && !!S.sheet && ['definitions', 'ipa', 'audio'].includes(S.sheet.kind));
+    mainEl.innerHTML = `<div class="scroll" id="scroll">${top}${main}</div>${ctx && E ? bar(ctx) : ''}${pop()}${sheet()}${sOverlay()}${menuHtml()}`;
+    if (toastEl.parentNode !== app) app.appendChild(toastEl);
+    mainEl.querySelector('.scroll').scrollTop = st;
+    const nb = mainEl.querySelector('.shb');
     if (nb && S.sheet && !S.sheet.anim) nb.scrollTop = shst;
     if (S.sheet) S.sheet.anim = false; // the open animation runs once, on the first render only
     autosize(); bindDrag(); bindWave(); restoreFocus(fc);
@@ -2527,14 +3189,6 @@
     // note-triage: a changed part of speech reshapes the paradigm to a fresh
     // set of gaps, so the triage belt re-runs the inflections walk at once.
     if (E.ctx === 'triage' && v && v !== old && SHAPES[v]) prefillInflectionsOnly();
-  }
-  function appendTranscription(value) {
-    const current = E.f.transcription.trim();
-    if (!current) { E.f.transcription = value; return; }
-    // Already present anywhere as a contiguous run of tokens: not again.
-    const parts = current.split(/\s+/); const wanted = value.trim().split(/\s+/);
-    if (parts.some((_, i) => wanted.every((w, j) => parts[i + j] === w))) return;
-    E.f.transcription = `${current} ${value}`;
   }
   // The inflections "Use" is the paradigm apply: it sets the part of speech
   // only when the note has none, then fills every field the resulting shape
@@ -2565,7 +3219,8 @@
     if (!c) return;
     let msg = `Used from ${p}`;
     if (k === 'pos') { setPos(c.v); }
-    else if (k === 'ipa') { if (c.asm) E.f.transcription = c.v; else { appendTranscription(c.v); msg = `Appended from ${p}`; } }
+    // SM26: Use REPLACES — smia assembles a phrase's transcription itself.
+    else if (k === 'ipa') { E.f.transcription = c.v; }
     else if (k === 'translations') { E.f.translations.push({ lang: c.lang, text: c.v }); msg = `Added ${c.lang.toUpperCase()} translation from ${p}`; }
     else if (k === 'inflections') { const n = applyParadigm(c); msg = n ? `${n} form${n === 1 ? '' : 's'} filled from ${p}` : `Nothing to apply from ${p}`; }
     else if (k === 'stt') {
@@ -2576,16 +3231,22 @@
       E.f.text = c.v;
       if (!E.headwordDirty) E.f.headword = deriveLemmaGuess(c.v);
     } else if (k === 'audio') {
-      S.sheet.busy = `${p}:${i}`; render();
-      const r = await api('/api/enrich/tts/use', jsonReq('POST', { sha256: c.sha }));
-      if (!S.sheet) return;
-      S.sheet.busy = null;
+      // SM28: Use on a row that has not loaded yet waits for its load
+      // (a superset's own /tts first), then attaches.
+      const e0 = E; const sh = S.sheet;
+      sh.busy = audKey(c); render();
+      const A = await audLoad(c);
+      if (E !== e0) return;
+      sh.busy = null;
+      if (!A) { render(); return; }
+      const r = await api('/api/enrich/tts/use', jsonReq('POST', { sha256: A.sha }));
+      if (E !== e0) return;
       if (r.status !== 200 || !r.body || !r.body.sha256) { render(); toast(errMsg(r, 'Could not fetch that candidate’s audio')); return; }
       setAudio(r.body.sha256, p, p);
-      E.usedSha = c.sha; E.usedBlob = r.body.sha256;
+      E.usedSha = A.sha; E.usedBlob = r.body.sha256;
     }
     E.prov[k === 'stt' ? 'stt' : k] = p;
-    if (['pos', 'inflections', 'audio', 'stt'].includes(k)) S.sheet = null;
+    if (['pos', 'inflections', 'stt'].includes(k)) S.sheet = null;
     render();
     toast(msg);
   }
@@ -2598,14 +3259,6 @@
   // one dependency — inflections need its shape, translations and audio are
   // ordered by it — so those three start once it has settled. Each step is
   // still on its own, so one failing provider cannot take the rest down.
-  function assembleFromTokens(tokens) {
-    if (!Array.isArray(tokens) || !tokens.length) return null;
-    const parts = tokens.map((t) => {
-      const first = Array.isArray(t.candidates) && t.candidates.length ? t.candidates[0] : null;
-      return first ? (first.ipa || first.phonemic || first.phonetic || TRANSCRIPTION_GAP) : TRANSCRIPTION_GAP;
-    });
-    return parts.every((x) => x === TRANSCRIPTION_GAP) ? null : parts.join(' ');
-  }
   // Every step takes `force`: the gap-filling Prefill passes it falsy and
   // keeps its "already has a value" guards; Force prefill passes it true,
   // which skips exactly those guards and nothing else (design D7).
@@ -2618,16 +3271,19 @@
       E.prov.pos = hit.p;
       return true;
     },
+    // SM29: dialect-major — the IPA dialect list, then providers, the first
+    // candidate that is not partial. It needs every enabled provider's
+    // answer, since a lower provider's standard row outranks a higher
+    // provider's east one.
     async ipa(force) {
       if ((E.f.transcription.trim() && !force) || !defaultQuery('ipa')) return false;
-      const hit = await walkKind('ipa', force, (P) => {
-        if (P.perWord) return P.joined || assembleFromTokens(P.tokens) || null;
-        return P.list.length ? P.list[0].v : null;
-      });
-      if (!hit) return false;
-      const assembled = !!hit.P.perWord && !hit.P.joined;
-      E.f.transcription = hit.v;
-      E.prov.ipa = assembled ? `${hit.p} (assembled)` : hit.p;
+      const st = kindState('ipa', force);
+      await Promise.all(enabledFor('ipa').map((p) => st.W && st.W[p]));
+      if (!E || E.cands.ipa !== st) return false;
+      const hit = ipaPick(st);
+      if (!hit || (E.f.transcription.trim() && !force)) return false;
+      E.f.transcription = hit.c.v;
+      E.prov.ipa = hit.p;
       return true;
     },
     // Each language is walked in ITS OWN provider order (design D4).
@@ -2643,7 +3299,7 @@
       const started = kindState('translations', force);
       const results = await Promise.all(missing.map(async (lang) => {
         const hit = await walkKind('translations', force, (P) => {
-          const c = orderByPos((P.list || []).filter((x) => x.lang === lang), E.f.pos)[0];
+          const c = (P.list || []).find((x) => x.lang === lang);
           return c && c.v ? c.v : null;
         }, lang, started);
         return { lang, hit };
@@ -2680,15 +3336,16 @@
       if (any) { E.prov.inflections = hit.p; E.shapeSeen = E.f.pos; }
       return any;
     },
-    // Only a real recording (a sha256) auto-attaches; manual-link providers
-    // answer nothing and are walked past.
+    // SM29: the audio dialect list (Unassigned at its configured place),
+    // then providers, the first EXACT recording — never a superset, and
+    // never by the sheet's render order.
     async audio(force) {
       if ((E.f.audio_blob && !force) || !defaultQuery('audio')) return false;
-      const hit = await walkKind('audio', force, (P) => {
-        const top = orderByPos(P.list || [], E.f.pos)[0];
-        return top && top.sha ? top : null;
-      });
-      const c = hit && hit.v;
+      const st = kindState('audio', force);
+      await Promise.all(enabledFor('audio').map((p) => st.W && st.W[p]));
+      if (!E || E.cands.audio !== st) return false;
+      const hit = audioPick(st);
+      const c = hit && hit.c;
       if (!c || !c.sha) return false;
       const e0 = E;
       const before = E.f.audio_blob;
@@ -2729,9 +3386,16 @@
     });
     return true;
   };
-  // Which field-filling step serves which lookup kind. `expressions` has no
-  // step yet: Item F adds `PREFILL_STEPS.expressions` (a count only, SM34)
-  // and it is picked up by both phases with no other change.
+  // SM34: a Prefill fetches the expressions for the Related pill's COUNT
+  // only — it fills no field (the drawer is where they are used).
+  PREFILL_STEPS.expressions = async (force) => {
+    if (!defaultQuery('expressions')) return false;
+    loadIdKeys();
+    const st = kindState('expressions', force);
+    await Promise.all(enabledFor('expressions').map((p) => st.W && st.W[p]));
+    return false;
+  };
+  // Which field-filling step serves which lookup kind.
   const STEP_KIND = { pos: 'pos', ipa: 'ipa', translations: 'translations', inflections: 'inflections', audio: 'audio', senses: 'definitions', expressions: 'expressions' };
   const STAGE_KINDS = ['definitions', 'ipa', 'audio', 'expressions'];
   const STAGE_STEP = { definitions: 'senses', ipa: 'ipa', audio: 'audio', expressions: 'expressions' };
@@ -3306,6 +3970,12 @@
     render();
     await loadSettings();
     render();
+    // A sheet's "Order follows Settings · IPA" lands on that section.
+    if (S.setPick) {
+      const el = app.querySelector(`#set-${CSS.escape(S.setPick)}`); const sc = scroller();
+      if (el && sc) sc.scrollTop = el.offsetTop - 12;
+      setTimeout(() => { S.setPick = null; }, 1700);
+    }
   }
   async function enterGrammar(id) {
     G.edit = false; G.isNew = false; G.rule = null;
@@ -3369,6 +4039,7 @@
     stopAudio();
     S.page = r.page; S.id = r.id || null;
     S.sheet = null; S.menu = null; S.confirm = null; S.pick = null; S.tab = 'word'; S.dpop = false; S.sact = null; S.spop = null;
+    xClose(); X.fresh = null;
     if (!editorCtx()) E = null;
     if (S.pendingToast) { toast(S.pendingToast); S.pendingToast = null; }
     render({ top: true });
@@ -3460,11 +4131,20 @@
   // on `document` makes the handle's own position irrelevant.
   const listOrder = (ul) => [...ul.children].map((li) => li.dataset.p).join();
   const renumberList = (ul) => [...ul.children].forEach((li, i) => { li.querySelector('.o').textContent = i + 1; });
+  // Which section's status line a list reports on (SM30/SM36).
+  const LIST_STATUS = { 'dia:ipa': 'ipa', ipa: 'ipa', 'dia:audio': 'audio', tts: 'audio', links: 'audio', expressions: 'expressions' };
   function saveProviderList(ul) {
     const kind = ul.dataset.kind;
     const items = [...ul.children];
     const order = items.map((li) => li.dataset.p);
     const disabled = items.filter((li) => li.classList.contains('off')).map((li) => li.dataset.p);
+    // A dialect list is its section's `dialects` (ipa / audio), not a
+    // provider list.
+    if (kind.startsWith('dia:')) {
+      const sec = kind.slice(4);
+      return patchSection(sec, { dialects: { order, disabled } }, LIST_STATUS[kind]);
+    }
+    const statusKey = LIST_STATUS[kind] || kind;
     // Optimistic: the page already shows this order, so S.settings is made
     // to agree with it before the request goes out. `primary` is derived the
     // same way the server derives it — the first enabled provider.
@@ -3474,7 +4154,7 @@
       prov[kind] = { ...(prov[kind] || {}), order, disabled, primary: order.find((pr) => !disabled.includes(pr)) || null };
       S.settings = { ...s, providers: prov };
     };
-    return saveSettings(kind, apply, { providers: { [kind]: { order, disabled } } });
+    return saveSettings(statusKey, apply, { providers: { [kind]: { order, disabled } } });
   }
   let DRAG = null;
   document.addEventListener('pointerdown', (e) => {
@@ -3596,6 +4276,7 @@
 
   /* ------------------------------------------------------------ events -- */
   async function openSuggest(kind) {
+    xClose();
     S.sheet = { kind, anim: true }; S.pick = null; S.menu = null;
     const st = E.cands[kind];
     const q = defaultQuery(kind);
@@ -3605,6 +4286,9 @@
       fetchKind(kind, { q });
     }
     render();
+    // SM28: when the audio sheet loads, only the Prefill pick's bytes are
+    // fetched, to preview it.
+    if (kind === 'audio') audioSheetLoaded();
   }
   async function runReuse() {
     const R = S.sheet.reuse || (S.sheet.reuse = { q: '' });
@@ -3734,6 +4418,10 @@
 
   document.addEventListener('click', (e) => {
     if (!app.contains(e.target)) return;
+    // Item F's layer (and its pill, toast buttons and Settings control)
+    // handles its own clicks and never re-renders the page.
+    const xb = e.target.closest('[data-act]');
+    if (xLayer.contains(e.target) || (xb && xb.dataset.act.startsWith('x-'))) { xClick(e); return; }
     const b = e.target.closest('[data-act]');
     if (!b && S.dpop && S.vp === 'desktop' && !e.target.closest('.dupwrap')) {
       S.dpop = false;
@@ -3770,7 +4458,7 @@
       }
       case 'sheet': openSuggest(b.dataset.kind); break;
       case 'close': if (S.sheet && S.sheet.kind === 'dups') S.dpop = false; S.sheet = null; render(); break;
-      case 'rerun': if (st) { S.sheet.spin = true; st.edited = st.q !== defaultQuery(S.sheet.kind); fetchKind(S.sheet.kind, { force: true }).then(() => { if (S.sheet) { S.sheet.spin = false; const ov = Object.keys(st.pq).filter((p) => st.pq[p] && st.pq[p].trim() && st.pq[p].trim() !== st.q).length; toast(`Ran ${enabledFor(S.sheet.kind).length} providers${ov ? ` · ${ov} with its own query` : ''}`); } }); render(); } break;
+      case 'rerun': if (st) { S.sheet.spin = true; st.edited = st.q !== defaultQuery(S.sheet.kind); fetchKind(S.sheet.kind, { force: true }).then(() => { if (S.sheet && S.sheet.kind === 'audio') audioSheetLoaded(); if (S.sheet) { S.sheet.spin = false; const ov = Object.keys(st.pq).filter((p) => st.pq[p] && st.pq[p].trim() && st.pq[p].trim() !== st.q).length; toast(`Ran ${enabledFor(S.sheet.kind).length} providers${ov ? ` · ${ov} with its own query` : ''}`); } }); render(); } break;
       case 'pqedit': {
         if (!st) break;
         const p = b.dataset.p;
@@ -3788,6 +4476,10 @@
       // read by prefill. The provider is re-asked at the new count.
       case 'prerun': { if (!st) break; const p = b.dataset.p; S.sheet.pspin = p; fetchKind(S.sheet.kind, { only: p, force: true }).then(() => { if (S.sheet) { S.sheet.pspin = null; toast(`Ran ${p} with “${(st.P[p] && st.P[p].query) || st.q}”`); } }); render(); break; }
       case 'use': useCand(b.dataset.p, +b.dataset.i); break;
+      // ---- the IPA / Audio sheets (Item D)
+      case 'aplay': { const c = st && st.P[b.dataset.p] && st.P[b.dataset.p].list[+b.dataset.i]; if (c) audPlay(c); break; }
+      case 'dh': S.sheet.dh = S.sheet.dh || {}; S.sheet.dh[v] = b.getAttribute('aria-expanded') === 'false' ? true : false; render(); break;
+      case 'go-set': S.setPick = v; go('settings'); break;
       case 'cplay': previewToggle(b.dataset.key, b.dataset.url); break;
       case 'play': playSelection(); break;
       case 'tradd': E.f.translations.push({ lang: (settings().default_target_langs || [])[0] || 'en', text: '' }); render(); { const A = app.querySelectorAll('[data-f="trt"]'); A[A.length - 1]?.focus(); } afterEdit(); break;
@@ -4020,6 +4712,7 @@
 
   document.addEventListener('input', (e) => {
     const el = e.target;
+    if (xLayer.contains(el)) { xInput(e); return; }
     // A senses line, example or complement (contenteditable, `data-ed`).
     const ed = el.closest && el.closest('[data-ed]');
     if (ed && E) {
@@ -4123,6 +4816,11 @@
     }
     if (e.key === 'Enter' && t.tagName === 'TR' && t.dataset.act === 'open') { go(`notes/${t.dataset.v}`); return; }
     // SM13: Enter is Continue while the gate is open.
+    if (e.key === 'Escape' && (X.menu || X.pop || X.open)) {
+      if (X.menu) { X.menu = null; renderXMenu(); } else if (X.pop) xClosePop(); else xClose();
+      return;
+    }
+    if (xLayer.contains(t)) return;
     if (e.key === 'Enter' && gateOpen() && !S.sheet && !/^(TEXTAREA|BUTTON|A)$/.test(t.tagName)) { e.preventDefault(); agreeGate(); return; }
     if (e.key === 'Escape' && (S.sact || S.spop)) { S.sact = S.spop = null; render(); return; }
     if (e.key === 'Escape' && S.sheet && S.sheet.confirm) { S.sheet.confirm = false; render(); return; }
@@ -4131,6 +4829,8 @@
     // never while typing, never under a sheet or a confirmation.
     if (S.page !== 'triage' || !E || S.sheet || S.confirm || e.metaKey || e.ctrlKey || e.altKey) return;
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName)) return;
+    // A senses line or example (contenteditable) is typing too.
+    if (document.activeElement && document.activeElement.isContentEditable) return;
     const map = { d: 't-del', s: 't-skip', t: 't-prev', r: 't-ready', e: 't-back', m: 't-save', l: 'prefill' };
     const act = map[e.key.toLowerCase()];
     if (!act) return;
@@ -4179,6 +4879,7 @@
     S.vp = mq.matches ? 'desktop' : 'phone'; S.pick = null;
     if (S.dpop) { S.dpop = false; if (S.sheet && S.sheet.kind === 'dups') S.sheet = null; }
     render();
+    if (X.open || X.pop) { X.menu = null; renderXSheet(); renderXPop(); renderXMenu(); }
   });
   window.addEventListener('hashchange', router);
   window.addEventListener('beforeunload', (e) => { if (E && E.ctx !== 'triage' && isDirty()) { e.preventDefault(); e.returnValue = ''; } });

@@ -63,18 +63,18 @@ Superseded changes are listed in `proposal.md`. Do not build any of them.
 
 ## 4. Item D — IPA, audio, links
 
-- [ ] 4.1 IPA sheet by dialect, PoS badges, Use replaces; requests per SM14
+- [x] 4.1 IPA sheet by dialect, PoS badges, Use replaces; requests per SM14
       (SM26). Rewrite the "IPA asymmetry" section of `stabbur/CLAUDE.md`.
-- [ ] 4.2 Audio sheet render order (Links, Unassigned, dialects), PoS badges,
+- [x] 4.2 Audio sheet render order (Links, Unassigned, dialects), PoS badges,
       superset display (SM27); `/tts` fields `transcript`, `senses`,
       `dialect`, `place`, `voice`. No `context`, no `gender`.
-- [ ] 4.3 Audio on demand (SM28).
-- [ ] 4.4 Prefill pick order (SM29).
-- [ ] 4.5 Settings → IPA / Audio / Links (SM30); `/links` replaces forvo and
+- [x] 4.3 Audio on demand (SM28).
+- [x] 4.4 Prefill pick order (SM29).
+- [x] 4.5 Settings → IPA / Audio / Links (SM30); `/links` replaces forvo and
       filmot as `/tts` providers.
       *(Backend half done: keys `ipa`, `audio`, `providers.links`; forvo/filmot
       excluded from `providers.tts`; `/api/enrich/links` proxied. UI owed.)*
-- [ ] 4.6 Remove the client-side helpers smia now covers (`contextPosTag`,
+- [x] 4.6 Remove the client-side helpers smia now covers (`contextPosTag`,
       `POS_TAG_ALIASES`, `normalizePosTag`, `orderByPos`,
       `splitAlternatives`, `assembleFromTokens`), and rewrite
       `stabbur/CLAUDE.md` "Part of speech orders candidates": the ordering is
@@ -88,19 +88,19 @@ Superseded changes are listed in `proposal.md`. Do not build any of them.
 
 ## 6. Item F — expressions
 
-- [ ] 6.1 Related pill + drawer, implemented 1-1 from
+- [x] 6.1 Related pill + drawer, implemented 1-1 from
       `mockups/stabbur-expressions.html` v2 (SM34). Add `expressions` to
       `ENRICHABLE_KINDS`; request `{query: headword or text, lang:"nb",
       pos?}`.
       *(`expressions` and `definitions` are in `ENRICHABLE_KINDS` — implementer #1.)*
-- [ ] 6.2 ✓ for existing notes, using the identical-note normalisation (SM35).
-- [ ] 6.3 Automatic cross-provider merge + Provider | Expression grouping;
+- [x] 6.2 ✓ for existing notes, using the identical-note normalisation (SM35).
+- [x] 6.3 Automatic cross-provider merge + Provider | Expression grouping;
       Settings → Expressions (SM36).
       *(Backend half done: key `expressions` + `providers.expressions`. UI owed.)*
-- [ ] 6.4 Create popup, in-place updates only, no extra lookups; audio only
+- [x] 6.4 Create popup, in-place updates only, no extra lookups; audio only
       when `audio: true` (SM37).
-- [ ] 6.5 Manual merge into the popup with Undo (SM38).
-- [ ] 6.6 Create → separate draft note, toast, ✓ (SM39).
+- [x] 6.5 Manual merge into the popup with Undo (SM38).
+- [x] 6.6 Create → separate draft note, toast, ✓ (SM39).
 
 ## 9. Close (last)
 

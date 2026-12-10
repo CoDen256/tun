@@ -496,3 +496,21 @@ def test_b2_7_group_merge_with_refill_joins_the_text_take(client):
     )
     assert resp.status_code == 200, resp.get_json()
     assert resp.get_json()["text"] == "hus / huset"
+
+
+# ------------------------------------- stabbur-senses-model SM35/SM39 --
+
+def test_identity_keys_lists_word_and_expression_notes(client):
+    a = _create(client, text="å ta igjen")
+    b = _create(client, type="expression", text="Ta det med ro!")
+    _create(client, type="listening", text="ta opp")
+    gone = _create(client, text="ta feil")
+    client.delete(f"/api/notes/{gone['id']}", headers=AUTH)
+    resp = client.get("/api/notes/identity_keys", headers=AUTH)
+    assert resp.status_code == 200, resp.get_json()
+    keys = {n["key"]: n for n in resp.get_json()}
+    assert keys["ta igjen"]["id"] == a["id"]
+    assert keys["ta det med ro"]["id"] == b["id"]
+    assert keys["ta det med ro"]["type"] == "expression"
+    assert "ta opp" not in keys  # listening notes are not candidates' notes
+    assert "ta feil" not in keys  # deleted
