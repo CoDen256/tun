@@ -75,6 +75,12 @@ Superseded changes are listed in `proposal.md`. Do not build any of them.
       `stabbur/CLAUDE.md` "Part of speech orders candidates": the ordering is
       smia's, and stabbur sends `pos`.
 
+## 5. Item E — machine translations
+
+- [ ] 5.1 `/translations` requests per SM33 (machine providers only, no
+      `pos`, one `{text}`); settings lists reconciled without dict.cc and
+      lexin.
+
 ## 9. Close (last)
 
 - [ ] 9.1 After all stabbur criteria pass: archive the seven smia changes with

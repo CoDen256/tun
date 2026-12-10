@@ -207,6 +207,18 @@ audio on demand as well."*
 
 Accepted mockup: `mockups/stabbur-sound.html` (v2), implemented **1-1**.
 
+## What changes — Item E: machine translations (locked 2026-12-10)
+
+- The Translations field (expression, listening, pronunciation and grammar
+  notes) keeps today's sheet, Prefill and settings.
+- **Settings:** per target language, a drag-ordered provider list with
+  on/off. The list now holds only the machine providers google, bing and
+  deepl; dict.cc and lexin moved to Definitions.
+- **Lookups:** `POST /translations` takes `{query: text, lang_from, lang_to,
+  provider}`, sends no `pos`, and reads one `{text}` candidate.
+- **Prefill:** fills one row per target language from the first provider
+  that answers.
+
 ## Build order and archiving (locked 2026-12-10)
 
 Backlog (verbatim): *"archive all the changes for smia api and stabbur api

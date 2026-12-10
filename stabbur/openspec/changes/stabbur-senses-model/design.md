@@ -247,6 +247,17 @@ result by these settings.
 **SM31. Old transcriptions are not rewritten here.** The `'`/`"` → `¹`/`²`
 rewrite is the later normalisation package's job (operator, package text).
 
+## Item E — machine translations (locked 2026-12-10)
+
+**SM33. Today's Translations UI and Prefill are kept.**
+- Settings keep a drag-ordered provider list with on/off per target
+  language, holding only the `/translations` providers (google, bing, deepl).
+- A stored order that still names dict.cc or lexin is read without them.
+- The query is the note's full text, and no `pos` is sent (smia refuses it).
+- Each provider yields one candidate `{text}`.
+- Prefill takes, per target language, the first provider that answers.
+- No mockup: the UI is unchanged apart from the shorter provider list.
+
 ## Build order and archiving (locked 2026-12-10)
 
 **SM32.** The stabbur work is built and verified first. Then:

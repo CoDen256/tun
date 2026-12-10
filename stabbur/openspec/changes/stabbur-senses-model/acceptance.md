@@ -240,3 +240,18 @@ Mockup `mockups/stabbur-sound.html` v2 is the visual reference (1-1).
   list. Reordering one leaves the other unchanged after a reload.
 - **SM-D12.** No `/api/enrich/tts` request names `forvo` or `filmot` as a
   provider. Links come from one `/api/enrich/links` request.
+
+## Item E — machine translations (locked 2026-12-10)
+
+- **SM-E01.** Settings → Translations: each target language's provider list
+  offers exactly the machine providers smia's catalogue lists for
+  `/translations` (google, bing, plus deepl when configured), each
+  drag-ordered with on/off. Neither dict.cc nor lexin appears.
+- **SM-E02.** On an expression note `i det hele tatt` with target languages
+  en and de, Prefill adds one `en` and one `de` row, from the first enabled
+  provider that answers. The `/api/enrich/translations` request bodies carry
+  `query: "i det hele tatt"` and no `pos`.
+- **SM-E03.** Move bing above google for `en`, then Force-Prefill: the `en`
+  row now comes from bing. After a reload, the order is still bing first.
+- **SM-E04.** On a word note, no Translations field and no
+  `/api/enrich/translations` request appear.
