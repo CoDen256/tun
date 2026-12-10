@@ -24,3 +24,36 @@ Superseded changes are listed in `proposal.md`. Do not build any of them.
 - [ ] 1.7 ADR in `docs/07-decisions.md`: stabbur's senses model and the
       accepted builder break (SM11). Update `stabbur/CLAUDE.md`
       (translations meaning, lemma → headword).
+
+## 2. Item B — inflection gate, two-phase Prefill
+
+- [ ] 2.1 Gate on word notes, implemented 1-1 from `mockups/stabbur-gate.html`
+      v3 (SM12, SM13). Stage 2 queries the agreed headword + PoS hint, with
+      a noun's article in `query` (SM14).
+- [ ] 2.2 Settings → Prefill (SM15). Stored with the other operator
+      settings, defaults as specified.
+- [ ] 2.3 Remove provider badges and stage markers beside field labels
+      everywhere (SM16).
+- [ ] 2.4 Verb shape + 13-value PoS vocabulary + dict.cc out of
+      inflections (SM17); widen `scripts/import/normalize.py` CANONICAL_POS
+      to match.
+- [ ] 2.5 `/inflections` requests: `{query, lang, pos?}`, reading `headword`
+      and scalar `pos`; never send `lemma`.
+
+## 3. Item C — senses editor
+
+- [ ] 3.1 Senses field + Unsorted tray in Meaning, implemented 1-1 from
+      `mockups/stabbur-senses.html` v4 (SM18).
+- [ ] 3.2 Definitions sheet: hidden until the sparkle; existing sheet,
+      docked on desktop; Provider | PoS grouping (SM19, SM22). Calls
+      `POST /definitions` with `{query, lang:"nb", pos?}`; never
+      `lang_from`/`lang_to`.
+- [ ] 3.3 Use/merge/split/reorder/move gestures, desktop drag + phone
+      menus, merge rule with Undo (SM20, SM21).
+- [ ] 3.4 Labels on sheet rows only; complement copied and editable (SM24).
+- [ ] 3.5 Settings → Definitions: order, on/off, language chips,
+      grouping, N/M (SM23).
+- [ ] 3.6 Senses Prefill (SM25).
+- [ ] 3.7 Retire the `/examples` call, its settings
+      (`examples_max_providers`, `examples_count`, `examples_sheet_count`
+      and their CHECK) and the Examples sheet.

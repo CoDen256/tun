@@ -46,8 +46,8 @@ Backlog item (verbatim, package text):
 
 - **Senses replace the flat meaning fields** on word and expression notes. A
   note holds `senses`, an ordered list mirroring smia's sense item:
-  `{definition: {nb?, en?, de?}, labels: [string], complement?, examples:
-  [{nb, en?, de?}], provider?}`.
+  `{definition: {nb?, en?, de?}, complement?, examples: [{nb, en?, de?}],
+  provider?}`. *(Amended by Item C: no `labels` on a stored sense.)*
 - **Complement lives per sense only.** There is no note-level complement
   column.
 - **Unsorted examples tray.** Word and expression notes also hold
@@ -92,6 +92,86 @@ Backlog item (verbatim, package text):
   adapted here: the operator suspends building new cards until the later
   builder package lands. No compatibility projection is added.
 
+## What changes — Item B: the inflection gate, two-phase Prefill (locked 2026-12-10)
+
+Backlog item (verbatim): *"inflection is now the gate before prefilling the
+rest of the note, first we need to see the inflection queried, then after a
+delay or a button press, i either agree with that
+inflection+headword+complement+pos or not, and try to edit manually or select
+different form. This should be adjustable or configurable in settings. Split
+prefilling into two phases, some can be prefilled before, i can agree and
+adjust and then later it's the second phase"*
+
+- **Word notes only.** Every Prefill on a word note goes through the gate,
+  including notes that already have a headword and PoS.
+- **Stage 1:** `/inflections` on the text as written. The gate shows smia's
+  candidates in the inflection-suggestion row layout, with **Use** or
+  **Used**. **Edit** gives a manual headword, a PoS picker and editable
+  paradigm cells. **Continue** starts stage 2.
+- **Stage 2:** definitions, IPA, audio and expressions query the agreed
+  **headword + PoS**.
+- **Settings → Prefill:**
+  - "Prefill on open", separately for **Triage** and **Note editor**.
+  - An Inflection gate toggle.
+  - "Continue automatically", per context, from Off to N seconds, default
+    **Off**. It only runs where Prefill on open is on.
+  - A Stage 1/Stage 2 choice per kind. Inflections is fixed at Stage 1;
+    every other kind defaults to Stage 2.
+- **Provider badges beside field labels are removed everywhere** (operator
+  direction). There are no stage tags either.
+- **Carried over from the superseded `stabbur-inflections`:**
+  - the four new verb fields;
+  - smia's 13-value PoS vocabulary;
+  - dict.cc is no longer an inflections provider.
+
+Accepted mockup: `mockups/stabbur-gate.html` (v3), implemented **1-1**. Its
+floating MOCKUP pill and phone frame are mockup chrome only.
+
+## What changes — Item C: the senses editor (locked 2026-12-10)
+
+Backlog items 5–6 (verbatim): *"definitions and translations need completely
+new ui, very smart and very thought through. Since we have multiple
+definitions, we need a way also to merge multiple of them from different
+providers/same providers, very easily, by dragging them, ordering them etc.
+The ux should be not verbose not overwhelming, and very intuitive and have the
+same level of freedom to configure as it is now with the suggestions etc. i
+should be able to easily differentiate/separate and merge different
+defitions, and each definition has its set of examples"* / *"plus all the new
+labels and info that is returned by defintions should be appropriately
+displayed to allow for easy select"*
+
+- **Layout:** a Senses field inside the Meaning tab (the Word / Sound /
+  Meaning layout is unchanged), with compact numbered sense rows and an
+  Unsorted tray.
+- **Suggestions are hidden until the sparkle is pressed.** They open in the
+  existing suggestion sheet. On desktop the sheet docks to the side, so the
+  senses can still take drops.
+- **Gestures:**
+  - Use → Add as new / Merge into ①②…
+  - drag onto a sense = merge; drag into a gap = new sense;
+  - reorder senses; drag a language out = split;
+  - move examples between senses and the tray;
+  - on the phone, action sheets instead of dragging.
+- **Merge:**
+  - a missing language is filled in;
+  - the same language joins with ` / `;
+  - examples are appended;
+  - an existing complement wins over the incoming one;
+  - Undo is offered.
+- **Labels** show only in the sheet, as a picking aid. They are never stored
+  on a sense. **Complement** is an inline editable token per sense.
+- **Settings → Definitions:**
+  - provider order and on/off;
+  - **per-provider language chips** (which languages to keep from that
+    provider);
+  - **sheet grouping Provider | PoS**;
+  - Prefill N senses / M examples each.
+- **Prefill** takes the base provider's leading `(pos, gender)` candidate,
+  up to N senses and M examples. It never merges automatically.
+
+Accepted mockup: `mockups/stabbur-senses.html` (v4), implemented **1-1**. Its
+MOCKUP chrome is mockup only, and its sense texts are invented filler.
+
 ## Out of scope (operator, package text: "later, not in this package")
 
 - hover-translate rehaul to the new smia API.
@@ -107,7 +187,12 @@ Backlog item (verbatim, package text):
 - `notes-read-api`: response shape changes (builder break accepted).
 - `notes-authoring`: "the public read API's contract is unchanged" no longer
   holds for this change.
-- `note-editor`: sections shown per note type.
+- `note-editor`: sections shown per note type; the senses editor; the
+  inflection gate.
+- `note-triage`: two-phase Prefill; senses prefill; the provider badge on
+  prefilled fields is removed.
+- `operator-settings`: Prefill (gate, per-context auto-continue, stages),
+  Definitions (languages per provider, grouping, N/M).
 
 ## Impact
 

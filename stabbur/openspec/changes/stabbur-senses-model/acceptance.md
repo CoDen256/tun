@@ -63,3 +63,133 @@ its seed.
   gone. Reload, switch back to `word` and save: the same two senses and the
   same headword are shown. `GET` confirms the senses are byte-identical to
   before the round-trip.
+
+---
+
+## Item B — inflection gate, two-phase Prefill (locked 2026-12-10)
+
+Mockup `mockups/stabbur-gate.html` v3 is the visual reference (1-1).
+
+- **SM-B01.** Default settings. Create a word note with text `tanken` and run
+  Prefill:
+  - the Word section shows one smia box with at least two inflection rows,
+    `tanke` and `tank`, each `subst`, each with its paradigm table and a
+    Use/Used button;
+  - there is no countdown ring;
+  - no heading and no "read from text" line are visible;
+  - the browser's network panel shows no `/api/enrich/definitions`, `tts`
+    or `expressions` request yet.
+- **SM-B02.** In that gate, click Use on `tank`, then Continue. The headword
+  field reads `tank` and the PoS `substantiv`. The network panel then shows
+  `/api/enrich/definitions` with a query of `en tank` (or `tank` with no
+  article), never `tanken`, and `pos: "substantiv"`. The note's text still
+  reads `tanken`.
+- **SM-B03.** Run Prefill on a word note `stilte opp`. A verb row with
+  headword `å stille opp` is offered, and its table has no participle rows.
+  Use the `å stille` row instead: the inflections grid then shows eight verb
+  slots, including `presens_partisipp` `stillende` and `perfektum_partisipp`
+  `stilt`.
+- **SM-B04.** In the gate, click Edit:
+  - a headword input, a PoS picker and editable paradigm cells appear;
+  - the PoS picker lists exactly the 13 values (substantiv … uttrykk);
+  - choosing `adjektiv` reshapes the cells to the five adjective slots.
+- **SM-B05.** Open an existing word note with headword `tanke` and PoS
+  `substantiv`, and run Prefill. The gate appears and the `tanke` row is
+  shown as Used.
+- **SM-B06.** Settings → Prefill shows:
+  - Prefill on open with separate Triage and Note editor toggles;
+  - an Inflection gate toggle;
+  - two Continue automatically controls reading **Off**;
+  - a Stage 1/Stage 2 choice for definitions, IPA, audio and expressions,
+    all on Stage 2;
+  - Inflections shown fixed at Stage 1.
+- **SM-B07.** Set Triage Prefill on open = on and Triage Continue
+  automatically = 5 s, then open a triage queue on a word note:
+  - a countdown ring appears in Continue, and stage 2 requests start about
+    5 s later without a click;
+  - on the next note, click Use on another row within the 5 s: the ring
+    stops and no stage-2 request is sent until Continue is clicked.
+- **SM-B08.** With the same Triage settings but Note editor Prefill on open
+  = off, open a word note in the plain editor and press Prefill. The gate
+  shows with **no** countdown.
+- **SM-B09.** Set IPA to Stage 1 and run Prefill on `tanken`. An
+  `/api/enrich/ipa` request with query `tanken` is sent while the gate is
+  still open, and its result fills the IPA field with no "stage 1" tag.
+- **SM-B10.** Turn the Inflection gate off and run Prefill on a word note.
+  No gate appears, and every kind's request is sent without a click.
+- **SM-B11.** After any Prefill, no field label anywhere in the editor (Word,
+  Sound, Meaning, on desktop or phone) shows a provider name such as
+  `ordbank`, `nst`, `dictcc` or `ordbokene`.
+- **SM-B12.** On an expression, listening, pronunciation or grammar note,
+  Prefill shows no gate and fills in one pass.
+- **SM-B13.** Settings → providers for inflections does not list dict.cc.
+
+## Item C — senses editor (locked 2026-12-10)
+
+Mockup `mockups/stabbur-senses.html` v4 is the visual reference (1-1).
+
+Setup: a word note `stille`, PoS `verb`, agreed at the gate. Definitions
+provider order: ordbokene, lexin, dictcc_api, kaikki, google, all on. Prefill
+N=2, M=2.
+
+- **SM-C01.** Run Prefill:
+  - the Meaning tab's Senses field shows exactly 2 numbered rows, taken from
+    ordbokene's leading verb candidate;
+  - each closed row shows its nb definition and an example count;
+  - no row shows a provider name, a "prefill" tag or a label;
+  - `GET` the note: each sense has at most 2 examples and no `labels` key.
+- **SM-C02.** Without pressing the Senses sparkle, no suggestion list is
+  visible anywhere in the editor. Pressing it opens the sheet with one box
+  per enabled provider, in settings order.
+- **SM-C03.** Open a sense row that has ≥3 examples: every example is shown
+  and there is no "more" control. Close it: a grey count is shown instead.
+- **SM-C04.** In the sheet, click Use on a dict.cc sense: a menu offers Add
+  as new and Merge into ① and ②. Choose Add as new: a third sense appears
+  with that sense's en and de lines, and the row now reads `Used ③`.
+- **SM-C05.** Desktop. With the sheet open, drag a dict.cc sense whose `en`
+  differs from sense ①'s `en` onto sense ①:
+  - ①'s `en` reads `<old> / <new>`;
+  - ①'s nb line is unchanged;
+  - a toast with Undo appears.
+  Click Undo: ① is exactly as before and the dict.cc row is no longer Used.
+- **SM-C06.** Drag a suggestion into the gap below the last sense: it
+  becomes a new last sense.
+- **SM-C07.** Drag sense ② above sense ①: the numbering swaps, and after a
+  save and reload the order persists.
+- **SM-C08.** Open a sense with nb and en lines and drag its en line out
+  below the list. A new sense appears holding only that en line, and the
+  original keeps only nb.
+- **SM-C09.** Drag an example from sense ① into the Unsorted tray, then from
+  the tray into sense ②. After a reload it is in ②, and in neither ① nor the
+  tray.
+- **SM-C10.** Click a sense's complement placeholder, type `for` and save.
+  The closed row shows the `(for)` token and `GET` returns `complement:
+  "for"`. Clear it: the key is absent.
+- **SM-C11.** Use a lexin suggestion carrying a complement as a new sense:
+  the new sense shows its complement. Merge a suggestion carrying a
+  different complement into a sense that already has one: the existing
+  complement is kept.
+- **SM-C12.** A sheet row whose smia sense has labels shows them. After
+  taking it, the note (UI and `GET`) contains none of that label text.
+- **SM-C13.** Settings → Definitions:
+  - each provider row has a drag handle, an on/off switch and language
+    chips (ordbokene `nb`, lexin `nb`, dictcc_api `en` `de`, kaikki `en`,
+    google `nb` `en` `de`);
+  - untick dict.cc `de`: the dict.cc box shows no German, and a dict.cc
+    sense then taken (by Use or by Prefill) has no `de`.
+- **SM-C14.** Set grouping to PoS: the sheet shows one box per PoS·gender
+  with `verb` first, each row with a provider mark. Switch it back to
+  Provider from the sheet header: one box per provider again, and Settings
+  reads Provider.
+- **SM-C15.** Phone layout (≈390 px):
+  - tapping a sheet row opens an action sheet with Add as new and Merge into
+    ①②;
+  - each sense's ⋯ menu offers move up/down, split a language out and
+    delete;
+  - no drag is required to do any of them.
+- **SM-C16.** Run Prefill again (not Force) on the note: the senses are
+  unchanged. Force Prefill: the senses are replaced by the base provider's
+  leading group under the caps.
+- **SM-C17.** No request to `/api/enrich/examples` is sent anywhere in the
+  app, and Settings has no "Sentences per provider" / "Providers to ask"
+  examples controls.

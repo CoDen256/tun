@@ -5,9 +5,11 @@ them. UI and big technical direction only. Code structure is the builder's.
 
 ## Item A — note model and fields per type (locked 2026-12-10)
 
-**SM1. Senses mirror smia's sense item, one-to-one.** A note's `senses` is an
-ordered list of `{definition: {nb?, en?, de?}, labels: [string],
-complement?, examples: [{nb, en?, de?}], provider?}`.
+**SM1. Senses mirror smia's sense item, minus labels.** A note's `senses` is
+an ordered list of `{definition: {nb?, en?, de?}, complement?, examples:
+[{nb, en?, de?}], provider?}`. *(Amended 2026-12-10, Item C: `labels` was
+dropped from the stored sense. The operator does not want labels on a sense;
+they are a picking aid in the sheet only, SM24.)*
 - `provider` records where the sense was taken from, for provenance only.
 - A sense the operator assembles from several providers keeps the provider
   it was first taken from.
@@ -73,6 +75,121 @@ to store the note's gender.
 - stabbur still knows nothing about Mjølnir (D43/D74). This is a contract
   change that a consumer must follow, not a coupling.
 
+## Item B — inflection gate, two-phase Prefill (locked 2026-12-10)
+
+Mockup: `mockups/stabbur-gate.html` (v3), implemented 1-1.
+
+**SM12. Only word notes have the gate, and every Prefill on one goes through
+it.** That includes a note that already has a headword and PoS. Its stored
+value shows as the **Used** row, beside smia's other candidates. Other types
+prefill in one phase from their text.
+
+**SM13. Stage 1 queries `/inflections` with the text as written.** Any kind
+the operator moved to Stage 1 also queries the text as written: it runs
+before a headword exists, which is the price of putting it there.
+- Candidates are drawn as the existing inflection-suggestion row (`.cd.inf`:
+  headword + PoS badge, the paradigm table, Use/Used). There is no heading,
+  no "read from text" line and no explanatory copy.
+- **Edit** opens a manual headword, a PoS picker and editable paradigm cells
+  shaped by the PoS.
+- **Continue** (or Enter) starts stage 2.
+- The complement is not shown (SM2).
+
+**SM14. Stage 2 queries the agreed headword with the PoS hint.** This covers
+definitions, IPA, audio and expressions, with a noun's article in `query` as
+smia's gender hint. The note's text stays as written.
+
+**SM15. Settings → Prefill.**
+- **Prefill on open** is set separately for Triage and for the Note editor.
+- An **Inflection gate** toggle: off means the single-phase Prefill.
+- **Continue automatically** is always visible, per context, Off or 1–30 s,
+  **default Off**. It runs only where that context's Prefill on open is on.
+  Using another row or pressing Edit stops it.
+- A **Stage 1 / Stage 2** choice per kind (definitions, IPA, audio,
+  expressions), default Stage 2. Inflections is fixed at Stage 1.
+
+**SM16. No provider badges beside field labels, anywhere.** This removes
+`note-triage` "A prefilled field shows which provider supplied its value"
+(operator direction, 2026-12-10, outranking that spec). Provenance is still
+stored where the model has it (a sense's `provider`). It is just not drawn.
+
+**SM17. Carried over from `stabbur-inflections` (superseded):**
+- the verb shape gains `presens_partisipp`, `perfektum_partisipp`,
+  `perfektum_partisipp_nøytrum` and `perfektum_partisipp_flertall`, in
+  smia's canonical slot order;
+- participle slots smia omits (a carried particle) stay empty;
+- the PoS picker lists smia's 13 values, and only substantiv, verb, adjektiv
+  and adverb have paradigm fields;
+- dict.cc is no longer an inflections provider;
+- slot values are stored as smia sends them.
+
+## Item C — senses editor (locked 2026-12-10)
+
+Mockup: `mockups/stabbur-senses.html` (v4), implemented 1-1.
+
+**SM18. The Senses field lives inside the Meaning tab.** The accepted Word /
+Sound / Meaning layout is unchanged.
+- Each sense is a compact numbered row. Closed, it shows the definition, the
+  complement token if set, faint letters for its other languages and a small
+  grey example count (`+3`).
+- Clicking opens the row in place: every language line, **every** example
+  (never collapsed), and "+ en/de" and "+ Example".
+- × and drag handles appear only on hover.
+- There are no provider or prefill tags.
+
+**SM19. Suggestions are hidden until the Senses sparkle is pressed.** The
+sparkle shows the count of unused candidates.
+- They open in the existing suggestion sheet.
+- On desktop it docks to the side with no scrim, so the senses stay visible
+  and accept drops.
+
+**SM20. Gestures.**
+- **Use** opens Add as new / Merge into ①②…
+- Dropping a suggested sense **onto** a sense merges it; dropping it in a
+  **gap** makes a new sense.
+- Senses reorder by drag. Dragging a language line out splits it into a new
+  sense (or into another sense).
+- Examples drag between senses and the Unsorted tray.
+- **Phone:** no drag. An action sheet offers Add as new / Merge into…, and
+  ⋯ menus offer move, split, delete and move-example.
+- A taken suggestion shows **Used ①** (its target).
+
+**SM21. Merge rule.**
+- A missing language is filled in.
+- A language already present **joins** with ` / ` and stays editable inline.
+- Examples are appended.
+- The complement is kept if the sense has one, otherwise taken from the
+  incoming sense.
+- A toast offers Undo.
+
+**SM22. Sheet grouping is a setting:**
+- **Provider** (default): one box per provider, as today.
+- **PoS:** one box per PoS·gender, the note's own PoS first, each row with a
+  tiny provider mark.
+
+It is switchable in Settings → Definitions and in the sheet header.
+
+**SM23. Per-provider language retention.** Each provider row in Settings →
+Definitions has language chips for the languages it returns:
+- ordbokene nb, lexin nb, dict.cc en/de, kaikki en, google nb/en/de.
+
+An unticked language is neither shown in that provider's sheet box nor
+taken (Use, merge or Prefill). The same row also holds drag order, on/off
+and the base marker.
+
+**SM24. Labels are a picking aid only.** smia's sense `labels` show subtly on
+sheet rows and are never copied into a sense. A suggestion's `complement` is
+copied.
+
+**SM25. Senses Prefill.**
+- The base provider is the first enabled provider in Definitions order that
+  answers.
+- It takes the senses of smia's leading `(pos, gender)` candidate, up to N
+  senses and M examples each, keeping only that provider's ticked languages.
+- It never merges across providers.
+- It skips a note that already has senses unless Force is used.
+
 ### Carried over from the superseded changes
 
-Nothing yet. Each later item states what it carries over.
+- From `stabbur-tts-audio`: the two-stage Prefill idea, reworked as Item B.
+- From `stabbur-inflections`: SM17.

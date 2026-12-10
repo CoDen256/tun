@@ -1,0 +1,654 @@
+<title>Stabbur Inflection Gate</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Charis+SIL:wght@400;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Schibsted+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: the accepted editor (header, type pill, Word | Sound | Meaning zones / phone tabs).
+   New: the inflection gate takes the place of the Word section until the operator agrees. */
+:root{
+  --bg:#fbfbfc; --surface:#ffffff; --sunk:#f2f3f5; --ink:#101318; --ink-2:#3a3f47; --mute:#6c727d; --faint:#a3a8b0;
+  --line:#e6e8ec; --line-2:#d4d7dd; --accent:#2747d0; --accent-ink:#ffffff; --accent-soft:#e9edfb; --val:#1f3a8f;
+  --ok:#1d7f55; --warn:#a66a12; --danger:#bf3434; --danger-soft:#fbecec; --wave:#cdd1d8;
+  --chrome:#eceef1; --scrim:rgba(16,19,24,.28); --shadow:0 18px 50px rgba(16,19,24,.16);
+  --mk-bg:#1a1a1a; --mk-bg2:#262626; --mk-line:#444444; --mk-fg:#f3f3f3; --mk-dim:#bbbbbb; --mk-hi:#ffcc33;
+  --f-hw:"Schibsted Grotesk","Inter",system-ui,sans-serif;
+  --f-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-ipa:"Charis SIL","Noto Sans","Doulos SIL","Gentium Plus","Lucida Grande","Segoe UI",serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1013; --surface:#14171b; --sunk:#1b1e23; --ink:#eceef1; --ink-2:#c2c6cd; --mute:#8f95a0; --faint:#5b616a;
+  --line:#24282e; --line-2:#333841; --accent:#8aa2ff; --accent-ink:#0a0e1c; --accent-soft:#1b2342; --val:#b9c8ff;
+  --ok:#4cc38a; --warn:#e0a84a; --danger:#f07a7a; --danger-soft:#3a1b1d; --wave:#3a3f47;
+  --chrome:#08090b; --scrim:rgba(0,0,0,.55); --shadow:0 18px 50px rgba(0,0,0,.5); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1013; --surface:#14171b; --sunk:#1b1e23; --ink:#eceef1; --ink-2:#c2c6cd; --mute:#8f95a0; --faint:#5b616a;
+  --line:#24282e; --line-2:#333841; --accent:#8aa2ff; --accent-ink:#0a0e1c; --accent-soft:#1b2342; --val:#b9c8ff;
+  --ok:#4cc38a; --warn:#e0a84a; --danger:#f07a7a; --danger-soft:#3a1b1d; --wave:#3a3f47;
+  --chrome:#08090b; --scrim:rgba(0,0,0,.55); --shadow:0 18px 50px rgba(0,0,0,.5); color-scheme:dark}
+
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--chrome);color:var(--ink);font:15px/1.45 var(--f-ui);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:disabled{cursor:not-allowed;opacity:.5}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i.s{width:13px;height:13px}
+@keyframes rot{to{transform:rotate(360deg)}}
+@keyframes sk{to{background-position:-200% 0}}
+
+/* ---------- device ---------- */
+.device{position:relative;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;width:100%;height:100%}
+html.vp-phone .device{width:390px;max-width:100%;height:min(844px,calc(100% - 32px));margin:16px auto;border-radius:28px;border:1px solid var(--line-2);box-shadow:var(--shadow)}
+@media (max-width:440px){html.vp-phone .device{width:100%;height:100%;margin:0;border-radius:0;border:0;box-shadow:none}}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;min-height:0}
+.wrap{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.vp-desktop .wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,min(48px,4vw),env(safe-area-inset-left,0px));padding-right:max(16px,min(48px,4vw),env(safe-area-inset-right,0px))}
+
+.top{display:flex;align-items:center;gap:14px;height:48px;border-bottom:1px solid var(--line)}
+.vp-desktop .top{height:56px}
+.wm{font:700 15px var(--f-hw);letter-spacing:-.01em}
+.wm i{font-style:normal;color:var(--accent)}
+.nav{display:flex;gap:2px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.nav button{padding:6px 6px;border-radius:6px;color:var(--mute);font-size:13.5px;white-space:nowrap}
+.nav button[aria-current="page"]{color:var(--ink);font-weight:500}
+.nav button:hover{color:var(--ink)}
+
+/* ---------- editor head ---------- */
+.belt{display:flex;align-items:center;gap:12px;padding-top:14px}
+.qbtn{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500;padding:4px 0;white-space:nowrap}
+.qbtn svg.i{color:var(--mute);width:14px;height:14px}
+.pos{margin-left:auto;font:500 12.5px var(--f-mono);color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos b{color:var(--ink);font-weight:500}
+.track{height:2px;background:var(--line);margin-top:8px;position:relative}
+.track span{position:absolute;inset:0 auto 0 0;background:var(--ink-2)}
+.eh{padding-top:16px}
+.meta{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);min-height:28px;flex-wrap:wrap}
+.dot{width:3px;height:3px;border-radius:50%;background:var(--faint);display:inline-block}
+.st{display:inline-flex;align-items:center;gap:5px}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid var(--faint)}
+.tpill{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 11px;border-radius:999px;background:var(--ink);color:var(--bg);font:500 12.5px var(--f-ui);white-space:nowrap;flex:none}
+.tpill svg.i{width:12px;height:12px}
+.hwrow{display:flex;align-items:center;gap:6px;min-width:0}
+.hw{flex:1;min-width:0;border:0;background:transparent;resize:none;overflow:hidden;color:var(--ink);font:600 32px/1.1 var(--f-hw);letter-spacing:-.025em;padding:4px 0 6px;outline:none;border-bottom:1px solid transparent}
+.hw:focus{border-bottom-color:var(--accent)}
+.vp-desktop .hw{font-size:60px;letter-spacing:-.03em}
+@supports (field-sizing:content){.hwrow .hw{field-sizing:content;flex:0 1 auto;width:auto;min-width:4ch}}
+.vp-desktop .hwrow .tpill{align-self:flex-end;margin:0 0 16px 10px}
+.dmeta{display:flex;align-items:center;gap:16px;padding-top:26px;flex-wrap:wrap}
+.dmeta .meta{flex:1}
+
+/* tabs + zones */
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line);margin-top:12px}
+.tabs button{display:flex;align-items:center;justify-content:center;gap:5px;height:44px;color:var(--mute);font-size:13.5px;white-space:nowrap;font-weight:500;position:relative}
+.tabs button[aria-selected="true"]{color:var(--ink)}
+.tabs button[aria-selected="true"]::after{content:"";position:absolute;left:14%;right:14%;bottom:-1px;height:2px;background:var(--ink)}
+.mk{display:inline-flex;align-items:center;gap:3px;font:500 10px var(--f-mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.mk::before{content:"";width:6px;height:6px;border-radius:50%;border:1.4px solid var(--faint)}
+.mk.full::before{background:var(--ok);border-color:var(--ok)}
+.mk.gate::before{border-color:var(--accent);background:var(--accent)}
+.mk.gate{color:var(--accent)}
+.pane{padding:22px 0 28px;display:flex;flex-direction:column;gap:26px}
+.zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));border-top:1px solid var(--line);margin-top:18px}
+.zone{padding:22px 32px 30px;display:flex;flex-direction:column;gap:22px;min-width:0}
+.zone:first-child{padding-left:0}
+.zone:last-child{padding-right:0}
+.zone+.zone{border-left:1px solid var(--line)}
+.zh{display:flex;align-items:center;gap:10px;font:600 16px var(--f-hw);letter-spacing:-.01em;color:var(--ink)}
+.zh .sp{flex:1}
+.gline{display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);padding:14px 0 24px;font-size:13.5px;color:var(--mute);flex-wrap:wrap}
+.gline .zh{color:var(--mute);font-size:15px}
+.opt-tag{font:400 10.5px var(--f-mono);color:var(--faint)}
+
+/* fields */
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl{display:flex;align-items:center;gap:7px;min-height:28px;flex-wrap:wrap}
+.fl label,.fl .lb{font:600 10.5px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.fl .grow{flex:1}
+.prov{font:400 10.5px var(--f-mono);color:var(--mute);border:1px solid var(--line-2);border-radius:3px;padding:0 4px;line-height:15px}
+.stg{font:500 10.5px var(--f-mono);color:var(--accent);background:var(--accent-soft);border-radius:3px;padding:0 5px;line-height:16px;white-space:nowrap}
+.sg{position:relative;width:30px;height:28px;display:inline-grid;place-items:center;color:var(--mute);border-radius:6px;flex:none}
+.sg:hover{color:var(--accent);background:var(--accent-soft)}
+.in{width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;padding:6px 0 7px;font-size:16px;color:var(--val);outline:none;border-radius:0}
+.in:focus{border-bottom-color:var(--accent)}
+.in::placeholder{color:var(--faint)}
+.in.ipa{font:19px var(--f-ipa)}
+.selbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:6px 0 7px;font-size:16px}
+.selbtn span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--val)}
+.selbtn svg.i{color:var(--mute);width:14px;height:14px}
+.selbtn:hover{border-bottom-color:var(--ink-2)}
+.para{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+.para .f{gap:0}
+.para .k{font-size:11px;color:var(--faint);letter-spacing:.02em}
+.para .in{font-size:15px}
+.nopara{font-size:13.5px;color:var(--faint);padding:4px 0}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;align-items:flex-start;gap:10px;border-bottom:1px solid var(--line)}
+.row .in{border-bottom:0}
+.row .n{font:500 11px var(--f-mono);color:var(--faint);padding-top:10px;width:14px;flex:none;font-variant-numeric:tabular-nums}
+.x{width:28px;height:34px;display:grid;place-items:center;color:var(--faint);flex:none}
+.x:hover{color:var(--danger)}
+.x svg.i{width:15px;height:15px}
+.add{align-self:flex-start;font-size:13.5px;color:var(--accent);padding:8px 0 0}
+.empty{font-size:13.5px;color:var(--faint);padding:8px 0;border-bottom:1px dashed var(--line-2)}
+.skel{height:14px;margin:12px 0;border-radius:4px;background:linear-gradient(90deg,var(--sunk),var(--line),var(--sunk));background-size:200% 100%;animation:sk 1.1s linear infinite}
+.skq{font:11px var(--f-mono);color:var(--faint)}
+.player{display:flex;align-items:center;gap:12px;padding:8px 0 4px}
+.play{width:42px;height:42px;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;flex:none;color:var(--ink)}
+.play:hover{border-color:var(--ink)}
+.play svg.i{width:16px;height:16px;fill:currentColor;stroke:none}
+.wv{flex:1;min-width:0;height:56px}
+.wv svg{width:100%;height:56px;display:block}
+.noaudio{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line-2);color:var(--faint);font-size:13.5px}
+.lnk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);padding:4px 0;white-space:nowrap}
+.lnk:hover{color:var(--accent)}
+.lnk svg.i{width:14px;height:14px}
+.lnk.re{color:var(--mute);font:400 12.5px var(--f-ui)}
+
+/* ---------- the inflection gate: stabbur's suggestion box (ui.css .prv/.cd/.use), unchanged look ---------- */
+.gate{display:flex;flex-direction:column;gap:10px}
+.prv{border:1px solid var(--line-2);border-radius:10px;padding:0 12px;overflow:hidden;background:var(--surface)}
+.prv .cd:last-child{border-bottom:0}
+.prvh{display:flex;align-items:center;gap:8px;font:600 12.5px var(--f-mono);color:var(--ink);background:var(--sunk);margin:0 -12px;padding:6px 12px;min-height:34px;border-bottom:1px solid var(--line-2)}
+.prvh .sp{flex:1}
+.prvh .c{color:var(--faint);font-weight:400;white-space:nowrap}
+.cd{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.cd .v{flex:1;min-width:0}
+.cd .v b{font-weight:500;font-size:15px;overflow-wrap:anywhere}
+.cd .v small{display:block;font:11.5px var(--f-mono);color:var(--mute);overflow-wrap:anywhere}
+.pm{display:inline-block;vertical-align:2px;margin-left:7px;font:500 9.5px/15px var(--f-mono);padding:0 5px;border-radius:3px;background:var(--accent-soft);color:var(--accent)}
+.use{height:30px;padding:0 12px;border-radius:7px;border:1px solid var(--line-2);font-size:13px;font-weight:500;flex:none}
+.use:hover{border-color:var(--accent);color:var(--accent)}
+.use.done{border-color:transparent;color:var(--ok)}
+.mt{border-collapse:collapse;font-size:13.5px;margin:2px 0 4px}
+.mt th{font:400 11.5px var(--f-ui);color:var(--mute);text-align:left;padding:2px 14px 2px 0;white-space:nowrap;vertical-align:top}
+.mt td{padding:2px 0;color:var(--ink);font-weight:500}
+.cd.inf{align-items:flex-start}
+.cd.inf .use{margin-top:4px}
+.cd.inf .v>b{display:block;padding-bottom:2px}
+.gedit{display:flex;flex-direction:column;gap:14px}
+.gedit .ghw{font:600 19px var(--f-hw);color:var(--ink)}
+.posw{position:relative}
+.menu{position:absolute;z-index:36;left:0;top:100%;margin-top:4px;min-width:200px;max-width:min(300px,100%);max-height:280px;overflow-y:auto;background:var(--surface);border:1px solid var(--line-2);border-radius:11px;box-shadow:var(--shadow);padding:5px}
+.mi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 10px;border-radius:7px;font-size:14px;color:var(--ink-2)}
+.mi:hover{background:var(--sunk);color:var(--ink)}
+.mi .ck{width:14px;display:grid;place-items:center;color:var(--accent);flex:none}
+.mi .ck svg.i{width:14px;height:14px}
+.mi[aria-checked="true"]{color:var(--ink);font-weight:500}
+.gf{display:flex;align-items:center;gap:8px}
+.gf .sp{flex:1}
+.go{height:34px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:13.5px;padding:0 14px;flex:none;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.go:hover{filter:brightness(1.07)}
+.rg{position:relative;width:20px;height:20px;display:grid;place-items:center;flex:none}
+.rg svg{position:absolute;inset:0;width:20px;height:20px;transform:rotate(-90deg)}
+.rg .tr{stroke:currentColor;opacity:.3}
+.rg .ar{stroke:currentColor;transition:stroke-dashoffset 1s linear}
+.rg i{font:600 10px/1 var(--f-mono);font-style:normal;font-variant-numeric:tabular-nums}
+.hold{height:34px;min-width:34px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);display:inline-grid;place-items:center;flex:none}
+.hold:hover{border-color:var(--ink-2);color:var(--ink)}
+.hold svg.i{width:14px;height:14px}
+.vp-phone .gf .go{height:40px;padding:0 18px}
+.waitf{height:34px;border-bottom:1px dashed var(--line-2);color:var(--faint);display:flex;align-items:center}
+.waitf svg.i{width:14px;height:14px}
+kbd{font:500 10.5px var(--f-mono);color:var(--faint);border:1px solid var(--line-2);border-radius:3px;padding:0 4px;line-height:15px}
+.go kbd{color:inherit;opacity:.7;border-color:currentColor}
+.vp-phone kbd{display:none}
+/* bar */
+.bar{flex:none;border-top:1px solid var(--line);background:var(--surface);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));position:relative;z-index:8}
+.bari{display:flex;align-items:center;gap:6px}
+.vp-desktop .bari{max-width:1240px;margin:0 auto;padding:0 max(16px,min(48px,4vw));gap:8px}
+.ib{height:44px;min-width:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:7px;color:var(--ink-2);padding:0 10px;font-size:14px;white-space:nowrap}
+.ib:hover{background:var(--sunk);color:var(--ink)}
+.pfb{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line-2);font-size:13.5px;font-weight:500;color:var(--ink);background:var(--surface);flex:none;white-space:nowrap}
+.pfb svg.i{color:var(--accent);width:16px;height:16px}
+.pfb:hover{border-color:var(--accent)}
+.pfb.spin svg.i{animation:rot .8s linear infinite}
+.vp-phone .pfb{padding:0;width:44px;justify-content:center}
+.pri{min-width:0;height:44px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:0 18px;flex:1;white-space:nowrap}
+.pri.clean{background:var(--sunk);color:var(--mute);font-weight:500}
+.vp-desktop .bari .pri{flex:0 0 auto;min-width:200px}
+.bari .sp{flex:1}
+.stseg{display:flex;border:1px solid var(--line-2);border-radius:10px;height:44px;overflow:hidden;flex:none}
+.stseg button{padding:0 9px;font-size:13.5px;color:var(--mute)}
+.stseg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.toast{position:absolute;left:50%;bottom:84px;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);font-size:13.5px;padding:9px 14px;border-radius:9px;opacity:0;transition:.2s;z-index:40;white-space:nowrap;pointer-events:none;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* settings */
+.ph{display:flex;align-items:baseline;gap:12px;padding:24px 0 14px;flex-wrap:wrap}
+.ph h1{margin:0;font:600 30px var(--f-hw);letter-spacing:-.02em}
+.vp-desktop .ph h1{font-size:40px}
+.sets{display:flex;flex-direction:column;max-width:720px;padding-bottom:40px}
+.sg2{padding:22px 0 8px;border-top:1px solid var(--line)}
+.sg2.dim{opacity:.6}
+.sg2 h2{margin:0 0 6px;font:600 16px var(--f-hw);letter-spacing:-.01em;color:var(--ink);display:flex;align-items:center;gap:10px}
+.sg2 .hint{font-size:13px;color:var(--mute);margin:0 0 8px}
+.si{display:flex;align-items:center;gap:8px 16px;padding:12px 0;flex-wrap:wrap}
+.si .t{flex:1 1 200px;font-size:14.5px}
+.si .t small{display:block;color:var(--mute);font-size:12.5px}
+.si.sub{padding-left:14px;border-left:2px solid var(--line);margin-left:2px}
+.tl{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink-2);white-space:nowrap}
+.si.fix .t{color:var(--mute)}
+.si .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.si .ctl .stl{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.lk{font:10.5px/15px var(--f-mono);color:var(--faint);border:1px solid var(--line-2);border-radius:3px;padding:0 4px}
+.seg{display:flex;border:1px solid var(--line-2);border-radius:8px;overflow:hidden}
+.seg button{padding:6px 12px;font-size:13px;color:var(--mute)}
+.seg button+button{border-left:1px solid var(--line-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.seg button[aria-pressed="true"]:disabled{background:var(--line-2);color:var(--ink-2);opacity:1}
+.stepper{display:flex;align-items:center;border:1px solid var(--line-2);border-radius:8px;overflow:hidden}
+.stepper button{width:32px;height:30px;color:var(--ink-2);font-size:16px}
+.stepper button:hover{background:var(--sunk)}
+.stepper span{min-width:44px;text-align:center;font:14px var(--f-mono);font-variant-numeric:tabular-nums}
+.tg{width:34px;height:20px;border-radius:10px;background:var(--line-2);position:relative;flex:none;transition:background .15s}
+.tg::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);transition:left .15s}
+.tg[aria-pressed="true"]{background:var(--accent)}
+.tg[aria-pressed="true"]::after{left:16px}
+.pk{padding:10px 0 6px}
+.pk .kh{font:600 10.5px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding-bottom:2px}
+.pk .si{border-bottom:1px solid var(--line);padding:9px 0}
+.expl{font-size:13px;color:var(--ink-2);background:var(--sunk);border-radius:8px;padding:10px 12px;line-height:1.55;margin-top:10px}
+.expl b{font-weight:600;color:var(--ink)}
+
+/* ---------- mockup chrome (not part of the app) ---------- */
+.mksw{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:1000;font:12px/1.4 var(--f-mono);color:var(--mk-fg);display:flex;flex-direction:column;align-items:flex-end}
+@media (max-width:440px){.mksw{bottom:calc(84px + env(safe-area-inset-bottom,0px));right:calc(8px + env(safe-area-inset-right,0px))}}
+.mksw .pill{display:flex;align-items:center;gap:7px;background:var(--mk-bg);border:1.5px dashed var(--mk-hi);border-radius:999px;padding:6px 12px;color:var(--mk-hi);font-weight:500;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.mksw .pnl{width:min(320px,calc(100vw - 24px));background:var(--mk-bg);border:1.5px dashed var(--mk-hi);border-radius:12px;padding:10px;box-shadow:0 10px 40px rgba(0,0,0,.45);margin-bottom:8px}
+.mksw .hd{display:flex;align-items:center;gap:8px;color:var(--mk-hi);font-weight:500;padding-bottom:8px}
+.mksw .hd span{flex:1}
+.mksw .hd button{color:var(--mk-dim);font-size:15px;padding:0 4px}
+.mksw .sts{display:flex;flex-direction:column;gap:2px}
+.mksw .sts button{text-align:left;padding:5px 8px;border-radius:6px;color:var(--mk-fg);display:flex;gap:8px}
+.mksw .sts button i{font-style:normal;color:var(--mk-dim);width:12px}
+.mksw .sts button:hover{background:var(--mk-bg2)}
+.mksw .sts button[aria-current="true"]{background:var(--mk-hi);color:var(--mk-bg)}
+.mksw .sts button[aria-current="true"] i{color:var(--mk-bg)}
+.mksw .rw{display:flex;gap:6px;margin-top:8px}
+.mksw .sg3{display:flex;flex:1;border:1px solid var(--mk-line);border-radius:7px;overflow:hidden}
+.mksw .sg3 button{flex:1;padding:5px 4px;color:var(--mk-dim)}
+.mksw .sg3 button[aria-pressed="true"]{background:var(--mk-hi);color:var(--mk-bg)}
+.mksw .ds{color:var(--mk-dim);font-size:11.5px;padding-top:8px;line-height:1.45}
+.mksw .ds b{color:var(--mk-hi);font-weight:500}
+</style>
+
+<div class="device" id="app"></div>
+<div class="mksw" id="mksw"></div>
+
+<script>
+'use strict';
+(() => {
+const app = document.getElementById('app');
+const sw = document.getElementById('mksw');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const P = {
+  spark: '<path d="M12 3.5l1.6 4.9 4.9 1.6-4.9 1.6L12 16.5l-1.6-4.9L5.5 10l4.9-1.6z"/><path d="M18.5 15.5l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6z"/>',
+  more: '<circle cx="5.5" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="18.5" cy="12" r="1.1"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  pause: '<path d="M8 5.5v13M16 5.5v13"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  rerun: '<path d="M19.5 12a7.5 7.5 0 11-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
+  back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
+  dup: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 00-1-1h-9a1 1 0 00-1 1v9a1 1 0 001 1h3"/>',
+  caret: '<path d="M7 10l5 5 5-5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  pen: '<path d="M15 5l4 4L8.5 19.5H4.5v-4z"/>',
+  snd: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
+  clock: '<circle cx="12" cy="12" r="7.5"/><path d="M12 8v4.5l3 1.8"/>',
+};
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+
+/* ---------- data ---------- */
+const POS = ['substantiv', 'verb', 'adjektiv', 'adverb', 'preposisjon', 'konjunksjon', 'subjunksjon', 'pronomen', 'determinativ', 'interjeksjon', 'egennavn', 'tallord', 'uttrykk'];
+const POSAB = { substantiv: 'subst', adjektiv: 'adj', verb: 'verb', adverb: 'adv', preposisjon: 'prep', konjunksjon: 'konj' };
+const SLOTS = {
+  substantiv: [['art', 'artikkel'], ['ub', 'ubestemt entall'], ['b', 'bestemt entall'], ['ubf', 'ubestemt flertall'], ['bf', 'bestemt flertall']],
+  verb: [['inf', 'infinitiv'], ['pres', 'presens'], ['pret', 'preteritum'], ['perf', 'perfektum'],
+    ['prp', 'presens partisipp'], ['pfp', 'perfektum partisipp'], ['pfn', 'perfektum partisipp nøytrum'], ['pff', 'perfektum partisipp flertall']],
+  adjektiv: [['m', 'hankjønn / hunkjønn'], ['n', 'intetkjønn'], ['fl', 'flertall / bestemt'], ['komp', 'komparativ'], ['sup', 'superlativ']],
+};
+const TANKE = { hw: 'tanke', pos: 'substantiv', par: { art: 'en', ub: 'tanke', b: 'tanken', ubf: 'tanker', bf: 'tankene' } };
+const TANK = { hw: 'tank', pos: 'substantiv', par: { art: 'en', ub: 'tank', b: 'tanken', ubf: 'tanker', bf: 'tankene' } };
+const NOTES = {
+  tanken: { text: 'tanken', cands: [TANKE, TANK] },
+  stilte: { text: 'stilte opp', cands: [
+    { hw: 'å stille opp', pos: 'verb', par: { inf: 'å stille opp', pres: 'stiller opp', pret: 'stilte opp', perf: 'har stilt opp' } },
+    { hw: 'å stille', pos: 'verb', par: { inf: 'å stille', pres: 'stiller', pret: 'stilte', perf: 'har stilt', prp: 'stillende', pfp: 'stilt', pfn: 'stilt', pff: 'stilte' } }] },
+};
+const KINDS = { definitions: 'Definitions', ipa: 'IPA', audio: 'Audio', expressions: 'Expressions' };
+const PROVOF = { definitions: 'ordbokene', ipa: 'nb_uttale', audio: 'tts', expressions: 'ordbokene' };
+const LOOK = {
+  tanke: { definitions: ['det å tenke; tenkning', 'noe en tenker; idé, innfall', 'mening, oppfatning'], ipa: 'ˈtɑŋkə', expressions: ['falle i tanker', 'komme på andre tanker', 'ha noe i tankene'] },
+  tank: { definitions: ['stor beholder for væske eller gass', 'pansret stridsvogn'], ipa: 'ˈtɑŋk', expressions: [] },
+  'å stille opp': { definitions: ['ordne, plassere i rekke', 'møte fram, være til stede', 'hjelpe, støtte noen'], ipa: 'ˈstɪlə ˈʊp', expressions: ['stille opp for noen', 'stille opp til valg'] },
+  'å stille': { definitions: ['sette, plassere', 'regulere, justere (klokke, instrument)', 'legge fram (spørsmål, krav)'], ipa: 'ˈstɪlə', expressions: ['stille spørsmål', 'stille krav', 'stille seg bak noen'] },
+  /* stage-1 kinds query the text as written */
+  tanken: { definitions: ['noe en tenker; idé, innfall'], ipa: 'ˈtɑŋkən', expressions: [] },
+  'stilte opp': { definitions: ['møte fram, være til stede'], ipa: 'ˈstɪltə ˈʊp', expressions: [] },
+};
+const CTX = { triage: 'Triage', editor: 'Note editor' };
+const SET = { two: true, open: { triage: false, editor: false }, delay: { triage: 0, editor: 0 }, stage: { definitions: 2, ipa: 2, audio: 2, expressions: 2 } };
+
+const STATES = [
+  ['wait', 'Gate waiting', 'Default: no timer. Prefill pressed on <b>tanken</b>. Click <b>Use</b> on tank to switch.'],
+  ['timer', 'Triage, auto + timer', 'Triage with <b>Prefill on open</b> on and <b>Continue automatically</b> at 5 s. The ring counts down inside Continue; Use on another row or Edit stops it.'],
+  ['verb', 'Verb with particle', '<b>stilte opp</b>: smia omits participles for the particle form.'],
+  ['edit', 'Manual edit', 'After <b>Edit</b>: headword, part of speech (13), paradigm cells.'],
+  ['s1ipa', 'IPA in stage 1', 'IPA moved to stage 1: it loads for the text <b>tanken</b> while the gate is open. Phone: under the gate.'],
+  ['agreed', 'Agreed, stage 2', 'Word section filled. Stage 2 queries <b>tanke · substantiv</b>.'],
+  ['existing', 'Existing note', 'Note already stores <b>tanke · substantiv</b>: its row shows <b>Used</b>.'],
+  ['settings', 'Settings → Prefill', 'Live; drives the editor states.'],
+];
+
+/* ---------- state ---------- */
+const S = { st: 'wait', ctx: 'triage', vp: window.innerWidth < 760 ? 'phone' : 'desktop', theme: 'auto', tab: 'word', mk: window.innerWidth >= 760, toast: '' };
+let G = null; /* the gate */
+let E = null; /* the note */
+let timers = [];
+let ticker = null;
+const later = (fn, ms) => { timers.push(setTimeout(fn, ms)); };
+function clearAll() { timers.forEach(clearTimeout); timers = []; clearInterval(ticker); ticker = null; }
+const timed = () => SET.open[S.ctx] && SET.delay[S.ctx] > 0;
+const delay = () => SET.delay[S.ctx];
+
+function newNote(key, stored) {
+  return { key, text: NOTES[key].text, stored: stored || null, agreed: null, aprov: '', loading: {}, data: {}, s1: {}, prov: {} };
+}
+function openGate(key, stored) {
+  let cands = NOTES[key].cands.map((c) => ({ ...c, par: { ...c.par } }));
+  let sel = 0;
+  if (stored) {
+    const i = cands.findIndex((c) => c.hw === stored.hw && c.pos === stored.pos);
+    if (i >= 0) sel = i; else { cands = [{ ...stored, par: { ...stored.par }, note: true }, ...cands]; sel = 0; }
+  }
+  G = { open: true, cands, sel, left: delay(), run: timed(), mode: 'pick', edit: null, menu: false };
+  startStage1();
+  startTicker();
+}
+const stageOf = (k) => (SET.two ? SET.stage[k] : 1);
+function startStage1() {
+  Object.keys(KINDS).filter((k) => stageOf(k) === 1 && !E.data[k]).forEach((k, i) => {
+    E.loading[k] = true;
+    later(() => { delete E.loading[k]; E.data[k] = valFor(k, E.text); E.s1[k] = E.text; E.prov[k] = PROVOF[k]; render(); }, 1400 + i * 700);
+  });
+}
+function valFor(k, q) {
+  const d = LOOK[q] || {};
+  if (k === 'audio') return { q };
+  return d[k] !== undefined ? d[k] : (k === 'ipa' ? '' : []);
+}
+function startTicker() {
+  clearInterval(ticker);
+  if (!G.run) return;
+  ticker = setInterval(() => {
+    if (!G || !G.open || !G.run) return;
+    G.left -= 1;
+    if (G.left <= 0) { clearInterval(ticker); agree(); return; }
+    paintRing();
+  }, 1000);
+}
+function stop() { if (G) { G.run = false; clearInterval(ticker); } }
+function agree() {
+  clearInterval(ticker);
+  const c = G.mode === 'edit' ? G.edit : G.cands[G.sel];
+  E.agreed = { hw: c.hw, pos: c.pos, par: { ...c.par } };
+  const kept = E.stored && E.stored.hw === c.hw && E.stored.pos === c.pos;
+  E.aprov = G.mode === 'edit' ? 'manual' : (kept ? 'stored' : 'ordbank');
+  G.open = false;
+  startStage2();
+  render();
+}
+function startStage2() {
+  const ks = Object.keys(KINDS).filter((k) => stageOf(k) === 2);
+  ks.forEach((k) => { delete E.data[k]; delete E.s1[k]; delete E.prov[k]; });
+  ks.forEach((k, i) => {
+    E.loading[k] = true;
+    later(() => { delete E.loading[k]; E.data[k] = valFor(k, E.agreed.hw); E.prov[k] = PROVOF[k]; render(); }, 1600 + i * 900);
+  });
+}
+function setState(st) {
+  clearAll();
+  const prev = S.st; S.st = st;
+  if (st === 's1ipa') SET.stage.ipa = 1; else if (prev === 's1ipa') SET.stage.ipa = 2;
+  if (st === 'timer') { SET.open.triage = true; SET.delay.triage = 5; } else if (prev === 'timer') { SET.open.triage = false; SET.delay.triage = 0; }
+  if (st === 'settings') { render(true); return; }
+  S.tab = 'word';
+  if (st === 'verb') { E = newNote('stilte'); openGate('stilte'); }
+  else if (st === 'existing') { E = newNote('tanken', TANKE); openGate('tanken', TANKE); }
+  else { E = newNote('tanken'); openGate('tanken'); }
+  if (st === 'edit') { G.mode = 'edit'; G.edit = { ...G.cands[0], par: { ...G.cands[0].par } }; stop(); }
+  if (st === 'agreed') { agree(); return; }
+  render(true);
+}
+
+/* ---------- the gate ---------- */
+const C = 2 * Math.PI * 8;
+function ring() {
+  if (!G.run) return '';
+  const off = C * (1 - G.left / delay());
+  return `<span class="rg" aria-label="continues in ${G.left} seconds"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="tr" cx="10" cy="10" r="8" fill="none" stroke-width="2"/><circle class="ar" data-ring cx="10" cy="10" r="8" fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}"/></svg><i data-cdt>${G.left}</i></span>`;
+}
+function paintRing() {
+  const r = app.querySelector('[data-ring]'); const t = app.querySelector('[data-cdt]');
+  if (r) r.setAttribute('stroke-dashoffset', (C * (1 - G.left / delay())).toFixed(2));
+  if (t) t.textContent = G.left;
+}
+function candRow(c, i) {
+  const u = G.sel === i;
+  const rows = (SLOTS[c.pos] || []).filter(([k]) => c.par[k]).map(([k, l]) => `<tr><th>${esc(l)}</th><td>${esc(c.par[k])}</td></tr>`).join('');
+  return `<div class="cd inf"><div class="v"><b>${esc(c.hw)}<span class="pm">${esc(POSAB[c.pos] || c.pos)}</span></b><table class="mt">${rows}</table></div><button class="use ${u ? 'done' : ''}" data-act="pick" data-v="${i}" aria-pressed="${u}">${u ? 'Used' : 'Use'}</button></div>`;
+}
+function gate() {
+  let body;
+  if (G.mode === 'pick') {
+    const own = G.cands.map((c, i) => [c, i]).filter(([c]) => c.note);
+    const smia = G.cands.map((c, i) => [c, i]).filter(([c]) => !c.note);
+    const box = (name, rows) => `<div class="prv"><div class="prvh">${name}<span class="sp"></span><span class="c">${rows.length} result${rows.length === 1 ? '' : 's'}</span></div>${rows.map(([c, i]) => candRow(c, i)).join('')}</div>`;
+    body = (own.length ? box('note', own) : '') + box('smia', smia);
+  } else {
+    const e = G.edit; const sh = SLOTS[e.pos];
+    const menu = G.menu ? `<div class="menu" role="listbox" aria-label="Part of speech">${POS.map((p) => `<button class="mi" role="option" aria-checked="${p === e.pos}" data-act="setpos" data-v="${p}"><span class="ck">${p === e.pos ? ic('check') : ''}</span>${p}</button>`).join('')}</div>` : '';
+    body = `<div class="gedit">
+      <div class="f"><div class="fl"><label for="g-hw">Headword</label></div><input id="g-hw" class="in ghw" data-g="hw" value="${esc(e.hw)}" spellcheck="false"></div>
+      <div class="f"><div class="fl"><span class="lb">Part of speech</span></div><div class="posw"><button class="selbtn" data-act="posmenu" aria-haspopup="listbox" aria-expanded="${G.menu}"><span>${esc(e.pos)}</span>${ic('caret')}</button>${menu}</div></div>
+      <div class="f"><div class="fl"><span class="lb">Paradigm</span></div>${sh ? `<div class="para">${sh.map(([k, full]) => `<div class="f"><span class="k">${esc(full)}</span><input class="in" id="g-${k}" data-g="par" data-k="${k}" aria-label="${esc(full)}" value="${esc(e.par[k] || '')}" spellcheck="false"></div>`).join('')}</div>` : ''}</div>
+    </div>`;
+  }
+  const side = G.mode === 'pick'
+    ? `<button class="lnk" data-act="edit">${ic('pen')}Edit</button>`
+    : `<button class="lnk" data-act="back">${ic('back')}smia</button>`;
+  const ps = G.run ? `<button class="hold" data-act="stop" aria-label="Stop countdown" title="Stop countdown">${ic('pause')}</button>` : '';
+  return `<div class="gate" role="group" aria-label="Inflection gate">${body}<div class="gf">${side}<span class="sp"></span>${ps}<button class="go" data-act="agree">${ring()}Continue <kbd>↵</kbd></button></div></div>`;
+}
+
+/* ---------- fields ---------- */
+const sgb = (k) => `<button class="sg" data-act="toast" data-v="${esc(k)} suggestions: unchanged" aria-label="Suggest ${esc(k)}">${ic('spark')}</button>`;
+const lab = (txt, k, forId) => `<div class="fl">${forId ? `<label for="${forId}">${txt}</label>` : `<span class="lb">${txt}</span>`}<span class="grow"></span>${k ? sgb(k) : ''}</div>`;
+function pending(k, rows) {
+  if (E.loading[k]) {
+    const q = G && G.open ? E.text : `${E.agreed.hw} · ${E.agreed.pos}`;
+    return `<div class="skq">${esc(q)}</div>${'<div class="skel"></div>'.repeat(rows)}`;
+  }
+  if (G && G.open && stageOf(k) === 2 && !E.data[k]) return `<div class="waitf" title="after Continue">${ic('clock')}</div>`;
+  return '';
+}
+function fakeWave(seed) {
+  const nB = 64; const W = 640; const H = 56; let bars = '';
+  for (let i = 0; i < nB; i += 1) {
+    const fr = (i + 0.5) / nB;
+    const env = Math.sin(Math.PI * Math.min(1, Math.max(0, (fr - 0.06) / 0.88)));
+    const p = Math.max(0.05, env * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.7 + seed))));
+    const h = Math.max(3, (0.06 + 0.94 * p) * (H - 8));
+    bars += `<rect x="${(i * (W / nB) + 2).toFixed(1)}" y="${((H - h) / 2).toFixed(1)}" width="5" height="${h.toFixed(1)}" rx="2" fill="var(--accent)"/>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Waveform">${bars}</svg>`;
+}
+function fIPA() {
+  const body = pending('ipa', 1) || `<input class="in ipa" id="f-ipa" value="${esc(E.data.ipa || '')}" placeholder="/ … /" spellcheck="false">`;
+  return `<div class="f">${lab('Pronunciation · IPA', 'ipa', 'f-ipa')}${body}</div>`;
+}
+function fAudio() {
+  const a = E.data.audio;
+  const body = pending('audio', 2) || (a ? `<div class="player"><button class="play" data-act="toast" data-v="Playing ${esc(a.q)} (mockup)" aria-label="Play">${ic('play')}</button><div class="wv">${fakeWave(a.q.length)}</div></div>`
+    : `<div class="noaudio">${ic('snd')} No audio yet</div>`);
+  return `<div class="f">${lab('Audio', 'audio')}${body}</div>`;
+}
+function listField(k, title, ph) {
+  const v = E.data[k];
+  const body = pending(k, 2) || (v && v.length
+    ? `<div class="rows">${v.map((t, i) => `<div class="row">${k === 'definitions' ? `<span class="n">${i + 1}</span>` : ''}<input class="in" id="f-${k}-${i}" value="${esc(t)}" aria-label="${esc(title)} ${i + 1}"><button class="x" data-act="toast" data-v="Removed (mockup)" aria-label="Remove">${ic('x')}</button></div>`).join('')}</div><button class="add" data-act="toast" data-v="Add: unchanged">+ Add</button>`
+    : `<div class="empty">${ph}</div>`);
+  return `<div class="f">${lab(title, k)}${body}</div>`;
+}
+function wordFields() {
+  const a = E.agreed; const sh = SLOTS[a.pos];
+  return `<div class="f"><div class="fl"><label for="w-hw">Headword</label></div><input class="in" id="w-hw" value="${esc(a.hw)}" spellcheck="false"></div>
+    <div class="f"><div class="fl"><span class="lb">Part of speech</span></div><button class="selbtn" data-act="toast" data-v="Part-of-speech menu: as in the gate"><span>${esc(a.pos)}</span>${ic('caret')}</button></div>
+    ${sh ? `<div class="f"><div class="fl"><span class="lb">Paradigm</span></div><div class="para">${sh.filter(([k]) => a.par[k]).map(([k, full]) => `<div class="f"><span class="k">${esc(full)}</span><input class="in" id="w-${k}" value="${esc(a.par[k])}" aria-label="${esc(full)}"></div>`).join('')}</div></div>` : ''}`;
+}
+const reopenBtn = () => `<button class="sg" data-act="reopen" aria-label="Re-open gate" title="Re-open gate">${ic('rerun')}</button>`;
+function secWord(desk) {
+  if (G && G.open) {
+    const s1 = desk ? [] : Object.keys(KINDS).filter((k) => stageOf(k) === 1);
+    return gate() + s1.map((k) => (k === 'ipa' ? fIPA() : k === 'audio' ? fAudio() : listField(k, KINDS[k], '—'))).join('');
+  }
+  return (desk ? '' : `<div style="display:flex;justify-content:flex-end;margin-bottom:-20px">${reopenBtn()}</div>`) + wordFields();
+}
+const secSound = () => fAudio() + fIPA();
+const secMeaning = () => listField('definitions', 'Definitions', 'No definitions') + listField('expressions', 'Expressions', 'No expressions');
+function marks(k) {
+  if (k === 'word') return G && G.open ? '<span class="mk gate" title="at the gate"></span>' : '<span class="mk full"></span>';
+  const ks = k === 'sound' ? ['audio', 'ipa'] : ['definitions', 'expressions'];
+  const n = ks.filter((x) => { const v = E.data[x]; return v && (Array.isArray(v) ? v.length : true); }).length;
+  return n === ks.length ? '<span class="mk full"></span>' : `<span class="mk">${n}/${ks.length}</span>`;
+}
+
+/* ---------- screens ---------- */
+function editor() {
+  const desk = S.vp === 'desktop';
+  const p = E.agreed || E.stored;
+  const meta = `<span class="st">draft</span><span class="dot"></span>${p ? esc(p.pos) : '<span style="color:var(--faint)">no part of speech</span>'}`;
+  const hwIn = `<textarea class="hw" id="note-text" rows="1" aria-label="Note text" spellcheck="false">${esc(E.text)}</textarea>`;
+  const tpill = `<button class="tpill" data-act="toast" data-v="Type menu: unchanged">word ${ic('caret')}</button>`;
+  const belt = `<div class="belt"><button class="qbtn" data-act="toast" data-v="Queue menu: unchanged">Captures ${ic('caret')}</button><span class="pos"><b>4</b> / 27</span></div><div class="track"><span style="width:15%"></span></div>`;
+  if (!desk) {
+    const tabs = [['word', 'Word'], ['sound', 'Sound'], ['meaning', 'Meaning']];
+    const body = { word: () => secWord(false), sound: secSound, meaning: secMeaning }[S.tab]();
+    return `<div class="wrap">${belt}<div class="eh"><div class="meta">${tpill}${meta}</div><div class="hwrow">${hwIn}</div></div></div>
+      <div class="tabs wrap" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${S.tab === k}" data-act="tab" data-v="${k}">${l}${marks(k)}</button>`).join('')}</div>
+      <div class="wrap"><div class="pane" role="tabpanel">${body}</div></div>`;
+  }
+  return `<div class="wrap">${belt}<div class="dmeta"><div class="meta">${meta}</div></div>
+    <div class="hwrow">${hwIn}${tpill}</div>
+    <div class="zones">
+      <section class="zone"><div class="zh">Word ${marks('word')}<span class="sp"></span>${G && G.open ? '' : reopenBtn()}</div>${secWord(true)}</section>
+      <section class="zone"><div class="zh">Sound ${marks('sound')}</div>${secSound()}</section>
+      <section class="zone"><div class="zh">Meaning ${marks('meaning')}</div>${secMeaning()}</section>
+    </div>
+    <div class="gline"><span class="zh">Grammar</span><span class="opt-tag">optional</span></div></div>`;
+}
+function bar() {
+  const d = S.vp === 'desktop';
+  const busy = Object.keys(E.loading).length > 0;
+  return `<div class="bar"><div class="bari">
+    <button class="ib" data-act="toast" data-v="Back to notes: unchanged" aria-label="Back to notes">${ic('back')}${d ? 'Notes' : ''}</button>
+    <div class="stseg" role="group" aria-label="Status"><button aria-pressed="true">Draft</button><button aria-pressed="false">Ready</button></div>
+    ${d ? `<button class="ib" data-act="toast" data-v="Duplicate: unchanged">${ic('dup')}Duplicate</button><span class="sp"></span>` : ''}
+    <button class="ib" data-act="toast" data-v="More actions: unchanged" aria-label="More actions">${ic('more')}</button>
+    <button class="pfb ${busy ? 'spin' : ''}" data-act="prefill" aria-label="Prefill" title="Prefill">${ic('spark')}${d ? 'Prefill' : ''}</button>
+    <button class="pri clean" data-act="toast" data-v="Nothing to save yet (mockup)">Saved</button></div></div>`;
+}
+function settingsPage() {
+  const tg = (act, k, on, label, dis) => `<button class="tg" data-act="${act}" ${k ? `data-k="${k}"` : ''} aria-pressed="${on}" aria-label="${esc(label)}" ${dis ? 'disabled' : ''}></button>`;
+  const step = (c) => `<div class="stepper"><button data-act="delay" data-k="${c}" data-v="-1" aria-label="Shorter" ${SET.delay[c] <= 0 ? 'disabled' : ''}>−</button><span>${SET.delay[c] ? `${SET.delay[c]} s` : 'Off'}</span><button data-act="delay" data-k="${c}" data-v="1" aria-label="Longer" ${SET.delay[c] >= 30 ? 'disabled' : ''}>+</button></div>`;
+  const seg = (k, fixed) => `<div class="seg">${[1, 2].map((v) => `<button ${fixed ? 'disabled' : `data-act="stage" data-k="${k}" data-v="${v}"`} aria-pressed="${fixed ? v === 1 : SET.stage[k] === v}">Stage ${v}</button>`).join('')}</div>`;
+  const stages = SET.two ? `<div class="pk"><div class="kh">Stage</div>
+      <div class="si fix"><div class="t">Inflections</div>${seg('inflections', true)}</div>
+      ${Object.keys(KINDS).map((k) => `<div class="si"><div class="t">${KINDS[k]}</div>${seg(k)}</div>`).join('')}</div>` : '';
+  return `<div class="wrap"><div class="ph"><h1>Settings</h1></div><div class="sets">
+    <section class="sg2"><h2>Prefill</h2>
+      <div class="si"><div class="t">Prefill on open</div><div class="ctl">${Object.keys(CTX).map((c) => `<span class="tl">${CTX[c]}${tg('open', c, SET.open[c], `Prefill on open in ${CTX[c]}`)}</span>`).join('')}</div></div>
+      <div class="si"><div class="t">Continue automatically</div><div class="ctl">${Object.keys(CTX).map((c) => `<span class="tl">${CTX[c]}${step(c)}</span>`).join('')}</div></div>
+      <div class="si"><div class="t">Inflection gate</div>${tg('two', '', SET.two, 'Inflection gate')}</div>
+      ${stages}</section>
+  </div></div>`;
+}
+
+/* ---------- render ---------- */
+function render(top) {
+  const de = document.documentElement;
+  de.classList.toggle('vp-phone', S.vp === 'phone'); de.classList.toggle('vp-desktop', S.vp === 'desktop');
+  if (S.theme === 'auto') de.removeAttribute('data-theme'); else de.setAttribute('data-theme', S.theme);
+  const sc = app.querySelector('.scroll'); const y = !top && sc ? sc.scrollTop : 0;
+  const set = S.st === 'settings';
+  const nav = [['triage', 'Triage'], ['notes', 'Notes'], ['grammar', 'Grammar'], ['settings', 'Settings']];
+  app.innerHTML = `<div class="scroll"><div class="wrap"><div class="top"><span class="wm">stabbur<i>.</i></span><nav class="nav">${nav.map(([k, l]) => `<button data-act="nav" data-v="${k}" ${(set ? k === 'settings' : k === 'triage') ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav></div></div>
+    ${set ? settingsPage() : editor()}</div>${set ? '' : bar()}<div class="toast ${S.toast ? 'on' : ''}" role="status">${esc(S.toast)}</div>`;
+  const nsc = app.querySelector('.scroll'); if (nsc) nsc.scrollTop = y;
+  renderMk();
+}
+function renderMk() {
+  const ix = STATES.findIndex((s) => s[0] === S.st); const cur = STATES[ix];
+  const pnl = S.mk ? `<div class="pnl" role="dialog" aria-label="Mockup controls"><div class="hd"><span>MOCKUP CHROME · not part of stabbur</span><button data-mk="close" aria-label="Close">×</button></div>
+    <div class="sts">${STATES.map(([k, l], i) => `<button data-mk="st" data-v="${k}" aria-current="${S.st === k}"><i>${i + 1}</i>${l}</button>`).join('')}</div>
+    <div class="rw"><div class="sg3">${['desktop', 'phone'].map((v) => `<button data-mk="vp" data-v="${v}" aria-pressed="${S.vp === v}">${v === 'desktop' ? 'Desktop' : 'Phone'}</button>`).join('')}</div></div>
+    <div class="rw"><div class="sg3">${['auto', 'light', 'dark'].map((v) => `<button data-mk="th" data-v="${v}" aria-pressed="${S.theme === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div></div>
+    <div class="rw"><div class="sg3"><button data-mk="st" data-v="${S.st}">Replay state</button></div></div>
+    <div class="ds">${cur[2]}</div></div>` : '';
+  sw.innerHTML = `${pnl}<button class="pill" data-mk="tog" aria-expanded="${S.mk}">MOCKUP · ${ix + 1}/${STATES.length} ${esc(cur[1])}</button>`;
+}
+let toastT;
+function toast(m) { S.toast = m; const t = app.querySelector('.toast'); if (t) { t.textContent = m; t.classList.add('on'); } clearTimeout(toastT); toastT = setTimeout(() => { S.toast = ''; const t2 = app.querySelector('.toast'); if (t2) t2.classList.remove('on'); }, 1800); }
+
+/* ---------- events ---------- */
+function act(a, v, el) {
+  const k = el && el.dataset.k;
+  switch (a) {
+    case 'pick': { const i = +v; if (G.sel !== i) { G.sel = i; stop(); } render(); break; }
+    case 'stop': stop(); render(); break;
+    case 'edit': G.mode = 'edit'; G.edit = { ...G.cands[G.sel], par: { ...G.cands[G.sel].par } }; delete G.edit.note; stop(); render(); break;
+    case 'back': G.mode = 'pick'; G.menu = false; render(); break;
+    case 'posmenu': G.menu = !G.menu; render(); break;
+    case 'setpos': { G.edit.pos = v; G.menu = false; G.edit.par = SLOTS[v] ? Object.fromEntries(SLOTS[v].map(([s]) => [s, G.edit.par[s] || ''])) : {}; render(); break; }
+    case 'agree': agree(); break;
+    case 'reopen': case 'prefill':
+      if (G && G.open) { toast('Continue first'); break; }
+      clearAll(); E.stored = E.agreed || E.stored; openGate(E.key, E.stored); S.tab = 'word'; render(); break;
+    case 'tab': S.tab = v; render(true); break;
+    case 'nav': if (v === 'settings') setState('settings'); else if (S.st === 'settings') setState('wait'); else toast(`${el.textContent}: unchanged`); break;
+    case 'two': SET.two = !SET.two; render(); break;
+    case 'open': SET.open[k] = !SET.open[k]; render(); break;
+    case 'delay': SET.delay[k] = Math.max(0, Math.min(30, SET.delay[k] + +v)); render(); break;
+    case 'stage': SET.stage[k] = +v; render(); break;
+    case 'toast': toast(v); break;
+    default: break;
+  }
+}
+app.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]'); if (!el || !app.contains(el) || el.disabled) return;
+  act(el.dataset.act, el.dataset.v, el);
+});
+app.addEventListener('input', (ev) => {
+  const t = ev.target; if (!G || !G.edit || !t.dataset.g) return;
+  if (t.dataset.g === 'hw') G.edit.hw = t.value; else G.edit.par[t.dataset.k] = t.value;
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' && G && G.open && S.st !== 'settings' && !/^(TEXTAREA|BUTTON)$/.test(ev.target.tagName)) { ev.preventDefault(); agree(); }
+});
+sw.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-mk]'); if (!el) return;
+  const k = el.dataset.mk; const v = el.dataset.v;
+  if (k === 'tog') { S.mk = !S.mk; renderMk(); }
+  else if (k === 'close') { S.mk = false; renderMk(); }
+  else if (k === 'st') setState(v);
+  else if (k === 'vp') { S.vp = v; render(true); }
+  else if (k === 'th') { S.theme = v; render(); }
+});
+setState('wait');
+})();
+</script>
