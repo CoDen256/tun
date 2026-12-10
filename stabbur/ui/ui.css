@@ -661,8 +661,193 @@ button:disabled{cursor:default}
 a.ob{text-decoration:none}
 .sim .mwhy{font-size:12px;color:var(--mute);padding-top:10px}
 
-/* stabbur-senses-model: the plain senses list (a seam — Item C replaces it
-   with the mockup senses editor). One block per sense. */
-.f.senses .sense { border-left: 2px solid var(--line, #ddd); padding: 4px 0 6px 10px; margin: 6px 0; }
-.f.senses .sense .fl label { font-weight: 600; min-width: 1.2em; }
-.f.senses .sense span.lang { min-width: 2.2em; color: var(--mute); font-size: 12.5px; align-self: center; }
+/* ------------------------------------------- stabbur-senses-model -- */
+/* Item B: the inflection gate (mockups/stabbur-gate.html v3, copied
+   verbatim). It takes the place of the Word section until the operator
+   agrees; its rows are the existing inflection-suggestion box. */
+.gate{display:flex;flex-direction:column;gap:10px}
+.gate .prv{margin-top:0;background:var(--surface)}
+.cd.inf .v>b{display:block;padding-bottom:2px}
+.gedit{display:flex;flex-direction:column;gap:14px}
+.gedit .ghw{font:600 19px var(--f-hw);color:var(--ink)}
+.posw{position:relative}
+.posw .menu{left:0;top:100%;margin-top:4px;min-width:200px;max-width:min(300px,100%);max-height:280px}
+.gf{display:flex;align-items:center;gap:8px}
+.gf .sp{flex:1}
+.go{height:34px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:13.5px;padding:0 14px;flex:none;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.go:hover{filter:brightness(1.07)}
+.rg{position:relative;width:20px;height:20px;display:grid;place-items:center;flex:none}
+.rg svg{position:absolute;inset:0;width:20px;height:20px;transform:rotate(-90deg)}
+.rg .tr{stroke:currentColor;opacity:.3}
+.rg .ar{stroke:currentColor;transition:stroke-dashoffset 1s linear}
+.rg i{font:600 10px/1 var(--f-mono);font-style:normal;font-variant-numeric:tabular-nums}
+.hold{height:34px;min-width:34px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);display:inline-grid;place-items:center;flex:none}
+.hold:hover{border-color:var(--ink-2);color:var(--ink)}
+.hold svg.i{width:14px;height:14px}
+.vp-phone .gf .go{height:40px;padding:0 18px}
+.waitf{height:34px;border-bottom:1px dashed var(--line-2);color:var(--faint);display:flex;align-items:center}
+.waitf svg.i{width:14px;height:14px}
+.skq{font:11px var(--f-mono);color:var(--faint)}
+.go kbd{color:inherit;opacity:.7;border-color:currentColor}
+.mk.gate::before{border-color:var(--accent);background:var(--accent)}
+.mk.gate{color:var(--accent)}
+.zh .sp{flex:1}
+.lnk.re{color:var(--mute);font:400 12.5px var(--f-ui)}
+/* Settings → Prefill */
+.tgl{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink-2);white-space:nowrap}
+.si.fix .t{color:var(--mute)}
+.si .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.seg button[aria-pressed="true"]:disabled{background:var(--line-2);color:var(--ink-2);opacity:1}
+
+/* Item C: the senses editor (mockups/stabbur-senses.html v4, copied
+   verbatim; the closed row's meta is `.smt` here, because the mockup's
+   `.mt` is already the paradigm table's class). */
+.sns{display:flex;flex-direction:column}
+.sn{position:relative;border-bottom:1px solid var(--line);transition:background .15s,box-shadow .15s}
+.sn:first-of-type{border-top:1px solid var(--line)}
+.snh{display:flex;align-items:flex-start;gap:8px;padding:9px 0 8px;cursor:pointer;min-width:0}
+.nn{flex:none;width:18px;height:18px;margin-top:2px;border-radius:50%;border:1.3px solid var(--line-2);display:grid;place-items:center;font:500 10px var(--f-mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.sn.open .nn{border-color:var(--ink-2);color:var(--ink)}
+.gr{position:absolute;left:-22px;top:9px;width:18px;height:22px;display:grid;place-items:center;color:var(--faint);cursor:grab;opacity:0;border-radius:4px}
+.gr svg.i{width:15px;height:15px}
+.sn:hover .gr{opacity:1}
+.gr:hover{color:var(--ink-2)}
+.snt{flex:1;min-width:0;font-size:15px;line-height:1.4;color:var(--val)}
+.snt .d{outline:none;overflow-wrap:anywhere;border-bottom:1px solid transparent}
+.sn.open .snt .d{cursor:text}
+.sn.open .snt .d:focus{border-bottom-color:var(--accent)}
+.snt .d:empty::before{content:"definition";color:var(--faint)}
+.snt .hl2,.hl2{font:500 9.5px var(--f-mono);text-transform:uppercase;color:var(--faint);margin-right:6px;vertical-align:1px}
+.cpx{font:12.5px var(--f-mono);color:var(--mute);margin-left:7px;outline:none;border-bottom:1px dashed var(--line-2);padding:0 2px;cursor:text;white-space:nowrap}
+.cpx:empty::before{content:attr(data-ph);color:var(--faint)}
+.cpx:focus{border-bottom:1px solid var(--accent);color:var(--ink-2)}
+.cpx:not(:empty){border-bottom-color:transparent}
+.cpx:not(:empty):hover{border-bottom-color:var(--line-2)}
+.pmk{float:right;margin:2px 0 0 8px;font:500 9.5px/14px var(--f-mono);color:var(--mute);background:var(--sunk);border-radius:3px;padding:0 4px}
+.sgg button{padding:4px 9px;font-size:12px}
+.pgh2{width:calc(100% + 24px);text-align:left;cursor:pointer}
+.pgh2 svg.i{width:13px;height:13px;color:var(--faint);transition:transform .15s}
+.pgh2[aria-expanded="false"]{border-bottom:0}
+.pgh2[aria-expanded="false"] svg.i{transform:rotate(-90deg)}
+.pgh2 .art{color:var(--mute);font-weight:400}
+.smt{margin:0;flex:none;display:flex;align-items:center;gap:6px;font:500 10px/22px var(--f-mono);color:var(--faint);text-transform:uppercase;letter-spacing:.03em}
+.smt b{font-weight:500;text-transform:none}
+.smt .exn{font:500 10px/16px var(--f-mono);color:var(--mute);background:var(--sunk);border-radius:8px;padding:0 6px;font-variant-numeric:tabular-nums}
+.sn:hover .smt .exn{color:var(--ink-2)}
+.sn.open .smt{display:none}
+.snk{flex:none;width:24px;height:22px;display:none;place-items:center;color:var(--faint);border-radius:5px}
+.snk svg.i{width:16px;height:16px}
+.snk:hover{color:var(--ink);background:var(--sunk)}
+.sn.open .snk{display:grid}
+.snb{padding:0 0 10px 26px;display:flex;flex-direction:column;gap:2px}
+.tl{display:flex;align-items:baseline;gap:8px;min-height:26px}
+.tl .lang{margin-top:0;height:19px;min-width:26px;font-size:10px;padding:0 5px;color:var(--mute)!important;border-color:var(--line);display:inline-grid;place-items:center}
+.vp-desktop .tl .lang{cursor:grab}
+.tl .v{flex:1;min-width:0;outline:none;font-size:14.5px;color:var(--ink-2);border-bottom:1px solid transparent;overflow-wrap:anywhere}
+.tl .v:focus{border-bottom-color:var(--accent)}
+.tl .v:empty::before{content:"…";color:var(--faint)}
+.tl .x{height:22px;width:22px;opacity:0}
+.tl:hover .x,.ex2:hover .x{opacity:1}
+.addl{display:flex;gap:12px;padding:2px 0 0}
+.addl button{font:500 10.5px var(--f-mono);color:var(--faint)}
+.addl button:hover{color:var(--accent)}
+.exl{display:flex;flex-direction:column;margin-top:4px;border-top:1px dashed var(--line)}
+.ex2{display:flex;align-items:flex-start;gap:4px;padding:5px 0 4px;border-radius:4px}
+.ex2 .eg{width:16px;height:20px;display:grid;place-items:center;color:transparent;flex:none;margin-left:-20px}
+.vp-desktop .ex2 .eg{cursor:grab}
+.ex2:hover .eg{color:var(--faint)}
+.eg svg.i{width:13px;height:13px}
+.ex2 .et{flex:1;min-width:0;font-size:14px;color:var(--ink);line-height:1.4}
+.ex2 .et>span{outline:none;display:block}
+.ex2 .et>span:empty::before{content:"example";color:var(--faint)}
+.ex2 .et small{display:block;font-size:12.5px;color:var(--mute)}
+.ex2 .x{height:20px;width:22px;opacity:0}
+.vp-phone .ex2 .x{opacity:1}
+.snb .add{padding:4px 0 0;font-size:12.5px}
+.hl{background:var(--accent-soft)}
+.sn.flash{background:color-mix(in srgb,var(--accent-soft) 55%,transparent)}
+.fading .hl{animation:hlout 2.8s ease-in forwards}
+.sn.fading{animation:snout 2.8s ease-in forwards}
+@keyframes hlout{0%,60%{background:var(--accent-soft)}100%{background:transparent}}
+@keyframes snout{0%,60%{background:color-mix(in srgb,var(--accent-soft) 55%,transparent)}100%{background:transparent}}
+/* drag targets */
+.gap{height:0;border-radius:8px;display:grid;place-items:center;font-size:12px;color:var(--mute);transition:height .12s;overflow:hidden}
+.gap span{display:none;align-items:center;gap:4px}
+.gap svg.i{width:13px;height:13px}
+[data-drag] .gap{height:30px;border:1.5px dashed var(--line-2);margin:4px 0}
+[data-drag] .gap span{display:inline-flex}
+[data-drag="card"] .gap{height:20px}
+[data-drag="card"] .gap span{display:none}
+.gap.over{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);height:40px}
+.sn.over{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.sn.over::after{content:attr(data-hint);position:absolute;top:-10px;right:0;background:var(--accent);color:var(--accent-ink);font:500 11px/19px var(--f-ui);padding:0 8px;border-radius:999px;z-index:3;white-space:nowrap}
+.dragsrc{opacity:.4}
+/* unsorted tray */
+.tray{margin-top:14px;padding:6px 10px 4px 30px;border:1px dashed var(--line-2);border-radius:10px;position:relative}
+.tray .fl{min-height:22px;margin-left:-20px}
+.tray .ex2:first-of-type{padding-top:2px}
+[data-drag="ex"] .tray{border-color:var(--accent)}
+.tray.over{background:var(--accent-soft)}
+/* an empty tray appears only as a drop target while an example is dragged */
+.tray.empty{display:none}
+[data-drag="ex"] .tray.empty{display:block}
+/* Senses sheet rows (the sheet's .prv/.cd look) */
+.cg{display:flex;align-items:center;gap:6px;width:100%;padding:8px 0 6px;text-align:left;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-2)}
+.cg b{font:600 14px var(--f-hw);letter-spacing:-.01em;color:var(--ink)}
+.cg .art{color:var(--mute);font-size:12.5px}
+.cg .c{margin-left:auto;font:11.5px var(--f-mono);color:var(--faint)}
+.cg svg.i{width:13px;height:13px;color:var(--faint);transition:transform .15s}
+.cg[aria-expanded="false"] svg.i{transform:rotate(-90deg)}
+.prv .cg:last-child{border-bottom:0}
+.cg .pm{vertical-align:0}
+.cd.sd{align-items:flex-start}
+.vp-desktop .cd.sd{cursor:grab}
+.cd.sd .use{margin-top:1px}
+.cd.sd .v small.lx{font:italic 12px var(--f-ui);color:var(--mute)}
+.cd.sd .v small.lx .c{font:11.5px var(--f-mono);font-style:normal}
+.cd.sd .v small.tr{font:12.5px var(--f-ui);color:var(--ink-2)}
+.cd.sd .v small.tr i{font:500 9.5px var(--f-mono);font-style:normal;text-transform:uppercase;color:var(--faint);margin-right:4px}
+.cd.sd.used .v{opacity:.5}
+.cd.sd .use.done{font-family:var(--f-mono)}
+/* desktop: docked sheet, editor reflows beside it */
+.vp-desktop .sheetwrap.dock{pointer-events:none}
+.vp-desktop .sheetwrap.dock .scrim{display:none}
+.vp-desktop .sheetwrap.dock .sheet{width:min(460px,45%);pointer-events:auto;box-shadow:-12px 0 32px rgba(16,19,24,.06)}
+.vp-desktop .docked .scroll,.vp-desktop .docked .bar{margin-right:min(460px,45%)}
+.vp-desktop .docked .zones{grid-template-columns:minmax(0,.85fr) minmax(0,.85fr) minmax(300px,1.4fr)}
+.vp-desktop .docked .zone{padding-left:22px;padding-right:22px}
+.vp-desktop .docked .zone:first-child{padding-left:0}
+.vp-desktop .docked .zone:last-child{padding-right:0}
+.vp-desktop .docked .toast{left:calc((100% - min(460px,45%)) / 2)}
+.vp-desktop .docked .meaning{position:relative}
+/* action sheet / popover */
+.acts{padding:4px 12px 18px}
+.asum{padding:0 20px 10px;border-bottom:1px solid var(--line)}
+.asum b{font-weight:500;font-size:15px;display:block}
+.asum small{display:block;font-size:12.5px;color:var(--mute)}
+.mi .nn{margin-top:0}
+.mi .tx{display:flex;flex-direction:column;min-width:0;flex:1}
+.mi .tx b{font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi .tx small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi:disabled{color:var(--faint)}
+.mi.danger{color:var(--danger)}
+.mi svg.i{width:16px;height:16px}
+.menu .mh{padding-top:6px}
+.acts .mh{font:600 10px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:8px 10px 4px}
+.acts .sep{height:1px;background:var(--line);margin:5px 4px}
+/* the toast that offers Undo is clickable */
+.toast.act{pointer-events:auto;display:flex;align-items:center;gap:14px}
+.toast.act button{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+/* settings → definitions */
+.plist.defs .nm{flex:none;min-width:76px}
+.plist .lgt{display:inline-flex;gap:3px;flex:1;min-width:0}
+.lgt button{font:600 9.5px/17px var(--f-mono);text-transform:uppercase;letter-spacing:.04em;padding:0 5px;border-radius:3px;border:1px solid var(--line-2);color:var(--faint);text-decoration:line-through}
+.lgt button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg);text-decoration:none}
+.plist li.off .lgt{opacity:.35}
+.base{font:500 9.5px/15px var(--f-mono);padding:0 5px;border-radius:3px;background:var(--accent-soft);color:var(--accent)}
+.pfr{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:14px 0 4px;font-size:13.5px;color:var(--ink-2)}
+.pfr .lb2{font:600 10.5px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-right:6px}
+.pfr .stepper button{width:28px;height:28px}
+.pfr .stepper span{min-width:24px;font-size:13px}
+.pfr .u{color:var(--mute);font-size:12.5px;margin-right:8px}
+.pk .si{border-bottom:1px solid var(--line);padding:9px 0}

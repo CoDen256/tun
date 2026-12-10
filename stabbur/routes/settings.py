@@ -144,6 +144,12 @@ def _serialize(db) -> dict:
     scalars["providers"] = settings_store.resolve_providers(db, catalogue, (*PROVIDER_KINDS, *lang_kinds))
     # stabbur-senses-model: prefill, definitions, ipa, audio, expressions.
     scalars.update(settings_store.read_sections(db, scalars["providers"]["definitions"]["order"]))
+    # SM23: which languages each definitions provider RETURNS — the chips
+    # Settings → Definitions draws (the ticked ones are
+    # `definitions.languages`). Read-only; one table, settings_store's.
+    scalars["definition_languages_available"] = settings_store.available_definition_languages(
+        scalars["providers"]["definitions"]["order"]
+    )
     # stabbur-triage-queues D1: the triage selector reads its queues from
     # here, so they ride along with every settings read.
     scalars["triage_queues"] = settings_store.read_queues(db)

@@ -604,6 +604,22 @@ def test_section_defaults(client, monkeypatch):
     assert body["expressions"] == {"grouping": "provider"}
 
 
+def test_definition_languages_available_stay_when_unticked(client, monkeypatch):
+    """SM-C13: the chips are what a provider RETURNS, so unticking dict.cc
+    `de` leaves the `de` chip there (unticked)."""
+    _mock_catalogue(monkeypatch, SMIA_CATALOGUE)
+    assert client.patch(
+        "/api/settings", json={"definitions": {"languages": {"dictcc_api": ["en"]}}}, headers=AUTH
+    ).status_code == 200
+    body = client.get("/api/settings", headers=AUTH).get_json()
+    assert body["definitions"]["languages"]["dictcc_api"] == ["en"]
+    avail = body["definition_languages_available"]
+    assert avail["dictcc_api"] == ["en", "de"]
+    assert avail["ordbokene"] == ["nb"]
+    assert avail["google"] == ["nb", "en", "de"]
+    assert set(avail) == set(body["providers"]["definitions"]["order"])
+
+
 def test_new_kinds_and_default_provider_orders(client, monkeypatch):
     _mock_catalogue(monkeypatch, SMIA_CATALOGUE)
     providers = client.get("/api/settings", headers=AUTH).get_json()["providers"]

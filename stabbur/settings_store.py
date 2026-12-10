@@ -292,6 +292,13 @@ def _resolve_dialects(stored: dict, known: tuple[str, ...]) -> dict:
     return {"order": order, "disabled": disabled}
 
 
+def available_definition_languages(definition_providers: list[str]) -> dict:
+    """SM23: the languages each definitions provider returns (the chips),
+    in nb, en, de order — every language for a provider this table does
+    not name yet."""
+    return {p: list(DEFAULT_DEFINITION_LANGUAGES.get(p, DEFINITION_LANGS)) for p in definition_providers}
+
+
 def read_sections(db, definition_providers: list[str]) -> dict:
     """Every section with its defaults filled in. `definition_providers` is
     the effective definitions provider order, so the language chips cover
