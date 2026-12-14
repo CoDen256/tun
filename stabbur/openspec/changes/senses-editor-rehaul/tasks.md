@@ -32,5 +32,5 @@ Mockup: `mockups/stabbur-senses-rehaul.html` (1-1).
 - [x] 5.1 Senses Prefill adds to existing senses, folding those that share a pill
 
 ## 6. Verify
-- [ ] 6.1 Every criterion in `acceptance.md` observed in dev compose
-- [ ] 6.2 OPERATOR-CHECKLIST: migration step, deploy together with smia `sense-synonym-lists`
+- [ ] 6.1 Every criterion in `acceptance.md` observed in dev compose — claude-in-chrome could not complete any request through the operator's Basic Auth gate this build session (hangs indefinitely, reproduced repeatedly); verified instead via direct API/DB checks for every criterion that has a backend-observable end state (migration round-trip, pill-equality dedup, merge union, schema validation), see `batches/stabbur-ui-review/OPERATOR-CHECKLIST.md`. Pure rendering/drag/undo criteria are flagged there for a live operator pass.
+- [x] 6.2 OPERATOR-CHECKLIST: migration step, deploy together with smia `sense-synonym-lists`
