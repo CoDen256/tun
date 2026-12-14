@@ -1,0 +1,440 @@
+{
+ "translations": [
+  {
+   "id": 245205,
+   "term1": "to take",
+   "term2": "å ta",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 12,
+   "sort_num": 14
+  },
+  {
+   "id": 356080,
+   "term1": "toe",
+   "term2": "tå {m/f}",
+   "entry_type": "noun",
+   "subj_ids": ",1,",
+   "vt_usage": 5,
+   "sort_num": 16
+  },
+  {
+   "id": 1470470,
+   "term1": "to take away",
+   "term2": "å ta bort",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1927183,
+   "term1": "to take the bus",
+   "term2": "å ta bussen",
+   "entry_type": "verb",
+   "subj_ids": ",34,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 379115,
+   "term1": "to be wrong",
+   "term2": "å ta feil",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1954130,
+   "term1": "to err [to make a mistake]",
+   "term2": "å ta feil",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1922995,
+   "term1": "to take the ferry",
+   "term2": "å ta ferge",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1261771,
+   "term1": "to take shape",
+   "term2": "å ta form",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 463157,
+   "term1": "to catch fire",
+   "term2": "å ta fyr",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2045724,
+   "term1": "to receive sb./sth.",
+   "term2": "å ta imot noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2161794,
+   "term1": "to incorporate sb./sth. [include]",
+   "term2": "å ta inn noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1188641,
+   "term1": "to get one's driving license",
+   "term2": "å ta lappen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 381030,
+   "term1": "to put on [clothes]",
+   "term2": "å ta på [klær]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2034975,
+   "term1": "to end",
+   "term2": "å ta slutt",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1927184,
+   "term1": "to take the tram [Br.]",
+   "term2": "å ta trikken",
+   "entry_type": "verb",
+   "subj_ids": ",34,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 705544,
+   "term1": "to take part in sth.",
+   "term2": "å ta del i noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 470067,
+   "term1": "to have a shower",
+   "term2": "å ta en dusj",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1927185,
+   "term1": "to take a taxi",
+   "term2": "å ta en taxi",
+   "entry_type": "verb",
+   "subj_ids": ",34,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2002549,
+   "term1": "to take a picture",
+   "term2": "å ta et bilde",
+   "entry_type": "verb",
+   "subj_ids": ",42,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 389367,
+   "term1": "to take a photograph",
+   "term2": "å ta et foto",
+   "entry_type": "verb",
+   "subj_ids": ",42,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 589251,
+   "term1": "to turn the first sod",
+   "term2": "å ta første spadestikk",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2045749,
+   "term1": "to take sth. for granted",
+   "term2": "å ta noe for gitt",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2043688,
+   "term1": "to take sb.'s place",
+   "term2": "å ta noens plass",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 988732,
+   "term1": "to stop oneself",
+   "term2": "å ta seg i noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2298317,
+   "term1": "to take one's time",
+   "term2": "å ta sin tid",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2161796,
+   "term1": "to ingest sth.",
+   "term2": "å ta til seg noe",
+   "entry_type": "verb",
+   "subj_ids": ",35,14,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 838207,
+   "term1": "from head to toe",
+   "term2": "fra topp til tå",
+   "entry_type": "adv",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 42
+  },
+  {
+   "id": 838206,
+   "term1": "from head to foot",
+   "term2": "fra topp til tå",
+   "entry_type": "adv",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 42
+  },
+  {
+   "id": 2007801,
+   "term1": "Relax!",
+   "term2": "Ta det helt piano!",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 42
+  },
+  {
+   "id": 2007803,
+   "term1": "Chill!",
+   "term2": "Ta det helt piano!",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 42
+  },
+  {
+   "id": 2007802,
+   "term1": "Take it easy!",
+   "term2": "Ta det helt piano!",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 42
+  },
+  {
+   "id": 960048,
+   "term1": "not to mince (one's) words",
+   "term2": "å ta bladet fra munnen",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2065958,
+   "term1": "to take it easy",
+   "term2": "å ta det med ro",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1457920,
+   "term1": "to take one for the team",
+   "term2": "å ta en for laget [uttrykk]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2019543,
+   "term1": "to toast (to) sb./sth.",
+   "term2": "å ta en skål for noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2037093,
+   "term1": "to take a look at sb./sth.",
+   "term2": "å ta en titt på noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2087305,
+   "term1": "to take a smoke",
+   "term2": "å ta seg en blås [uform.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 960041,
+   "term1": "to have a quick one",
+   "term2": "å ta seg en hivert",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 960042,
+   "term1": "to have a quick one",
+   "term2": "å ta seg en knert",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 906496,
+   "term1": "to take the bull by the horns",
+   "term2": "å ta tyren ved hornene",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1927182,
+   "term1": "to take a bite",
+   "term2": "å ta en bit",
+   "entry_type": "noun",
+   "subj_ids": ",35,",
+   "vt_usage": 0,
+   "sort_num": 46
+  },
+  {
+   "id": 381006,
+   "term1": "How long will it take?",
+   "term2": "Hvor lenge vil det ta?",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 2015313,
+   "term1": "Let's take ... as an example.",
+   "term2": "La oss ta ... for eksempel.",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 2015312,
+   "term1": "Let's take, for example, ...",
+   "term2": "La oss ta for eksempel ...",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 379008,
+   "term1": "Can I take a message for him / her?",
+   "term2": "Skal jeg ta en beskjed til ham / henne?",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 2569018,
+   "term1": "without taking the trouble (to do sth.)",
+   "term2": "uten å ta seg bryet (med å gjøre noe)",
+   "entry_type": "adv",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 2007815,
+   "term1": "to take sth. with a pinch of salt [idiom]",
+   "term2": "å ta noe med en klype salt [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 500166,
+   "term1": "to have one drink too many",
+   "term2": "å ta seg et glass for mye",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"å infinitive | present | preterite | pp\"><td valign=\"top\"></td><td valign=\"top\"><b>VERB</b>&nbsp;&nbsp;</td><td width=\"95%\" > å&nbsp;ta <span class=\"infl_pipe\">|</span> tar <span class=\"infl_pipe\">|</span> tok <span class=\"infl_pipe\">|</span> tatt </td></tr>",
+ "inflections_repl": " å&nbsp;ta \tta\t;\t tar \ttar\t;\t tok \ttok\t;\t tatt \ttatt\t;\t",
+ "inflections_info": "<br><b>VERB</b> &nbsp; å infinitive | present | preterite | pp"
+}

@@ -1,0 +1,17 @@
+{
+ "translations": [
+  {
+   "id": 380762,
+   "term1": "huge",
+   "term2": "svær",
+   "entry_type": "adj",
+   "subj_ids": "",
+   "vt_usage": 3,
+   "sort_num": 12
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"m/f | n | pl/definitecomparative | superlative\"><td valign=\"top\"></td><td valign=\"top\"><b>ADJ</b>&nbsp;&nbsp;</td><td width=\"95%\" > svær <span class=\"infl_pipe\">|</span> svært <span class=\"infl_pipe\">|</span> svære </td></tr>",
+ "inflections_repl": " svær \tsvær\t;\t svært \tsvært\t;\t svære \tsvære\t;\t",
+ "inflections_info": "<br><b>ADJ</b> &nbsp; m/f | n | pl/definite<br />comparative | superlative"
+}

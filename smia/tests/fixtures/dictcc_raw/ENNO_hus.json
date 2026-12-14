@@ -1,0 +1,35 @@
+{
+ "translations": [
+  {
+   "id": 147040,
+   "term1": "house",
+   "term2": "hus {n}",
+   "entry_type": "noun",
+   "subj_ids": ",2,8,",
+   "vt_usage": 3,
+   "sort_num": 16
+  },
+  {
+   "id": 1182512,
+   "term1": "House of Representatives [esp. Am.]",
+   "term2": "Representantenes hus {n}",
+   "entry_type": "noun",
+   "subj_ids": ",19,",
+   "vt_usage": 0,
+   "sort_num": 26
+  },
+  {
+   "id": 2030380,
+   "term1": "the White House",
+   "term2": "Det hvite hus {n} [best. f.]",
+   "entry_type": "noun",
+   "subj_ids": ",19,",
+   "vt_usage": 0,
+   "sort_num": 36
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > et&nbsp;hus <span class=\"infl_pipe\">|</span> huset <span class=\"infl_pipe\">|</span> hus <span class=\"infl_pipe\">|</span> husa / husene </td></tr>",
+ "inflections_repl": " et&nbsp;hus \thus\t;\t huset \thuset\t;\t hus \thus\t;\t husa \thusa\t;\t husene \thusene\t;\t",
+ "inflections_info": "<br><b>NOUN</b> &nbsp; article indefinite.sg | definite.sg | indefinite.pl | definite.pl"
+}

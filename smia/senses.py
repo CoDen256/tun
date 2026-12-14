@@ -84,13 +84,49 @@ def make_item(definition: dict | None = None, *, complement=None, labels=None, e
     return item
 
 
+# dict.cc's object slot (`dictionary-adapter-fixes` DA1): the last word of a
+# complement may name it, and complements differing ONLY there are one.
+OBJECT_SLOTS = frozenset({"noe", "noen", "noe/noen", "noen/noe"})
+MERGED_SLOT = "noe/noen"
+
+
+def _split_slot(complement) -> tuple[str | None, bool]:
+    """`"over noen/noe"` -> `("over", True)`, `"for"` -> `("for", False)`."""
+    words = clean(complement).split(" ") if clean(complement) else []
+    if words and words[-1].casefold() in OBJECT_SLOTS:
+        return " ".join(words[:-1]), True
+    return (" ".join(words) or None), False
+
+
+def _complement_key(complement):
+    """The merge identity of a complement: its object slot, if it ends in
+    one, counts as one value whatever dict.cc wrote (DA1.5)."""
+    if not complement:
+        return None
+    head, slot = _split_slot(complement)
+    return (head, slot)
+
+
+def _merged_complement(members: list[dict]):
+    """The complement of a merged item: unchanged when every member wrote it
+    the same way, otherwise the shared part plus `noe/noen` (DA1.5)."""
+    written = [m.get("complement") for m in members]
+    if len(set(written)) <= 1:
+        return written[0]
+    head, _slot = _split_slot(written[0])
+    return f"{head} {MERGED_SLOT}" if head else MERGED_SLOT
+
+
 def merge_items(items: list[dict], *, joiner: str = "/") -> list[dict]:
     """Items of ONE candidate that share a definition value merge into one
     (operator, 2026-12-09): `{nb: mann, de: Kerl}` and `{nb: mann, de:
     Bursche}` are the same sense, and so is anything sharing a value with
     either — the merge is transitive. Values compare casefolded and per
     language (`nb` `still` never meets `en` `still`); items with different
-    `complement`s never merge.
+    `complement`s never merge — except that complements differing only in
+    their final object slot (`over noe`, `over noen`, `over noe/noen`) are
+    the same one, written `… noe/noen` once merged (`dictionary-adapter-fixes`
+    DA1.5).
 
     A definition value may be a string or a LIST of strings (dict.cc hands
     over the target word plus its bracket glosses). Several values in one
@@ -118,7 +154,7 @@ def merge_items(items: list[dict], *, joiner: str = "/") -> list[dict]:
     seen: dict[tuple, int] = {}
     for i, item in enumerate(items):
         for lang, v in values(item):
-            key = (item.get("complement"), lang, v.casefold())
+            key = (_complement_key(item.get("complement")), lang, v.casefold())
             if key in seen:
                 a, b = find(seen[key]), find(i)
                 if a != b:
@@ -140,7 +176,7 @@ def merge_items(items: list[dict], *, joiner: str = "/") -> list[dict]:
                     bucket.append(v)
         made = make_item(
             {lang: joiner.join(vs) for lang, vs in definition.items()},
-            complement=members[0].get("complement"),
+            complement=_merged_complement(members),
             labels=[l for m in members for l in (m.get("labels") or ())],
             examples=[e for m in members for e in (m.get("examples") or ())],
         )

@@ -1,0 +1,35 @@
+{
+ "translations": [
+  {
+   "id": 364122,
+   "term1": "sight",
+   "term2": "syn {n}",
+   "entry_type": "noun",
+   "subj_ids": "",
+   "vt_usage": 3,
+   "sort_num": 16
+  },
+  {
+   "id": 1462811,
+   "term1": "vision",
+   "term2": "syn {n}",
+   "entry_type": "noun",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 16
+  },
+  {
+   "id": 2030392,
+   "term1": "What a sight!",
+   "term2": "For et syn!",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 32
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > et&nbsp;syn <span class=\"infl_pipe\">|</span> synet <span class=\"infl_pipe\">|</span> syn <span class=\"infl_pipe\">|</span> syna / synene </td></tr><tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > et&nbsp;syn&nbsp;[hallusinasjon] <span class=\"infl_pipe\">|</span> synet <span class=\"infl_pipe\">|</span> syn / syner <span class=\"infl_pipe\">|</span> syna / synene </td></tr>",
+ "inflections_repl": " et&nbsp;syn \tsyn\t;\t synet \tsynet\t;\t syn \tsyn\t;\t syna \tsyna\t;\t synene \tsynene\t;\t et&nbsp;syn&nbsp;[hallusinasjon] \tsyn\t;\t synet \tsynet\t;\t syn \tsyn\t;\t syner \tsyner\t;\t syna \tsyna\t;\t synene \tsynene\t;\t",
+ "inflections_info": "<br><b>NOUN</b> &nbsp; article indefinite.sg | definite.sg | indefinite.pl | definite.pl"
+}

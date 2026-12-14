@@ -1,0 +1,269 @@
+{
+ "translations": [
+  {
+   "id": 383115,
+   "term1": "still",
+   "term2": "stille",
+   "entry_type": "adj",
+   "subj_ids": "",
+   "vt_usage": 32,
+   "sort_num": 12
+  },
+  {
+   "id": 378532,
+   "term1": "leise",
+   "term2": "stille",
+   "entry_type": "adj",
+   "subj_ids": "",
+   "vt_usage": 8,
+   "sort_num": 12
+  },
+  {
+   "id": 1645192,
+   "term1": "fragen",
+   "term2": "å stille [et spørsmål]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 9,
+   "sort_num": 14
+  },
+  {
+   "id": 1413919,
+   "term1": "Sitz still!",
+   "term2": "Sitt stille!",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 22
+  },
+  {
+   "id": 2226742,
+   "term1": "Forderungen stellen",
+   "term2": "å stille krav",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1087643,
+   "term1": "umstellen",
+   "term2": "å stille om",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1379281,
+   "term1": "umschalten",
+   "term2": "å stille om",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2240021,
+   "term1": "etw. [Akk.] aufstellen",
+   "term2": "å stille opp noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1413586,
+   "term1": "Schweig!",
+   "term2": "Ti nå stille!",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 32
+  },
+  {
+   "id": 1449265,
+   "term1": "Sei still!",
+   "term2": "Ti nå stille!",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 32
+  },
+  {
+   "id": 1117393,
+   "term1": "eine Diagnose stellen",
+   "term2": "å stille en diagnose",
+   "entry_type": "verb",
+   "subj_ids": ",14,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1645184,
+   "term1": "eine Frage stellen",
+   "term2": "å stille et spørsmål",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2326557,
+   "term1": "die Uhr vorstellen",
+   "term2": "å stille fram klokka",
+   "entry_type": "verb",
+   "subj_ids": ",7,64,50,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2326559,
+   "term1": "die Uhr vorstellen",
+   "term2": "å stille frem klokka",
+   "entry_type": "verb",
+   "subj_ids": ",7,64,50,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2326560,
+   "term1": "die Uhr vorstellen",
+   "term2": "å stille frem klokken",
+   "entry_type": "verb",
+   "subj_ids": ",7,64,50,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1881443,
+   "term1": "etw. [Akk.] zur Verfügung stellen",
+   "term2": "å stille noe til rådighet",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1076064,
+   "term1": "zur Verfügung stellen",
+   "term2": "å stille til disposisjon",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2326552,
+   "term1": "die Uhr zurückstellen",
+   "term2": "å stille tilbake klokka",
+   "entry_type": "verb",
+   "subj_ids": ",7,64,50,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2326577,
+   "term1": "die Uhr zurückstellen",
+   "term2": "å stille tilbake klokken",
+   "entry_type": "verb",
+   "subj_ids": ",7,64,50,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2326546,
+   "term1": "den Wecker stellen",
+   "term2": "å stille vekkerklokka / vekkerklokken",
+   "entry_type": "verb",
+   "subj_ids": ",50,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1163769,
+   "term1": "mucksmäuschenstill [ugs.]",
+   "term2": "stille som en mus",
+   "entry_type": "adv",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 42
+  },
+  {
+   "id": 2266223,
+   "term1": "sich [Akk.] zurückhalten [sich im Hintergrund halten]",
+   "term2": "å gå stille i dørene [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1881442,
+   "term1": "jdm. etw. [Akk.] zur Verfügung stellen",
+   "term2": "å stille noe til noens rådighet",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1881444,
+   "term1": "jdm. etw. [Akk.] zur Verfügung stellen",
+   "term2": "å stille noe til rådighet for noen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1099493,
+   "term1": "jdn. an die Wand stellen [ugs.] [hinrichten]",
+   "term2": "å stille noen opp mot veggen [for å bli henrettet]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1055733,
+   "term1": "sich anstellen [in einer Schlange]",
+   "term2": "å stille seg i kø",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1193106,
+   "term1": "etw. [Akk.] anzweifeln",
+   "term2": "å stille seg tvilende til noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1223599,
+   "term1": "Stille Wasser sind tief.",
+   "term2": "Stille vann har dypest grunn.",
+   "entry_type": "",
+   "subj_ids": ",47,",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 2251772,
+   "term1": "sein Licht unter den Scheffel stellen [Redewendung]",
+   "term2": "å sette / stille sitt lys under en skjeppe [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"m/f | n | pl/definitecomparative | superlative\"><td valign=\"top\"></td><td valign=\"top\"><b>ADJ</b>&nbsp;&nbsp;</td><td width=\"95%\" > stille <span class=\"infl_pipe\">|</span> stille <span class=\"infl_pipe\">|</span> stille </td></tr><tr title=\"å infinitive | present | preterite | pp\"><td valign=\"top\"></td><td valign=\"top\"><b>VERB</b>&nbsp;&nbsp;</td><td width=\"95%\" > å&nbsp;stille <span class=\"infl_pipe\">|</span> stiller <span class=\"infl_pipe\">|</span> stillet / stilte <span class=\"infl_pipe\">|</span> stillet / stilt </td></tr>",
+ "inflections_repl": " stille \tstille\t;\t stille \tstille\t;\t stille \tstille\t;\t å&nbsp;stille \tstille\t;\t stiller \tstiller\t;\t stillet \tstillet\t;\t stilte \tstilte\t;\t stillet \tstillet\t;\t stilt \tstilt\t;\t",
+ "inflections_info": "<br><b>ADJ</b> &nbsp; m/f | n | pl/definite<br />comparative | superlative<br><b>VERB</b> &nbsp; å infinitive | present | preterite | pp"
+}

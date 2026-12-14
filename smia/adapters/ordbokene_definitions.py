@@ -18,11 +18,16 @@ per article; everything shared lives in `adapters/_ordbokene.py`.
   cross-reference IS a definition). Its **`labels`** are the leading `… :`
   prefixes (OB4), and its **`examples`** are the `example` nodes directly
   under it, placeholders filled from the quote's own items.
-- **"Used as another PoS"** (`brukt som adverb:`): the sub-node's examples
-  form an item with the ENCLOSING node's definition, in the candidate of the
-  named PoS. So `uten bråk og uro; lydløs` appears in the `adjektiv`
-  candidate with its own examples and in an `adverb` candidate with the
-  adverbial ones. The note text appears in no field.
+- **"Used as another PoS"** (`brukt som adverb:`, and since
+  `dictionary-adapter-fixes` DA2 every other spelling: `brukt som adverb`,
+  `…;`, `…: i høy grad`, `brukt som adv: …`, `brukt som gradsadverb: …`):
+  the sub-node's examples form an item in the candidate of the named PoS.
+  Its definition is the note's own text when it has any (`i høy grad`),
+  otherwise the ENCLOSING node's. So `uten bråk og uro; lydløs` appears in
+  the `adjektiv` candidate with its own examples and in an `adverb`
+  candidate with the adverbial ones. The note text appears in no field.
+- **"Se: …"** is navigation, not a meaning, and is dropped on both kinds
+  (DA1.7; it used to leak into `/definitions` as a label `Se`).
 - **Homographs** with the same lemma, PoS and gender merge into one
   candidate (SE2), article order kept. `gender` comes off the paradigm tags
   (OB5), on nouns only.
@@ -38,7 +43,7 @@ skjeppe`, under *lys*) is not looked for. One candidate per sub-article
 lemma (a `[a|b]` slot written `a/b`), no `pos` (the article's PoS often does
 not match: `gå stille i dørene` is filed under the adjective), one item per
 definition node by the same rule as above. A "Se: …" explanation is
-navigation and is dropped; an item left with nothing is not emitted. Every
+dropped; an item left with nothing is not emitted. Every
 sub-article is returned — `/examples` used to cap them at 10, which is how
 most of `ta`'s were never seen.
 """
@@ -49,18 +54,17 @@ import re
 
 from norwegian import parse_query, provider_headword
 from ordering import make_definition_blocks_contiguous
-from pos import canonical_pos
 from registry import registry
 from senses import Groups, make_item, require_nb
 
 from adapters._ordbokene import (
     PARADIGM_GENDER,
-    POS_SWITCH_RE,
     article,
     article_pos,
     collapse,
     resolve,
     search,
+    switch_pos,
 )
 
 _DICT_CODE = "bm"  # OB6: the nynorsk dictionary is never reached
@@ -86,10 +90,11 @@ def _split_label(text: str) -> tuple[str | None, str]:
     return None, tail
 
 
-def _node_text(elements, *, drop_see: bool) -> tuple[list[str], list[str], str | None]:
+def _node_text(elements) -> tuple[list[str], list[str], str | None]:
     """`(definition parts, labels, switch pos)` from the explanations
     directly under a node — this node's own, never a child's. `switch pos`
-    is the PoS a `brukt som …:` note names, when the node has one."""
+    is the PoS a `brukt som …` note names, when the node has one; the
+    note's own text, if any, is one of the parts (DA2.2)."""
     parts: list[str] = []
     labels: list[str] = []
     switch = None
@@ -102,12 +107,14 @@ def _node_text(elements, *, drop_see: bool) -> tuple[list[str], list[str], str |
         resolved = collapse(resolved)
         if not resolved or resolved == "$":
             continue
-        match = POS_SWITCH_RE.match(resolved)
-        if match and canonical_pos(match.group(2).strip()):
-            switch = canonical_pos(match.group(2).strip())
-            continue
-        if drop_see and _SEE_RE.match(resolved):
-            continue  # SE8: "Se: …" is navigation, not a meaning
+        pos, own = switch_pos(resolved)
+        if pos is not None:
+            switch = pos
+            if not own:
+                continue
+            resolved = own
+        if _SEE_RE.match(resolved):
+            continue  # SE8, DA1.7: "Se: …" is navigation, not a meaning
         label, text = _split_label(resolved)
         if label:
             labels.append(label)
@@ -133,22 +140,24 @@ def _examples(elements) -> list[str]:
     return out
 
 
-def walk(elements, out: list, *, enclosing=None, drop_see: bool = False) -> None:
+def walk(elements, out: list, *, enclosing=None) -> None:
     """Collects `(switch pos or None, item)` in document order (OB1, SE7).
 
     `enclosing` is the nearest ancestor's `(parts, labels)`, which a
-    PoS-switch sub-node borrows as its own definition."""
+    PoS-switch sub-node with no text of its own borrows as its definition.
+    A switch note WITH text of its own (`brukt som adverb: i høy grad`) is
+    that text's item, in the named PoS (DA2.2)."""
     for element in elements or ():
         if element.get("type_") != "definition":
             continue
         own = element.get("elements") or []
-        parts, labels, switch = _node_text(own, drop_see=drop_see)
+        parts, labels, switch = _node_text(own)
         examples = _examples(own)
         if parts:
             item = make_item({"nb": "; ".join(parts)}, labels=labels, examples=examples)
             if item is not None:
-                out.append((None, item))
-            walk(own, out, enclosing=(parts, labels), drop_see=drop_see)
+                out.append((switch, item))
+            walk(own, out, enclosing=(parts, labels))
         elif switch:
             if enclosing is not None and examples:
                 item = make_item(
@@ -156,13 +165,13 @@ def walk(elements, out: list, *, enclosing=None, drop_see: bool = False) -> None
                 )
                 if item is not None:
                     out.append((switch, item))
-            walk(own, out, enclosing=enclosing, drop_see=drop_see)
+            walk(own, out, enclosing=enclosing)
         else:
             if examples:
                 item = make_item(None, examples=examples)
                 if item is not None:
                     out.append((None, item))
-            walk(own, out, enclosing=enclosing, drop_see=drop_see)
+            walk(own, out, enclosing=enclosing)
 
 
 def _matching_lemma(article_body: dict, wanted: str) -> dict | None:
@@ -279,7 +288,7 @@ class OrdbokeneExpressionsAdapter:
                     continue
                 sub_body = (sub.get("article") or {}).get("body") or sub.get("body") or {}
                 collected: list = []
-                walk(sub_body.get("definitions") or [], collected, drop_see=True)
+                walk(sub_body.get("definitions") or [], collected)
                 groups.ensure(expression)
                 for _switch, item in collected:
                     groups.add(expression, None, None, item)

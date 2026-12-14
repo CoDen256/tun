@@ -44,6 +44,10 @@ def _rows(sql: str, params: dict) -> list:
     return out
 
 
+def _like_escape(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 class DictccStaticAdapter:
     """`/definitions`. ST2: the dump carries no usage score, so dump order
     (`id`) alone ranks the rows. ST3: the word-class column maps via the
@@ -55,13 +59,19 @@ class DictccStaticAdapter:
     def lookup(self, input_dict: dict) -> dict:
         require_nb("dictcc_static", input_dict)
         query = input_dict["query"]
+        variants = query_variants(query)
+        # DA1: a complement entry (`å banne over noen/noe`) is a sense of
+        # the headword, so terms that START with the headword are read too;
+        # `complement_of` decides in Python which of them qualify.
+        prefixes = [_like_escape(v) + " %" for v in variants]
         rows = _rows(
             """
             SELECT term1, term2, pos, tags FROM dictcc_static_entry
-            WHERE pair = :pair AND term1_clean = ANY(:variants)
+            WHERE pair = :pair
+              AND (term1_clean = ANY(:variants) OR term1_clean ILIKE ANY(:prefixes))
             ORDER BY id
             """,
-            {"variants": query_variants(query)},
+            {"variants": variants, "prefixes": prefixes},
         )
         return {"candidates": build_definition_candidates(rows, parse_query(query).base)}
 
@@ -75,7 +85,7 @@ class DictccStaticExpressionsAdapter:
     def lookup(self, input_dict: dict) -> dict:
         require_nb("dictcc_static", input_dict)
         base = parse_query(input_dict["query"]).base or input_dict["query"]
-        pattern = "%" + base.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        pattern = "%" + _like_escape(base) + "%"
         rows = _rows(
             """
             SELECT term1, term2, pos, tags FROM dictcc_static_entry

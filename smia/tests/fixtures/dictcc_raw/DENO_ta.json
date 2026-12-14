@@ -1,0 +1,1637 @@
+{
+ "translations": [
+  {
+   "id": 1999913,
+   "term1": "Nimm ihn/sie!",
+   "term2": "Ta'n! [uform.]",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 12
+  },
+  {
+   "id": 53556,
+   "term1": "nehmen",
+   "term2": "å ta",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 103,
+   "sort_num": 14
+  },
+  {
+   "id": 1108083,
+   "term1": "dauern",
+   "term2": "å ta",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 11,
+   "sort_num": 14
+  },
+  {
+   "id": 381151,
+   "term1": "Zeh {m}",
+   "term2": "tå {m/f} [Digitus pedis]",
+   "entry_type": "noun",
+   "subj_ids": ",1,25,",
+   "vt_usage": 26,
+   "sort_num": 16
+  },
+  {
+   "id": 314467,
+   "term1": "Zehe {f}",
+   "term2": "tå {m/f}",
+   "entry_type": "noun",
+   "subj_ids": "",
+   "vt_usage": 7,
+   "sort_num": 16
+  },
+  {
+   "id": 1783361,
+   "term1": "Tantal {n} <Ta>",
+   "term2": "tantal {n} <Ta>",
+   "entry_type": "noun",
+   "subj_ids": ",6,",
+   "vt_usage": 0,
+   "sort_num": 16
+  },
+  {
+   "id": 1983883,
+   "term1": "Nimm ihn/sie!",
+   "term2": "Ta den!",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 22
+  },
+  {
+   "id": 1981848,
+   "term1": "Nimm mich! [ugs.]",
+   "term2": "Ta meg! [uform.]",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 22
+  },
+  {
+   "id": 589378,
+   "term1": "Abitur machen",
+   "term2": "å ta artium",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1093614,
+   "term1": "abheben [Kartenspiel, Flugzeug]",
+   "term2": "å ta av",
+   "entry_type": "verb",
+   "subj_ids": ",29,78,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1493307,
+   "term1": "etw. ausziehen [Kleidung]",
+   "term2": "å ta av noe",
+   "entry_type": "verb",
+   "subj_ids": ",54,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1068346,
+   "term1": "mit dem Schiff fahren",
+   "term2": "å ta båt",
+   "entry_type": "verb",
+   "subj_ids": ",17,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1468728,
+   "term1": "wegbringen",
+   "term2": "å ta bort",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1415499,
+   "term1": "den Bus nehmen",
+   "term2": "å ta buss",
+   "entry_type": "verb",
+   "subj_ids": ",134,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1068345,
+   "term1": "mit dem Bus fahren",
+   "term2": "å ta buss",
+   "entry_type": "verb",
+   "subj_ids": ",134,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1070126,
+   "term1": "das Examen ablegen",
+   "term2": "å ta eksamen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1117385,
+   "term1": "an einer Prüfung teilnehmen",
+   "term2": "å ta eksamen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1262611,
+   "term1": "Abschied nehmen",
+   "term2": "å ta farvel",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 379114,
+   "term1": "sich irren",
+   "term2": "å ta feil",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1476171,
+   "term1": "falsch liegen",
+   "term2": "å ta feil",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1425694,
+   "term1": "sich [Akk.] vertun [ugs.]",
+   "term2": "å ta feil",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1076695,
+   "term1": "mit der Fähre reisen",
+   "term2": "å ta ferge",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1077656,
+   "term1": "mit dem Flugzeug reisen",
+   "term2": "å ta fly",
+   "entry_type": "verb",
+   "subj_ids": ",29,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2574217,
+   "term1": "Form annehmen",
+   "term2": "å ta form",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2574219,
+   "term1": "Gestalt annehmen",
+   "term2": "å ta form",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1111526,
+   "term1": "Rache nehmen",
+   "term2": "å ta hevn",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2274695,
+   "term1": "anheuern [auf einem Schiff in Dienst treten]",
+   "term2": "å ta hyre",
+   "entry_type": "verb",
+   "subj_ids": ",17,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2160215,
+   "term1": "sich [Akk.] mit etw. [Dat.] befassen",
+   "term2": "å ta i noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2160257,
+   "term1": "sich [Akk.] mit etw. [Dat.] beschäftigen [befassen]",
+   "term2": "å ta i noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1430410,
+   "term1": "nachholen",
+   "term2": "å ta igjen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1430411,
+   "term1": "Widerstand leisten",
+   "term2": "å ta igjen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1430412,
+   "term1": "jdn. einholen [erreichen, überholen]",
+   "term2": "å ta igjen noen [nå igjen]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 590288,
+   "term1": "empfangen",
+   "term2": "å ta imot",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 793924,
+   "term1": "etw. [Akk.] entgegennehmen",
+   "term2": "å ta imot noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 793923,
+   "term1": "jdn. aufnehmen [empfangen]",
+   "term2": "å ta imot noen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 632200,
+   "term1": "die Initiative ergreifen",
+   "term2": "å ta initiativet",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2255866,
+   "term1": "aufholen",
+   "term2": "å ta innpå",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 71965,
+   "term1": "Feierabend machen",
+   "term2": "å ta kvelden",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2454699,
+   "term1": "den Lappen machen [ugs.]",
+   "term2": "å ta lappen [uform.] [å ta førerkort]",
+   "entry_type": "verb",
+   "subj_ids": ",134,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1055753,
+   "term1": "jdn./etw. mitbringen",
+   "term2": "å ta med noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1055759,
+   "term1": "jdn./etw. mitnehmen",
+   "term2": "å ta med noen/noe [ta med seg]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2366524,
+   "term1": "etw. [Akk.] abhängen [von einem Haken o. ä. herunternehmen]",
+   "term2": "å ta ned noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1845040,
+   "term1": "etw. [Akk.] aufnehmen",
+   "term2": "å ta opp noe",
+   "entry_type": "verb",
+   "subj_ids": ",23,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 381029,
+   "term1": "anziehen [Kleidung]",
+   "term2": "å ta på [klær]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1977952,
+   "term1": "jdn./etw. anfassen",
+   "term2": "å ta på noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 980738,
+   "term1": "Partei ergreifen",
+   "term2": "å ta parti",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1524923,
+   "term1": "Platz nehmen",
+   "term2": "å ta plass",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1117382,
+   "term1": "an einer Klausur teilnehmen",
+   "term2": "å ta prøve",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1022110,
+   "term1": "sich benehmen",
+   "term2": "å ta seg",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1424810,
+   "term1": "den Führerschein machen",
+   "term2": "å ta sertifikatet",
+   "entry_type": "verb",
+   "subj_ids": ",36,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2110777,
+   "term1": "zu Ende gehen",
+   "term2": "å ta slutt",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2564342,
+   "term1": "der / die Leidtragende sein [Redewendung]",
+   "term2": "å ta støyten [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1108128,
+   "term1": "mit dem Zug reisen",
+   "term2": "å ta tog",
+   "entry_type": "verb",
+   "subj_ids": ",134,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1106375,
+   "term1": "abziehen [Schlüssel]",
+   "term2": "å ta ut [nøkkel]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1969634,
+   "term1": "Der Teufel soll dich holen!",
+   "term2": "Faen ta deg!",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 32
+  },
+  {
+   "id": 2153349,
+   "term1": "Reiß dich zusammen!",
+   "term2": "Ta deg sammen!",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 32
+  },
+  {
+   "id": 752602,
+   "term1": "Immer mit der Ruhe!",
+   "term2": "Ta det rolig!",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 32
+  },
+  {
+   "id": 1929977,
+   "term1": "geben und nehmen",
+   "term2": "å gi og ta",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1426536,
+   "term1": "Anstoß an etw. [Dat.] nehmen",
+   "term2": "å ta anstøt av noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1022101,
+   "term1": "(die) Verantwortung für jdn./etw. übernehmen",
+   "term2": "å ta ansvaret for noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1426332,
+   "term1": "den Tisch abräumen",
+   "term2": "å ta av bordet",
+   "entry_type": "verb",
+   "subj_ids": ",35,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1475573,
+   "term1": "losgehen",
+   "term2": "å ta beina fatt",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1475575,
+   "term1": "aufbrechen [losgehen]",
+   "term2": "å ta beina fatt",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1475576,
+   "term1": "sich [Akk.] auf den Weg machen [zu Fuß]",
+   "term2": "å ta beina fatt",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 705543,
+   "term1": "an etw. [Dat.] teilnehmen",
+   "term2": "å ta del i noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 248255,
+   "term1": "etw. ausrichten",
+   "term2": "å ta en beskjed",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1986178,
+   "term1": "duschen",
+   "term2": "å ta en dusj",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1376020,
+   "term1": "sich operieren lassen",
+   "term2": "å ta en operasjon",
+   "entry_type": "verb",
+   "subj_ids": ",14,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1133137,
+   "term1": "ein Risiko eingehen",
+   "term2": "å ta en risiko",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2221416,
+   "term1": "ein Selfie machen",
+   "term2": "å ta en selfie",
+   "entry_type": "verb",
+   "subj_ids": ",42,7,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1446215,
+   "term1": "ein Risiko eingehen",
+   "term2": "å ta en sjanse",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1108154,
+   "term1": "hingehen",
+   "term2": "å ta en tur",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1108155,
+   "term1": "hinfahren",
+   "term2": "å ta en tur",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 389366,
+   "term1": "fotografieren",
+   "term2": "å ta et foto",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1273427,
+   "term1": "ein Referat halten",
+   "term2": "å ta et referat",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1264226,
+   "term1": "sich [Akk.] (von jdm./etw.) verabschieden",
+   "term2": "å ta farvel (med noen/noe)",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1264230,
+   "term1": "jdm. auf Wiedersehen sagen",
+   "term2": "å ta farvel med noen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1264229,
+   "term1": "von jdm./etw. Abschied nehmen",
+   "term2": "å ta farvel med noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1045424,
+   "term1": "etw. bewältigen",
+   "term2": "å ta fatt på noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1688818,
+   "term1": "sich um jdn./etw. kümmern",
+   "term2": "å ta hånd om noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1093179,
+   "term1": "auf jdn./etw. Rücksicht nehmen",
+   "term2": "å ta hensyn til noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1093182,
+   "term1": "jdn./etw. berücksichtigen",
+   "term2": "å ta hensyn til noen/noe [ta høyde for, ta med i beregningen]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1093184,
+   "term1": "etw. [Akk.] einkalkulieren",
+   "term2": "å ta høyde for noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2170675,
+   "term1": "etw. [Akk.] benutzen",
+   "term2": "å ta i bruk noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2277042,
+   "term1": "Vernunft annehmen",
+   "term2": "å ta imot fornuft",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2324900,
+   "term1": "jdn. überrunden [ugs.] [fig.]",
+   "term2": "å ta innersvingen på noen [uform.] [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1042808,
+   "term1": "jdn. ermorden",
+   "term2": "å ta knekken på noen [uform.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1278407,
+   "term1": "etw. [Akk.] auf die leichte Schulter nehmen",
+   "term2": "å ta lett på noe",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1446216,
+   "term1": "viele Risiken eingehen",
+   "term2": "å ta mange sjanser",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1055762,
+   "term1": "jdn./etw. mitnehmen",
+   "term2": "å ta med seg noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1062350,
+   "term1": "etw. [Akk.] als gegeben annehmen",
+   "term2": "å ta noe for gitt",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 609810,
+   "term1": "etw. [Akk.] als abgemacht betrachten",
+   "term2": "å ta noe for gitt",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1062349,
+   "term1": "etw. [Akk.] als selbstverständlich annehmen",
+   "term2": "å ta noe for gitt",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1278333,
+   "term1": "etw. [Akk.] in Betracht ziehen",
+   "term2": "å ta noe i betraktning",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1648572,
+   "term1": "etw. [Akk.] gefasst aufnehmen",
+   "term2": "å ta noe med fatning",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2286562,
+   "term1": "etw. [Akk.] mitnehmen",
+   "term2": "å ta noe med seg",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1897833,
+   "term1": "etw. [Akk.] zur Kenntnis nehmen",
+   "term2": "å ta noe til etterretning",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2004108,
+   "term1": "jdn. überrumpeln",
+   "term2": "å ta noen på sengen [fig.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1124611,
+   "term1": "jdn. am Schlafittchen nehmen",
+   "term2": "å ta noen ved vingebeinet",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1459530,
+   "term1": "jdn./etw. ernst nehmen",
+   "term2": "å ta noen/noe på alvor",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2498239,
+   "term1": "etw. [Akk.] (jdm. gegenüber) ansprechen [thematisieren]",
+   "term2": "å ta opp noe (med noen) [bringe frem noe til drøfting]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1443397,
+   "term1": "etw. [Akk.] auf sich [Akk.] nehmen",
+   "term2": "å ta på seg noe [påta seg]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1443398,
+   "term1": "etw. [Akk.] übernehmen [auf sich nehmen]",
+   "term2": "å ta på seg noe [påta seg]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2160200,
+   "term1": "für jdn. Partei ergreifen",
+   "term2": "å ta parti for noen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 100947,
+   "term1": "sich etw. [Gen.] annehmen",
+   "term2": "å ta seg av noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 100948,
+   "term1": "sich um jdn./etw. kümmern",
+   "term2": "å ta seg av noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 992484,
+   "term1": "sich zusammennehmen",
+   "term2": "å ta seg sammen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 987113,
+   "term1": "sich zusammenreißen",
+   "term2": "å ta seg sammen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1828871,
+   "term1": "Stellung nehmen (zu [+Dat.])",
+   "term2": "å ta stilling (til noe)",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1828872,
+   "term1": "Stellung beziehen (zu [+Dat.])",
+   "term2": "å ta stilling (til noe)",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1015820,
+   "term1": "die Zeit messen",
+   "term2": "å ta tiden/tida",
+   "entry_type": "verb",
+   "subj_ids": ",50,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1015819,
+   "term1": "die Zeit stoppen",
+   "term2": "å ta tiden/tida",
+   "entry_type": "verb",
+   "subj_ids": ",50,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2277043,
+   "term1": "Vernunft annehmen",
+   "term2": "å ta til fornuft",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2416452,
+   "term1": "das Wort ergreifen [Redewendung]",
+   "term2": "å ta til orde [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2552194,
+   "term1": "in Tränen ausbrechen [Redewendung]",
+   "term2": "å ta til tårene [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1090318,
+   "term1": "zur Vernunft kommen",
+   "term2": "å ta til vett",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1445016,
+   "term1": "Vernunft annehmen",
+   "term2": "å ta til vettet",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1445017,
+   "term1": "zur Besinnung kommen",
+   "term2": "å ta til vettet",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1445015,
+   "term1": "sich [Akk.] besinnen [vernünftig werden]",
+   "term2": "å ta til vettet",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1793874,
+   "term1": "zur Vernunft kommen",
+   "term2": "å ta til vettet",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1106377,
+   "term1": "Geld abheben",
+   "term2": "å ta ut penger",
+   "entry_type": "verb",
+   "subj_ids": ",32,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2363238,
+   "term1": "Anklage erheben",
+   "term2": "å ta ut tiltale",
+   "entry_type": "verb",
+   "subj_ids": ",12,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2127077,
+   "term1": "die Kontrolle (über etw. [Akk.]) übernehmen",
+   "term2": "å ta grep (om noe)",
+   "entry_type": "noun verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 42
+  },
+  {
+   "id": 1470946,
+   "term1": "von Kopf bis Fuß",
+   "term2": "fra topp til tå",
+   "entry_type": "adv",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 42
+  },
+  {
+   "id": 1470947,
+   "term1": "vom Scheitel bis zur Sohle",
+   "term2": "fra topp til tå",
+   "entry_type": "adv",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 42
+  },
+  {
+   "id": 829865,
+   "term1": "Immer mit der Ruhe!",
+   "term2": "Ta det med ro!",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 42
+  },
+  {
+   "id": 2131963,
+   "term1": "ein Nickerchen machen [ugs.]",
+   "term2": "å ta (seg) en lur",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1536581,
+   "term1": "einen Schluck nehmen",
+   "term2": "å ta (seg) en slurk",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1788608,
+   "term1": "davonlaufen",
+   "term2": "å ta beina på nakken [uform.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1788607,
+   "term1": "Reißaus nehmen [ugs. für: davonlaufen]",
+   "term2": "å ta beina på nakken [uform.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1889423,
+   "term1": "die Beine in die Hand nehmen [ugs.] [Redewendung]",
+   "term2": "å ta beina på nakken [uform.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2018134,
+   "term1": "sich [Akk.] gedulden",
+   "term2": "å ta det med ro",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1457919,
+   "term1": "sich (für die Gemeinschaft) opfern",
+   "term2": "å ta en for laget [uttrykk]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1420314,
+   "term1": "nach jdm./etw. sehen [suchen]",
+   "term2": "å ta en kikk på noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 980893,
+   "term1": "einen Blick werfen auf [+Akk.]",
+   "term2": "å ta en titt på",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1970513,
+   "term1": "durchatmen",
+   "term2": "å ta et dypt åndedrag",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1552156,
+   "term1": "mit jdm. abrechnen [auch fig.]",
+   "term2": "å ta et oppgjør med noen [også fig.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2320975,
+   "term1": "sich [Akk.] (in jdm./etw.) täuschen",
+   "term2": "å ta feil (av / i noen/noe)",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2570375,
+   "term1": "(mit / bei etw.) falschliegen [ugs.]",
+   "term2": "å ta feil (i / av noe)",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2160217,
+   "term1": "es völlig übertreiben",
+   "term2": "å ta for hardt i",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2006588,
+   "term1": "etw. [Akk.] unkritisch für wahr halten",
+   "term2": "å ta noe for god fisk [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2172310,
+   "term1": "etw. [Akk.] für bare Münze nehmen [Redewendung]",
+   "term2": "å ta noe for god fisk [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1093187,
+   "term1": "etw. [Akk.] mit einplanen",
+   "term2": "å ta noe med i beregningen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1093190,
+   "term1": "etw. [Akk.] miteinbeziehen",
+   "term2": "å ta noe med i beregningen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1093191,
+   "term1": "etw. [Akk.] einkalkulieren",
+   "term2": "å ta noe med i beregningen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2562458,
+   "term1": "etw. [Akk.] auf seine Kappe nehmen [Redewendung]",
+   "term2": "å ta noe på sin kappe [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2319644,
+   "term1": "jdn. kalt erwischen [ugs.] [Redewendung]",
+   "term2": "å ta noen på senga / sengen [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1443399,
+   "term1": "die Verantwortung übernehmen",
+   "term2": "å ta på seg ansvaret",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1260653,
+   "term1": "sich [Akk.] anschnallen [im Auto]",
+   "term2": "å ta på seg bilbeltet",
+   "entry_type": "verb",
+   "subj_ids": ",36,",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1443410,
+   "term1": "eine leidende Miene aufsetzen",
+   "term2": "å ta på seg martyrmine",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1443405,
+   "term1": "seine Schuld bekennen",
+   "term2": "å ta på seg skylden",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1443404,
+   "term1": "seine Schuld eingestehen",
+   "term2": "å ta på seg skylden",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1443402,
+   "term1": "sich [Akk.] schuldig bekennen",
+   "term2": "å ta på seg skylden",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1443401,
+   "term1": "die Schuld auf sich [Akk.] nehmen",
+   "term2": "å ta på seg skylden",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1443406,
+   "term1": "seine Spendierhosen anhaben",
+   "term2": "å ta på seg spanderbuksene",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1100336,
+   "term1": "eine durchziehen [ugs.] [eine Zigarette rauchen]",
+   "term2": "å ta seg en blås [uform.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2563800,
+   "term1": "sich [Akk.] gut ausnehmen",
+   "term2": "å ta seg godt ut",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1134323,
+   "term1": "sich in Acht nehmen",
+   "term2": "å ta seg i akt",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1788560,
+   "term1": "sich [Dat.] wegen jds./etw. Sorgen machen",
+   "term2": "å ta seg nær av noen/noe [sørge over]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1788557,
+   "term1": "sich [Akk.] wegen jds./etw. grämen [Sorgen machen] [geh.]",
+   "term2": "å ta seg nær av noen/noe [sørge over]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1983882,
+   "term1": "Du hast keine Chance! Aber nutze sie! [ugs.]",
+   "term2": "Du har ikke en sjans! Ta'n! [uform.]",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 381005,
+   "term1": "Wie lange wird es dauern ... ?",
+   "term2": "Hvor lenge vil det ta?",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 379007,
+   "term1": "Soll ich ihm / ihr etwas ausrichten?",
+   "term2": "Skal jeg ta en beskjed til ham / henne?",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 1239196,
+   "term1": "Nimm die erste Straße nach links.",
+   "term2": "Ta første vei til venstre.",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 1312918,
+   "term1": "eine kurze Pause machen",
+   "term2": "å ta en liten pust i bakken",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1231198,
+   "term1": "jdn. unter seine Fittiche nehmen",
+   "term2": "å ta en under sine vinger",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1037171,
+   "term1": "jdn. fest anpacken",
+   "term2": "å ta et fast tak i en",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1415505,
+   "term1": "jdn./etw. gut festhalten",
+   "term2": "å ta et godt tak i noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1443413,
+   "term1": "sich [Dat.] (zu) viel vornehmen",
+   "term2": "å ta på seg (for) mye",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1443407,
+   "term1": "eine ... Miene aufsetzen",
+   "term2": "å ta på seg en ... mine",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1443412,
+   "term1": "ernst gucken [ugs.]",
+   "term2": "å ta på seg en alvorlig mine",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1443411,
+   "term1": "ein ernstes Gesicht machen",
+   "term2": "å ta på seg en alvorlig mine",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1538878,
+   "term1": "die Vaterschaft (eines Kindes) anerkennen",
+   "term2": "å ta på seg farskap (til et barn)",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1443417,
+   "term1": "die Vaterschaft für jdn. übernehmen",
+   "term2": "å ta på seg farskap til noen",
+   "entry_type": "verb",
+   "subj_ids": ",12,",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1443414,
+   "term1": "sich [Akk.] übernehmen",
+   "term2": "å ta på seg for mye",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1260654,
+   "term1": "sich [Akk.] anschnallen",
+   "term2": "å ta på seg sikkerhetsbeltet / sikkerhetsselen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 2371207,
+   "term1": "sich [Dat.] etw. [Akk.] anmaßen",
+   "term2": "å ta seg (selv) til rette",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 2257524,
+   "term1": "einen über den Durst trinken [ugs.] [Redewendung]",
+   "term2": "å ta seg en tår over tørsten [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 2260000,
+   "term1": "einen Zug durch die Gemeinde machen [ugs.] [hum.] [Redewendung]",
+   "term2": "å ta seg en tur på byen [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1023496,
+   "term1": "einen Ausflug/eine Pause machen",
+   "term2": "å ta seg en tur/en pause",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 2437442,
+   "term1": "den Stier bei den Hörnern packen / fassen [Redewendung]",
+   "term2": "å ta tyren / oksen ved hornene [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"å infinitive | present | preterite | pp\"><td valign=\"top\"></td><td valign=\"top\"><b>VERB</b>&nbsp;&nbsp;</td><td width=\"95%\" > å&nbsp;ta <span class=\"infl_pipe\">|</span> tar <span class=\"infl_pipe\">|</span> tok <span class=\"infl_pipe\">|</span> tatt </td></tr>",
+ "inflections_repl": " å&nbsp;ta \tta\t;\t tar \ttar\t;\t tok \ttok\t;\t tatt \ttatt\t;\t",
+ "inflections_info": "<br><b>VERB</b> &nbsp; å infinitive | present | preterite | pp"
+}

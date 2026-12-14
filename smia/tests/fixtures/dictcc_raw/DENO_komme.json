@@ -1,0 +1,656 @@
+{
+ "translations": [
+  {
+   "id": 51357,
+   "term1": "kommen",
+   "term2": "å komme",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 97,
+   "sort_num": 14
+  },
+  {
+   "id": 1444270,
+   "term1": "ankommen",
+   "term2": "å komme frem [på et sted]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1115022,
+   "term1": "wiederkommen",
+   "term2": "å komme igjen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1460501,
+   "term1": "wiederkehren",
+   "term2": "å komme igjen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 150491,
+   "term1": "hereinkommen",
+   "term2": "å komme inn",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1086687,
+   "term1": "vorbeischauen",
+   "term2": "å komme innom",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1022116,
+   "term1": "mitkommen",
+   "term2": "å komme med",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2201028,
+   "term1": "jdn. überkommen [(plötzlich) über jd. kommen]",
+   "term2": "å komme over noen [(plutselig) få makt over]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 956602,
+   "term1": "sich einigen",
+   "term2": "å komme overens",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 827759,
+   "term1": "auf etw. [Akk.] kommen",
+   "term2": "å komme på noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1379310,
+   "term1": "zusammenkommen",
+   "term2": "å komme sammen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 969964,
+   "term1": "sich erholen",
+   "term2": "å komme seg",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1381109,
+   "term1": "zurückkommen",
+   "term2": "å komme tilbake",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 2325814,
+   "term1": "auf Abwege (kommen / geraten)",
+   "term2": "(å komme) på avveier",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1360273,
+   "term1": "auf jdn./etw. ankommen [entscheidend]",
+   "term2": "å komme an på noen/noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 590391,
+   "term1": "in Betracht kommen",
+   "term2": "å komme i betraktning",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1248447,
+   "term1": "in Gang kommen",
+   "term2": "å komme i gang",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1885799,
+   "term1": "in Harnisch geraten [Redewendung]",
+   "term2": "å komme i harnisk [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2322830,
+   "term1": "sich [Akk.] einklemmen",
+   "term2": "å komme i klem",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2275080,
+   "term1": "an die Macht kommen",
+   "term2": "å komme i posisjon",
+   "entry_type": "verb",
+   "subj_ids": ",26,19,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2130393,
+   "term1": "die Kontrolle verlieren",
+   "term2": "å komme i spinn [uform.] [fig.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1003154,
+   "term1": "in Verruf geraten",
+   "term2": "å komme i vanry",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2138386,
+   "term1": "vorankommen [Fortschritte machen]",
+   "term2": "å komme i vei",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1507059,
+   "term1": "herbeieilen",
+   "term2": "å komme ilende til",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1507058,
+   "term1": "herbeigeeilt kommen",
+   "term2": "å komme ilende til",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2566033,
+   "term1": "jdm. zugutekommen",
+   "term2": "å komme noen til gode",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1540290,
+   "term1": "sich [Akk.] auf etw. [Akk.] verständigen",
+   "term2": "å komme overens om noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1183162,
+   "term1": "auf Abwege {pl} geraten",
+   "term2": "å komme på avveier {pl}",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1307111,
+   "term1": "zu Besuch kommen",
+   "term2": "å komme på besøk",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 85208,
+   "term1": "in Mode kommen",
+   "term2": "å komme på moten",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2305123,
+   "term1": "auf den Platz kommen",
+   "term2": "å komme på plass",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1412890,
+   "term1": "etw. [Akk.] überwinden",
+   "term2": "å komme seg over noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1412891,
+   "term1": "über etw. [Akk.] hinwegkommen",
+   "term2": "å komme seg over noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1412859,
+   "term1": "fliehen",
+   "term2": "å komme seg unna",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1412857,
+   "term1": "sich [Akk.] davonmachen [ugs.]",
+   "term2": "å komme seg unna",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1920662,
+   "term1": "zur Besinnung kommen [auch fig.]",
+   "term2": "å komme til besinnelse [også fig.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1910159,
+   "term1": "die Besinnung wiedererlangen [auch fig.]",
+   "term2": "å komme til besinnelse [også fig.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1168631,
+   "term1": "in den Himmel kommen",
+   "term2": "å komme til himmelen",
+   "entry_type": "verb",
+   "subj_ids": ",20,51,",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1831511,
+   "term1": "zu kurz kommen",
+   "term2": "å komme til kort [uttrykk]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1465393,
+   "term1": "nicht ausreichen",
+   "term2": "å komme til kort [uttrykk]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1065676,
+   "term1": "erscheinen [zum Vorschein kommen]",
+   "term2": "å komme til syne",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 69945,
+   "term1": "auf die Welt kommen",
+   "term2": "å komme til verden [bli født]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2130394,
+   "term1": "völlig die Kontrolle verlieren",
+   "term2": "å helt komme i spinn [uform.] [fig.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1035253,
+   "term1": "jdm. zuvorkommen",
+   "term2": "å komme en i forkjøpet",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 929209,
+   "term1": "jdm. zu Hilfe kommen",
+   "term2": "å komme en til unnsetning",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1192572,
+   "term1": "mit jdm. in Streit geraten",
+   "term2": "å komme i kast med noen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2260291,
+   "term1": "auf den Plan treten [Redewendung]",
+   "term2": "å komme inn i bildet [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2267719,
+   "term1": "mit jdm. aneinandergeraten [ugs.] [Redewendung]",
+   "term2": "å komme på kant med noen [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1038732,
+   "term1": "mit jdm. gehen",
+   "term2": "å komme sammen med en",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1412856,
+   "term1": "von etw. [Dat.] wegkommen",
+   "term2": "å komme seg vekk fra noe [et sted]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1086688,
+   "term1": "etw. [Akk.] tun werden",
+   "term2": "å komme til å gjøre noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2172225,
+   "term1": "sich berappeln [ugs.] [einen Zustand von Schwäche überwinden]",
+   "term2": "å komme til hektene igjen [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1788562,
+   "term1": "jdm. gelegen kommen",
+   "term2": "å komme til pass for noen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2167087,
+   "term1": "Schwierigkeiten erfahren",
+   "term2": "å komme ut å kjøre [uform.] [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1993501,
+   "term1": "sich (als homosexuell) outen",
+   "term2": "å komme ut av skapet [fig.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 191734,
+   "term1": "Er kann jeden Augenblick kommen.",
+   "term2": "Han kan komme når som helst.",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 1409318,
+   "term1": "Ich kann leider nicht kommen.",
+   "term2": "Jeg er dessverre forhindret fra å komme.",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 1053539,
+   "term1": "Es ist Zeit, dass ich nach Hause gehe.",
+   "term2": "Jeg må se å komme hjem.",
+   "entry_type": "",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 1192979,
+   "term1": "vom Regen in die Traufe kommen",
+   "term2": "å komme fra asken til ilden",
+   "entry_type": "verb",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1425979,
+   "term1": "sich mit jdm. gut vertragen",
+   "term2": "å komme godt ut av det med noen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1425977,
+   "term1": "mit jdm. gut auskommen [sich vertragen]",
+   "term2": "å komme godt ut av det med noen",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 2268181,
+   "term1": "etw. [Akk.] aus Versehen tun [das nicht hätte passieren sollen]",
+   "term2": "å komme i skade for å gjøre noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 2174217,
+   "term1": "in eine Sackgasse geraten [Redewendung]",
+   "term2": "å komme opp i et uføre [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1412869,
+   "term1": "eine schwere Zeit durchleben",
+   "term2": "å komme seg gjennom en tung periode",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1412868,
+   "term1": "eine schwere Zeit durchmachen",
+   "term2": "å komme seg gjennom en tung periode",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1412875,
+   "term1": "es zu etwas bringen",
+   "term2": "å komme seg opp og fram",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1412877,
+   "term1": "aufsteigen [Erfolg haben]",
+   "term2": "å komme seg opp og fram",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1412876,
+   "term1": "es zu etwas bringen",
+   "term2": "å komme seg opp og frem",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1412878,
+   "term1": "aufsteigen [Erfolg haben]",
+   "term2": "å komme seg opp og frem",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1412861,
+   "term1": "aus den Federn kommen [ugs.]",
+   "term2": "å komme seg ut av dynene",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 1412863,
+   "term1": "aufstehen [aus dem Bett]",
+   "term2": "å komme seg ut av dynene [uttrykk]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  },
+  {
+   "id": 2388759,
+   "term1": "(wie ein / der Blitz) aus heiterem Himmel kommen [Redewendung]",
+   "term2": "å komme som julekvelden på kjerringa / kjerringen [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 54
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"å infinitive | present | preterite | pp\"><td valign=\"top\"></td><td valign=\"top\"><b>VERB</b>&nbsp;&nbsp;</td><td width=\"95%\" > å&nbsp;komme <span class=\"infl_pipe\">|</span> kommer <span class=\"infl_pipe\">|</span> kom <span class=\"infl_pipe\">|</span> kommet </td></tr>",
+ "inflections_repl": " å&nbsp;komme \tkomme\t;\t kommer \tkommer\t;\t kom \tkom\t;\t kommet \tkommet\t;\t",
+ "inflections_info": "<br><b>VERB</b> &nbsp; å infinitive | present | preterite | pp"
+}

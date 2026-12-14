@@ -5,11 +5,12 @@ and **`/expressions`** providers (design ST1: "the same code, only the row sourc
 reused by `/tts` for its headword filter. dict.cc left `/translations`
 entirely with `definitions-split` DF1.
 
-A dict.cc term field is `phrase {gender} [label] [label] …`:
+A dict.cc term field is `phrase {gender} [label] [label] <mark> …`:
 
-    fyr {m} [uform.] [mann]     Typ {m} [ugs.] [Kerl, Bursche]
+    fyr {m} [uform.] [mann]     Typ {m} [ugs.] [Kerl {m}, Bursche {m}]
+    gull {n} <Au>
 
-Three kinds of bracket, and they are NOT interchangeable (T4):
+Four kinds of bracket, and they are NOT interchangeable (T4):
 
 - `{…}` is a **gender** mark; mapped to the article vocabulary at once
   (`{m}` → `en`, `{m/f}` → `en/ei`) because that is the only spelling the
@@ -18,7 +19,13 @@ Three kinds of bracket, and they are NOT interchangeable (T4):
   register label.
 - every other `[…]` is a **sense** bracket — on `/definitions` and
   `/expressions` either a GLOSS (a definition value) or CONTEXT (a label),
-  see `is_gloss` (SE17).
+  see `is_gloss` (SE17). A `{…}` gender mark NESTED inside it
+  (`[Kerl {m}, Bursche {m}]`) is removed before that test and never names
+  the term's gender (`dictionary-adapter-fixes` DA5: no output carries a
+  `{…}` mark).
+- `<…>` is an abbreviation or symbol **mark** (`gull <Au>`) — an
+  annotation group like the other two (`dictionary-adapter-fixes` DA4):
+  removed from the phrase, kept as a label, never a gloss.
 
 Since `senses-and-expressions` SE2 both land in the item's plain `labels`
 list (source-side first), and the `{…}` is the candidate's `gender`; the
@@ -35,7 +42,7 @@ import re
 
 from gender import article_for
 from pos import canonical_pos_list
-from senses import make_item, merge_items
+from senses import OBJECT_SLOTS, make_item, merge_items
 
 # dict.cc register / usage / grammar abbreviations, Norwegian, German and
 # English sides. Not senses: they say how a word is used, not which sense
@@ -144,30 +151,49 @@ def subject_tags(subj_ids) -> str:
 
 _BRACKET_RE = re.compile(r"\[([^\]]*)\]")
 _BRACE_RE = re.compile(r"\{([^}]*)\}")
+_ANGLE_RE = re.compile(r"<([^>]*)>")
 
 
 class Term:
-    """One parsed dict.cc term field."""
+    """One parsed dict.cc term field. `marks` are the `<…>` groups (DA4)."""
 
-    __slots__ = ("phrase", "gender", "senses", "registers")
+    __slots__ = ("phrase", "gender", "senses", "registers", "marks")
 
-    def __init__(self, phrase: str, gender: str | None, senses: list[str], registers: list[str]):
+    def __init__(self, phrase: str, gender: str | None, senses: list[str], registers: list[str],
+                 marks: list[str] | None = None):
         self.phrase = phrase
         self.gender = gender
         self.senses = senses
         self.registers = registers
+        self.marks = marks or []
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
-        return f"Term({self.phrase!r}, {self.gender!r}, {self.senses!r}, {self.registers!r})"
+        return (f"Term({self.phrase!r}, {self.gender!r}, {self.senses!r}, "
+                f"{self.registers!r}, {self.marks!r})")
+
+
+_BRACE_WITH_SPACE_RE = re.compile(r"\s*\{[^}]*\}")
+
+
+def _no_braces(text: str) -> str:
+    """A `{…}` gender mark removed with the space before it (`Kerl {m},`
+    -> `Kerl,`), and any stray brace with it (DA5)."""
+    text = _BRACE_WITH_SPACE_RE.sub(" ", text)
+    text = text.replace("{", " ").replace("}", " ")
+    return " ".join(text.split()).replace(" ,", ",")
 
 
 def parse_term(raw: str) -> Term:
     raw = raw or ""
-    genders = [g.strip() for g in _BRACE_RE.findall(raw)]
-    labels = [l.strip() for l in _BRACKET_RE.findall(raw)]
-    phrase = _BRACE_RE.sub(" ", raw)
-    phrase = _BRACKET_RE.sub(" ", phrase)
-    phrase = " ".join(phrase.split())
+    # `[…]` first, so a `{m}` NESTED inside a bracket (`[Kerl {m}, Bursche
+    # {m}]`) is stripped from the bracket and never read as the term's own
+    # gender (DA5).
+    labels = [_no_braces(l) for l in _BRACKET_RE.findall(raw)]
+    rest = _BRACKET_RE.sub(" ", raw)
+    marks = [_no_braces(m) for m in _ANGLE_RE.findall(rest)]
+    rest = _ANGLE_RE.sub(" ", rest)
+    genders = [g.strip() for g in _BRACE_RE.findall(rest)]
+    phrase = _no_braces(rest)
 
     gender = None
     for mark in genders:
@@ -178,7 +204,7 @@ def parse_term(raw: str) -> Term:
         if not label:
             continue
         (registers if label in REGISTER_LABELS else senses).append(label)
-    return Term(phrase, gender, senses, registers)
+    return Term(phrase, gender, senses, registers, [m for m in marks if m])
 
 
 # Re-exported: the headword comparison form is shared by every `/tts`
@@ -225,9 +251,9 @@ def _sense_labels(source: Term, target: Term, row: "Row") -> list[str]:
     side's wording, so it sits between the two sides."""
     tags = [tag.strip("[]") for tag in row.tags.split()]
     return [
-        *source.senses, *source.registers,
+        *source.senses, *source.registers, *source.marks,
         *(tag for tag in tags if tag),
-        *target.senses, *target.registers,
+        *target.senses, *target.registers, *target.marks,
     ]
 
 
@@ -239,7 +265,8 @@ def _sense_labels(source: Term, target: Term, row: "Row") -> list[str]:
 # definition value in its side's language (`nb` on the Norwegian side); context
 # stays a label. dict.cc does not mark which is which, so this is a HEURISTIC,
 # tuned on the bracket survey of both dumps: a gloss is plain lower-case words
-# (German may be capitalised — its nouns are), at most three per comma part,
+# (German may be capitalised — its nouns are), at most five per comma part
+# (three until `dictionary-adapter-fixes` DA3: `syn [evne til å se]`),
 # no abbreviation dot, digit, `+`, `{`, `:` or parenthesis, not opened by an
 # article/pronoun/preposition (that is an object or a complement, not a
 # synonym), and not a known context word. A wrong guess moves a word between
@@ -276,7 +303,7 @@ _CONTEXT_WORDS = {
     "veraltend", "nachgestellt", "zeitlich", "räumlich", "ausgestorben",
     "redewendung", "systematik", "meist plural", "in norwegen",
     "dialektalt", "mest dialektalt", "eufemistisk", "forsterkende", "salopp",
-    "uvanlig", "mindre brukt", "mest i flertall", "sonst veraltet", "idiom",
+    "mindre brukt", "mest i flertall", "sonst veraltet", "idiom",
     "fig", "pl", "akk", "du", "one pair",
     # CATEGORIES: a bracket naming the field or the kind of thing (`løper
     # [sjakk]`, `Bjørnen [stjernebilde]`) is context, not another word for
@@ -297,6 +324,11 @@ _CONTEXT_WORDS = {
 }
 
 
+# DA3: `[evne til å se]` is a gloss; `[for å bli henrettet]` is still context
+# (opened by a preposition), and `[uvanlig]` left the context words above.
+_GLOSS_MAX_WORDS = 5
+
+
 def is_gloss(text: str, lang: str) -> bool:
     text = " ".join((text or "").split())
     if not text or text in REGISTER_LABELS or text.casefold() in _CONTEXT_WORDS:
@@ -305,7 +337,7 @@ def is_gloss(text: str, lang: str) -> bool:
         if len(part) < 2 or not _GLOSS_CHARS.match(part) or part.casefold() in _CONTEXT_WORDS:
             return False
         words = part.split()
-        if len(words) > 3 or words[0].casefold() in _OPENERS.get(lang, ()):
+        if len(words) > _GLOSS_MAX_WORDS or words[0].casefold() in _OPENERS.get(lang, ()):
             return False
         capital = [w[0] != w[0].casefold() for w in words]
         if lang != "de" and any(capital):
@@ -336,14 +368,121 @@ def _context_labels(source: Term, target: Term, row: "Row", lang: str) -> list[s
     _g, target_context = split_brackets(target, lang)
     tags = [tag.strip("[]") for tag in row.tags.split()]
     return [
-        *source_context, *source.registers,
+        *source_context, *source.registers, *source.marks,
         *(tag for tag in tags if tag),
-        *target_context, *target.registers,
+        *target_context, *target.registers, *target.marks,
     ]
 
 
 def _rank(row: "Row") -> tuple:
     return (-row.usage, row.sort_num, row.order)
+
+
+# --- complement entries (`dictionary-adapter-fixes` DA1) --------------------
+#
+# dict.cc writes a verb's object slot into the term: `å banne over noen/noe`,
+# `å stille noe`. Such a term is a SENSE of the headword with that tail as its
+# `complement` — `<headword> OBJ` or `<headword> P OBJ` — unless `P` is an
+# adverb-only particle, which makes it a different (particle) verb: `å stille
+# opp noe` is an expression of `stille` and a `complement: "noe"` sense of
+# `stille opp`. Nothing longer qualifies (`å stille noe til rådighet`).
+#
+# The particle list is closed and hand-written (DA1.2's floor plus a few the
+# builder added). A word that can be a particle OR a preposition (`av`, `på`,
+# `over`, `i`, `med`, `til`, `om`, …) counts as a preposition. A wrong call
+# moves an entry between a sense and an expression; it never drops one.
+
+ADVERB_PARTICLES = frozenset({
+    # DA1.2's floor
+    "opp", "ned", "fram", "frem", "inn", "ut", "igjen", "bort", "tilbake",
+    "hjem", "unna", "sammen", "vekk", "løs", "fast",
+    # builder's additions (tier 2): adverbs that are never a preposition
+    "hit", "dit", "ihjel", "istykker", "itu", "videre", "bakover",
+    "framover", "fremover", "oppover", "nedover", "innover", "hjemover",
+    "innpå",
+})
+
+
+def complement_of(phrase: str, query_base: str) -> tuple[str, str] | None:
+    """`(entry, complement)` when the dict.cc term `phrase` (annotation groups
+    already removed) is a complement sense of `query_base`, else None.
+
+    `("å banne over noen/noe", "banne")` -> `("å banne", "over noen/noe")`.
+    The complement is the tail exactly as dict.cc writes it; the entry is
+    the term without it, which is the headword's own entry (`å banne`)."""
+    wanted = normalise_phrase(query_base)
+    norm = normalise_phrase(phrase)
+    if not wanted or not norm.startswith(wanted + " "):
+        return None
+    tail = norm[len(wanted) + 1:].split(" ")
+    if not 1 <= len(tail) <= 2 or tail[-1] not in OBJECT_SLOTS:
+        return None
+    if len(tail) == 2 and tail[0] in ADVERB_PARTICLES:
+        return None  # a particle verb: `å stille opp noe` under `stille`
+    words = " ".join((phrase or "").split()).split(" ")
+    if len(words) <= len(tail):
+        return None
+    complement = " ".join(words[-len(tail):])
+    if complement.casefold() != " ".join(tail):
+        return None  # trailing punctuation or the like: not the plain shape
+    return " ".join(words[:-len(tail)]), complement
+
+
+class _Senses:
+    """The items of ONE dict.cc term (an expression, or a complement sense):
+    its rows WITHOUT a Norwegian gloss form one item — targets per language
+    joined `/`, most-used first, then alphabetically, so the live API and
+    the dump write the same string (`umschalten/umstellen`) — and every row
+    WITH a Norwegian gloss names a sense of its own (`å gå bort [dø]`).
+    Items sharing a value merge afterwards (`merge_items`)."""
+
+    def __init__(self, complement: str | None = None):
+        self.complement = complement
+        self.targets: dict[str, dict[str, int]] = {}
+        # A complement sense lists dict.cc's target words before their
+        # glosses (`jdn. aufnehmen/empfangen`); an expression keeps the
+        # one sort it always had.
+        self.glosses: dict[str, dict[str, int]] = {}
+        self.labels: list[str] = []
+        self.senses: list[dict] = []
+
+    def add(self, lang: str, row: "Row", source: Term, target: Term) -> None:
+        nb_glosses, _c = split_brackets(source, "nb")
+        target_glosses, _c = split_brackets(target, lang)
+        labels = _context_labels(source, target, row, lang)
+        if nb_glosses:
+            self.senses.append({
+                "definition": {"nb": nb_glosses, lang: [target.phrase, *target_glosses]},
+                "complement": self.complement,
+                "labels": labels,
+            })
+            return
+        targets = self.targets.setdefault(lang, {})
+        glosses = self.glosses.setdefault(lang, {}) if self.complement else targets
+        if target.phrase:
+            targets[target.phrase] = max(targets.get(target.phrase, 0), row.usage)
+            for word in target_glosses:
+                glosses[word] = max(glosses.get(word, 0), row.usage)
+        for label in labels:
+            if label not in self.labels:
+                self.labels.append(label)
+
+    def raw_items(self) -> list[dict]:
+        def ranked(words: dict) -> list[str]:
+            return sorted(words, key=lambda w: (-words[w], w.casefold()))
+
+        definition: dict[str, list[str]] = {}
+        for lang in dict.fromkeys([*self.targets, *self.glosses]):
+            values = ranked(self.targets.get(lang, {}))
+            values += [g for g in ranked(self.glosses.get(lang, {})) if g not in values]
+            if values:
+                definition[lang] = values
+        base = {
+            "definition": definition,
+            "complement": self.complement,
+            "labels": self.labels,
+        }
+        return ([base] if base["definition"] else []) + self.senses
 
 
 def build_definition_candidates(rows, query_base: str) -> list[dict]:
@@ -360,6 +499,14 @@ def build_definition_candidates(rows, query_base: str) -> list[dict]:
       `en fyr` guy/Typ/Kerl share `mann`, Bursche shares `Bursche`;
     - items sharing nothing stay separate (`quiet`/`silent`/`still` vs
       `leise`/`still`): no pairing is invented.
+
+    The one exception to "exact rows only" is a COMPLEMENT entry
+    (`dictionary-adapter-fixes` DA1, `complement_of`): `å banne over
+    noen/noe` joins `å banne`'s candidate as an item carrying `complement:
+    "over noen/noe"`. A complement's rows form its items the way an
+    expression's do (`_Senses`: one item, targets joined `/`, glossed rows
+    apart), so `jdn./etw. verfluchen` and `über jdn./etw. fluchen` are one
+    sense. Complement items follow the plain ones, in their best row's order.
 
     `rows` is `[(lang, Row)]`, `lang` being the TARGET language of the pair
     the row came from (`en` for NO-EN, `de` for NO-DE).
@@ -379,19 +526,32 @@ def build_definition_candidates(rows, query_base: str) -> list[dict]:
     groups: dict[tuple, dict] = {}
     for lang, row in rows:
         source = parse_term(row.source)
+        complement = None
+        entry = source.phrase
         if normalise_phrase(source.phrase) != wanted:
-            continue  # DF6: supersets, sentences and compounds are dropped
+            split = complement_of(source.phrase, query_base)
+            if split is None:
+                continue  # DF6: supersets, sentences and compounds are dropped
+            entry, complement = split
         target = parse_term(row.target)
         if not target.phrase:
             continue
-        nb_glosses, _c = split_brackets(source, "nb")
-        target_glosses, _c = split_brackets(target, lang)
-        labels = _context_labels(source, target, row, lang)
         for pos in entry_pos_list(row.entry_type) or [None]:
-            key = (source.phrase, pos, source.gender)
+            key = (entry, pos, source.gender)
             group = groups.get(key)
             if group is None:
-                group = groups[key] = {"items": {}, "rank": _rank(row)}
+                group = groups[key] = {"items": {}, "complements": {}, "rank": _rank(row)}
+            if complement is not None:
+                # A complement sense never ranks its candidate: the
+                # headword's own rows do (or, alone, its first row did).
+                senses = group["complements"].get(complement)
+                if senses is None:
+                    senses = group["complements"][complement] = (_Senses(complement), _rank(row))
+                senses[0].add(lang, row, source, target)
+                continue
+            nb_glosses, _c = split_brackets(source, "nb")
+            target_glosses, _c = split_brackets(target, lang)
+            labels = _context_labels(source, target, row, lang)
             group["rank"] = min(group["rank"], _rank(row))
             item_key = (lang, target.phrase)
             item = group["items"].get(item_key)
@@ -434,6 +594,8 @@ def build_definition_candidates(rows, query_base: str) -> list[dict]:
                 },
                 "labels": raw[0]["labels"] + raw[1]["labels"],
             }]
+        for senses, _rank_ in sorted(group["complements"].values(), key=lambda s: s[1]):
+            raw.extend(senses.raw_items())
         # Items sharing any value (a gloss, a target word) are one sense.
         items = merge_items(raw)
         if not items:
@@ -470,8 +632,14 @@ def is_expression_of(phrase: str, query_base: str) -> bool:
     """SE15's candidate test: a cleaned Norwegian term of two or more words
     that contains `headword` as whole words, and is not the headword itself
     (after a leading `å`/article is removed) — that one is `/definitions`'.
-    Punctuation never splits a match (`Sitt stille!`, `stille,`)."""
+    Punctuation never splits a match (`Sitt stille!`, `stille,`).
+
+    Nor is a COMPLEMENT entry of the headword (`å banne over noen/noe` for
+    `banne`, DA1.4): that is a sense on `/definitions`, never in both
+    places. A particle verb (`å stille opp noe` for `stille`) still is one."""
     if normalise_phrase(phrase) == normalise_phrase(query_base):
+        return False
+    if complement_of(phrase, query_base) is not None:
         return False
     hay = _words(phrase)
     needle = _words(query_base)
@@ -483,13 +651,13 @@ def is_expression_of(phrase: str, query_base: str) -> bool:
 def build_expression_candidates(rows, query_base: str, recorded: set | None = None) -> list[dict]:
     """SE15: dict.cc's multi-word entries containing the headword, one
     candidate per expression AS DICT.CC WRITES IT (casing, `!`, `.`, ` / `
-    kept; only `{…}`/`[…]` removed — "leave expressions as they are").
+    kept; only `{…}`/`[…]`/`<…>` removed — "leave expressions as they are").
 
     `rows` is `[(lang, Row)]` as for `/definitions`. ONE item per
     expression: the NO-EN and NO-DE targets merge into one `definition`
     (the operator: the pair "is always the same for the same expression"),
     several targets of one language joined `/`, labels from both sides
-    merged and deduplicated.
+    merged and deduplicated (`_Senses`).
 
     `pos` is dict.cc's word class, the first one seen; the "others" entries
     (sentences, proverbs) carry none. `recorded` is the set of `(lang, row
@@ -506,31 +674,11 @@ def build_expression_candidates(rows, query_base: str, recorded: set | None = No
         target = parse_term(row.target)
         group = groups.get(phrase)
         if group is None:
-            group = groups[phrase] = {
-                "pos": None, "targets": {}, "labels": [], "senses": [],
-                "audio": False, "order": len(groups),
-            }
+            group = groups[phrase] = {"pos": None, "senses": _Senses(), "audio": False}
         if group["pos"] is None:
             values = entry_pos_list(row.entry_type)
             group["pos"] = values[0] if values else None
-        nb_glosses, _c = split_brackets(source, "nb")
-        target_glosses, _c = split_brackets(target, lang)
-        labels = _context_labels(source, target, row, lang)
-        if nb_glosses:
-            # A Norwegian gloss names a sense (`å gå bort [dø]`): its own
-            # item, merged back below if it shares a word with another.
-            group["senses"].append({
-                "definition": {"nb": nb_glosses, lang: [target.phrase, *target_glosses]},
-                "labels": labels,
-            })
-        else:
-            targets = group["targets"].setdefault(lang, {})
-            if target.phrase:
-                for word in (target.phrase, *target_glosses):
-                    targets[word] = max(targets.get(word, 0), row.usage)
-            for label in labels:
-                if label not in group["labels"]:
-                    group["labels"].append(label)
+        group["senses"].add(lang, row, source, target)
         if (lang, row.order) in recorded:
             group["audio"] = True
 
@@ -541,17 +689,7 @@ def build_expression_candidates(rows, query_base: str, recorded: set | None = No
             candidate["pos"] = group["pos"]
         if group["audio"]:
             candidate["audio"] = True
-        # Several targets of one language join `/`, most-used first, then
-        # alphabetically — so the live API and the dump, whose row orders
-        # differ, write the same string (`umschalten/umstellen`).
-        base = {
-            "definition": {
-                lang: sorted(words, key=lambda w: (-words[w], w.casefold()))
-                for lang, words in group["targets"].items() if words
-            },
-            "labels": group["labels"],
-        }
-        items = merge_items(([base] if base["definition"] else []) + group["senses"])
+        items = merge_items(group["senses"].raw_items())
         if items:
             candidate["definitions"] = items
         candidates.append(candidate)

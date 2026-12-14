@@ -18,7 +18,12 @@ An article's text is written with `$` placeholders filled from the node's own
   which its own web page renders as the `stanse (2II, 2)` decorations; those
   fields are deliberately never read (OB2);
 - `entity` — one of ordbokene's own abbreviations, expanded through
-  `concepts.json`.
+  `concepts.json`;
+- `relation` — a connective between alternatives (`motsi $ spotte`). `el`
+  ("eller") is written `/` with no space on either side (`motsi/spotte`,
+  `dictionary-adapter-fixes` DA2.5, the slash being how alternatives are
+  written everywhere else in the senses); any other id expands through
+  `concepts.json` like an abbreviation. It is never an empty string.
 
 That last one used to be a 12-entry map hand-written in
 `ordbokene_examples.py`, covering only the part-of-speech ids and falling
@@ -41,10 +46,40 @@ BASE_URL = "https://ord.uib.no"
 DICT_FOR_LANG = {"nb": "bm", "nn": "nn"}
 _TIMEOUT = 5
 
-# `brukt som adverb:` / `brukt som $:` / `brukt $:` — a PoS-switch note, not
-# sense text (`/examples` O3). `/definitions` uses the same regex to decide a
-# node has nothing to say (OB1).
-POS_SWITCH_RE = re.compile(r"^brukt( som)?\s+(.+):$", re.IGNORECASE)
+# A PoS-switch note, not sense text: `brukt som adverb:`, `brukt som $`,
+# `brukt som $;`, `brukt som $: i høy grad`, `brukt som adv: svært, $`,
+# `brukt $:` (`s_subst` -> `som substantiv`). Group 1 is the would-be PoS,
+# group 2 the note's OWN text, if any (`dictionary-adapter-fixes` DA2.1:
+# colon, semicolon or nothing). Whether group 1 IS a part of speech is
+# `switch_pos`'s call: `brukt som sarkastisk kommentar` matches here and is
+# still an ordinary explanation.
+POS_SWITCH_RE = re.compile(r"^brukt(?:\s+som)?\s+([^:;]+?)\s*(?:[:;]\s*(.*))?$", re.IGNORECASE)
+
+# The full names of the canonical parts of speech; a compound ending in one
+# (`gradsadverb`, `hjelpeverb`) names that part of speech (DA2.1, tier 2).
+_POS_NAMES = (
+    "substantiv", "adjektiv", "adverb", "preposisjon", "konjunksjon",
+    "subjunksjon", "pronomen", "determinativ", "interjeksjon", "verb",
+)
+
+
+def switch_pos(text: str) -> tuple[str | None, str]:
+    """`(pos, own text)` of a `brukt som <pos>` note, or `(None, text)` when
+    the explanation is not one. ONE word must name the part of speech —
+    `brukt som positivt svar på …` is never read for a PoS-looking word
+    somewhere inside it."""
+    match = POS_SWITCH_RE.match(text or "")
+    if match is None:
+        return None, text
+    word = match.group(1).strip().lower()
+    if " " in word:
+        return None, text
+    pos = canonical_pos(word)
+    if pos is None:
+        pos = next((name for name in _POS_NAMES if word.endswith(name)), None)
+    if pos is None:
+        return None, text
+    return pos, collapse(match.group(2) or "")
 
 PARADIGM_POS = {
     "VERB": "verb",
@@ -106,8 +141,17 @@ def collapse(text: str) -> str:
     return " ".join((text or "").split())
 
 
+# `el` ("eller"): resolved to this sentinel, then joined as `/` with the
+# whitespace on both sides removed (`resolve`).
+_SLASH = "\x00/"
+
+
 def _item_text(item: dict, dict_code: str) -> str:
     if item.get("type_") == "entity":
+        return expand_entity(item.get("id"), dict_code)
+    if item.get("type_") == "relation":
+        if item.get("id") == "el":
+            return _SLASH
         return expand_entity(item.get("id"), dict_code)
     if item.get("text"):
         return item["text"]
@@ -135,7 +179,10 @@ def resolve(content: str, items: list[dict], dict_code: str = "bm") -> str | Non
         return None
     resolved = parts[0]
     for text, tail in zip(texts, parts[1:]):
-        resolved += text + tail
+        if text == _SLASH:
+            resolved = resolved.rstrip() + "/" + tail.lstrip()
+        else:
+            resolved += text + tail
     return resolved
 
 

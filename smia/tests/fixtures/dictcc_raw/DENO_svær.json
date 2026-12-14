@@ -1,0 +1,71 @@
+{
+ "translations": [
+  {
+   "id": 1055848,
+   "term1": "gewaltig",
+   "term2": "svær",
+   "entry_type": "adj",
+   "subj_ids": "",
+   "vt_usage": 18,
+   "sort_num": 12
+  },
+  {
+   "id": 1055851,
+   "term1": "schwierig",
+   "term2": "svær [vanskelig]",
+   "entry_type": "adj",
+   "subj_ids": "",
+   "vt_usage": 5,
+   "sort_num": 12
+  },
+  {
+   "id": 1055847,
+   "term1": "enorm",
+   "term2": "svær",
+   "entry_type": "adj",
+   "subj_ids": "",
+   "vt_usage": 4,
+   "sort_num": 12
+  },
+  {
+   "id": 380761,
+   "term1": "riesig",
+   "term2": "svær",
+   "entry_type": "adj",
+   "subj_ids": "",
+   "vt_usage": 3,
+   "sort_num": 12
+  },
+  {
+   "id": 1055855,
+   "term1": "dick [Person]",
+   "term2": "svær",
+   "entry_type": "adj",
+   "subj_ids": "",
+   "vt_usage": 3,
+   "sort_num": 12
+  },
+  {
+   "id": 1055852,
+   "term1": "beleibt",
+   "term2": "svær",
+   "entry_type": "adj",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 12
+  },
+  {
+   "id": 1055845,
+   "term1": "ungewöhnlich",
+   "term2": "svær [uvanlig]",
+   "entry_type": "adj",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 12
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"m/f | n | pl/definitecomparative | superlative\"><td valign=\"top\"></td><td valign=\"top\"><b>ADJ</b>&nbsp;&nbsp;</td><td width=\"95%\" > svær <span class=\"infl_pipe\">|</span> svært <span class=\"infl_pipe\">|</span> svære </td></tr>",
+ "inflections_repl": " svær \tsvær\t;\t svært \tsvært\t;\t svære \tsvære\t;\t",
+ "inflections_info": "<br><b>ADJ</b> &nbsp; m/f | n | pl/definite<br />comparative | superlative"
+}

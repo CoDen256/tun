@@ -93,7 +93,11 @@ def test_gender_is_a_candidate_field_and_labels_are_plain(adapter):
     result = adapter.lookup({"query": "fyr", "lang": "nb"})
     en = [c for c in result["candidates"] if c.get("gender") == "en"]
     assert en and en[0]["pos"] == "substantiv"
-    assert {"definition": {"en": "guy"}, "labels": ["mann", "uform.", "coll."]} in en[0]["definitions"]
+    # The `[mann]` bracket is a gloss now (SE17), so it is a definition
+    # value, not a label; guy/Typ/Kerl/Bursche share it and merge.
+    guy = next(i for i in en[0]["definitions"] if i["definition"].get("en") == "guy")
+    assert guy["labels"] == ["uform.", "coll.", "ugs."]
+    assert "mann" in guy["definition"]["nb"].split("/")
     for c in result["candidates"]:
         for item in c["definitions"]:
             for label in item.get("labels", []):
@@ -124,7 +128,8 @@ def test_only_the_exact_headword_survives(adapter):
     # ST1 feeds the dump rows through the shared exact-headword filter:
     # compounds (`e-bok`, `grønt lys`) and sentences are dropped.
     result = adapter.lookup({"query": "lys", "lang": "nb"})
-    assert sorted(_words(result)) == ["bright", "fair", "light"]
+    # `fair [pale]`: the gloss is a definition value of its own word (SE17).
+    assert sorted(_words(result)) == ["bright", "fair/pale", "light"]
     assert all(c["entry"] == "lys" for c in result["candidates"])
 
 

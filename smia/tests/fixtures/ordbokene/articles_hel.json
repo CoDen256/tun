@@ -1,0 +1,3467 @@
+{
+ "ids": [
+  23705,
+  22945,
+  22966,
+  22967,
+  22968
+ ],
+ "articles": {
+  "23705": {
+   "article_id": 23705,
+   "submitted": "2025-08-15 09:16:20",
+   "lemmas": [
+    {
+     "added_norm": false,
+     "final_lexeme": "hjel",
+     "hgno": 0,
+     "id": 27917,
+     "is_standard": true,
+     "lemma": "hjel",
+     "mo_link": 0,
+     "paradigm_info": [
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [],
+         "word_form": "hjel"
+        }
+       ],
+       "inflection_group": "NOUN_uninfl",
+       "paradigm_id": 801,
+       "standardisation": "STANDARD",
+       "tags": [
+        "NOUN",
+        "Uninfl"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false,
+     "stress_vowel": 0
+    },
+    {
+     "added_norm": true,
+     "final_lexeme": "hel",
+     "hgno": 1,
+     "id": 27022,
+     "is_standard": true,
+     "lemma": "hel",
+     "mo_link": 1,
+     "paradigm_info": [
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [],
+         "word_form": "hel"
+        }
+       ],
+       "inflection_group": "NOUN_uninfl",
+       "paradigm_id": 801,
+       "standardisation": "STANDARD",
+       "tags": [
+        "NOUN",
+        "Uninfl"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false,
+     "stress_vowel": 1
+    }
+   ],
+   "body": {
+    "etymology": [
+     {
+      "type_": "etymology_reference",
+      "content": "$ $ $ ‘død, dødsriket’",
+      "items": [
+       {
+        "type_": "entity",
+        "id": "norr."
+       },
+       {
+        "type_": "usage",
+        "text": "hel"
+       },
+       {
+        "type_": "entity",
+        "id": "f"
+       }
+      ]
+     }
+    ],
+    "definitions": [
+     {
+      "type_": "definition",
+      "elements": [
+       {
+        "type_": "sub_article",
+        "article_id": 116982,
+        "lemmas": [
+         "i hjel"
+        ],
+        "article": {
+         "type_": "article",
+         "article_id": 116982,
+         "lemmas": [
+          {
+           "type_": "lemma",
+           "hgno": 0,
+           "id": 1146127,
+           "lemma": "i hjel"
+          }
+         ],
+         "body": {
+          "pronunciation": [],
+          "definitions": [
+           {
+            "type_": "definition",
+            "elements": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "til døde",
+                "items": []
+               },
+               {
+                "type_": "explanation",
+                "content": "så en dør",
+                "items": []
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "fryse i hjel",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "slå noen i hjel",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "drikke seg i hjel",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               }
+              ],
+              "id": 2
+             },
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "i overført betydning: i så stor grad at det er på grensen til ødeleggende",
+                "items": []
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "jeg ler meg i hjel",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "kose seg glugg i hjel",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "tie noen i hjel",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               }
+              ],
+              "id": 4
+             }
+            ],
+            "id": 3
+           }
+          ]
+         },
+         "article_type": "SUB_ARTICLE",
+         "author": "17",
+         "dict_id": "bm",
+         "frontpage": false,
+         "latest_status": 8,
+         "mo_article_ids": [],
+         "owner": "13",
+         "properties": {
+          "edit_state": "Ny"
+         },
+         "pub_flag": null,
+         "referenced_by": [
+          {
+           "art_id": 23705,
+           "hgno": 0,
+           "word_form": "hjel"
+          },
+          {
+           "art_id": 121083,
+           "hgno": 0,
+           "word_form": "ihjelsultet"
+          }
+         ],
+         "updated": null,
+         "version": 2,
+         "word_class": "EXPR"
+        },
+        "intro": {
+         "content": "",
+         "items": []
+        }
+       }
+      ],
+      "id": 4,
+      "sub_definition": false
+     }
+    ]
+   },
+   "author": "Gunn Inger Lyse Samdal",
+   "edit_state": "Eksisterende",
+   "mo_article_ids": [
+    1102021
+   ],
+   "referers": [],
+   "status": 8,
+   "updated": "2025-08-15 09:16:22"
+  },
+  "22945": {
+   "article_id": 22945,
+   "submitted": "2025-08-15 09:16:38",
+   "lemmas": [
+    {
+     "added_norm": true,
+     "final_lexeme": "hel",
+     "hgno": 2,
+     "id": 27021,
+     "inflection_class": "a1",
+     "is_standard": true,
+     "lemma": "hel",
+     "mo_link": 2,
+     "paradigm_info": [
+      {
+       "from": "2014-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Pos",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "hel"
+        },
+        {
+         "tags": [
+          "Pos",
+          "Plur"
+         ],
+         "word_form": "hele"
+        },
+        {
+         "tags": [
+          "Pos",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "hele"
+        },
+        {
+         "tags": [
+          "Pos",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helt"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "ADJ_regular",
+       "paradigm_id": 441,
+       "standardisation": "STANDARD",
+       "tags": [
+        "ADJ"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false,
+     "stress_vowel": 2
+    },
+    {
+     "added_norm": false,
+     "final_lexeme": "heil",
+     "hgno": 0,
+     "id": 26628,
+     "inflection_class": "a1",
+     "is_standard": true,
+     "lemma": "heil",
+     "mo_link": 0,
+     "paradigm_info": [
+      {
+       "from": "2014-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Pos",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "heil"
+        },
+        {
+         "tags": [
+          "Pos",
+          "Plur"
+         ],
+         "word_form": "heile"
+        },
+        {
+         "tags": [
+          "Pos",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "heile"
+        },
+        {
+         "tags": [
+          "Pos",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "heilt"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "ADJ_regular",
+       "paradigm_id": 441,
+       "standardisation": "STANDARD",
+       "tags": [
+        "ADJ"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false,
+     "stress_vowel": 0
+    }
+   ],
+   "body": {
+    "etymology": [
+     {
+      "type_": "etymology_reference",
+      "content": "$ $",
+      "items": [
+       {
+        "type_": "entity",
+        "id": "norr."
+       },
+       {
+        "type_": "usage",
+        "text": "heill"
+       }
+      ]
+     }
+    ],
+    "definitions": [
+     {
+      "type_": "definition",
+      "elements": [
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "ikke i stykker",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "explanation",
+          "content": "uskadd, i stand",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "koppen er hel",
+           "items": []
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "buksa er like $",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "hel"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "strømpene er $",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "hele"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "det var ikke et $ egg igjen i kartongen",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "helt"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 2,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "av samme materiale",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "explanation",
+          "content": "ublandet",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "en genser i $ ull",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "hel"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 5,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "i sin fulle størrelse",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "explanation",
+          "content": "udelt, uredusert, fullstendig",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "et $ brød",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "helt"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "en $ time",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "hel"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "utslette en $ by",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "hel"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "steke fisken $",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "hel"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "fortelle den $ og fulle sannhet",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "hele"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "definition",
+          "elements": [
+           {
+            "type_": "explanation",
+            "content": "brukt som $:",
+            "items": [
+             {
+              "type_": "entity",
+              "id": "subst"
+             }
+            ],
+            "attest": []
+           },
+           {
+            "type_": "example",
+            "quote": {
+             "content": "to halve er en $",
+             "items": [
+              {
+               "type_": "usage",
+               "text": "hel"
+              }
+             ]
+            },
+            "explanation": {
+             "content": "",
+             "items": []
+            },
+            "attest": []
+           }
+          ],
+          "id": 4,
+          "sub_definition": true
+         }
+        ],
+        "id": 6,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "svær, stor, dugelig",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "det er en $ evighet siden",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "hel"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "en $ hærskare",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "hel"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 7,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "ikke mindre enn",
+          "items": [],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "det var $ 40 stykker av dem",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "hele"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 9,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "explanation",
+          "content": "brukt som $: fullt ut, fullstendig, aldeles",
+          "items": [
+           {
+            "type_": "entity",
+            "id": "adv"
+           }
+          ],
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "$ sikkert",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "helt"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "begynne $ forfra",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "helt"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "bilen er $ ny",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "helt"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "jeg er $ utkjørt",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "helt"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "vente seg noe $ annet",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "helt"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         },
+         {
+          "type_": "example",
+          "quote": {
+           "content": "temperaturen var $ nede i –30 °C",
+           "items": [
+            {
+             "type_": "usage",
+             "text": "helt"
+            }
+           ]
+          },
+          "explanation": {
+           "content": "",
+           "items": []
+          },
+          "attest": []
+         }
+        ],
+        "id": 10,
+        "sub_definition": false
+       },
+       {
+        "type_": "definition",
+        "elements": [
+         {
+          "type_": "sub_article",
+          "article_id": 116845,
+          "lemmas": [
+           "det hele"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 116845,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1143390,
+             "lemma": "det hele"
+            }
+           ],
+           "body": {
+            "pronunciation": [],
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "alt sammen",
+                "items": []
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "hun var den drivende kraften bak det hele",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               }
+              ],
+              "id": 2
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "15",
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "owner": "13",
+           "properties": {
+            "edit_state": "Ny"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 22945,
+             "hgno": 1,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 22945,
+             "hgno": 2,
+             "word_form": "hel"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 116849,
+          "lemmas": [
+           "en hel del"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 116849,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1146175,
+             "lemma": "en hel del"
+            }
+           ],
+           "body": {
+            "pronunciation": [],
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "nokså mye eller mange",
+                "items": []
+               }
+              ],
+              "id": 2
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "15",
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "owner": "13",
+           "properties": {
+            "edit_state": "Ny"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 22945,
+             "hgno": 1,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 22945,
+             "hgno": 2,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 126319,
+             "hgno": 0,
+             "word_form": "en rekke"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 116848,
+          "lemmas": [
+           "fullt og helt"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 116848,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1142550,
+             "lemma": "fullt og helt"
+            }
+           ],
+           "body": {
+            "pronunciation": [],
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "fullstendig, aldeles",
+                "items": []
+               },
+               {
+                "type_": "explanation",
+                "content": "$",
+                "items": [
+                 {
+                  "type_": "article_ref",
+                  "article_id": 102168,
+                  "lemmas": [
+                   {
+                    "type_": "lemma",
+                    "hgno": 0,
+                    "id": 1146507,
+                    "lemma": "fullt ut"
+                   }
+                  ],
+                  "definition_id": null
+                 }
+                ]
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "satse fullt og helt på musikken",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               }
+              ],
+              "id": 2
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "15",
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "owner": "13",
+           "properties": {
+            "edit_state": "Ny"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 22945,
+             "hgno": 1,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 22945,
+             "hgno": 2,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 116854,
+             "hgno": 0,
+             "word_form": "helt gjennom"
+            },
+            {
+             "art_id": 116855,
+             "hgno": 0,
+             "word_form": "helt ut"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 102657,
+          "lemmas": [
+           "hele tall"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 102657,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1147536,
+             "lemma": "hele tall"
+            }
+           ],
+           "body": {
+            "pronunciation": [],
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "tall som ikke er brøker",
+                "items": []
+               }
+              ],
+              "id": 2
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "162",
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "owner": "13",
+           "properties": {
+            "edit_state": "Eksisterende"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 22945,
+             "hgno": 1,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 22945,
+             "hgno": 2,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 104065,
+             "hgno": 0,
+             "word_form": "naturlige tall"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 116854,
+          "lemmas": [
+           "helt gjennom"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 116854,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1144360,
+             "lemma": "helt gjennom"
+            }
+           ],
+           "body": {
+            "pronunciation": [],
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "$, $",
+                "items": [
+                 {
+                  "type_": "article_ref",
+                  "article_id": 102168,
+                  "lemmas": [
+                   {
+                    "type_": "lemma",
+                    "hgno": 0,
+                    "id": 1146507,
+                    "lemma": "fullt ut"
+                   }
+                  ],
+                  "definition_id": null
+                 },
+                 {
+                  "type_": "article_ref",
+                  "article_id": 116848,
+                  "lemmas": [
+                   {
+                    "type_": "lemma",
+                    "hgno": 0,
+                    "id": 1142550,
+                    "lemma": "fullt og helt"
+                   }
+                  ],
+                  "definition_id": null
+                 }
+                ]
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "det ble en helt gjennom vellykket kveld",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               }
+              ],
+              "id": 2
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "15",
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "owner": "13",
+           "properties": {
+            "edit_state": "Ny"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 19811,
+             "hgno": 0,
+             "word_form": "gjennom"
+            },
+            {
+             "art_id": 22945,
+             "hgno": 1,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 22945,
+             "hgno": 2,
+             "word_form": "hel"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 117683,
+          "lemmas": [
+           "hel ved"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 117683,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1140647,
+             "lemma": "hel ved"
+            }
+           ],
+           "body": {
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "definition",
+                "elements": [
+                 {
+                  "type_": "explanation",
+                  "content": "massivt tre",
+                  "items": [],
+                  "attest": []
+                 },
+                 {
+                  "type_": "example",
+                  "quote": {
+                   "content": "sjekk om det er laminat eller hel ved",
+                   "items": []
+                  },
+                  "explanation": {
+                   "content": "",
+                   "items": []
+                  },
+                  "attest": []
+                 }
+                ],
+                "id": 3,
+                "sub_definition": false
+               },
+               {
+                "type_": "definition",
+                "elements": [
+                 {
+                  "type_": "explanation",
+                  "content": "$, $ person eller produkt",
+                  "items": [
+                   {
+                    "type_": "article_ref",
+                    "article_id": 116706,
+                    "lemmas": [
+                     {
+                      "type_": "lemma",
+                      "hgno": 0,
+                      "id": 166113,
+                      "lemma": "helstøpt"
+                     },
+                     {
+                      "type_": "lemma",
+                      "hgno": 0,
+                      "id": 166114,
+                      "lemma": "heilstøpt"
+                     },
+                     {
+                      "type_": "lemma",
+                      "hgno": 0,
+                      "id": 166115,
+                      "lemma": "heilstøypt"
+                     },
+                     {
+                      "type_": "lemma",
+                      "hgno": 0,
+                      "id": 166116,
+                      "lemma": "helstøypt"
+                     }
+                    ],
+                    "definition_id": 4,
+                    "definition_order": 2
+                   },
+                   {
+                    "type_": "article_ref",
+                    "article_id": 55485,
+                    "lemmas": [
+                     {
+                      "type_": "lemma",
+                      "hgno": 0,
+                      "id": 63884,
+                      "lemma": "solid"
+                     }
+                    ],
+                    "definition_id": 7,
+                    "definition_order": 4
+                   }
+                  ],
+                  "attest": []
+                 },
+                 {
+                  "type_": "example",
+                  "quote": {
+                   "content": "hun er hel ved",
+                   "items": []
+                  },
+                  "explanation": {
+                   "content": "",
+                   "items": []
+                  },
+                  "attest": []
+                 }
+                ],
+                "id": 4,
+                "sub_definition": false
+               }
+              ],
+              "id": 2,
+              "sub_definition": false
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "15",
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "owner": "13",
+           "properties": {
+            "edit_state": "Ny"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 22945,
+             "hgno": 1,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 22945,
+             "hgno": 2,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 67029,
+             "hgno": 1,
+             "word_form": "ved"
+            }
+           ],
+           "updated": null,
+           "version": 3,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 102655,
+          "lemmas": [
+           "hel vegg"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 102655,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1145716,
+             "lemma": "hel vegg"
+            }
+           ],
+           "body": {
+            "pronunciation": [],
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "vegg uten dør $ vindu",
+                "items": [
+                 {
+                  "type_": "relation",
+                  "id": "el"
+                 }
+                ]
+               }
+              ],
+              "id": 2
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "162",
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "owner": "13",
+           "properties": {
+            "edit_state": "Eksisterende"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 22945,
+             "hgno": 1,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 22945,
+             "hgno": 2,
+             "word_form": "hel"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 116855,
+          "lemmas": [
+           "helt ut"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 116855,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1146213,
+             "lemma": "helt ut"
+            }
+           ],
+           "body": {
+            "pronunciation": [],
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "$, $",
+                "items": [
+                 {
+                  "type_": "article_ref",
+                  "article_id": 102168,
+                  "lemmas": [
+                   {
+                    "type_": "lemma",
+                    "hgno": 0,
+                    "id": 1146507,
+                    "lemma": "fullt ut"
+                   }
+                  ],
+                  "definition_id": null
+                 },
+                 {
+                  "type_": "article_ref",
+                  "article_id": 116848,
+                  "lemmas": [
+                   {
+                    "type_": "lemma",
+                    "hgno": 0,
+                    "id": 1142550,
+                    "lemma": "fullt og helt"
+                   }
+                  ],
+                  "definition_id": null
+                 }
+                ]
+               },
+               {
+                "type_": "example",
+                "quote": {
+                 "content": "dette er helt ut tilfredsstillende",
+                 "items": []
+                },
+                "explanation": {
+                 "content": "",
+                 "items": []
+                }
+               }
+              ],
+              "id": 2
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "15",
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "owner": "13",
+           "properties": {
+            "edit_state": "Ny"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 22945,
+             "hgno": 1,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 22945,
+             "hgno": 2,
+             "word_form": "hel"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 116850,
+          "lemmas": [
+           "i det hele tatt"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 116850,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1142551,
+             "lemma": "i det hele tatt"
+            }
+           ],
+           "body": {
+            "pronunciation": [],
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "definition",
+                "elements": [
+                 {
+                  "type_": "explanation",
+                  "content": "på mange måter",
+                  "items": []
+                 },
+                 {
+                  "type_": "explanation",
+                  "content": "stort sett",
+                  "items": []
+                 },
+                 {
+                  "type_": "explanation",
+                  "content": "$",
+                  "items": [
+                   {
+                    "type_": "article_ref",
+                    "article_id": 116846,
+                    "lemmas": [
+                     {
+                      "type_": "lemma",
+                      "hgno": 0,
+                      "id": 1143431,
+                      "lemma": "i det store og hele"
+                     }
+                    ],
+                    "definition_id": null
+                   }
+                  ]
+                 },
+                 {
+                  "type_": "example",
+                  "quote": {
+                   "content": "det skjer i det hele tatt mye spennende for tiden",
+                   "items": []
+                  },
+                  "explanation": {
+                   "content": "",
+                   "items": []
+                  }
+                 }
+                ],
+                "id": 3
+               },
+               {
+                "type_": "definition",
+                "elements": [
+                 {
+                  "type_": "explanation",
+                  "content": "i nektende uttrykk: på noen måte",
+                  "items": []
+                 },
+                 {
+                  "type_": "example",
+                  "quote": {
+                   "content": "hun angret ikke i det hele tatt",
+                   "items": []
+                  },
+                  "explanation": {
+                   "content": "",
+                   "items": []
+                  }
+                 }
+                ],
+                "id": 4
+               }
+              ],
+              "id": 2
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "15",
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "owner": "13",
+           "properties": {
+            "edit_state": "Ny"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 22945,
+             "hgno": 1,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 22945,
+             "hgno": 2,
+             "word_form": "hel"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         },
+         {
+          "type_": "sub_article",
+          "article_id": 116846,
+          "lemmas": [
+           "i det store og hele"
+          ],
+          "article": {
+           "type_": "article",
+           "article_id": 116846,
+           "lemmas": [
+            {
+             "type_": "lemma",
+             "hgno": 0,
+             "id": 1143431,
+             "lemma": "i det store og hele"
+            }
+           ],
+           "body": {
+            "pronunciation": [],
+            "definitions": [
+             {
+              "type_": "definition",
+              "elements": [
+               {
+                "type_": "explanation",
+                "content": "alt i alt, stort sett, jevnt over",
+                "items": []
+               }
+              ],
+              "id": 2
+             }
+            ]
+           },
+           "article_type": "SUB_ARTICLE",
+           "author": "15",
+           "dict_id": "bm",
+           "frontpage": false,
+           "latest_status": 8,
+           "mo_article_ids": [],
+           "owner": "13",
+           "properties": {
+            "edit_state": "Ny"
+           },
+           "pub_flag": null,
+           "referenced_by": [
+            {
+             "art_id": 22945,
+             "hgno": 1,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 22945,
+             "hgno": 2,
+             "word_form": "hel"
+            },
+            {
+             "art_id": 57372,
+             "hgno": 0,
+             "word_form": "stor"
+            },
+            {
+             "art_id": 116850,
+             "hgno": 0,
+             "word_form": "i det hele tatt"
+            }
+           ],
+           "updated": null,
+           "version": 2,
+           "word_class": "EXPR"
+          },
+          "intro": {
+           "content": "",
+           "items": []
+          }
+         }
+        ],
+        "id": 12,
+        "sub_definition": false
+       }
+      ],
+      "id": 3,
+      "sub_definition": false
+     }
+    ]
+   },
+   "author": "Gunn Inger Lyse Samdal",
+   "edit_state": "Eksisterende",
+   "mo_article_ids": [
+    199400
+   ],
+   "referers": [
+    {
+     "article_id": 11547,
+     "hgno": 2,
+     "lemma": "dønn"
+    },
+    {
+     "article_id": 11559,
+     "hgno": 0,
+     "lemma": "dørg"
+    },
+    {
+     "article_id": 112547,
+     "hgno": 0,
+     "lemma": "dørgende"
+    },
+    {
+     "article_id": 18379,
+     "hgno": 0,
+     "lemma": "fullstendig"
+    },
+    {
+     "article_id": 19065,
+     "hgno": 0,
+     "lemma": "ganske"
+    },
+    {
+     "article_id": 22726,
+     "hgno": 2,
+     "lemma": "heil"
+    },
+    {
+     "article_id": 22965,
+     "hgno": 2,
+     "lemma": "hele"
+    },
+    {
+     "article_id": 22967,
+     "hgno": 4,
+     "lemma": "hele"
+    },
+    {
+     "article_id": 22990,
+     "hgno": 0,
+     "lemma": "helheim"
+    },
+    {
+     "article_id": 23010,
+     "hgno": 1,
+     "lemma": "hell"
+    },
+    {
+     "article_id": 23028,
+     "hgno": 0,
+     "lemma": "hellig"
+    },
+    {
+     "article_id": 23048,
+     "hgno": 0,
+     "lemma": "helse"
+    },
+    {
+     "article_id": 23567,
+     "hgno": 0,
+     "lemma": "hilse"
+    },
+    {
+     "article_id": 35145,
+     "hgno": 3,
+     "lemma": "like"
+    },
+    {
+     "article_id": 49870,
+     "hgno": 0,
+     "lemma": "samfull"
+    },
+    {
+     "article_id": 61621,
+     "hgno": 2,
+     "lemma": "total"
+    },
+    {
+     "article_id": 48093,
+     "hgno": 0,
+     "lemma": "ren"
+    },
+    {
+     "article_id": 133647,
+     "hgno": 0,
+     "lemma": "ukløyvd"
+    }
+   ],
+   "status": 8,
+   "updated": "2025-08-15 09:18:34"
+  },
+  "22966": {
+   "article_id": 22966,
+   "submitted": "2025-08-15 10:39:11",
+   "lemmas": [
+    {
+     "added_norm": true,
+     "final_lexeme": "hele",
+     "hgno": 4,
+     "id": 81527,
+     "inflection_class": "v1",
+     "is_standard": true,
+     "lemma": "hele",
+     "mo_link": 4,
+     "paradigm_info": [
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "hele"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "heler"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "helende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "hel"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 1,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      },
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "hele"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "heler"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "helete"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "helete"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "helende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "hel"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 6,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      },
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "hele"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "heler"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "helede"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "helede"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "helende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "hel"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 7,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false,
+     "stress_vowel": 4
+    }
+   ],
+   "body": {
+    "etymology": [
+     {
+      "type_": "etymology_reference",
+      "content": "$ $",
+      "items": [
+       {
+        "type_": "entity",
+        "id": "norr."
+       },
+       {
+        "type_": "usage",
+        "text": "héla"
+       }
+      ]
+     },
+     {
+      "type_": "etymology_reference",
+      "content": "av $",
+      "items": [
+       {
+        "type_": "article_ref",
+        "article_id": 22964,
+        "lemmas": [
+         {
+          "type_": "lemma",
+          "hgno": 1,
+          "id": 27050,
+          "lemma": "hele"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "definitions": [
+     {
+      "type_": "definition",
+      "elements": [
+       {
+        "type_": "explanation",
+        "content": "fryse til rim",
+        "items": [],
+        "attest": []
+       },
+       {
+        "type_": "explanation",
+        "content": "$",
+        "items": [
+         {
+          "type_": "article_ref",
+          "article_id": 48590,
+          "lemmas": [
+           {
+            "type_": "lemma",
+            "hgno": 1,
+            "id": 55810,
+            "lemma": "rime"
+           }
+          ]
+         }
+        ],
+        "attest": []
+       },
+       {
+        "type_": "example",
+        "quote": {
+         "content": "det heler på bakken",
+         "items": []
+        },
+        "explanation": {
+         "content": "",
+         "items": []
+        },
+        "attest": []
+       }
+      ],
+      "id": 2,
+      "sub_definition": false
+     }
+    ]
+   },
+   "author": "Gunn Inger Lyse Samdal",
+   "edit_state": "Eksisterende",
+   "mo_article_ids": [
+    202397
+   ],
+   "referers": [],
+   "status": 8,
+   "updated": "2025-08-15 10:39:15"
+  },
+  "22967": {
+   "article_id": 22967,
+   "submitted": "2025-08-15 10:39:35",
+   "lemmas": [
+    {
+     "added_norm": true,
+     "final_lexeme": "hele",
+     "hgno": 5,
+     "id": 81527,
+     "inflection_class": "v1",
+     "is_standard": true,
+     "lemma": "hele",
+     "mo_link": 5,
+     "paradigm_info": [
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "hele"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "heler"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "helende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "hel"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 1,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      },
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "hele"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "heler"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "helete"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "helete"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "helende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "hel"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 6,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      },
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "hele"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "heler"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "helede"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "helede"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "helende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "hel"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 7,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false,
+     "stress_vowel": 5
+    }
+   ],
+   "body": {
+    "etymology": [
+     {
+      "type_": "etymology_reference",
+      "content": "$ $",
+      "items": [
+       {
+        "type_": "entity",
+        "id": "norr."
+       },
+       {
+        "type_": "usage",
+        "text": "heila"
+       }
+      ]
+     },
+     {
+      "type_": "etymology_reference",
+      "content": "beslektet med $",
+      "items": [
+       {
+        "type_": "article_ref",
+        "article_id": 22945,
+        "lemmas": [
+         {
+          "type_": "lemma",
+          "hgno": 2,
+          "id": 27021,
+          "lemma": "hel"
+         },
+         {
+          "type_": "lemma",
+          "hgno": 0,
+          "id": 26628,
+          "lemma": "heil"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "definitions": [
+     {
+      "type_": "definition",
+      "elements": [
+       {
+        "type_": "explanation",
+        "content": "gjøre hel, reparere",
+        "items": [],
+        "attest": []
+       },
+       {
+        "type_": "explanation",
+        "content": "$",
+        "items": [
+         {
+          "type_": "article_ref",
+          "article_id": 34254,
+          "lemmas": [
+           {
+            "type_": "lemma",
+            "hgno": 2,
+            "id": 40273,
+            "lemma": "lege"
+           }
+          ]
+         }
+        ],
+        "attest": []
+       },
+       {
+        "type_": "example",
+        "quote": {
+         "content": "såret er snart $",
+         "items": [
+          {
+           "type_": "usage",
+           "text": "helet"
+          }
+         ]
+        },
+        "explanation": {
+         "content": "",
+         "items": []
+        },
+        "attest": []
+       }
+      ],
+      "id": 2,
+      "sub_definition": false
+     }
+    ]
+   },
+   "author": "Gunn Inger Lyse Samdal",
+   "edit_state": "Eksisterende",
+   "mo_article_ids": [
+    199458
+   ],
+   "referers": [],
+   "status": 8,
+   "updated": "2025-08-15 10:39:37"
+  },
+  "22968": {
+   "article_id": 22968,
+   "submitted": "2025-08-15 10:39:49",
+   "lemmas": [
+    {
+     "added_norm": true,
+     "final_lexeme": "hele",
+     "hgno": 6,
+     "id": 81529,
+     "inflection_class": "verb, v2",
+     "is_standard": true,
+     "lemma": "hele",
+     "mo_link": 6,
+     "paradigm_info": [
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "hele"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "heler"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "hela"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "helende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "hel"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 1,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      },
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "hele"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "heler"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "helete"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "helete"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "helende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "hel"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 6,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      },
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "hele"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "heler"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "helte"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "helt"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helt"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helt"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "helte"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "helte"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "helende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "hel"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 16,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      },
+      {
+       "from": "1996-01-01",
+       "inflection": [
+        {
+         "tags": [
+          "Inf"
+         ],
+         "word_form": "hele"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Pres"
+         ],
+         "word_form": "heler"
+        },
+        {
+         "tags": [
+          "Inf",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Pres",
+          "Pass"
+         ],
+         "word_form": "heles"
+        },
+        {
+         "tags": [
+          "Past"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "<PerfPart>"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Neuter",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Masc/Fem",
+          "Ind",
+          "Sing"
+         ],
+         "word_form": "helet"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Def",
+          "Sing"
+         ],
+         "word_form": "helede"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PerfPart>",
+          "Plur"
+         ],
+         "word_form": "helede"
+        },
+        {
+         "tags": [
+          "Adj",
+          "<PresPart>"
+         ],
+         "word_form": "helende"
+        },
+        {
+         "tags": [
+          "Imp"
+         ],
+         "word_form": "hel"
+        },
+        {
+         "tags": [],
+         "word_form": null
+        },
+        {
+         "tags": [],
+         "word_form": null
+        }
+       ],
+       "inflection_group": "VERB_regular",
+       "paradigm_id": 7,
+       "standardisation": "STANDARD",
+       "tags": [
+        "VERB"
+       ],
+       "to": null
+      }
+     ],
+     "split_inf": false,
+     "stress_vowel": 6
+    }
+   ],
+   "body": {
+    "etymology": [
+     {
+      "type_": "etymology_reference",
+      "content": "av $ $ ‘skjule’",
+      "items": [
+       {
+        "type_": "entity",
+        "id": "l.ty."
+       },
+       {
+        "type_": "usage",
+        "text": "helen"
+       }
+      ]
+     },
+     {
+      "type_": "etymology_reference",
+      "content": "$ $ $  $ ‘skjul’",
+      "items": [
+       {
+        "type_": "entity",
+        "id": "jf"
+       },
+       {
+        "type_": "entity",
+        "id": "norr."
+       },
+       {
+        "type_": "usage",
+        "text": "hæli"
+       },
+       {
+        "type_": "entity",
+        "id": "n"
+       }
+      ]
+     }
+    ],
+    "definitions": [
+     {
+      "type_": "definition",
+      "elements": [
+       {
+        "type_": "explanation",
+        "content": "gjemme, kjøpe $ hjelpe til med å få omsatt ting som en vet er tyvegods",
+        "items": [
+         {
+          "type_": "entity",
+          "id": "el"
+         }
+        ],
+        "attest": []
+       }
+      ],
+      "id": 2,
+      "sub_definition": false
+     }
+    ]
+   },
+   "author": "Gunn Inger Lyse Samdal",
+   "edit_state": "Eksisterende",
+   "mo_article_ids": [
+    202397,
+    2043171
+   ],
+   "referers": [
+    {
+     "article_id": 130324,
+     "hgno": 0,
+     "lemma": "heleren er ikke bedre enn stjeleren"
+    },
+    {
+     "article_id": 22970,
+     "hgno": 0,
+     "lemma": "heleri"
+    },
+    {
+     "article_id": 116796,
+     "hgno": 0,
+     "lemma": "heling"
+    }
+   ],
+   "status": 8,
+   "updated": "2025-08-15 10:39:53"
+  }
+ }
+}

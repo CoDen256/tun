@@ -1,0 +1,62 @@
+{
+ "translations": [
+  {
+   "id": 944897,
+   "term1": "Gold {n} <Au>",
+   "term2": "gull {n} <Au>",
+   "entry_type": "noun",
+   "subj_ids": ",6,37,",
+   "vt_usage": 15,
+   "sort_num": 16
+  },
+  {
+   "id": 1223592,
+   "term1": "Reden ist Silber, Schweigen ist Gold.",
+   "term2": "Å tale er sølv, å tie er gull.",
+   "entry_type": "",
+   "subj_ids": ",47,",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 1223584,
+   "term1": "Es ist nicht alles Gold, was glänzt.",
+   "term2": "Det er ikke gull alt som glitrer.",
+   "entry_type": "",
+   "subj_ids": ",47,",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 93434,
+   "term1": "Morgenstund hat Gold im Mund.",
+   "term2": "Morgenstund har gull i munn.",
+   "entry_type": "",
+   "subj_ids": ",47,",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 1146586,
+   "term1": "Reden ist Silber, Schweigen ist Gold.",
+   "term2": "Tale er sølv, men taushet er gull.",
+   "entry_type": "",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 52
+  },
+  {
+   "id": 1507338,
+   "term1": "Im Reiche des Schwarzen Goldes",
+   "term2": "Det sorte gull [Hergé]",
+   "entry_type": "",
+   "subj_ids": ",130,116,",
+   "vt_usage": 0,
+   "sort_num": 62
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > et&nbsp;gull <span class=\"infl_pipe\">|</span> gullet <span class=\"infl_pipe\">|</span> - <span class=\"infl_pipe\">|</span> - </td></tr>",
+ "inflections_repl": " et&nbsp;gull \tgull\t;\t gullet \tgullet\t;\t - \t-\t;\t - \t-\t;\t",
+ "inflections_info": "<br><b>NOUN</b> &nbsp; article indefinite.sg | definite.sg | indefinite.pl | definite.pl"
+}

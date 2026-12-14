@@ -1,0 +1,35 @@
+{
+ "translations": [
+  {
+   "id": 48513,
+   "term1": "man",
+   "term2": "mann {m}",
+   "entry_type": "noun",
+   "subj_ids": "",
+   "vt_usage": 4,
+   "sort_num": 16
+  },
+  {
+   "id": 2180883,
+   "term1": "geezer [Br.] [coll.]",
+   "term2": "mann {m}",
+   "entry_type": "noun",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 16
+  },
+  {
+   "id": 2102778,
+   "term1": "my former husband",
+   "term2": "min tidligere mann {m}",
+   "entry_type": "noun",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 36
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > en&nbsp;mann <span class=\"infl_pipe\">|</span> mannen <span class=\"infl_pipe\">|</span> menn <span class=\"infl_pipe\">|</span> mennene </td></tr>",
+ "inflections_repl": " en&nbsp;mann \tmann\t;\t mannen \tmannen\t;\t menn \tmenn\t;\t mennene \tmennene\t;\t",
+ "inflections_info": "<br><b>NOUN</b> &nbsp; article indefinite.sg | definite.sg | indefinite.pl | definite.pl"
+}

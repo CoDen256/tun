@@ -1,0 +1,26 @@
+{
+ "translations": [
+  {
+   "id": 2240021,
+   "term1": "etw. [Akk.] aufstellen",
+   "term2": "å stille opp noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1099493,
+   "term1": "jdn. an die Wand stellen [ugs.] [hinrichten]",
+   "term2": "å stille noen opp mot veggen [for å bli henrettet]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  }
+ ],
+ "dir": 2,
+ "inflections": "",
+ "inflections_repl": "",
+ "inflections_info": ""
+}

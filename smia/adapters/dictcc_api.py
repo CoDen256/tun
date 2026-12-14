@@ -441,8 +441,8 @@ class DictccApiTtsAdapter:
                     if group["transcript"] is None:
                         # TA4 — the phrase READ ALOUD, in dict.cc's own form
                         # (infinitive marker included, `å stille`), with only
-                        # its {…}/[…] annotation groups removed: those are
-                        # notation, not sound.
+                        # its {…}/[…]/<…> annotation groups removed: those
+                        # are notation, not sound.
                         group["transcript"] = term.phrase
                     for value in entry_pos_list(entry.get("entry_type")):
                         group["pos"].append((-usage, value))
@@ -450,7 +450,9 @@ class DictccApiTtsAdapter:
                     if key not in group["by_gender"]:
                         group["by_gender"][key] = []
                         group["gender_order"].append(key)
-                    for sense in term.senses:
+                    # DA4: a `<…>` mark (`gull <Au>`) is a bracket like
+                    # the sense labels — out of the transcript, in `senses`.
+                    for sense in (*term.senses, *term.marks):
                         if sense not in group["by_gender"][key]:
                             group["by_gender"][key].append(sense)
 

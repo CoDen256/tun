@@ -1,0 +1,62 @@
+{
+ "translations": [
+  {
+   "id": 47500,
+   "term1": "Mann {m}",
+   "term2": "mann {m}",
+   "entry_type": "noun",
+   "subj_ids": "",
+   "vt_usage": 51,
+   "sort_num": 16
+  },
+  {
+   "id": 1006966,
+   "term1": "Softie {m} [ugs.]",
+   "term2": "myk mann {m} [uform.]",
+   "entry_type": "noun",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 26
+  },
+  {
+   "id": 1226460,
+   "term1": "der einfache Mensch {m}",
+   "term2": "den jevne mann {m}",
+   "entry_type": "noun",
+   "subj_ids": ",51,",
+   "vt_usage": 0,
+   "sort_num": 36
+  },
+  {
+   "id": 1271321,
+   "term1": "mein früherer Mann {m}",
+   "term2": "min tidligere mann {m}",
+   "entry_type": "noun",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 36
+  },
+  {
+   "id": 1391268,
+   "term1": "Der dritte Mann",
+   "term2": "Den tredje mann [Carol Reed]",
+   "entry_type": "",
+   "subj_ids": ",130,53,",
+   "vt_usage": 0,
+   "sort_num": 62
+  },
+  {
+   "id": 1513349,
+   "term1": "Der falsche Mann",
+   "term2": "Feil mann [Alfred Hitchcock]",
+   "entry_type": "",
+   "subj_ids": ",130,53,",
+   "vt_usage": 0,
+   "sort_num": 62
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > en&nbsp;mann <span class=\"infl_pipe\">|</span> mannen <span class=\"infl_pipe\">|</span> menn <span class=\"infl_pipe\">|</span> mennene </td></tr>",
+ "inflections_repl": " en&nbsp;mann \tmann\t;\t mannen \tmannen\t;\t menn \tmenn\t;\t mennene \tmennene\t;\t",
+ "inflections_info": "<br><b>NOUN</b> &nbsp; article indefinite.sg | definite.sg | indefinite.pl | definite.pl"
+}

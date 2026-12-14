@@ -1,0 +1,170 @@
+{
+ "translations": [
+  {
+   "id": 48718,
+   "term1": "to come",
+   "term2": "å komme",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 8,
+   "sort_num": 14
+  },
+  {
+   "id": 378770,
+   "term1": "to step in",
+   "term2": "å komme inn",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 973442,
+   "term1": "to overcome",
+   "term2": "å komme over",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 950944,
+   "term1": "to stumble across something",
+   "term2": "å komme over noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1798251,
+   "term1": "to recover",
+   "term2": "å komme seg",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 1166857,
+   "term1": "to get better [in health]",
+   "term2": "å komme seg",
+   "entry_type": "verb",
+   "subj_ids": ",14,",
+   "vt_usage": 0,
+   "sort_num": 24
+  },
+  {
+   "id": 967728,
+   "term1": "to drop by",
+   "term2": "å komme en tur",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2036267,
+   "term1": "to come forward with sth.",
+   "term2": "å komme fram med noe",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 440595,
+   "term1": "to get into trouble",
+   "term2": "å komme i trøbbel",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 954115,
+   "term1": "to start",
+   "term2": "å komme i vei",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 954112,
+   "term1": "to get on",
+   "term2": "å komme i vei",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 954111,
+   "term1": "to get under way",
+   "term2": "å komme i vei",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2015870,
+   "term1": "to come into vogue",
+   "term2": "å komme på moten",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2015869,
+   "term1": "to come into fashion",
+   "term2": "å komme på moten",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2015868,
+   "term1": "to become the fashion",
+   "term2": "å komme på moten",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 1573697,
+   "term1": "to come to stay",
+   "term2": "å komme for å bli",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 2015308,
+   "term1": "to get to the bottom of sth. [idiom]",
+   "term2": "å komme til bunns i noe [idiom]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  },
+  {
+   "id": 1923476,
+   "term1": "to come out of the closet [fig.]",
+   "term2": "å komme ut av skapet [fig.]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"å infinitive | present | preterite | pp\"><td valign=\"top\"></td><td valign=\"top\"><b>VERB</b>&nbsp;&nbsp;</td><td width=\"95%\" > å&nbsp;komme <span class=\"infl_pipe\">|</span> kommer <span class=\"infl_pipe\">|</span> kom <span class=\"infl_pipe\">|</span> kommet </td></tr>",
+ "inflections_repl": " å&nbsp;komme \tkomme\t;\t kommer \tkommer\t;\t kom \tkom\t;\t kommet \tkommet\t;\t",
+ "inflections_info": "<br><b>VERB</b> &nbsp; å infinitive | present | preterite | pp"
+}

@@ -1,0 +1,71 @@
+{
+ "translations": [
+  {
+   "id": 67085,
+   "term1": "Haus {n}",
+   "term2": "hus {n}",
+   "entry_type": "noun",
+   "subj_ids": ",2,8,",
+   "vt_usage": 28,
+   "sort_num": 16
+  },
+  {
+   "id": 2200942,
+   "term1": "volles Haus {n} [fig.]",
+   "term2": "fullt hus {n} [fig.]",
+   "entry_type": "noun",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 26
+  },
+  {
+   "id": 1109392,
+   "term1": "Blockhaus {n}",
+   "term2": "laftet hus {n}",
+   "entry_type": "noun",
+   "subj_ids": ",2,8,",
+   "vt_usage": 0,
+   "sort_num": 26
+  },
+  {
+   "id": 2671751,
+   "term1": "Repräsentantenhaus {n}",
+   "term2": "representantenes hus {n}",
+   "entry_type": "noun",
+   "subj_ids": ",19,",
+   "vt_usage": 0,
+   "sort_num": 26
+  },
+  {
+   "id": 1575687,
+   "term1": "nicht wahrgenommen werden [Einwand usw.]",
+   "term2": "å gå hus forbi [uttrykk]",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 34
+  },
+  {
+   "id": 2304244,
+   "term1": "Weißes Haus {n}",
+   "term2": "Det hvite hus {n} [best. f.]",
+   "entry_type": "noun",
+   "subj_ids": ",19,",
+   "vt_usage": 0,
+   "sort_num": 36
+  },
+  {
+   "id": 2275454,
+   "term1": "sich [Dat.] ein Haus bauen",
+   "term2": "å bygge seg (et) hus",
+   "entry_type": "verb",
+   "subj_ids": "",
+   "vt_usage": 0,
+   "sort_num": 44
+  }
+ ],
+ "dir": 2,
+ "inflections": "<tr title=\"article indefinite.sg | definite.sg | indefinite.pl | definite.pl\"><td valign=\"top\"></td><td valign=\"top\"><b>NOUN</b>&nbsp;&nbsp;</td><td width=\"95%\" > et&nbsp;hus <span class=\"infl_pipe\">|</span> huset <span class=\"infl_pipe\">|</span> hus <span class=\"infl_pipe\">|</span> husa / husene </td></tr>",
+ "inflections_repl": " et&nbsp;hus \thus\t;\t huset \thuset\t;\t hus \thus\t;\t husa \thusa\t;\t husene \thusene\t;\t",
+ "inflections_info": "<br><b>NOUN</b> &nbsp; article indefinite.sg | definite.sg | indefinite.pl | definite.pl"
+}

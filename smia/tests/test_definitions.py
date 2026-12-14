@@ -264,12 +264,15 @@ def test_same_word_two_genders_is_two_candidates():
     nouns = [c for c in _static("engelsk") if c["pos"] == "substantiv"]
     assert {c["gender"] for c in nouns} == {"en", "et"}
     et = next(c for c in nouns if c["gender"] == "et")
-    assert any("ubøy." in i.get("labels", ()) and i["definition"] == {"en": "English"} for i in et["definitions"])
+    # One English and one German word: one `{en, de}` item (SE15).
+    assert any("ubøy." in i.get("labels", ()) and i["definition"].get("en") == "English"
+               for i in et["definitions"])
 
 
 def test_the_subject_tag_column_is_a_plain_label():
     et = next(c for c in _static("fyr") if c.get("gender") == "et")
-    assert {"definition": {"en": "lighthouse"}, "labels": ["naut."]} in et["definitions"]
+    # One English and one German word: one `{en, de}` item (SE15).
+    assert {"definition": {"en": "lighthouse", "de": "Leuchtturm"}, "labels": ["naut."]} in et["definitions"]
 
 
 def test_dictcc_static_does_not_offer_supersets():
