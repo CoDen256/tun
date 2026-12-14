@@ -103,7 +103,7 @@ projects: stabbur
 
 | package | status |
 |---|---|
-| smia dictionary adapter fixes | pending |
+| smia dictionary adapter fixes | designed: `smia/openspec/changes/dictionary-adapter-fixes` (DA1-DA5) |
 | stabbur senses & expressions editor rehaul | pending |
 | stabbur editor panel & navigation | pending |
 | alternative spellings | pending |
@@ -111,6 +111,25 @@ projects: stabbur
 | stabbur stored gender-mark cleanup | pending |
 
 ## Dropped / deferred
+
+- *(smia dictionary adapter fixes)* "dict cc no answer for "forrest" (smia
+  problem)": dropped. The empty sheet was audio, and dict.cc holds only
+  German-speaker recordings of `forrest` (lid 2, measured 2026-12-14), so an
+  empty Norwegian `/tts` answer is correct.
+- *(smia dictionary adapter fixes)* "ordboka classifies banne på as Partikel
+  not preposition": the ordbokene half is accepted as ordbokene's limitation.
+  It files `banne på` as an `EXPR` sub-article with no preposition mark, so it
+  stays an `/expressions` candidate (operator, 2026-12-14). The dict.cc half
+  is DA1.
+
+## Builder's judgment (tier 2): smia dictionary adapter fixes
+
+- How stale dict.cc/ordbokene `/definitions`, `/expressions` and dict.cc
+  `/tts` cache rows are invalidated on deploy (DA1-DA5). The deploy step must
+  land in `OPERATOR-CHECKLIST.md`.
+- The adverb-only particle list beyond the floor in design DA1.2.
+- Which compound PoS words in a `brukt som …` note map to a PoS
+  (`gradsadverb` → `adverb` is fixed; others are the builder's call, DA2.1).
 
 - headword should include aa and en/et/ei
 - en/et works for audio dict_cc but not for defintions and expressions
