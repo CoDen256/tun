@@ -1,7 +1,9 @@
 ## Purpose
 
 `POST /tts` looks up or synthesizes audio for Norwegian text, following the `lookup-cache` contract. Returns one candidate per available recording/rendering, written into smia's own private content-addressed audio cache (not a canonical store — see ecosystem audio ownership rules).
+
 ## Requirements
+
 ### Requirement: Audio lookup/synthesis returns multiple candidates
 `POST /tts` SHALL accept `{text, lang, provider}` (no `voice` field) and return `{provider, candidates: [{sha256, ...metadata}]}`, calling only the named provider. A provider that has more than one recording/rendering available for the input (e.g. multiple speakers) SHALL return one candidate per recording rather than picking one. Metadata fields (e.g. `gender`, `source`, `voice`) are present when the provider supplies them.
 
@@ -487,3 +489,10 @@ unknown field — the same treatment `/ipa` gives it.
 #### Scenario: lemma is refused
 - **WHEN** a caller posts `{"query": "bil", "lemma": "bil", "lang": "nb"}`
 - **THEN** the response is `400` naming `lemma` as an unknown field
+
+### Requirement: dict.cc <…> marks are annotation groups
+For `provider=dictcc_api` and `provider=dictcc_static`, a `<…>` group in a dict.cc term (an abbreviation or symbol mark, `gull <Au>`) SHALL be an annotation group exactly like `{…}` and `[…]`: removed before any headword comparison and from every emitted text. `transcript` SHALL omit it, and its content SHALL appear among the candidate's `senses` brackets like the other labels.
+
+#### Scenario: Two speakers, two recordings
+- **WHEN** `dictcc_api` is asked for `et gull`
+- **THEN** two candidates with `transcript` `gull`, voices `DasNi23` and `mtbboy1993`, each carry a `sha256`, and the two `sha256` values differ
