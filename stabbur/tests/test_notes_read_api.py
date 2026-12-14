@@ -85,8 +85,11 @@ def test_tombstoned_notes_are_excluded(client):
 
 def test_response_shape_matches_documented_contract_exactly(client):
     """SM-A07 / SM11: headword, senses and unsorted_examples; no lemma,
-    examples or context_text; a word note's translations are empty."""
-    sense = {"definition": {"nb": "bygning", "en": "house"}, "complement": "for",
+    examples or context_text; a word note's translations are empty.
+    senses-editor-rehaul D173 / notes-read-api "A consumer built against
+    the documented shape": `definition[lang]` is an array of strings, never
+    one string."""
+    sense = {"definition": {"nb": ["bygning"], "en": ["house"]}, "complement": "for",
              "examples": [{"nb": "Jeg bor i et hus.", "en": "I live in a house."}], "provider": "ordbokene"}
     _create(
         client,
@@ -110,6 +113,9 @@ def test_response_shape_matches_documented_contract_exactly(client):
         assert not {"context_text", "lemma", "examples"} & set(note)
         assert isinstance(note["senses"], list)
         assert isinstance(note["unsorted_examples"], list)
+        for s in note["senses"]:
+            for pills in s["definition"].values():
+                assert isinstance(pills, list) and all(isinstance(p, str) for p in pills)
         if note["type"] == "word":
             assert note["translations"] == []
     by_text = {n["text"]: n for n in notes}

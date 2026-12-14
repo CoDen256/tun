@@ -70,16 +70,24 @@ def test_default_settings_sections_equal_section_defaults():
         assert got == expected, section
 
 
-def _migration_fold():
-    path = STABBUR_DIR / "alembic" / "versions" / "5b8e2c7d1f43_senses_model.py"
-    spec = importlib.util.spec_from_file_location("senses_migration_vec", path)
+def _load_migration(filename: str, name: str):
+    path = STABBUR_DIR / "alembic" / "versions" / filename
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.fold_into_sense
+    return module
+
+
+def _migration_fold():
+    return _load_migration("5b8e2c7d1f43_senses_model.py", "senses_migration_vec").fold_into_sense
 
 
 def test_import_fold_is_the_migrations_fold():
-    """scripts/import/push.py loads the migration's own function."""
+    """scripts/import/push.py loads the migration's own function, then
+    splits the fold's " / " join into pills the same way the
+    definition-pills migration (a3f9c2d7e1b4) splits a pre-existing note
+    (senses-editor-rehaul SR1/SR2) — an imported note looks like a migrated
+    one either way."""
     import sys
 
     sys.path.insert(0, str(STABBUR_DIR / "scripts" / "import"))
@@ -88,6 +96,7 @@ def test_import_fold_is_the_migrations_fold():
     finally:
         sys.path.pop(0)
     fold = _migration_fold()
+    split_senses = _load_migration("a3f9c2d7e1b4_definition_pills.py", "definition_pills_vec").split_senses
     vectors = [
         ([{"lang": "en", "text": "a"}, {"lang": "EN ", "text": "b"}, {"lang": "de", "text": "c"}], ["Hei.", " ", 3]),
         ([], []),
@@ -95,7 +104,8 @@ def test_import_fold_is_the_migrations_fold():
     ]
     for translations, examples in vectors:
         sense = fold(translations, examples)
-        assert push._fold_meaning("word", translations, examples)["senses"] == ([sense] if sense else [])
+        expected, _changed = split_senses([sense] if sense else [])
+        assert push._fold_meaning("word", translations, examples)["senses"] == expected
 
 
 def test_definition_languages_validation_is_per_provider():

@@ -176,6 +176,9 @@ class Note(Base):
     # {definition: {nb?, en?, de?}, complement?, examples: [{nb, en?, de?}],
     # provider?}. Replaced the flat `examples` column (and, on word notes,
     # `translations`) once, in migration 5b8e2c7d1f43.
+    # senses-editor-rehaul SR1/D173: each `definition[lang]` is now a LIST of
+    # pills (one synonym/explanation each), not one joined string — migrated
+    # once, in place, by a3f9c2d7e1b4 (split on " / ").
     senses: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
     # SM3: examples no sense owns yet, [{nb, en?, de?}].
     unsorted_examples: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")

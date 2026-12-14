@@ -140,7 +140,7 @@ def test_lemma_and_examples_presence(client):
     assert _texts(_get(client, "?lemma_presence=has")) == {"l-set"}
     assert _texts(_get(client, "?lemma_presence=missing")) == {"l-null", "l-empty"}
 
-    _create(client, text="c-set", senses=[{"definition": {"en": "house"}, "examples": [{"nb": "Huset er stort."}]}])
+    _create(client, text="c-set", senses=[{"definition": {"en": ["house"]}, "examples": [{"nb": "Huset er stort."}]}])
     # stabbur-senses-model: the old names are aliases of the new fields.
     for name in ("senses", "examples"):
         assert "c-set" in _texts(_get(client, f"?{name}_presence=has"))

@@ -72,6 +72,9 @@
     split: '<path d="M6 4.5v5a3 3 0 003 3h6a3 3 0 013 3v4"/><path d="M15.5 17l2.5 2.5 2.5-2.5"/><path d="M6 12.5v7"/>',
     tray: '<path d="M4.5 13.5l2-8h11l2 8v5h-15z"/><path d="M4.5 13.5h4.5a3 3 0 006 0h4.5"/>',
     into: '<path d="M5 5.5h6a5 5 0 015 5v8"/><path d="M12 15l4 4 4-4"/>',
+    // senses-editor-rehaul SR4: the senses undo/redo pair.
+    undo: '<path d="M9 14L4.5 9.5 9 5"/><path d="M4.5 9.5H14a5.5 5.5 0 010 11h-3"/>',
+    redo: '<path d="M15 14l4.5-4.5L15 5"/><path d="M19.5 9.5H10a5.5 5.5 0 000 11h3"/>',
   };
   const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -540,10 +543,25 @@
   // drag targets); cleanSense never sends it.
   let senseSeq = 0;
   const nextSid = () => `s${++senseSeq}`;
+  // senses-editor-rehaul SR1: a definition language is a LIST of pills, never
+  // a joined string. Pill equality mirrors routes/notes.py's `pill_key`
+  // exactly (tests/test_shared_copies.py cuts THIS copy out and compares it
+  // against the Python one) — do not rename/move this function or its
+  // marker comments.
+  const PILL_ARTICLES = ['a', 'an', 'the', 'to', 'der', 'die', 'das', 'ein', 'eine'];
+  function pillKey(text) {
+    const key = String(text || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    for (const article of PILL_ARTICLES) {
+      const prefix = `${article} `;
+      if (key.startsWith(prefix) && key.length > prefix.length) return key.slice(prefix.length);
+    }
+    return key;
+  }
+  const copyDef = (def) => Object.fromEntries(Object.entries(def || {}).map(([l, v]) => [l, Array.isArray(v) ? [...v] : v]));
   const copySense = (x) => ({
     ...x,
     _id: (x && x._id) || nextSid(),
-    definition: { ...((x && x.definition) || {}) },
+    definition: copyDef(x && x.definition),
     examples: ((x && x.examples) || []).map((ex) => ({ ...ex })),
   });
   function formFrom(n) {
@@ -563,8 +581,27 @@
   // `nb` sentence not a value.
   const cleanLines = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v));
   const cleanExample = (ex) => { const c = cleanLines(ex); return c.nb ? c : null; };
+  // SR1: each language's pills are trimmed, empties dropped, and a pill
+  // equal (pillKey) to one already kept is dropped too — the client mirror
+  // of routes/notes.py's `_clean_definition_pills`.
+  function cleanDefinition(def) {
+    const out = {};
+    Object.entries(def || {}).forEach(([l, v]) => {
+      const arr = Array.isArray(v) ? v : [];
+      const seen = new Set(); const pills = [];
+      arr.forEach((p) => {
+        const t = String(p ?? '').trim();
+        if (!t) return;
+        const k = pillKey(t);
+        if (seen.has(k)) return;
+        seen.add(k); pills.push(t);
+      });
+      if (pills.length) out[l] = pills;
+    });
+    return out;
+  }
   function cleanSense(x) {
-    const out = { definition: cleanLines(x.definition), examples: (x.examples || []).map(cleanExample).filter(Boolean) };
+    const out = { definition: cleanDefinition(x.definition), examples: (x.examples || []).map(cleanExample).filter(Boolean) };
     if (x.complement && String(x.complement).trim()) out.complement = String(x.complement).trim();
     if (x.provider) out.provider = x.provider;
     return out;
@@ -613,7 +650,10 @@
       // stabbur-senses-model: the inflection gate (Item B) and the senses
       // editor's own state (Item C: open rows, taken suggestions, flash).
       gate: null, s1q: {}, pend: {}, au: {},
-      sx: { open: {}, used: {}, cg: {}, flash: null, undo: null },
+      // senses-editor-rehaul SR4: a capped undo/redo STACK (not a single
+      // snapshot) covers every senses edit of the open note; `edit` is the
+      // one pill currently being edited inline (desktop).
+      sx: { open: {}, used: {}, cg: {}, flash: null, undo: [], redo: [], edit: null },
     };
     clearInterval(gateTick);
     xClose();
@@ -1202,14 +1242,18 @@
   const SENSE_LANGS = ['nb', 'en', 'de'];
   const CIRC = '①②③④⑤⑥⑦⑧⑨⑩';
   const circ = (n) => CIRC[n - 1] || `(${n})`;
-  const hasL = (d, l) => !!d && d[l] != null && String(d[l]).trim() !== '';
+  // SR1: `d[l]` is a list of pills now, never a joined string.
+  const hasL = (d, l) => !!d && Array.isArray(d[l]) && d[l].length > 0;
   // Every language key a definition carries is drawn (a migrated `fr` line
   // included), the three standard ones first.
   const defLangs = (d) => [...SENSE_LANGS, ...Object.keys(d || {}).filter((l) => !SENSE_LANGS.includes(l))];
   const senseHead = (d) => {
     const l = defLangs(d).find((k) => hasL(d, k));
-    return l ? [l, d[l]] : ['nb', ''];
+    return l ? [l, d[l]] : ['nb', []];
   };
+  // A plain-text rendering of a sense's head, for menus and other spots that
+  // still want one string (the pills themselves render separately).
+  const headText = (d) => senseHead(d)[1].join(', ');
   const sIdx = (id) => E.f.senses.findIndex((c) => c._id === id);
   const sCard = (id) => E.f.senses.find((c) => c._id === id);
   // SM23: the languages ticked for a provider in Settings → Definitions.
@@ -1239,20 +1283,29 @@
     }
     return null;
   }
-  // SM21: a missing language is filled; one already present JOINS with
-  // " / " (stays editable inline); examples are appended; the complement
-  // is kept, else taken from the incoming sense. Labels never travel.
-  function joinVal(cur, v) {
-    if (!cur || !String(cur).trim()) return { v, changed: true };
-    if (String(cur).split(' / ').map((x) => x.trim().toLowerCase()).includes(String(v).trim().toLowerCase())) return { v: cur, changed: false };
-    return { v: `${cur} / ${v}`, changed: true };
+  // SR7 (replaces SM21's " / " join): a missing language is filled; one
+  // already present gains only the pills not already equal (SR1/pillKey) to
+  // one there — never a joined string. Examples are appended; the
+  // complement is kept, else taken from the incoming sense. Labels never
+  // travel. Shared by the sheet's merge, Prefill's fold (SR8) and drag.
+  function unionPills(cur, incoming) {
+    const arr = Array.isArray(cur) ? [...cur] : [];
+    const keys = new Set(arr.map(pillKey));
+    let changed = false;
+    (incoming || []).forEach((p) => {
+      const t = String(p ?? '').trim(); if (!t) return;
+      const k = pillKey(t);
+      if (keys.has(k)) return;
+      keys.add(k); arr.push(t); changed = true;
+    });
+    return { arr, changed };
   }
   function mergeInto(c, item) {
     const langs = []; const from = c.examples.length;
     defLangs(item.def).forEach((l) => {
       if (!hasL(item.def, l)) return;
-      const r = joinVal(c.definition[l], item.def[l]);
-      if (r.changed) { c.definition[l] = r.v; langs.push(l); }
+      const r = unionPills(c.definition[l], item.def[l]);
+      if (r.changed || !c.definition[l]) { c.definition[l] = r.arr; if (r.changed) langs.push(l); }
     });
     if (item.complement && !hasText(c.complement)) c.complement = item.complement;
     // SM21: examples are appended; only an exact {nb, en, de} duplicate is
@@ -1267,7 +1320,7 @@
     const c = { _id: nextSid(), definition: {}, examples: (item.examples || []).map((e) => ({ ...e })) };
     if (item.complement) c.complement = item.complement;
     if (item.provider) c.provider = item.provider;
-    defLangs(item.def).forEach((l) => { if (item.def && item.def[l] != null) c.definition[l] = item.def[l]; });
+    defLangs(item.def).forEach((l) => { if (item.def && Array.isArray(item.def[l]) && item.def[l].length) c.definition[l] = [...item.def[l]]; });
     E.f.senses.splice(at == null ? E.f.senses.length : at, 0, c);
     return c;
   }
@@ -1276,13 +1329,33 @@
     Object.keys(E.sx.used).forEach((k) => { if (E.sx.used[k] === id) delete E.sx.used[k]; });
   }
   const takeEx = (from, j) => (from === 'tray' ? E.f.unsorted_examples.splice(j, 1)[0] : sCard(from).examples.splice(j, 1)[0]);
-  function sSnap() { E.sx.undo = JSON.stringify({ senses: E.f.senses, ux: E.f.unsorted_examples, used: E.sx.used }); }
+  // SR4: a capped undo/redo STACK, not a single snapshot. `sSnap` pushes the
+  // state BEFORE a change; a gesture that turns out to be a no-op pops its
+  // own snapshot back off (`E.sx.undo.pop()`) rather than leaving a dead step.
+  const SX_CAP = 50;
+  function sSnapshotNow() { return JSON.stringify({ senses: E.f.senses, ux: E.f.unsorted_examples, used: E.sx.used }); }
+  function sSnap() {
+    E.sx.undo.push(sSnapshotNow());
+    if (E.sx.undo.length > SX_CAP) E.sx.undo.shift();
+    E.sx.redo = [];
+  }
   function sUndo() {
-    if (!E || !E.sx.undo) return;
-    const u = JSON.parse(E.sx.undo);
+    if (!E || !E.sx.undo.length) return;
+    E.sx.redo.push(sSnapshotNow());
+    if (E.sx.redo.length > SX_CAP) E.sx.redo.shift();
+    const u = JSON.parse(E.sx.undo.pop());
     E.f.senses = u.senses; E.f.unsorted_examples = u.ux; E.sx.used = u.used;
-    E.sx.undo = null; E.sx.flash = null;
+    E.sx.flash = null; E.sx.edit = null;
     toast('Undone');
+  }
+  function sRedo() {
+    if (!E || !E.sx.redo.length) return;
+    E.sx.undo.push(sSnapshotNow());
+    if (E.sx.undo.length > SX_CAP) E.sx.undo.shift();
+    const u = JSON.parse(E.sx.redo.pop());
+    E.f.senses = u.senses; E.f.unsorted_examples = u.ux; E.sx.used = u.used;
+    E.sx.flash = null; E.sx.edit = null;
+    toast('Redone');
   }
   let flashT = 0;
   function sFlash(f) {
@@ -1291,16 +1364,21 @@
     const e0 = E;
     flashT = setTimeout(() => { if (E === e0) { E.sx.flash = null; scheduleRender(); } }, 2900);
   }
+  function placeExample(ex, target) {
+    if (target.k === 'tray') { E.f.unsorted_examples.push(ex); return 'tray'; }
+    if (target.k === 'gap') { const c = newSense({ def: {}, examples: [ex] }, +target.a); E.sx.open[c._id] = true; return c._id; }
+    const c = sCard(target.a); c.examples.push(ex); E.sx.open[c._id] = true; return c._id;
+  }
   // One gesture, from a click (Use menu, ⋯ menus) or a drop: `d` is what
-  // moves (`sug`, `card`, `line`, `ex`), `z` where (`card:<id>`,
-  // `gap:<index>`, `tray`).
+  // moves (`sug`, `card`, `pill`, `splitlang`, `ex`, `sugex`, `rl`, `rex`),
+  // `z` where (`card:<id>`, `gap:<index>`, `tray`).
   function sPerform(d, z) {
     const cut = z.indexOf(':');
     const zk = cut < 0 ? z : z.slice(0, cut); const zv = cut < 0 ? '' : z.slice(cut + 1);
     sSnap();
     if (d.kind === 'sug') {
       const raw = sugById(d.a);
-      if (!raw) { E.sx.undo = null; return; }
+      if (!raw) { E.sx.undo.pop(); return; }
       const it = keptSug(raw);
       if (zk === 'card') {
         const c = sCard(zv); const f = mergeInto(c, it);
@@ -1314,27 +1392,80 @@
     } else if (d.kind === 'card') {
       const from = sIdx(d.a); let to = +zv;
       if (from < to) to -= 1;
-      if (from === to) { E.sx.undo = null; return; }
+      if (from === to) { E.sx.undo.pop(); return; }
       const [c] = E.f.senses.splice(from, 1); E.f.senses.splice(to, 0, c);
       toastUndo(`Moved to ${circ(to + 1)}`);
-    } else if (d.kind === 'line') {
-      const src = sCard(d.a); const v = src.definition[d.b]; delete src.definition[d.b];
-      if (zk === 'card') {
-        const c = sCard(zv); E.sx.open[c._id] = true; sFlash(mergeInto(c, { def: { [d.b]: v } }));
-        toastUndo(`${d.b} → ${circ(sIdx(c._id) + 1)}`);
-      } else {
-        const c = newSense({ def: { [d.b]: v } }, +zv); E.sx.open[c._id] = true; sFlash({ id: c._id, langs: [d.b], ex: 99 });
+    } else if (d.kind === 'pill') {
+      // SR3: drag a pill onto a sense (or its own-language line, which is
+      // the same drop zone) joins that language; into a gap splits it out.
+      const src = sCard(d.c);
+      const arr = src && src.definition[d.l]; const txt = arr && arr[d.i];
+      if (txt == null) { E.sx.undo.pop(); return; }
+      arr.splice(d.i, 1);
+      if (!arr.length) delete src.definition[d.l];
+      if (zk === 'gap') {
+        const c = newSense({ def: { [d.l]: [txt] } }, +zv); E.sx.open[c._id] = true; sFlash({ id: c._id, langs: [d.l], ex: 99 });
         toastUndo(`Split into ${circ(sIdx(c._id) + 1)}`);
+      } else {
+        const c = sCard(zv); const r = unionPills(c.definition[d.l], [txt]); c.definition[d.l] = r.arr;
+        E.sx.open[c._id] = true; sFlash({ id: c._id, langs: [d.l], ex: 99 });
+        toastUndo(`${d.l.toUpperCase()} → ${circ(sIdx(c._id) + 1)}`);
       }
+    } else if (d.kind === 'splitlang') {
+      // A sense menu's "Split LANG out": every pill of one language moves to
+      // a new sense (the sense menu only ever targets a gap).
+      const src = sCard(d.c); const arr = src.definition[d.l];
+      if (!arr) { E.sx.undo.pop(); return; }
+      delete src.definition[d.l];
+      const c = newSense({ def: { [d.l]: arr } }, +zv); E.sx.open[c._id] = true; sFlash({ id: c._id, langs: [d.l], ex: 99 });
+      toastUndo(`Split into ${circ(sIdx(c._id) + 1)}`);
     } else if (d.kind === 'ex') {
       const e = takeEx(d.a, +d.b);
-      if (zk === 'card') {
-        const c = sCard(zv); c.examples.push(e); E.sx.open[c._id] = true; sFlash({ id: c._id, langs: [], ex: c.examples.length - 1 });
-        toastUndo(`Example → ${circ(sIdx(c._id) + 1)}`);
-      } else if (zk === 'tray') { E.f.unsorted_examples.push(e); toastUndo('Example → Unsorted'); }
-      else { const c = newSense({ def: { nb: '' }, examples: [e] }, +zv); E.sx.open[c._id] = true; toastUndo(`New sense ${circ(sIdx(c._id) + 1)}`); }
+      const dest = placeExample(e, zk === 'tray' ? { k: 'tray' } : zk === 'gap' ? { k: 'gap', a: zv } : { k: 'card', a: zv });
+      toastUndo(dest === 'tray' ? 'Example → Unsorted' : `Example → ${circ(sIdx(dest) + 1)}`);
+    } else if (d.kind === 'sugex' || d.kind === 'rl' || d.kind === 'rex') {
+      // SR5/SR6: one suggestion example, or one Related sense line/example,
+      // pulled alone.
+      const ex = pullOneItem(d.kind, d.key);
+      if (!ex) { E.sx.undo.pop(); return; }
+      const dest = placeExample(ex, zk === 'tray' ? { k: 'tray' } : zk === 'gap' ? { k: 'gap', a: zv } : { k: 'card', a: zv });
+      E.sx.used[`${d.kind}:${d.key}`] = dest;
+      toastUndo(dest === 'tray' ? 'Example → Unsorted' : `Example → ${circ(sIdx(dest) + 1)}`);
     }
     afterEdit();
+  }
+  // SR5/SR6: resolve one pulled item (a suggestion's own example, or a
+  // Related candidate's sense line / example) to a plain `{nb, en?, de?}`.
+  // `key` is the suffix carried by data-dg/data-v after the kind: `sugex`
+  // is `<sugId>:<exIndex>`; `rl`/`rex` are `<rowKey>:<lineIndex>[:<exIndex>]`
+  // where `rowKey` resolves through `xUnion` (xRow's own grouping key, SM36
+  // for Provider rows, SR10's variant groups for Expression rows).
+  function pullOneItem(kind, key) {
+    if (kind === 'sugex') {
+      const [sid, ji] = key.split(':');
+      const raw = sugById(sid); if (!raw) return null;
+      const it = keptSug(raw); const ex = (it.examples || [])[+ji];
+      return ex ? { ...ex } : null;
+    }
+    const parts = key.split(':'); const lineIdx = +parts[parts.length - (kind === 'rex' ? 2 : 1)];
+    const rowKey = parts.slice(0, parts.length - (kind === 'rex' ? 2 : 1)).join(':');
+    const u = xUnion(rowKey); const line = u && u.senses[lineIdx];
+    if (!line) return null;
+    if (kind === 'rex') {
+      const ex = line.examples[+parts[parts.length - 1]];
+      return ex ? { ...ex } : null;
+    }
+    // SR6: a pulled SENSE LINE becomes an example. nb is the expression
+    // (+ its complement); a Norwegian-only line appends its pills in
+    // brackets; an en/de line carries those pills joined with ", ".
+    const hasEn = hasL(line.def, 'en'); const hasDe = hasL(line.def, 'de'); const hasNb = hasL(line.def, 'nb');
+    let nb = u.text + (line.complement ? ` ${line.complement}` : '');
+    const ex = {};
+    if (hasNb && !hasEn && !hasDe) nb = `${nb} (${line.def.nb.join('; ')})`;
+    ex.nb = nb;
+    if (hasEn) ex.en = line.def.en.join(', ');
+    if (hasDe) ex.de = line.def.de.join(', ');
+    return ex;
   }
   // SM19: the sparkle carries the number of unused candidates.
   function unusedSugs() {
@@ -1350,17 +1481,43 @@
     <div class="et"><span contenteditable="plaintext-only" spellcheck="false" data-ed="ex:${owner}:${j}">${esc(x.nb)}</span>${SENSE_LANGS.filter((l) => l !== 'nb' && x[l]).map((l) => `<small>${esc(x[l])}</small>`).join('')}</div>
     ${d ? `<button class="x" data-act="s-exdel" data-c="${owner}" data-i="${j}" aria-label="Remove example">${ic('x')}</button>` : `<button class="x" data-act="s-emenu" data-c="${owner}" data-i="${j}" aria-label="Move example">${ic('more')}</button>`}</div>`;
   }
+  // SR3: a pill. Desktop: click to edit inline, drag to merge/split, hover
+  // × to delete. Phone: tap opens the action sheet (Edit/Move/Delete), no
+  // drag (SM20 stands).
+  function pillHtml(c, l, t, i, open) {
+    const e = E.sx.edit;
+    if (e && e.c === c._id && e.l === l && String(e.i) === String(i)) {
+      return `<span class="pi ed" contenteditable="plaintext-only" spellcheck="false" data-ped="${c._id}:${l}:${i}">${esc(t)}</span>`;
+    }
+    if (!open) return `<span class="pi">${esc(t)}</span>`;
+    if (S.vp === 'desktop') {
+      return `<span class="pi" data-act="s-pedit" data-c="${c._id}" data-l="${l}" data-i="${i}" draggable="true" data-dg="pill:${c._id}:${l}:${i}">${esc(t)}<button class="px" data-act="s-pdel" data-c="${c._id}" data-l="${l}" data-i="${i}" aria-label="Delete ${esc(t)}">${ic('x')}</button></span>`;
+    }
+    return `<span class="pi" data-act="s-pmenu" data-c="${c._id}" data-l="${l}" data-i="${i}">${esc(t)}</span>`;
+  }
+  function lineHtml(c, l, pills, open) {
+    const e = E.sx.edit;
+    const nw = (e && e.c === c._id && e.l === l && e.i === 'new') ? `<span class="pi ed" contenteditable="plaintext-only" spellcheck="false" data-ped="${c._id}:${l}:new"></span>` : '';
+    const add = (open && !nw) ? `<button class="pa" data-act="s-padd" data-c="${c._id}" data-l="${l}" aria-label="Add ${l}">${ic('plus')}</button>` : '';
+    return `<span class="pls">${(pills || []).map((t, i) => pillHtml(c, l, t, i, open)).join('')}${nw}${add}</span>`;
+  }
+  function exRow(x, owner, j, hl) {
+    const d = S.vp === 'desktop';
+    return `<div class="ex2 ${hl ? 'hl' : ''}"><span class="eg" ${d ? `draggable="true" data-dg="ex:${owner}:${j}"` : ''}>${d ? ic('drag') : ''}</span>
+    <div class="et"><span contenteditable="plaintext-only" spellcheck="false" data-ed="ex:${owner}:${j}">${esc(x.nb)}</span>${SENSE_LANGS.filter((l) => l !== 'nb' && x[l]).map((l) => `<small>${esc(x[l])}</small>`).join('')}</div>
+    ${d ? `<button class="x" data-act="s-exdel" data-c="${owner}" data-i="${j}" aria-label="Remove example">${ic('x')}</button>` : `<button class="x" data-act="s-emenu" data-c="${owner}" data-i="${j}" aria-label="Move example">${ic('more')}</button>`}</div>`;
+  }
   function senseRow(c, i) {
     const d = S.vp === 'desktop'; const open = !!E.sx.open[c._id];
     const fl = E.sx.flash && E.sx.flash.id === c._id ? E.sx.flash : null;
-    const [hl, ht] = senseHead(c.definition);
-    const others = defLangs(c.definition).filter((l) => l !== hl && c.definition[l] != null);
+    const [hl, hp] = senseHead(c.definition);
+    const others = defLangs(c.definition).filter((l) => l !== hl && hasL(c.definition, l));
     const cpx = (open || hasText(c.complement)) ? `<span class="cpx" contenteditable="plaintext-only" spellcheck="false" data-ed="cpl:${c._id}" data-ph="+ complement" title="Complement">${esc(c.complement || '')}</span>` : '';
-    const meta = `<span class="smt">${defLangs(c.definition).filter((l) => l !== hl && hasL(c.definition, l)).join(' ')}${c.examples.length ? `<b class="exn">+${c.examples.length}</b>` : ''}</span>`;
+    const meta = `<span class="smt">${others.join(' ')}${c.examples.length ? `<b class="exn">+${c.examples.length}</b>` : ''}</span>`;
     let body = '';
     if (open) {
-      const lines = others.map((l) => `<div class="tl ${fl && fl.langs.includes(l) ? 'hl' : ''}"><span class="lang" ${d ? `draggable="true" data-dg="line:${c._id}:${l}"` : ''}>${l}</span><span class="v" contenteditable="plaintext-only" spellcheck="false" data-ed="def:${c._id}:${l}">${esc(c.definition[l])}</span><button class="x" data-act="s-ldel" data-c="${c._id}" data-l="${l}" aria-label="Remove ${l}">${ic('x')}</button></div>`).join('');
-      const miss = SENSE_LANGS.filter((l) => c.definition[l] == null);
+      const lines = others.map((l) => `<div class="tl ${fl && fl.langs.includes(l) ? 'hl' : ''}"><span class="lang">${l}</span>${lineHtml(c, l, c.definition[l], true)}</div>`).join('');
+      const miss = SENSE_LANGS.filter((l) => l !== hl && !hasL(c.definition, l));
       body = `<div class="snb">${lines}${miss.length ? `<div class="addl">${miss.map((l) => `<button data-act="s-addlang" data-c="${c._id}" data-l="${l}">+ ${l}</button>`).join('')}</div>` : ''}
       <div class="exl">${c.examples.map((x, j) => exRow(x, c._id, j, fl && j >= fl.ex)).join('')}</div>
       <button class="add" data-act="s-exadd" data-c="${c._id}">+ Example</button></div>`;
@@ -1368,16 +1525,23 @@
     return `<div class="sn ${open ? 'open' : ''} ${fl ? 'flash fading' : ''}" data-drop="card:${c._id}" data-card="${c._id}">
     ${d ? `<span class="gr" draggable="true" data-dg="card:${c._id}" aria-label="Reorder">${ic('drag')}</span>` : ''}
     <div class="snh" data-act="s-exp" data-c="${c._id}"><span class="nn">${i + 1}</span>
-      <div class="snt ${fl && fl.langs.includes(hl) ? 'hl' : ''}">${hl !== 'nb' ? `<span class="hl2">${hl}</span>` : ''}<span class="d" ${open ? `contenteditable="plaintext-only" spellcheck="false" data-ed="def:${c._id}:${hl}"` : ''}>${esc(ht)}</span>${cpx}</div>
+      <div class="snt ${fl && fl.langs.includes(hl) ? 'hl' : ''}">${hl !== 'nb' ? `<span class="hl2">${hl}</span>` : ''}${lineHtml(c, hl, hp, open)}${cpx}</div>
       ${meta}<button class="snk" data-act="s-cmenu" data-c="${c._id}" aria-label="Sense actions">${ic('more')}</button></div>
     ${body}</div>`;
+  }
+  // SR4: an undo/redo pair beside the Senses label, shown once there is
+  // history. Deferred decision: capped at 50 entries; opening a sheet is
+  // never an undo step.
+  function urHtml() {
+    if (!E.sx.undo.length && !E.sx.redo.length) return '';
+    return `<span class="ur"><button data-act="s-undo" ${E.sx.undo.length ? '' : 'disabled'} aria-label="Undo" title="Undo (Ctrl+Z)">${ic('undo')}</button><button data-act="s-redo" ${E.sx.redo.length ? '' : 'disabled'} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">${ic('redo')}</button></span>`;
   }
   function secSenses() {
     const f = E.f;
     const g = (i) => `<div class="gap" data-drop="gap:${i}"><span>${ic('plus')} New</span></div>`;
     const t = f.unsorted_examples;
     const wait = pending('definitions', 2, !f.senses.length);
-    return `<div class="f"><div class="fl"><label>Senses</label><span class="grow"></span>${sensesSg()}</div>
+    return `<div class="f"><div class="fl"><label>Senses</label>${urHtml()}<span class="grow"></span>${sensesSg()}</div>
     ${wait || `<div class="sns">${g(0)}${f.senses.map((c, i) => senseRow(c, i) + g(i + 1)).join('')}</div>
     <button class="add" data-act="s-add">+ Add sense</button>`}
     ${`<div class="tray ${t.length ? '' : 'empty'}" data-drop="tray"><div class="fl"><label>Unsorted</label><span class="mk">${t.length}</span></div>${t.map((x, j) => exRow(x, 'tray', j)).join('')}</div>`}</div>`;
@@ -1387,16 +1551,23 @@
   // The existing suggestion sheet, docked to the side on desktop with no
   // scrim (the senses stay visible and accept drops). Grouped by Provider
   // (one box each, as every sheet) or by PoS·gender (SM22).
+  // SR5/SR7: pills (not a joined string), and every example — muted,
+  // individually takeable — underneath. The row's own Use still offers
+  // Add as new / Merge into (SM20).
   function sugRow(x0, mark) {
     const x = keptSug(x0);
     if (!sugHasDef(x)) return '';
     const u = E.sx.used[x.id]; const n = u ? sIdx(u) + 1 : 0; const d = S.vp === 'desktop';
-    const [hl, ht] = senseHead(x.def);
-    const tr = SENSE_LANGS.filter((l) => l !== hl && hasL(x.def, l)).map((l) => `<i>${l}</i>${esc(x.def[l])}`).join(' &nbsp;');
+    const pls = defLangs(x.def).filter((l) => hasL(x.def, l))
+      .map((l) => `<div class="spl">${l !== 'nb' ? `<span class="hl2">${l}</span>` : ''}${x.def[l].map((t) => `<span class="pi sm">${esc(t)}</span>`).join('')}</div>`).join('');
     // SM24: labels are a picking aid, shown here only.
-    const lx = [...x.labels.map(esc), x.complement ? `<span class="c">+ ${esc(x.complement)}</span>` : '', x.examples.length ? `<span class="c">${x.examples.length} ex</span>` : ''].filter(Boolean).join(' · ');
+    const lx = [...x.labels.map(esc), x.complement ? `<span class="c">+ ${esc(x.complement)}</span>` : ''].filter(Boolean).join(' · ');
+    const exs = x.examples.map((ex, j) => {
+      const k = `sugex:${x.id}:${j}`; const eu = E.sx.used[k]; const en = eu ? (eu === 'tray' ? ic('tray') : circ(sIdx(eu) + 1)) : '';
+      return `<div class="sx ${eu ? 'used' : ''}" ${d ? `draggable="true" data-dg="${k}"` : ''}><span>${esc(ex.nb)}</span><button class="use mini ${eu ? 'done' : ''}" data-act="s-exuse" data-v="${k}">${eu ? `Used ${en}` : 'Use'}</button></div>`;
+    }).join('');
     // Phone: no drag; tapping the row opens the same action sheet as Use.
-    return `<div class="cd sd ${u && n ? 'used' : ''}" ${d ? `draggable="true" data-dg="sug:${x.id}"` : `data-act="s-use" data-s="${esc(x.id)}"`}><div class="v">${mark ? `<span class="pmk">${esc(x.provider)}</span>` : ''}<b>${hl !== 'nb' ? `<span class="hl2">${hl}</span>` : ''}${esc(ht)}</b>${tr ? `<small class="tr">${tr}</small>` : ''}${lx ? `<small class="lx">${lx}</small>` : ''}</div>
+    return `<div class="cd sd ${u && n ? 'used' : ''}" ${d ? `draggable="true" data-dg="sug:${x.id}"` : `data-act="s-use" data-s="${esc(x.id)}"`}><div class="v">${mark ? `<span class="pmk">${esc(x.provider)}</span>` : ''}${pls}${lx ? `<small class="lx">${lx}</small>` : ''}${exs ? `<div class="sxl">${exs}</div>` : ''}</div>
     <button class="use ${u && n ? 'done' : ''}" data-act="s-use" data-s="${esc(x.id)}">${u && n ? `Used ${circ(n)}` : 'Use'}</button></div>`;
   }
   // A candidate group opens by default when it is the note's own part of
@@ -1410,7 +1581,13 @@
     const R = st.P[p] || { loading: true };
     const cands = R.cands || [];
     const n = cands.flatMap((c) => c.senses).filter((x) => sugHasDef(keptSug(x))).length;
-    let body = `<div class="prv"><div class="prvh"><span class="n">${pi + 1}</span>${esc(p)}<span class="lgs">${keptLangs(p).map((l) => `<span class="lg">${esc(l)}</span>`).join('')}</span><span class="sp"></span><span class="c">${R.loading ? '…' : `${n || 'no'} result${n === 1 ? '' : 's'}`}</span></div>`;
+    // SR11: ✎ query, Provider grouping only — the same per-provider override
+    // state (`st.pq`/`st.pqOpen`) and generic pqedit/pqreset/prerun handling
+    // the IPA/audio sheets already use.
+    const over = st.pq[p] !== undefined && st.pq[p].trim() && st.pq[p].trim() !== st.q.trim();
+    const pqb = `<button class="pqb ${over ? 'over' : ''}" data-act="pqedit" data-p="${esc(p)}" title="Query for ${esc(p)} only">${over ? `“${esc(st.pq[p].trim())}”` : `${ic('pen', 's')} query`}</button>`;
+    const pqrow = st.pqOpen[p] ? `<div class="pqrow"><input class="in" data-f="pq" data-p="${esc(p)}" value="${esc(st.pq[p] !== undefined ? st.pq[p] : '')}" aria-label="Query for ${esc(p)}" spellcheck="false" placeholder="${esc(st.q)}"><button class="ib" data-act="pqreset" data-p="${esc(p)}" title="Back to the shared query">Reset</button><button class="ib ${R.loading && S.sheet.pspin === p ? 'spin' : ''}" data-act="prerun" data-p="${esc(p)}" aria-label="Run ${esc(p)} again">${ic('rerun')}</button></div>` : '';
+    let body = `<div class="prv"><div class="prvh"><span class="n">${pi + 1}</span>${esc(p)}<span class="lgs">${keptLangs(p).map((l) => `<span class="lg">${esc(l)}</span>`).join('')}</span>${pqb}<span class="sp"></span><span class="c">${R.loading ? '…' : `${n || 'no'} result${n === 1 ? '' : 's'}`}</span></div>${pqrow}`;
     if (R.loading) return `${body}<div class="skel"></div></div>`;
     if (R.error) return `${body}<div class="err">${esc(R.error)}</div></div>`;
     if (!n) return `${body}<div class="none">Nothing for “${esc(R.query || st.q)}”</div></div>`;
@@ -1441,7 +1618,7 @@
     return out + (loading ? '<div class="skel"></div>' : '');
   }
   function sensesSheet() {
-    const st = defSt() || { q: defaultQuery('definitions'), P: {} };
+    const st = defSt() || { q: defaultQuery('definitions'), P: {}, pq: {}, pqOpen: {} };
     const grp = (settings().definitions || {}).grouping === 'pos' ? 'pos' : 'provider';
     const enabled = enabledFor('definitions');
     let body = grp === 'pos' ? defPosBoxes(st) : enabled.map((p, pi) => defProvBox(p, pi, st)).join('');
@@ -1455,13 +1632,25 @@
   }
   // Use → Add as new / Merge into ①②… (SM20); a sense's and an example's
   // ⋯ menus. A popover by the button on desktop, an action sheet on phone.
+  // Destination buttons shared by a whole suggestion's Use, one suggestion
+  // example's Use, and a pill's Move-to (SR5/SR3).
+  function destButtons(usedKey, { allowNew = true, allowUnsorted = false } = {}) {
+    const u = E.sx.used[usedKey];
+    const items = [];
+    if (allowNew) items.push(`<button class="mi act" data-act="s-new" data-v="${esc(usedKey)}">${ic('plus')} Add as new ${circ(E.f.senses.length + 1)}</button>`);
+    if (E.f.senses.length) items.push('<div class="mh">Merge into</div>');
+    E.f.senses.forEach((c, i) => {
+      items.push(`<button class="mi" data-act="s-merge" data-v="${c._id}" ${u === c._id ? 'disabled' : ''}><span class="nn">${i + 1}</span><span class="tx"><b>${esc(headText(c.definition) || '—')}</b>${u === c._id ? '<small>already here</small>' : ''}</span></button>`);
+    });
+    if (allowUnsorted) items.push(`<button class="mi" data-act="s-merge" data-v="tray" ${u === 'tray' ? 'disabled' : ''}>${ic('tray')} Unsorted${u === 'tray' ? ' <small>already here</small>' : ''}</button>`);
+    return items;
+  }
   function sActItems() {
     const A = S.sact;
     if (A) {
-      const u = E.sx.used[A.id];
-      return [`<button class="mi act" data-act="s-new">${ic('plus')} Add as new ${circ(E.f.senses.length + 1)}</button>`,
-        ...(E.f.senses.length ? ['<div class="mh">Merge into</div>'] : []),
-        ...E.f.senses.map((c, i) => { const [, t] = senseHead(c.definition); return `<button class="mi" data-act="s-merge" data-v="${c._id}" ${u === c._id ? 'disabled' : ''}><span class="nn">${i + 1}</span><span class="tx"><b>${esc(t || '—')}</b>${u === c._id ? '<small>already here</small>' : ''}</span></button>`; })];
+      // SR5: one example alone goes to a sense or Unsorted — no "add as new".
+      if (A.kind === 'sugex') return destButtons(A.key, { allowNew: false, allowUnsorted: true });
+      return destButtons(A.id, { allowNew: true, allowUnsorted: false });
     }
     const m = S.spop;
     if (!m) return [];
@@ -1476,10 +1665,20 @@
     }
     if (m.kind === 'ex') {
       return ['<div class="mh">Move to</div>',
-        ...E.f.senses.filter((c) => c._id !== m.c).map((c) => `<button class="mi" data-act="s-exto" data-v="${c._id}"><span class="nn">${sIdx(c._id) + 1}</span><span class="tx"><b>${esc(senseHead(c.definition)[1] || '—')}</b></span></button>`),
+        ...E.f.senses.filter((c) => c._id !== m.c).map((c) => `<button class="mi" data-act="s-exto" data-v="${c._id}"><span class="nn">${sIdx(c._id) + 1}</span><span class="tx"><b>${esc(headText(c.definition) || '—')}</b></span></button>`),
         m.c !== 'tray' ? `<button class="mi" data-act="s-exto" data-v="tray">${ic('tray')} Unsorted</button>` : '',
         `<button class="mi" data-act="s-exto" data-v="new">${ic('plus')} New sense</button>`,
         '<div class="sep"></div>', `<button class="mi danger" data-act="s-exdel" data-c="${m.c}" data-i="${m.i}">${ic('trash')} Delete</button>`];
+    }
+    // SR3 phone: tap a pill for Edit · Move to ①②…/New sense · Delete.
+    if (m.kind === 'pill') {
+      const s = sCard(m.c); if (!s) return [];
+      return [
+        `<button class="mi" data-act="s-pmedit">${ic('pen')} Edit</button>`,
+        '<div class="mh">Move to</div>',
+        ...E.f.senses.filter((c) => c._id !== m.c).map((c) => `<button class="mi" data-act="s-pmto" data-v="${c._id}"><span class="nn">${sIdx(c._id) + 1}</span><span class="tx"><b>${esc(headText(c.definition) || '—')}</b></span></button>`),
+        `<button class="mi" data-act="s-pmto" data-v="new">${ic('plus')} New sense</button>`,
+        '<div class="sep"></div>', `<button class="mi danger" data-act="s-pmdel">${ic('trash')} Delete</button>`];
     }
     return [];
   }
@@ -1490,12 +1689,14 @@
     const at = (S.sact || S.spop).at;
     if (S.vp === 'desktop' && at) return `<div class="menu" style="left:${at.x}px;top:${at.y}px;z-index:45">${items.join('')}</div>`;
     let hd = '';
-    if (S.sact) {
+    if (S.sact && !S.sact.kind) {
       const raw = sugById(S.sact.id);
       if (raw) {
-        const x = keptSug(raw); const [, t] = senseHead(x.def);
+        const x = keptSug(raw); const t = headText(x.def);
         hd = `<div class="sh" style="padding-bottom:2px"><span class="prov">${esc(x.provider)}</span><span class="sp"></span><button class="ib" data-act="s-close2" aria-label="Close">${ic('x')}</button></div><div class="asum"><b>${esc(t)}</b>${x.labels.length || x.complement ? `<small><i>${x.labels.map(esc).join(' · ')}</i>${x.complement ? ` + ${esc(x.complement)}` : ''}</small>` : ''}</div>`;
       }
+    } else if (S.sact && S.sact.kind === 'sugex') {
+      hd = `<div class="sh" style="padding-bottom:2px"><span class="sp"></span><button class="ib" data-act="s-close2" aria-label="Close">${ic('x')}</button></div>`;
     }
     if (!hd) hd = `<div class="sh"><span class="sp"></span><button class="ib" data-act="s-close2" aria-label="Close">${ic('x')}</button></div>`;
     return `<div class="sheetwrap" style="z-index:30"><div class="scrim" data-act="s-close2"></div><div class="sheet" role="dialog"><div class="grab"></div>${hd}<div class="acts">${items.join('')}</div></div></div>`;
@@ -2138,7 +2339,53 @@
     }));
     return [...m.values()];
   }
-  const xFirst = (c) => { const d = c && c.senses && c.senses[0]; return d ? senseHead(d.def)[1] : ''; };
+  const xFirst = (c) => { const d = c && c.senses && c.senses[0]; return d ? headText(d.def) : ''; };
+  // senses-editor-rehaul SR10: two candidates are the "same" expression when
+  // ANY comparison-form variant of one matches ANY of the other's. A
+  // comparison form: lower-case, drop a leading "å" and final punctuation,
+  // drop pronoun/object slot words wherever they appear as whole words, and
+  // — for each parenthesised group — either remove it entirely (with its
+  // leading space) or unwrap it (keep the content, drop the parens).
+  const SR10_SLOTS = new Set(['man', 'en', 'noen', 'noe', 'ens', 'meg', 'deg', 'seg', 'sin']);
+  const dropSlotWords = (s) => s.split(/\s+/).filter((w) => w && !SR10_SLOTS.has(w)).join(' ');
+  function expressionCompareForms(text) {
+    let s = String(text || '').toLowerCase().trim();
+    s = s.replace(/^å\s+/, '').replace(/[.!?,:;]+$/g, '').trim();
+    const groups = [...s.matchAll(/\([^)]*\)/g)].map((m) => m[0]);
+    let removed = s; let unwrapped = s;
+    groups.forEach((g) => {
+      removed = removed.replace(new RegExp(`\\s?${g.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), '');
+      unwrapped = unwrapped.replace(g, g.slice(1, -1));
+    });
+    const norm = (str) => dropSlotWords(str.replace(/\s+/g, ' ').trim());
+    return new Set([norm(removed), norm(unwrapped)]);
+  }
+  // A single deterministic form, for the Expression-grouping sort only.
+  const primaryCompareForm = (text) => [...expressionCompareForms(text)][0] || '';
+  // One union-find pass over every enabled provider's candidates (SR10): a
+  // merged row's displayed text is the first provider's, in provider order
+  // (SM36's rule, extended from exact-identity to variant matches).
+  function xVariantGroups() {
+    const st = E && E.cands.expressions;
+    if (!st) return [];
+    const all = [];
+    enabledFor('expressions').forEach((p) => ((st.P[p] && st.P[p].list) || []).forEach((c) => all.push(c)));
+    const n = all.length; const parent = all.map((_, i) => i);
+    const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+    const forms = all.map((c) => expressionCompareForms(c.text));
+    for (let i = 0; i < n; i += 1) {
+      for (let j = i + 1; j < n; j += 1) {
+        let hit = false;
+        for (const v of forms[i]) { if (forms[j].has(v)) { hit = true; break; } }
+        if (hit) { const ra = find(i); const rb = find(j); if (ra !== rb) parent[ra] = rb; }
+      }
+    }
+    const porder = enabledFor('expressions');
+    const groups = new Map();
+    all.forEach((c, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, { k: `vg${r}`, cands: [] }); groups.get(r).cands.push(c); });
+    groups.forEach((g) => g.cands.sort((a, b) => porder.indexOf(a.provider) - porder.indexOf(b.provider)));
+    return [...groups.values()];
+  }
   // The pill's number: expressions that are not notes yet, once known.
   function relCount() {
     const st = E && E.cands.expressions;
@@ -2158,8 +2405,13 @@
   }
   // The union a popup opens with (SM36): senses concatenated in provider
   // order, never merged into each other; the first PoS; audio if any has it.
+  // `k` is either an identityKey (SM36, Provider rows and the create popup's
+  // own merges) or a variant-group key `vg<n>` from `xVariantGroups` (SR10,
+  // Expression rows only).
   function xUnion(k) {
-    const g = xGroups().find((x) => x.k === k);
+    const g = typeof k === 'string' && k.startsWith('vg')
+      ? xVariantGroups().find((x) => x.k === k)
+      : xGroups().find((x) => x.k === k);
     if (!g) return null;
     const cs = g.cands; const ac = cs.find((c) => c.audio);
     return {
@@ -2169,17 +2421,48 @@
     };
   }
 
-  /* the drawer */
-  function xRow(k, label, pos, def, marks) {
-    const n = noteFor(k); const p = X.pop; const inpop = !!(p && p.keys.includes(k)); const canM = !!(p && S.vp === 'desktop' && !inpop);
+  /* the drawer: senses-editor-rehaul SR6/SR10/SR11 — each row shows its
+     candidate's sense lines AND each line's examples, both pullable into a
+     sense or Unsorted (desktop: drag or Use; phone: Use → action sheet). */
+  const relUsedLbl = (k) => { const v = E.sx.used[k]; if (!v) return ''; return v === 'tray' ? ic('tray') : circ(sIdx(v) + 1); };
+  function xLineText(def) {
+    return defLangs(def).filter((l) => hasL(def, l)).map((l) => `${l !== 'nb' ? `<i>${esc(l)}</i>` : ''}${esc(def[l].join(', '))}`).join(' &nbsp;');
+  }
+  function xSenseLineRows(rowKey, u) {
+    const d = S.vp === 'desktop'; const multi = u.senses.length > 1;
+    return u.senses.map((s, si) => {
+      const lk = `rl:${rowKey}:${si}`; const lu = E.sx.used[lk];
+      const exs = (s.examples || []).map((e, ei) => {
+        const ek = `rex:${rowKey}:${si}:${ei}`; const eu = E.sx.used[ek];
+        return `<div class="xe ${eu ? 'used' : ''}" ${d ? `draggable="true" data-dg="${ek}"` : ''}><span>${esc(e.nb)}</span><button class="use mini ${eu ? 'done' : ''}" data-act="x-pull" data-v="${ek}">${eu ? `Used ${relUsedLbl(ek)}` : 'Use'}</button></div>`;
+      }).join('');
+      return `<div class="xs ${lu ? 'used' : ''}" ${d ? `draggable="true" data-dg="${lk}"` : ''}>${multi ? `<span class="xn">${si + 1}</span>` : ''}<span class="xv">${xLineText(s.def)}${s.complement ? ` <span class="c">+ ${esc(s.complement)}</span>` : ''}</span><button class="use mini ${lu ? 'done' : ''}" data-act="x-pull" data-v="${lk}">${lu ? `Used ${relUsedLbl(lk)}` : 'Use'}</button></div>${exs}`;
+    }).join('');
+  }
+  function xRow(k, label, pos, marks) {
+    const n = noteFor(identityKey(label)); const p = X.pop; const inpop = !!(p && p.keys.includes(k)); const canM = !!(p && S.vp === 'desktop' && !inpop);
     const btn = n
-      ? `<button class="xa ok ${X.fresh === k ? 'new' : ''}" data-act="x-open" data-v="${esc(n.id)}" aria-label="Open ${esc(n.text)}" title="Open note">${ic('check')}</button>`
+      ? `<button class="xa ok ${X.fresh === identityKey(label) ? 'new' : ''}" data-act="x-open" data-v="${esc(n.id)}" aria-label="Open ${esc(n.text)}" title="Open note">${ic('check')}</button>`
       : `<button class="xa" data-act="x-create" data-v="${esc(k)}" aria-label="Create note: ${esc(label)}" title="Create note">${ic('plus')}</button>`;
     const mb = canM ? `<button class="xa xm" data-act="x-merge" data-v="${esc(k)}" aria-label="Merge into popup" title="Merge into popup">${ic('into')}</button>` : '';
     const mk = marks ? `<span class="lgs">${marks.map((m) => `<span class="lg" title="${esc(m)}">${esc(PMARK[m] || m)}</span>`).join('')}</span>` : '';
-    return `<div class="xr ${n ? 'has' : ''} ${inpop ? 'inpop' : ''}" ${canM ? `draggable="true" data-xm="${esc(k)}"` : ''}><div class="v"><b>${esc(label)}</b>${pos ? `<span class="pm">${esc(POSAB[pos] || pos)}</span>` : ''}${mk}${def ? `<small>${esc(def)}</small>` : ''}</div>${mb}${btn}</div>`;
+    const u = xUnion(k);
+    return `<div class="xr2"><div class="xh"><b>${esc(label)}</b>${pos ? `<span class="pm">${esc(POSAB[pos] || pos)}</span>` : ''}${mk}${mb}${btn}</div>${u ? xSenseLineRows(k, u) : ''}</div>`;
   }
   const xSkel = () => `<div class="skw">${'<div class="skel"></div>'.repeat(6)}</div>`;
+  // SR11: a per-provider query override, kept on the same `pq`/`pqOpen`
+  // state the IPA/audio sheets already use (E.cands.expressions), so it
+  // survives a grouping switch exactly as theirs survives a sheet reopen.
+  function xProvHeadExtra(p) {
+    const st = E.cands.expressions; if (!st) return '';
+    const q = st.q || '';
+    const over = st.pq[p] !== undefined && st.pq[p].trim() && st.pq[p].trim() !== q.trim();
+    return `<button class="pqb ${over ? 'over' : ''}" data-act="x-pqedit" data-p="${esc(p)}" title="Query for ${esc(p)} only">${over ? `“${esc(st.pq[p].trim())}”` : `${ic('pen', 's')} query`}</button>`;
+  }
+  function xProvPqRow(p) {
+    const st = E.cands.expressions; if (!st || !st.pqOpen[p]) return '';
+    return `<div class="pqrow"><input class="in" data-f="xpq" data-p="${esc(p)}" value="${esc(st.pq[p] !== undefined ? st.pq[p] : '')}" aria-label="Query for ${esc(p)}" spellcheck="false" placeholder="${esc(st.q)}"><button class="ib" data-act="x-pqreset" data-p="${esc(p)}" title="Back to the shared query">Reset</button><button class="ib" data-act="x-prerun" data-p="${esc(p)}" aria-label="Run ${esc(p)} again">${ic('rerun')}</button></div>`;
+  }
   function xListHtml() {
     if (!E) return '';
     const provs = enabledFor('expressions');
@@ -2190,17 +2473,21 @@
     const errs = provs.filter((p) => st.P[p] && st.P[p].error).map((p) => `<div class="err">${esc(p)}: ${esc(st.P[p].error)}</div>`).join('');
     let out;
     if (X.group === 'expression') {
-      out = xGroups().map((g) => {
-        const pc = g.cands.find((c) => c.pos); const dc = g.cands.find((c) => xFirst(c));
-        return xRow(g.k, g.cands[0].text, pc && pc.pos, dc ? xFirst(dc) : '', [...new Set(g.cands.map((c) => c.provider))]);
+      const hwWords = new Set((E.f.headword || E.f.text || '').toLowerCase().split(/\s+/).filter(Boolean));
+      const sortKey = (t) => primaryCompareForm(t).split(/\s+/).filter((w) => w && !hwWords.has(w)).join(' ');
+      const groups = xVariantGroups().sort((a, b) => sortKey(a.cands[0].text).localeCompare(sortKey(b.cands[0].text)));
+      out = groups.map((g) => {
+        const pc = g.cands.find((c) => c.pos);
+        return xRow(g.k, g.cands[0].text, pc && pc.pos, [...new Set(g.cands.map((c) => c.provider))]);
       }).join('') + (loading ? '<div class="skel"></div>' : '');
     } else {
       out = provs.map((p) => {
         const R = st.P[p];
-        if (!R || R.loading) return `<div class="xg">${esc(p)}<span class="c">…</span></div><div class="skel"></div>`;
+        const head = `<div class="xg">${esc(p)}${xProvHeadExtra(p)}<span class="c">${R && !R.loading ? (R.list || []).length : '…'}</span></div>${xProvPqRow(p)}`;
+        if (!R || R.loading) return `${head}<div class="skel"></div>`;
         const cs = R.list || [];
         if (!cs.length) return '';
-        return `<div class="xg">${esc(p)}<span class="c">${cs.length}</span></div>${cs.map((c) => xRow(identityKey(c.text), c.text, c.pos, xFirst(c), null)).join('')}`;
+        return head + cs.map((c) => xRow(identityKey(c.text), c.text, c.pos, null)).join('');
       }).join('');
     }
     if (!out && !loading) out = `<div class="none">No expressions for “${esc(st.q)}”</div>`;
@@ -2208,8 +2495,11 @@
   }
   const xGroupSeg = (act, v) => `<div class="seg" role="group" aria-label="Group by">${[['provider', 'Provider'], ['expression', 'Expression']].map(([k, l]) => `<button data-act="${act}" data-v="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
   function xSheetHtml() {
+    const st = E.cands.expressions || { q: defaultQuery('expressions') };
+    const loading = kindLoading('expressions', st);
     return `<div class="sheetwrap ${X.anim ? 'anim' : ''}"><div class="scrim" data-act="x-close"></div><div class="sheet" role="dialog" aria-label="Related">
     <div class="grab"></div><div class="sh"><h3>Related</h3><span class="sp"></span><span id="xgrp">${xGroupSeg('x-grp', X.group)}</span><button class="ib" data-act="x-close" aria-label="Close">${ic('x')}</button></div>
+    <div class="shq"><input class="in" id="xshq" data-f="xq" value="${esc(st.q)}" aria-label="Shared query" spellcheck="false"><button class="ib ${loading ? 'spin' : ''}" data-act="x-rerun" aria-label="Run all providers again">${ic('rerun')}</button></div>
     <div class="shb" id="xlist">${xListHtml()}</div></div></div>`;
   }
 
@@ -2221,12 +2511,12 @@
   // A popup sense is always open (SM37): every language line, every
   // example, the complement token; labels faint, never copied.
   function xSenseRow(s, i) {
-    const [hl, ht] = senseHead(s.def);
+    const [hl, hp] = senseHead(s.def); const ht = (hp || []).join(', ');
     const others = defLangs(s.def).filter((l) => l !== hl && s.def[l] != null);
     const cpx = `<span class="cpx" contenteditable="plaintext-only" spellcheck="false" data-ed="xcpl:${s.id}" data-ph="+ complement" title="Complement">${esc(s.complement)}</span>`;
     const lbt = s.labels.length ? `<span class="lbt">${esc(s.labels.join(' · '))}</span>` : '';
     const meta = `<span class="smt">${defLangs(s.def).filter((l) => l !== hl && hasL(s.def, l)).join(' ')}${s.examples.length ? `<b class="exn">+${s.examples.length}</b>` : ''}</span>`;
-    const lines = others.map((l) => `<div class="tl"><span class="lang">${l}</span><span class="v" contenteditable="plaintext-only" spellcheck="false" data-ed="xdef:${s.id}:${l}">${esc(s.def[l])}</span><button class="x" data-act="x-ldel" data-c="${s.id}" data-l="${l}" aria-label="Remove ${l}">${ic('x')}</button></div>`).join('');
+    const lines = others.map((l) => `<div class="tl"><span class="lang">${l}</span><span class="v" contenteditable="plaintext-only" spellcheck="false" data-ed="xdef:${s.id}:${l}">${esc((s.def[l] || []).join(', '))}</span><button class="x" data-act="x-ldel" data-c="${s.id}" data-l="${l}" aria-label="Remove ${l}">${ic('x')}</button></div>`).join('');
     const miss = XLANGS.filter((l) => s.def[l] == null);
     const body = `<div class="snb">${lines}${miss.length ? `<div class="addl">${miss.map((l) => `<button data-act="x-addlang" data-c="${s.id}" data-l="${l}">+ ${l}</button>`).join('')}</div>` : ''}
       <div class="exl">${s.examples.map((x) => xExHtml(s, x)).join('')}</div>
@@ -2263,8 +2553,20 @@
   </div></div>`;
   }
   function xMenuHtml() {
-    const m = X.menu; const p = X.pop;
-    if (!m || !p) return '';
+    const m = X.menu;
+    if (!m) return '';
+    // SR6: the pull destination picker — works with or without the create
+    // popup open, since pulling an item is independent of it.
+    if (m.kind === 'dest') {
+      // SR6: a pulled sense line/example goes to a sense or Unsorted only.
+      const used = E.sx.used[m.srcKey];
+      const items = E.f.senses.map((s, i) => `<button class="mi" data-act="x-destto" data-v="${s._id}" ${used === s._id ? 'disabled' : ''}><span class="nn">${i + 1}</span><span class="tx"><b>${esc(headText(s.definition) || '—')}</b>${used === s._id ? '<small>already here</small>' : ''}</span></button>`)
+        .concat([`<button class="mi" data-act="x-destto" data-v="tray" ${used === 'tray' ? 'disabled' : ''}>${ic('tray')} Unsorted${used === 'tray' ? ' <small>already here</small>' : ''}</button>`]);
+      if (S.vp === 'desktop' && m.at) return `<div class="mscrim" data-act="x-mclose"></div><div class="menu ${m.at.up ? 'up' : ''}" style="left:${m.at.x}px;top:${m.at.y}px;z-index:60">${items.join('')}</div>`;
+      return `<div class="sheetwrap" style="z-index:60"><div class="scrim" data-act="x-mclose"></div><div class="sheet" role="dialog"><div class="grab"></div><div class="acts">${items.join('')}</div></div></div>`;
+    }
+    const p = X.pop;
+    if (!p) return '';
     const pos = `left:${m.at.x}px;top:${m.at.y}px;z-index:60`;
     if (m.kind === 'from') {
       const gs = xGroups().filter((g) => !p.keys.includes(g.k));
@@ -2366,7 +2668,9 @@
   function xStartPop(k) {
     const u = xUnion(k);
     if (!u) return;
-    X.pop = { keys: [k], text: u.text, type: u.pos && u.pos !== 'uttrykk' ? 'word' : 'expression', pos: u.pos, audio: u.audio, audioText: u.audioText, audioProv: u.audioProv, noAudio: false, senses: u.senses, aud: null };
+    // SR9: the popup always defaults to type `expression`, whether or not
+    // the candidate carries a part of speech (replaces SM37/SM6).
+    X.pop = { keys: [k], text: u.text, type: 'expression', pos: u.pos, audio: u.audio, audioText: u.audioText, audioProv: u.audioProv, noAudio: false, senses: u.senses, aud: null };
     X.menu = null; X.undo = null;
     renderXPop(true); renderXMenu(); renderXList();
     xFetchAudio();
@@ -2461,7 +2765,7 @@
   function xClick(e) {
     const b = e.target.closest('[data-act]');
     if (e.target.closest('[contenteditable]') && !b) return;
-    if (X.menu && !e.target.closest('.menu') && !(b && b.dataset.act === 'x-pmenu')) { X.menu = null; renderXMenu(); if (!b) return; }
+    if (X.menu && !e.target.closest('.menu, .acts') && !(b && b.dataset.act === 'x-pmenu')) { X.menu = null; renderXMenu(); if (!b) return; }
     if (!b || b.disabled) return;
     const a = b.dataset.act; const v = b.dataset.v; const c = b.dataset.c;
     switch (a) {
@@ -2493,7 +2797,26 @@
         const el = xSenseEl(c); if (el) el.remove(); xRenumber(); return;
       }
       case 'x-ldel': { const x = xFind(c); if (x) delete x.def[b.dataset.l]; xRefreshSense(c); return; }
-      case 'x-addlang': { const x = xFind(c); if (x) x.def[b.dataset.l] = ''; xRefreshSense(c); xFocusEd(`xdef:${c}:${b.dataset.l}`); return; }
+      case 'x-addlang': { const x = xFind(c); if (x) x.def[b.dataset.l] = []; xRefreshSense(c); xFocusEd(`xdef:${c}:${b.dataset.l}`); return; }
+      // ---- SR6/SR11: pulling a sense line or example into a sense, and the
+      // drawer's own shared/per-provider query.
+      case 'x-pull': { X.menu = { kind: 'dest', srcKey: v, at: S.vp === 'desktop' ? xAnchor(b, 230, 280) : null }; renderXMenu(); return; }
+      case 'x-mclose': X.menu = null; renderXMenu(); return;
+      case 'x-destto': {
+        const m = X.menu; X.menu = null; renderXMenu();
+        if (!m || m.kind !== 'dest') return;
+        const target = v === 'tray' ? { k: 'tray' } : v === 'new' ? { k: 'gap', a: E.f.senses.length } : { k: 'card', a: v };
+        xPerformPull(m.srcKey, target);
+        return;
+      }
+      case 'x-rerun': {
+        const st = E.cands.expressions;
+        if (st) { st.edited = st.q !== defaultQuery('expressions'); fetchKind('expressions', { force: true }).then(() => renderXSheet()); }
+        renderXSheet(); return;
+      }
+      case 'x-pqedit': { const st = E.cands.expressions; if (st) st.pqOpen[b.dataset.p] = !st.pqOpen[b.dataset.p]; renderXList(); return; }
+      case 'x-pqreset': { const st = E.cands.expressions; if (st) { delete st.pq[b.dataset.p]; st.pqOpen[b.dataset.p] = false; fetchKind('expressions', { only: b.dataset.p }).then(() => renderXList()); } renderXList(); return; }
+      case 'x-prerun': { const st = E.cands.expressions; if (st) fetchKind('expressions', { only: b.dataset.p, force: true }).then(() => renderXList()); renderXList(); return; }
       case 'x-exadd': {
         const x = xFind(c); if (!x) return;
         const ex = { id: `xe${++xSeq}`, nb: '' }; x.examples.push(ex);
@@ -2509,6 +2832,21 @@
       default:
     }
   }
+  // SR6/SR6's pull mapping and the generic sense-drop machinery share this
+  // (sPerform's `sugex`/`rl`/`rex` branch does the same for a drag).
+  function xPerformPull(key, target) {
+    if (!E) return;
+    sSnap();
+    const cut = key.indexOf(':'); const kind = key.slice(0, cut); const rest = key.slice(cut + 1);
+    const ex = pullOneItem(kind, rest);
+    if (!ex) { E.sx.undo.pop(); return; }
+    const dest = placeExample(ex, target);
+    E.sx.used[key] = dest;
+    toastUndo(dest === 'tray' ? 'Example → Unsorted' : `Example → ${circ(sIdx(dest) + 1)}`);
+    afterEdit();
+    render();
+    renderXList();
+  }
   function xInput(e) {
     const el = e.target;
     if (el.id === 'x_text' && X.pop) {
@@ -2518,13 +2856,16 @@
       const cr = xL('x_create'); if (cr) cr.disabled = !X.pop.text.trim();
       return;
     }
+    const f = el.dataset && el.dataset.f;
+    if (f === 'xq') { const st = E && E.cands.expressions; if (st) { st.q = el.value; st.edited = true; } return; }
+    if (f === 'xpq') { const st = E && E.cands.expressions; if (st) st.pq[el.dataset.p] = el.value; return; }
     const ed = el.closest && el.closest('[data-ed]');
     if (!ed || !X.pop) return;
-    const [k, c, x] = ed.dataset.ed.split(':'); const t = ed.textContent; const f = xFind(c);
-    if (!f) return;
-    if (k === 'xdef') f.def[x] = t;
-    else if (k === 'xex') { const ex = f.examples.find((y) => y.id === x); if (ex) ex.nb = t; }
-    else if (k === 'xcpl') f.complement = t.trim();
+    const [k, c, x] = ed.dataset.ed.split(':'); const t = ed.textContent; const f2 = xFind(c);
+    if (!f2) return;
+    if (k === 'xdef') f2.def[x] = t.split(',').map((v) => v.trim()).filter(Boolean);
+    else if (k === 'xex') { const ex = f2.examples.find((y) => y.id === x); if (ex) ex.nb = t; }
+    else if (k === 'xcpl') f2.complement = t.trim();
   }
   // Drawer rows dragged onto the popup (desktop, SM38).
   xLayer.addEventListener('dragstart', (e) => {
@@ -2550,6 +2891,12 @@
     X.xdr = null; xLayer.querySelectorAll('.xd.over,.xr.dragsrc').forEach((x) => x.classList.remove('over', 'dragsrc'));
   });
   xLayer.addEventListener('scroll', (e) => { if (X.menu && !(e.target.closest && e.target.closest('.menu'))) { X.menu = null; renderXMenu(); } }, true);
+  // SR11: Enter in the drawer's shared or per-provider query re-asks it.
+  xLayer.addEventListener('keydown', (e) => {
+    const t = e.target; if (e.key !== 'Enter' || !t.dataset) return;
+    if (t.dataset.f === 'xq') { e.preventDefault(); xL('xshq')?.closest('.shq')?.querySelector('[data-act="x-rerun"]')?.click(); }
+    else if (t.dataset.f === 'xpq') { e.preventDefault(); xLayer.querySelector(`[data-act="x-prerun"][data-p="${CSS.escape(t.dataset.p)}"]`)?.click(); }
+  });
 
   /* --------------------------------------------------- similar / merge -- */
   // stabbur-senses-model: `headword` replaced `lemma`; senses (`sn`) and the
@@ -3103,6 +3450,48 @@
     sel.removeAllRanges(); sel.addRange(r);
   }
   function focusEd(k) { const el = app.querySelector(`[data-ed="${CSS.escape(k)}"]`); if (el) { el.focus(); placeCaret(el, null); } }
+  function focusPed(k) { const el = app.querySelector(`[data-ped="${CSS.escape(k)}"]`); if (el) { el.focus(); placeCaret(el, null); } }
+  // SR3: a pill's inline edit. Enter saves, Esc cancels, "," saves and opens
+  // the next pill; emptying a pill deletes it. One undo step per commit —
+  // the no-op paths (empty "new" pill, unchanged text) take none.
+  let pedChain = false; let pedCancel = false;
+  function commitPed(el) {
+    const [c, l, iv] = el.dataset.ped.split(':');
+    const t = el.textContent.replace(/\s+/g, ' ').trim();
+    const chain = pedChain; pedChain = false;
+    E.sx.edit = null;
+    const s = sCard(c);
+    if (!s) { render(); return; }
+    if (iv === 'new') {
+      if (t) {
+        const arr = s.definition[l] || [];
+        const k = pillKey(t);
+        // SR1: an equal pill already there adds nothing — not even an
+        // undo step.
+        if (!arr.some((p) => pillKey(p) === k)) {
+          sSnap();
+          (s.definition[l] || (s.definition[l] = [])).push(t);
+          afterEdit();
+        }
+      }
+      if (t && chain) E.sx.edit = { c, l, i: 'new' };
+      render(); if (E.sx.edit) focusPed(`${c}:${l}:new`);
+      return;
+    }
+    const i = +iv; const arr = s.definition[l]; const old = arr && arr[i];
+    if (old == null) { render(); return; }
+    if (!t) {
+      sSnap(); arr.splice(i, 1); if (!arr.length) delete s.definition[l];
+      toastUndo('Deleted'); afterEdit();
+    } else if (t !== old) {
+      sSnap();
+      const dupAt = arr.findIndex((p, j) => j !== i && pillKey(p) === pillKey(t));
+      if (dupAt >= 0) arr.splice(i, 1); else arr[i] = t;
+      afterEdit();
+    }
+    if (chain) E.sx.edit = { c, l, i: 'new' };
+    render(); if (E.sx.edit) focusPed(`${c}:${l}:new`);
+  }
   let renderQueued = false;
   function scheduleRender() {
     // Never under a senses drag: re-rendering would drop the drag source.
@@ -3312,14 +3701,15 @@
       return true;
     },
   };
-  // SM25: Senses Prefill. The base provider is the first enabled
-  // Definitions provider that answers; it gives the senses of smia's
-  // LEADING (pos, gender) candidate, at most N senses and M examples each,
-  // only that provider's ticked languages. It never merges across
-  // providers, and a note that already has senses is left alone unless
-  // Force is used (which replaces them).
+  // senses-editor-rehaul SR8 (replaces SM25's "leave alone unless Force"):
+  // Senses Prefill ADDS, folding duplicates. The base provider/caps are
+  // unchanged (SM25); each incoming sense sharing at least one equal pill
+  // with an existing sense merges into it (SR7's union merge); every other
+  // incoming sense is appended. Running Prefill twice adds nothing, because
+  // by then every incoming sense shares a pill with what is already there.
+  // Force behaves the same as a normal Prefill for senses specifically.
   PREFILL_STEPS.senses = async (force) => {
-    if ((E.f.senses.length && !force) || !defaultQuery('definitions')) return false;
+    if (!defaultQuery('definitions')) return false;
     const d = settings().definitions || {};
     const N = Number.isInteger(d.prefill_senses) ? d.prefill_senses : 3;
     const M = Number.isInteger(d.prefill_examples) ? d.prefill_examples : 2;
@@ -3329,14 +3719,17 @@
       const items = cd.senses.map(keptSug).filter(sugHasDef).slice(0, N);
       return items.length ? items : null;
     });
-    if (!hit || (E.f.senses.length && !force)) return false;
-    E.f.senses = [];
-    E.sx.used = {};
+    if (!hit) return false;
+    let any = false;
     hit.v.forEach((x) => {
-      const c = newSense({ ...x, examples: x.examples.slice(0, M) });
-      E.sx.used[x.id] = c._id;
+      const incoming = { ...x, examples: x.examples.slice(0, M) };
+      const match = E.f.senses.find((c) => defLangs(incoming.def).some((l) => hasL(incoming.def, l)
+        && (c.definition[l] || []).some((p) => incoming.def[l].some((ip) => pillKey(ip) === pillKey(p)))));
+      if (match) { mergeInto(match, incoming); E.sx.used[x.id] = match._id; }
+      else { const c = newSense(incoming); E.sx.used[x.id] = c._id; }
+      any = true;
     });
-    return true;
+    return any;
   };
   // SM34: a Prefill fetches the expressions for the Related pill's COUNT
   // only — it fills no field (the drawer is where they are used).
@@ -4157,20 +4550,28 @@
   }
 
   /* ------------------------------------- senses drag and drop (desktop) -- */
-  // SM20, as the senses mockup: a suggestion dropped ON a sense merges, in
-  // a GAP adds; senses reorder; a language line dragged out splits; an
-  // example moves between senses and the Unsorted tray. Phone has no drag
-  // (the ⋯ menus and the action sheet do the same).
+  // SM20/SR3/SR5/SR6, as the senses mockup: a suggestion dropped ON a sense
+  // merges, in a GAP adds; senses reorder; a pill dragged onto a sense joins
+  // that language, into a gap splits it out; an example (the note's own, a
+  // suggestion's or a Related candidate's) moves between senses and the
+  // Unsorted tray. Phone has no drag (the ⋯ menus and the action sheets do
+  // the same).
   let SDR = null; let sOver = null;
   function sDropOk(d, z) {
     const cut = z.indexOf(':'); const zk = cut < 0 ? z : z.slice(0, cut); const zv = cut < 0 ? '' : z.slice(cut + 1);
     if (d.kind === 'sug') return zk === 'card' || zk === 'gap';
     if (d.kind === 'card') return zk === 'gap';
-    if (d.kind === 'line') return (zk === 'card' && zv !== d.a) || zk === 'gap';
+    if (d.kind === 'pill') return (zk === 'card' && zv !== d.c) || zk === 'gap';
     if (d.kind === 'ex') return (zk === 'card' && zv !== d.a) || zk === 'gap' || (zk === 'tray' && d.a !== 'tray');
+    if (d.kind === 'sugex' || d.kind === 'rl' || d.kind === 'rex') return zk === 'card' || zk === 'gap' || zk === 'tray';
     return false;
   }
-  const sHint = (d, id) => { const n = circ(sIdx(id) + 1); return d.kind === 'sug' ? `Merge into ${n}` : d.kind === 'line' ? `${d.b.toUpperCase()} → ${n}` : `→ ${n}`; };
+  const sHint = (d, id) => {
+    const n = circ(sIdx(id) + 1);
+    if (d.kind === 'sug') return `Merge into ${n}`;
+    if (d.kind === 'pill') return `${d.l.toUpperCase()} → ${n}`;
+    return `→ ${n}`;
+  };
   function sEndDrag() {
     const pend = SDR && SDR.pend;
     SDR = null; sOver = null;
@@ -4180,12 +4581,14 @@
   app.addEventListener('dragstart', (e) => {
     const t = e.target.closest && e.target.closest('[data-dg]');
     if (!t || !E) return;
-    const [kind, a, b] = t.dataset.dg.split(':');
-    SDR = { kind, a, b };
+    const p = t.dataset.dg.split(':'); const kind = p[0];
+    if (kind === 'pill') SDR = { kind, c: p[1], l: p[2], i: +p[3] };
+    else if (kind === 'sugex' || kind === 'rl' || kind === 'rex') SDR = { kind, key: p.slice(1).join(':') };
+    else SDR = { kind, a: p[1], b: p[2] };
     S.sact = null; S.spop = null;
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', t.dataset.dg);
-    const img = kind === 'card' ? t.closest('.sn') : kind === 'line' ? t.closest('.tl') : kind === 'ex' ? t.closest('.ex2') : t;
+    const img = kind === 'card' ? t.closest('.sn') : kind === 'pill' ? t : kind === 'ex' ? t.closest('.ex2') : (t.closest('.xs, .sx, .xe') || t);
     if (img && img !== t) e.dataTransfer.setDragImage(img, 14, 14);
     setTimeout(() => { if (!SDR) return; app.dataset.drag = kind; if (img) img.classList.add('dragsrc'); }, 0);
   });
@@ -4210,6 +4613,9 @@
     sEndDrag();
     sPerform(d, z.dataset.drop);
     render();
+    // A Related-drawer pull's "Used" mark lives in the drawer's own DOM
+    // (xLayer), which render() does not touch.
+    if (d.kind === 'rl' || d.kind === 'rex') renderXList();
   });
   app.addEventListener('dragend', () => { if (!SDR) return; sEndDrag(); render(); });
 
@@ -4377,7 +4783,7 @@
     // Clicking into a sense's own text edits it; it does not fold the row.
     if (a === 's-exp' && e.target.closest('[contenteditable]')) return;
     const sMenuWas = S.sact || S.spop;
-    if (sMenuWas && !['s-use', 's-cmenu', 's-emenu'].includes(a)) { S.sact = null; S.spop = null; }
+    if (sMenuWas && !['s-use', 's-exuse', 's-cmenu', 's-emenu', 's-pmenu'].includes(a)) { S.sact = null; S.spop = null; }
     // The desktop identical-notes popover closes on any click outside it.
     if (S.dpop && S.vp === 'desktop' && !b.closest('.dupwrap')) S.dpop = false;
     if ((S.menu || S.confirm) && !b.closest('.pop') && !['menu', 't-del', 'n-del', 'grdel'].includes(a)) { S.menu = S.confirm = null; }
@@ -4575,12 +4981,48 @@
       case 's-exp': E.sx.open[b.dataset.c] = !E.sx.open[b.dataset.c]; render(); break;
       case 's-cg': E.sx.cg[v] = b.getAttribute('aria-expanded') !== 'true'; render(); break;
       case 's-use': S.spop = null; S.sact = { id: b.dataset.s, at: S.vp === 'desktop' ? sAnchor(b) : null }; render(); break;
-      case 's-new': if (sMenuWas && sMenuWas.id) sPerform({ kind: 'sug', a: sMenuWas.id }, `gap:${E.f.senses.length}`); render(); break;
-      case 's-merge': if (sMenuWas && sMenuWas.id) sPerform({ kind: 'sug', a: sMenuWas.id }, `card:${v}`); render(); break;
+      // SR5: one suggestion example, taken alone.
+      case 's-exuse': S.spop = null; S.sact = { kind: 'sugex', key: v, at: S.vp === 'desktop' ? sAnchor(b) : null }; render(); break;
+      case 's-new': {
+        if (!sMenuWas) break;
+        if (sMenuWas.kind === 'sugex') sPerform({ kind: 'sugex', key: sMenuWas.key }, `gap:${E.f.senses.length}`);
+        else if (sMenuWas.id) sPerform({ kind: 'sug', a: sMenuWas.id }, `gap:${E.f.senses.length}`);
+        render(); break;
+      }
+      case 's-merge': {
+        if (!sMenuWas) break;
+        const z = v === 'tray' ? 'tray' : `card:${v}`;
+        if (sMenuWas.kind === 'sugex') sPerform({ kind: 'sugex', key: sMenuWas.key }, z);
+        else if (sMenuWas.id) sPerform({ kind: 'sug', a: sMenuWas.id }, z);
+        render(); break;
+      }
       case 's-undo': sUndo(); render(); afterEdit(); break;
+      case 's-redo': sRedo(); render(); afterEdit(); break;
       case 's-close2': render(); break;
       case 's-cmenu': S.sact = null; S.spop = { kind: 'card', c: b.dataset.c, at: S.vp === 'desktop' ? sAnchor(b) : null }; render(); break;
       case 's-emenu': S.sact = null; S.spop = { kind: 'ex', c: b.dataset.c, i: +b.dataset.i, at: null }; render(); break;
+      // SR3: pill editing (desktop) and the phone action sheet.
+      case 's-pedit': E.sx.edit = { c: b.dataset.c, l: b.dataset.l, i: +b.dataset.i }; render(); focusPed(`${b.dataset.c}:${b.dataset.l}:${b.dataset.i}`); break;
+      case 's-padd': E.sx.edit = { c: b.dataset.c, l: b.dataset.l, i: 'new' }; render(); focusPed(`${b.dataset.c}:${b.dataset.l}:new`); break;
+      case 's-pdel': {
+        const s = sCard(b.dataset.c); if (!s) break;
+        sSnap(); const arr = s.definition[b.dataset.l];
+        if (arr) { arr.splice(+b.dataset.i, 1); if (!arr.length) delete s.definition[b.dataset.l]; }
+        toastUndo('Deleted'); render(); afterEdit(); break;
+      }
+      case 's-pmenu': S.sact = null; S.spop = { kind: 'pill', c: b.dataset.c, l: b.dataset.l, i: +b.dataset.i, at: null }; render(); break;
+      case 's-pmedit': { if (!sMenuWas) break; E.sx.edit = { c: sMenuWas.c, l: sMenuWas.l, i: sMenuWas.i }; render(); focusPed(`${sMenuWas.c}:${sMenuWas.l}:${sMenuWas.i}`); break; }
+      case 's-pmto': {
+        if (!sMenuWas) break;
+        const z = v === 'new' ? `gap:${E.f.senses.length}` : `card:${v}`;
+        sPerform({ kind: 'pill', c: sMenuWas.c, l: sMenuWas.l, i: sMenuWas.i }, z); render(); break;
+      }
+      case 's-pmdel': {
+        if (!sMenuWas) break;
+        const s = sCard(sMenuWas.c);
+        if (s) { sSnap(); const arr = s.definition[sMenuWas.l]; if (arr) { arr.splice(sMenuWas.i, 1); if (!arr.length) delete s.definition[sMenuWas.l]; } toastUndo('Deleted'); }
+        render(); afterEdit(); break;
+      }
       case 's-mv': {
         if (!sMenuWas) break;
         const i = sIdx(sMenuWas.c); const j = i + Number(v);
@@ -4588,18 +5030,26 @@
         sSnap(); const [x] = E.f.senses.splice(i, 1); E.f.senses.splice(j, 0, x);
         toastUndo(`Moved to ${circ(j + 1)}`); render(); afterEdit(); break;
       }
-      case 's-split': if (sMenuWas) sPerform({ kind: 'line', a: sMenuWas.c, b: b.dataset.l }, `gap:${sIdx(sMenuWas.c) + 1}`); render(); break;
+      case 's-split': if (sMenuWas) sPerform({ kind: 'splitlang', c: sMenuWas.c, l: b.dataset.l }, `gap:${sIdx(sMenuWas.c) + 1}`); render(); break;
       case 's-cdel': { if (!sMenuWas) break; sSnap(); const n = sIdx(sMenuWas.c) + 1; delSense(sMenuWas.c); toastUndo(`Deleted ${circ(n)}`); render(); afterEdit(); break; }
       case 's-exto': {
         if (!sMenuWas) break;
         const z = v === 'tray' ? 'tray' : v === 'new' ? `gap:${E.f.senses.length}` : `card:${v}`;
         sPerform({ kind: 'ex', a: sMenuWas.c, b: sMenuWas.i }, z); render(); break;
       }
-      case 's-exdel': sSnap(); takeEx(b.dataset.c, +b.dataset.i); toastUndo('Example removed'); render(); afterEdit(); break;
+      case 's-exdel': sSnap(); takeEx(b.dataset.c, +b.dataset.i); toastUndo('Deleted'); render(); afterEdit(); break;
       case 's-exadd': { const c = sCard(b.dataset.c); if (!c) break; c.examples.push({ nb: '' }); render(); focusEd(`ex:${c._id}:${c.examples.length - 1}`); break; }
       case 's-ldel': { const c = sCard(b.dataset.c); if (!c) break; sSnap(); delete c.definition[b.dataset.l]; render(); afterEdit(); break; }
-      case 's-addlang': { const c = sCard(b.dataset.c); if (!c) break; c.definition[b.dataset.l] = ''; render(); focusEd(`def:${c._id}:${b.dataset.l}`); break; }
-      case 's-add': { const c = newSense({ def: { nb: '' } }); E.sx.open[c._id] = true; render(); focusEd(`def:${c._id}:nb`); break; }
+      case 's-addlang': {
+        const c = sCard(b.dataset.c); if (!c) break;
+        c.definition[b.dataset.l] = c.definition[b.dataset.l] || [];
+        E.sx.edit = { c: c._id, l: b.dataset.l, i: 'new' };
+        render(); focusPed(`${c._id}:${b.dataset.l}:new`); break;
+      }
+      case 's-add': {
+        const c = newSense({ def: {} }); E.sx.open[c._id] = true; E.sx.edit = { c: c._id, l: 'nb', i: 'new' };
+        render(); focusPed(`${c._id}:nb:new`); break;
+      }
       case 's-grp': patchSection('definitions', { grouping: v }, 'definitions'); break;
       // ---- Settings → Prefill / Definitions
       case 'pf-open': { const on = (settings().prefill || {}).on_open || {}; const cur = on[b.dataset.k] === true || (b.dataset.k === 'triage' && on.triage !== false); patchSection('prefill', { on_open: { [b.dataset.k]: !cur } }, 'prefill'); break; }
@@ -4649,6 +5099,14 @@
     }
   });
 
+  // SR3: a pill's inline edit commits on blur (Enter/Esc/"," all blur it
+  // first — see the keydown handler below).
+  app.addEventListener('focusout', (e) => {
+    const el = e.target;
+    if (!el || !el.dataset || el.dataset.ped == null || !E) return;
+    if (pedCancel) { pedCancel = false; E.sx.edit = null; render(); return; }
+    commitPed(el);
+  });
   document.addEventListener('input', (e) => {
     const el = e.target;
     if (xLayer.contains(el)) { xInput(e); return; }
@@ -4744,6 +5202,22 @@
 
   document.addEventListener('keydown', (e) => {
     const t = e.target;
+    // SR3: a pill's inline edit — Enter saves, Esc cancels, "," saves and
+    // opens the next pill.
+    if (t.dataset && t.dataset.ped != null) {
+      if (e.key === 'Enter') { e.preventDefault(); t.blur(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); pedCancel = true; t.blur(); return; }
+      if (e.key === ',') { e.preventDefault(); pedChain = true; t.blur(); return; }
+      return;
+    }
+    // SR4: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y step through the senses undo/redo
+    // stack — outside a text field, exactly like the rest of the app's
+    // "not while typing" convention.
+    if ((e.ctrlKey || e.metaKey) && E && !t.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); sUndo(); render(); afterEdit(); return; }
+      if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); sRedo(); render(); afterEdit(); return; }
+    }
     if (e.key === 'Enter' && t.classList && (t.classList.contains('hw') || t.classList.contains('ttl'))) { e.preventDefault(); return; }
     // A senses line is one line: Enter finishes it.
     if (e.key === 'Enter' && t.dataset && t.dataset.ed) { e.preventDefault(); t.blur(); return; }

@@ -95,7 +95,7 @@ def test_senses_migration_folds_exactly_once(migration_db_url):
         _seed(conn, "bare eksempel", "word", examples=["Bare et eksempel."])
         before = conn.execute(text("SELECT count(*) FROM notes")).scalar()
 
-    _alembic_ok(migration_db_url, "upgrade", "head")
+    _alembic_ok(migration_db_url, "upgrade", REVISION)
 
     with engine.begin() as conn:
         columns = {r[0] for r in conn.execute(text(
@@ -143,7 +143,7 @@ def test_senses_migration_downgrade_refuses_and_changes_nothing(migration_db_url
     engine = create_engine(migration_db_url)
     with engine.begin() as conn:
         _seed(conn, "bil", "word", [{"lang": "en", "text": "car"}], ["Bilen er rød."], lemma="bil")
-    _alembic_ok(migration_db_url, "upgrade", "head")
+    _alembic_ok(migration_db_url, "upgrade", REVISION)
     with engine.connect() as conn:
         snapshot = _note(conn, "bil")
 

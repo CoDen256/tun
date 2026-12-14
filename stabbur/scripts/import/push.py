@@ -130,21 +130,25 @@ def upload_audio(audio_bytes: bytes) -> str:
 SENSE_NOTE_TYPES = ("word", "expression")
 
 
-def _load_migration_fold():
-    """The ONE fold: the migration's own `fold_into_sense` (loaded by path,
-    its module name starts with a digit), so an imported note and a migrated
-    one cannot drift apart."""
+def _load_migration_module(filename: str, name: str):
+    """Load an alembic migration module by path (its module name starts
+    with a digit) so the import tool and the migration cannot drift apart."""
     import importlib.util
     from pathlib import Path
 
-    path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "5b8e2c7d1f43_senses_model.py"
-    spec = importlib.util.spec_from_file_location("senses_migration_fold", path)
+    path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / filename
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.fold_into_sense
+    return module
 
 
-_fold_into_sense = _load_migration_fold()
+_fold_into_sense = _load_migration_module("5b8e2c7d1f43_senses_model.py", "senses_migration_fold").fold_into_sense
+# senses-editor-rehaul SR1/SR2: the fold above still joins synonyms with
+# " / " (that was the only shape stabbur ever produced before D173) — the
+# definition-pills migration's own splitter turns that join back into pills,
+# so an imported note matches what a migrated note looks like today.
+_split_senses = _load_migration_module("a3f9c2d7e1b4_definition_pills.py", "definition_pills_split").split_senses
 
 
 def _fold_meaning(note_type: str, translations: list, examples: list) -> dict:
@@ -152,7 +156,9 @@ def _fold_meaning(note_type: str, translations: list, examples: list) -> dict:
         # SM5: listening/pronunciation/grammar have no examples at all.
         return {"translations": translations, "senses": [], "unsorted_examples": []}
     sense = _fold_into_sense(translations, examples)
-    return {"translations": [], "senses": [sense] if sense else [], "unsorted_examples": []}
+    senses = [sense] if sense else []
+    senses, _changed = _split_senses(senses)
+    return {"translations": [], "senses": senses, "unsorted_examples": []}
 
 
 def build_note_payload(fields: dict, sources: dict, audio_blob: str | None, source_note_id: str, run_id: int) -> dict:

@@ -1067,8 +1067,8 @@ def test_text_take_joins_onto_the_submitted_survivor_value(client):
 # ------------------------------------------------ stabbur-senses-model ----
 
 def test_taking_senses_appends_the_ones_the_survivor_lacks(client):
-    one = {"definition": {"en": "house"}, "examples": [{"nb": "Huset er stort."}]}
-    two = {"definition": {"de": "Haus"}, "complement": "for", "examples": []}
+    one = {"definition": {"en": ["house"]}, "examples": [{"nb": "Huset er stort."}]}
+    two = {"definition": {"de": ["Haus"]}, "complement": "for", "examples": []}
     survivor = _create(client, text="hus", status="draft", senses=[one])
     absorbed = _create(client, text="hus2", status="draft", senses=[one, two])
     resp = client.post(
@@ -1082,7 +1082,7 @@ def test_taking_senses_appends_the_ones_the_survivor_lacks(client):
 
 def test_similar_match_carries_senses(client):
     a = _create(client, text="å oppleve")
-    sense = {"definition": {"en": "an experience"}, "examples": []}
+    sense = {"definition": {"en": ["an experience"]}, "examples": []}
     b = _create(client, text="en opplevelse", senses=[sense])
     match = {m["id"]: m for m in _similar(client, a["id"])}[b["id"]]
     assert match["senses"] == [sense]
@@ -1092,8 +1092,8 @@ def test_similar_match_carries_senses(client):
 def test_a_shared_sense_gloss_is_a_semantic_match(client):
     """The semantic signal reads sense definitions too (a word note's
     meaning is its senses since the senses model)."""
-    a = _create(client, text="bil", senses=[{"definition": {"en": "car / automobile"}, "examples": []}])
-    b = _create(client, text="vogn", senses=[{"definition": {"nb": "kjøretøy", "en": "car"}, "examples": []}])
+    a = _create(client, text="bil", senses=[{"definition": {"en": ["car", "automobile"]}, "examples": []}])
+    b = _create(client, text="vogn", senses=[{"definition": {"nb": ["kjøretøy"], "en": ["car"]}, "examples": []}])
     match = {m["id"]: m for m in _similar(client, a["id"])}.get(b["id"])
     assert match is not None
     assert any(r["signal"] == "semantic" for r in match["reasons"])

@@ -106,14 +106,15 @@ def morphology_matches(db, note: Note) -> set[str]:
 
 def _meaning_texts(note: Note) -> list[str]:
     """Every gloss a note carries: its machine translations, plus (since
-    stabbur-senses-model) each non-`nb` definition line of its senses, split
-    on the " / " the senses migration and the merge rule join with. An `nb`
-    definition is a Norwegian explanation, not a gloss, so it is not compared."""
+    stabbur-senses-model, amended by senses-editor-rehaul SR1: each
+    `definition[lang]` is now a list of pills, not one joined string) each
+    pill of every non-`nb` definition line of its senses. An `nb` definition
+    is a Norwegian explanation, not a gloss, so it is not compared."""
     texts = [t.get("text") for t in (note.translations or []) if isinstance(t, dict)]
     for sense in note.senses or []:
-        for lang, line in ((sense or {}).get("definition") or {}).items():
-            if lang != "nb" and isinstance(line, str):
-                texts += line.split(" / ")
+        for lang, pills in ((sense or {}).get("definition") or {}).items():
+            if lang != "nb" and isinstance(pills, list):
+                texts += [p for p in pills if isinstance(p, str)]
     return [t for t in texts if t and t.strip()]
 
 
@@ -130,10 +131,12 @@ def semantic_matches(db, note: Note) -> set[str]:
         FROM notes n, LATERAL (
             SELECT t->>'text' AS gloss FROM jsonb_array_elements(n.translations) t
             UNION ALL
-            SELECT btrim(part)
+            -- senses-editor-rehaul SR1: `definition[lang]` is a JSON array of
+            -- pills, not a " / "-joined string — unnest the array directly.
+            SELECT btrim(pill.value)
             FROM jsonb_array_elements(n.senses) s,
-                 jsonb_each_text(COALESCE(s->'definition', '{}'::jsonb)) d,
-                 regexp_split_to_table(d.value, ' / ') part
+                 jsonb_each(COALESCE(s->'definition', '{}'::jsonb)) d,
+                 jsonb_array_elements_text(d.value) pill
             WHERE d.key <> 'nb'
         ) g
         WHERE n.id != :note_id

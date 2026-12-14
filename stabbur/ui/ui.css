@@ -980,3 +980,103 @@ a.cd.lk:hover b{color:var(--accent)}
 .toast .sepd{opacity:.5}
 .vp-desktop .drw .toast{left:calc((100% - min(460px,100%)) / 2)}
 .aud.playing .wv::after{animation-duration:var(--pd,1.3s)}
+
+/* --------------------------------------------- senses-editor-rehaul -- */
+/* Copied (and lightly adapted — see the real app's own class names) from
+   openspec/changes/senses-editor-rehaul/mockups/stabbur-senses-rehaul.html's
+   "senses rehaul: new app CSS proposed by this mockup" block (design.md is
+   normative). Definitions are pills (one synonym each). Examples delete
+   directly. One undo/redo pair beside the Senses label. Suggestion rows
+   carry their examples; Related rows carry senses + examples, each
+   pullable into a sense as an example. Desktop: docked panel + drag.
+   Phone: action sheets. */
+.ur{display:inline-flex;margin-left:2px}
+.ur button{width:24px;height:22px;display:grid;place-items:center;color:var(--mute);border-radius:5px}
+.ur button:hover:not(:disabled){color:var(--ink);background:var(--sunk)}
+.ur button:disabled{color:var(--line-2)}
+.ur svg.i{width:14px;height:14px}
+.sg.on{color:var(--accent);background:var(--accent-soft)}
+.chip.on{border-color:var(--ink-2);color:var(--ink)}
+.chip b.xc{font-weight:500}
+
+.snh{padding:8px 0 7px}
+.sn .nn{margin-top:3px}
+.snt{display:flex;align-items:center;flex-wrap:wrap;min-height:24px}
+.snt .d:empty::before{content:"definition";color:var(--faint)}
+.sn .mt{line-height:24px}
+.snk{height:24px}
+.gr{top:9px}
+.tl{align-items:flex-start;min-height:28px;padding:2px 0}
+.tl .lang{margin-top:3px}
+
+/* pills */
+.pls{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0;border-radius:999px;transition:background .12s,box-shadow .12s}
+.pls.over{background:var(--accent-soft);box-shadow:0 0 0 4px var(--accent-soft)}
+.pi{position:relative;display:inline-flex;align-items:center;height:24px;padding:0 9px;border:1px solid var(--line-2);border-radius:999px;background:var(--surface);color:var(--val);font-size:14px;line-height:1;white-space:nowrap;outline:none}
+.sn:not(.open) .pi{border-color:transparent;background:var(--sunk)}
+.sn.open .pi[data-act]{cursor:pointer}
+.vp-desktop .sn.open .pi[draggable]{cursor:grab}
+.sn.open .pi[data-act]:hover{border-color:var(--ink-2)}
+.pi.ed{cursor:text;min-width:44px;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);color:var(--ink)}
+.pi.ed:empty::before{content:"\00a0"}
+.pi.dragsrc{opacity:.3}
+.px{position:absolute;top:-7px;right:-7px;width:16px;height:16px;border-radius:50%;background:var(--surface);border:1px solid var(--line-2);display:grid;place-items:center;color:var(--mute);opacity:0;transition:opacity .1s}
+.pi:hover .px{opacity:1}
+.px:hover{color:var(--danger);border-color:var(--danger)}
+.px svg.i{width:9px;height:9px;stroke-width:2.4}
+.pa{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;color:var(--faint)}
+.pa svg.i{width:13px;height:13px}
+.pa:hover{color:var(--accent);background:var(--accent-soft)}
+.vp-desktop .pa{opacity:0}
+.vp-desktop .sn:hover .pa,.vp-desktop .pa:focus-visible{opacity:1}
+
+/* examples */
+.ex2 .et>span{border-bottom:1px solid transparent}
+.ex2 .et>span[contenteditable]:focus{border-bottom-color:var(--accent)}
+.ex2 .et>span[data-ede]:empty::before{content:"…";color:var(--faint)}
+.vp-phone .ex2 .et[data-act]{cursor:pointer}
+.et small i,.xv i,.spl .hl2,.ex2 .et small i{font:500 9px var(--f-mono);font-style:normal;text-transform:uppercase;color:var(--faint);margin-right:5px;letter-spacing:.03em}
+.ex2.dragsrc{opacity:.35}
+.tray.empty{display:none}
+[data-drag="ex"] .tray.empty{display:block;min-height:44px}
+.vp-phone .tray{padding-left:12px}
+.vp-phone .tray .fl{margin-left:0}
+.sn.over::after{display:none}
+.gap span svg.i{width:14px;height:14px}
+
+/* suggestion sheet rows: pills + their examples */
+.spl{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:1px 0}
+.pi.sm{height:22px;padding:0 8px;font-size:13.5px;color:var(--ink);background:transparent}
+.sxl{display:flex;flex-direction:column;margin-top:5px}
+.sx,.xs,.xe{display:flex;align-items:flex-start;gap:8px;border-radius:5px;padding:2px 4px;margin:0 -4px}
+.sx{font-size:12.5px;color:var(--mute)}
+.sx>span,.xe>span{flex:1;min-width:0;line-height:1.4;padding-top:2px}
+.cd.sd.used .v{opacity:1}
+.cd.sd.used .spl{opacity:.5}
+.used>span,.xs.used .xv{opacity:.5}
+.use.mini{height:21px;padding:0 7px;border-radius:5px;font-size:11px;flex:none;display:inline-flex;align-items:center;gap:3px}
+.use.mini.done{font-family:var(--f-mono);font-size:12px;color:var(--ok);border-color:transparent;padding:0 4px}
+.use svg.i{width:13px;height:13px}
+.vp-desktop .use.mini:not(.done){opacity:0}
+.vp-desktop .sx:hover .use.mini,.vp-desktop .xs:hover .use.mini,.vp-desktop .xe:hover .use.mini{opacity:1}
+.vp-desktop .sx,.vp-desktop .xs,.vp-desktop .xe{cursor:grab}
+.vp-desktop .sx:hover,.vp-desktop .xs:hover,.vp-desktop .xe:hover{background:var(--sunk)}
+.sx.dragsrc,.xs.dragsrc,.xe.dragsrc,.cd.sd.dragsrc{opacity:.35}
+
+/* Related rows: expression, its sense lines, their examples */
+.xr2{padding:9px 0 8px;border-bottom:1px solid var(--line)}
+.xh{display:flex;align-items:center;gap:10px;padding-bottom:3px}
+.xh b{flex:1;min-width:0;font-weight:500;font-size:14.5px;color:var(--ink)}
+.xs{font-size:13.5px;color:var(--ink-2)}
+.xs .xn{font:500 10px/20px var(--f-mono);color:var(--faint);width:10px;flex:none}
+.xv{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.4;padding-top:2px}
+.xe{font-size:12.5px;color:var(--mute);padding-left:22px}
+.xr2 .xs+.xs{margin-top:2px}
+
+/* menus */
+.mscrim{position:absolute;inset:0;z-index:44}
+.menu{z-index:45}
+.mi.danger .tx b{color:var(--danger)}
+.acts .mi{padding:11px 10px}
+.asum{padding:12px 20px 10px}
+.asum small{font:11px var(--f-mono);text-transform:uppercase}

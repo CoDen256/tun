@@ -474,6 +474,21 @@ RETIRED_FIELDS = {
 }
 SENSE_KEYS = ("definition", "complement", "examples", "provider")
 
+# senses-editor-rehaul SR1: a definition pill compares trimmed,
+# case-folded, with one leading article/"to" dropped — `a duck` = `duck`.
+# Shared with the migration (alembic/versions/a3f9c2d7e1b4) so the two
+# never drift; the UI mirrors this exact rule in ui.js.
+PILL_ARTICLES = ("a", "an", "the", "to", "der", "die", "das", "ein", "eine")
+
+
+def pill_key(text: str) -> str:
+    key = " ".join((text or "").split()).lower()
+    for article in PILL_ARTICLES:
+        prefix = f"{article} "
+        if key.startswith(prefix) and len(key) > len(prefix):
+            return key[len(prefix):]
+    return key
+
 
 def _retired_field_error(body: dict) -> str | None:
     for field, message in RETIRED_FIELDS.items():
@@ -499,13 +514,40 @@ def _clean_example(item, where: str):
     return out, None
 
 
+def _clean_definition_pills(value, where):
+    """senses-editor-rehaul SR1: a definition language is a LIST of pills,
+    never a joined string — a bare string is refused (that shape retired
+    with D172/D173). Each pill is trimmed; an empty one is dropped. A pill
+    equal (`pill_key`) to one already kept for this language is dropped
+    too, so a client cannot write the same synonym twice under two
+    spellings. Returns (pills, error); pills is `None`/`[]` when the
+    language ends up empty, meaning the caller drops the key."""
+    if not isinstance(value, list):
+        return None, f"{where} must be a list of strings, not a joined string"
+    pills = []
+    seen = set()
+    for item in value:
+        if not isinstance(item, str):
+            return None, f"{where}: every pill must be a string"
+        text = item.strip()
+        if not text:
+            continue
+        key = pill_key(text)
+        if key in seen:
+            continue
+        seen.add(key)
+        pills.append(text)
+    return pills, None
+
+
 def _clean_senses(value):
-    """notes-schema (SM1): an ordered list of {definition: {lang: str},
-    complement?, examples: [example], provider?}. Normalised on the way in:
-    an empty complement/provider key is ABSENT (SM-C10), an empty language
-    line is dropped, and smia's `labels` are never stored (SM24) — a picking
-    aid copied along with a suggestion is discarded here rather than
-    refused. Any other key is refused. Returns (cleaned, error)."""
+    """notes-schema (SM1, amended by senses-editor-rehaul SR1): an ordered
+    list of {definition: {lang: [pill, ...]}, complement?, examples:
+    [example], provider?}. Normalised on the way in: an empty
+    complement/provider key is ABSENT (SM-C10), a language with no pills
+    left is dropped, and smia's `labels` are never stored (SM24) — a
+    picking aid copied along with a suggestion is discarded here rather
+    than refused. Any other key is refused. Returns (cleaned, error)."""
     if not isinstance(value, list):
         return None, "senses must be a list"
     out = []
@@ -520,11 +562,14 @@ def _clean_senses(value):
         if not isinstance(definition, dict):
             return None, f"{where}.definition must be an object keyed by language"
         clean_def = {}
-        for lang, text in definition.items():
-            if not isinstance(lang, str) or not isinstance(text, str):
-                return None, f"{where}.definition: every language value must be a string"
-            if text.strip():
-                clean_def[lang] = text
+        for lang, pill_value in definition.items():
+            if not isinstance(lang, str):
+                return None, f"{where}.definition: every language key must be a string"
+            pills, error = _clean_definition_pills(pill_value, f"{where}.definition.{lang}")
+            if error:
+                return None, error
+            if pills:
+                clean_def[lang] = pills
         # An EMPTY definition is accepted: the senses migration (SM10) gives
         # a note that had examples but no translations exactly that — one
         # sense holding the examples — and a save must not refuse what the

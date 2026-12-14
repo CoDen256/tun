@@ -36,7 +36,7 @@ def _texts(body):
 # ------------------------------- senses (stabbur-senses-model, was 1.3) --
 
 SENSE = {
-    "definition": {"nb": "møte fram", "en": "to turn up"},
+    "definition": {"nb": ["møte fram"], "en": ["to turn up"]},
     "complement": "for",
     "examples": [{"nb": "hun stilte opp for laget"}],
 }
@@ -44,7 +44,7 @@ SENSE = {
 
 def test_senses_and_tray_are_stored_exactly_as_given(client):
     # notes-schema "A sense with its own examples" / "Two senses, different complements".
-    second = {"definition": {"nb": "stille seg opp"}, "examples": []}
+    second = {"definition": {"nb": ["stille seg opp"]}, "examples": []}
     note = _create(client, text="stille opp", senses=[SENSE, second], unsorted_examples=[{"nb": "Hun stilte opp i går."}])
     assert note["senses"] == [SENSE, second]
     assert "complement" not in note["senses"][1]
@@ -72,16 +72,17 @@ def test_headword_is_stored_as_given(client):
 
 
 def test_sense_normalisation(client):
-    """An empty complement/provider is ABSENT (SM-C10), empty language lines
-    are dropped, and smia's labels are never stored (SM24)."""
+    """An empty complement/provider is ABSENT (SM-C10), a language whose
+    pills are all empty is dropped, a pill equal to one already kept is
+    dropped (SR1), and smia's labels are never stored (SM24)."""
     note = _create(client, senses=[{
-        "definition": {"nb": "rett", "en": "  "},
+        "definition": {"nb": ["rett", " Rett ", "  "], "en": ["  "]},
         "complement": "  ",
         "provider": "",
         "labels": ["overført"],
         "examples": [{"nb": "Det er rett.", "de": ""}],
     }])
-    assert note["senses"] == [{"definition": {"nb": "rett"}, "examples": [{"nb": "Det er rett."}]}]
+    assert note["senses"] == [{"definition": {"nb": ["rett"]}, "examples": [{"nb": "Det er rett."}]}]
 
 
 def test_retired_fields_are_refused(client):
@@ -99,9 +100,13 @@ def test_invalid_senses_are_rejected_on_create_and_patch(client):
         {"senses": [1]},
         {"senses": [{"definition": "x"}]},
         {"senses": [{"definition": {"nb": 1}}]},
-        {"senses": [{"definition": {"nb": "x"}, "examples": ["plain string"]}]},
-        {"senses": [{"definition": {"nb": "x"}, "examples": [{"en": "no nb"}]}]},
-        {"senses": [{"definition": {"nb": "x"}, "gender": "en"}]},
+        # senses-editor-rehaul SR1: a bare joined string is the retired
+        # D172 shape — a definition language must be a list of pills.
+        {"senses": [{"definition": {"nb": "x"}}]},
+        {"senses": [{"definition": {"nb": ["x", 1]}}]},
+        {"senses": [{"definition": {"nb": ["x"]}, "examples": ["plain string"]}]},
+        {"senses": [{"definition": {"nb": ["x"]}, "examples": [{"en": "no nb"}]}]},
+        {"senses": [{"definition": {"nb": ["x"]}, "gender": "en"}]},
         {"unsorted_examples": ["plain string"]},
         {"unsorted_examples": [{"nb": "  "}]},
     )
@@ -115,7 +120,7 @@ def test_invalid_senses_are_rejected_on_create_and_patch(client):
 
 def test_type_change_round_trip_keeps_every_value(client):
     """SM7 / SM-A13: a type change hides fields and never deletes them."""
-    senses = [SENSE, {"definition": {"en": "to line up"}, "examples": []}]
+    senses = [SENSE, {"definition": {"en": ["to line up"]}, "examples": []}]
     note = _create(client, text="stille opp", headword="å stille opp", pos="verb", senses=senses)
     before = client.get(f"/api/notes/{note['id']}", headers=AUTH).get_json()
     assert client.patch(f"/api/notes/{note['id']}", json={"type": "listening"}, headers=AUTH).status_code == 200
@@ -140,7 +145,7 @@ def test_duplicating_a_ready_captured_note_with_audio(client):
         headword="bil",
         transcription="biːl",
         translations=[{"lang": "en", "text": "car"}, {"lang": "en", "text": "automobile"}],
-        senses=[{"definition": {"en": "car"}, "examples": [{"nb": "Bilen er rød."}]}],
+        senses=[{"definition": {"en": ["car"]}, "examples": [{"nb": "Bilen er rød."}]}],
         unsorted_examples=[{"nb": "Bilen står ute."}],
         inflections=VERB_PARADIGM,
         audio_blob="a" * 64,
@@ -246,7 +251,7 @@ def test_missing_filters_are_anded(client):
     _create(client, text="bare")
     _create(client, text="ipa", transcription="x")
     _create(client, text="tr", translations=[{"lang": "en", "text": "t"}])
-    _create(client, text="ex", senses=[{"definition": {"en": "e"}, "examples": []}])
+    _create(client, text="ex", senses=[{"definition": {"en": ["e"]}, "examples": []}])
     _create(client, text="lem", headword="l")
     _create(client, text="lem-empty", headword="")
     assert _texts(_list(client, "?missing=ipa")) == {"bare", "tr", "ex", "lem", "lem-empty"}
@@ -324,7 +329,7 @@ def _complete_word(client, text, **overrides):
         audio_blob="c" * 64,
         transcription="ɡoː",
         translations=[{"lang": "en", "text": "go"}],
-        senses=[{"definition": {"en": "go"}, "examples": [{"nb": "Vi går."}]}],
+        senses=[{"definition": {"en": ["go"]}, "examples": [{"nb": "Vi går."}]}],
     )
     fields.update(overrides)
     return _create(client, **fields)

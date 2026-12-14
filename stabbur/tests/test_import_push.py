@@ -124,7 +124,9 @@ def test_payload_is_always_draft_never_ready():
 def test_payload_carries_merged_fields():
     """stabbur-senses-model: a word candidate's translations and examples
     are written as ONE sense, folded exactly as the senses migration (SM10)
-    folds a pre-migration note."""
+    folds a pre-migration note. senses-editor-rehaul SR1/SR2: the fold's
+    " / " join is then split into pills, the same way the definition-pills
+    migration splits a pre-existing note."""
     fields = {
         "text": "hund",
         "note_type": "word",
@@ -137,7 +139,7 @@ def test_payload_carries_merged_fields():
     payload = import_push.build_note_payload(fields, {"text": "ntnu"}, "sha256hash", "n1", run_id=1)
     assert payload["text"] == "hund"
     assert payload["translations"] == []
-    assert payload["senses"] == [{"definition": {"en": "dog / hound"}, "examples": [{"nb": "Jeg har en hund."}]}]
+    assert payload["senses"] == [{"definition": {"en": ["dog", "hound"]}, "examples": [{"nb": "Jeg har en hund."}]}]
     assert payload["unsorted_examples"] == []
     assert "examples" not in payload and "lemma" not in payload
     assert payload["pos"] == "noun"
