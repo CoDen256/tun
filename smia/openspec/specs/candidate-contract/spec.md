@@ -75,9 +75,9 @@ A candidate describing a Norwegian noun MAY carry `gender` as a **list of articl
 
 **Exception — `/tts`:** a `/tts` candidate SHALL NOT carry `gender` either. It is derivable from what the candidate already shows — the `{article}` inside `senses`, or the article inside `transcript` — so a separate field would repeat it (operator, 2026-12-08, `tts-afterfixes` TA6). smia still derives it internally to order candidates.
 
-**Exception — `/definitions`:** a `/definitions` candidate SHALL NOT carry `gender` either, for the same reason: it is the `{article}` inside a `senses` member (operator, 2026-12-08, `definitions-split` DF3). smia still derives it internally to order candidates.
+**Exception — `/definitions`:** a `/definitions` candidate is one `(entry, pos, gender)` group, so its `gender` SHALL be a single article string (`en`, `ei`, `et` or `en/ei`) on a noun whose gender the provider supplies, never a list (operator, 2026-12-09, `senses-and-expressions` SE2; this supersedes `definitions-split` DF3's rule that it carries none). A source mark SHALL be mapped to the article vocabulary.
 
-The `m`/`f`/`n` prohibition is **unchanged and unqualified**: the `senses` strings of `/tts` and `/definitions` carry `{en}`/`{ei}`/`{et}`/`{en/ei}`, never a source's own marks.
+The `m`/`f`/`n` prohibition is **unchanged and unqualified**: the `senses` strings of `/tts` and the `gender` of `/definitions` carry `en`/`ei`/`et`/`en/ei`, never a source's own marks.
 
 #### Scenario: One gender vocabulary
 - **WHEN** any candidate reports a gender
@@ -87,8 +87,8 @@ The `m`/`f`/`n` prohibition is **unchanged and unqualified**: the `senses` strin
 - **WHEN** one recording is filed under both a masculine and a neuter entry of the same word
 - **THEN** its `gender` is `["en", "et"]`, and no field holds the string `en / et`
 
-#### Scenario: Inflections, tts and definitions carry none
-- **WHEN** `/inflections`, `/tts` or `/definitions` returns a noun candidate
+#### Scenario: Inflections and tts carry none
+- **WHEN** `/inflections` or `/tts` returns a noun candidate
 - **THEN** it has no `gender` key
 
 #### Scenario: Inflections has no gender key
@@ -97,7 +97,7 @@ The `m`/`f`/`n` prohibition is **unchanged and unqualified**: the `senses` strin
 
 #### Scenario: A source gender mark never reaches a payload
 - **WHEN** dict.cc marks an entry `{m}` or `{n}`
-- **THEN** every place it surfaces — including a `/tts` or `/definitions` `senses` string — spells it `{en}` or `{et}`
+- **THEN** every place it surfaces — including a `/tts` `senses` string and a `/definitions` `gender` — spells it as an article (`{en}`, `et`), never `m` or `n`
 
 #### Scenario: Shown with the part of speech
 - **WHEN** a caller renders a noun candidate's part-of-speech badge
@@ -131,7 +131,7 @@ Candidates SHALL be returned in smia's priority order, and a caller that takes o
 ### Requirement: Alternatives join with a slash, explanations with a semicolon
 Where a candidate field holds several values of the same kind — spelling variants, same-sense translations, the senses one answer serves — they SHALL be joined with ` / `. Where it holds separate explanations or definitions, they SHALL be joined with `; `. No kind SHALL invent a third separator.
 
-**On `/definitions`:** `definition` SHALL hold **one** equivalent and SHALL NOT join alternatives at all — each equivalent is its own candidate (`definitions-split` DF4). The ` / ` separator is used inside a `senses` bracket (joining labels) and, on google's `nb→nb` pair, inside a synonym group's `definition`, which is one group of same-sense words rather than a list of alternatives.
+**On `/definitions`:** an item's `definition` is an object keyed by language, and each value joins same-sense alternatives with `/` (`senses-and-expressions` SE2 and its item-merge rule); google's synonym groups join with ` / `. This supersedes `definitions-split` DF4's one-equivalent-per-candidate rule.
 
 #### Scenario: Senses of one recording
 - **WHEN** one `/tts` recording serves three labelled senses
@@ -141,9 +141,9 @@ Where a candidate field holds several values of the same kind — spelling varia
 - **WHEN** an `/examples` candidate's definition has several explanations
 - **THEN** its `sense` joins them with `; `
 
-#### Scenario: Definitions do not join alternatives
-- **WHEN** `/definitions` returns a word with two equivalents of one part of speech
-- **THEN** there are two candidates, and neither `definition` contains ` / `
+#### Scenario: Definitions merge same-sense values
+- **WHEN** `/definitions` merges two items that share a definition value
+- **THEN** the merged item's value for that language joins them with `/`
 
 ### Requirement: Every kind answers with a flat candidate list
 A lookup SHALL answer `{provider, candidates: [...]}`, a flat list in smia's priority order. A kind SHALL NOT group candidates into keyed objects; a grouping dimension (the dialect of a transcription) SHALL be a field on the candidate, and the caller SHALL group by it if it wants to.

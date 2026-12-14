@@ -5,9 +5,11 @@ Cross-cutting catalog and health data backing `/ui` and letting callers (hover-t
 ## Requirements
 
 ### Requirement: Provider catalog is discoverable
-The system SHALL expose `GET /providers` returning, for every kind (`inflections`, `ipa`, `tts`, `stt`, `translations`, `definitions`, `examples`, `links`), the list of currently configured provider names. This is the source callers (hover-translate, stabbur, `/ui`) use to build a provider picker — the catalog is declarative config, not a computed ranking. For every provider whose answers are backed by a local, importable table, the response SHALL additionally report that provider's current record count, keyed by kind and provider name; providers with no local table (live API calls, manual-link adapters) SHALL omit the count entirely rather than reporting zero or a placeholder.
+The system SHALL expose `GET /providers` returning, for every kind (`inflections`, `ipa`, `tts`, `stt`, `translations`, `definitions`, `expressions`, `links`), the list of currently configured provider names. This is the source callers (hover-translate, stabbur, `/ui`) use to build a provider picker; the catalog is declarative config, not a computed ranking. For every provider whose answers are backed by a local, importable table, the response SHALL additionally report that provider's current record count, keyed by kind and provider name. Providers with no local table (live API calls, manual-link adapters) SHALL omit the count entirely rather than reporting zero or a placeholder.
 
 A provider name MAY appear under more than one kind. The same name under two kinds refers to the same upstream source answering two different questions, and each kind's entry SHALL be independent: being configured for one kind SHALL NOT imply being configured for the other.
+
+There SHALL be no `examples` kind.
 
 #### Scenario: Catalog reflects configuration
 - **WHEN** `GET /providers` is called
@@ -15,7 +17,7 @@ A provider name MAY appear under more than one kind. The same name under two kin
 
 #### Scenario: The definitions kind is enumerated
 - **WHEN** `GET /providers` is called
-- **THEN** the response includes a `definitions` entry listing `dictcc_api`, `dictcc_static`, `google`, `lexin` and `ordbokene`
+- **THEN** the response includes a `definitions` entry listing `dictcc_api`, `dictcc_static`, `google`, `kaikki`, `lexin` and `ordbokene`
 
 #### Scenario: Translations lists machine translation only
 - **WHEN** `GET /providers` is called
@@ -23,7 +25,7 @@ A provider name MAY appear under more than one kind. The same name under two kin
 
 #### Scenario: One provider under two kinds
 - **WHEN** `GET /providers` is called
-- **THEN** `google` appears under both `translations` and `definitions`, and `ordbokene` under both `examples` and `definitions`
+- **THEN** `google` appears under both `translations` and `definitions`, and `ordbokene`, `lexin` and `kaikki` each appear under both `definitions` and `expressions`
 
 #### Scenario: Table-backed provider reports its record count
 - **WHEN** `GET /providers` is called and a provider (e.g. `dictcc_static`) is backed by an imported table
@@ -37,13 +39,9 @@ A provider name MAY appear under more than one kind. The same name under two kin
 - **WHEN** an operator runs a `scripts/import_*` job that populates a previously-empty table, then calls `GET /providers` again
 - **THEN** the reported count for that provider reflects the newly-imported rows immediately, with no smia restart required
 
-#### Scenario: The examples kind is enumerated
+#### Scenario: Examples is gone, expressions is listed
 - **WHEN** `GET /providers` is called
-- **THEN** the response includes an `examples` entry listing its configured providers
-
-#### Scenario: Corpus-backed example providers report counts
-- **WHEN** `GET /providers` is called after the example corpora have been imported
-- **THEN** `tatoeba`, `leipzig` and `kaikki` report their current sentence/entry counts under the `examples` kind, while the live-API `ordbokene` provider reports none
+- **THEN** there is no `examples` key, and an `expressions` entry lists `ordbokene`, `lexin`, `kaikki`, `dictcc_api` and `dictcc_static`
 
 ### Requirement: Provider health is observable
 The system SHALL expose `GET /health` returning, per provider, its last-success timestamp, last-failure timestamp (if any), and any known quota/rate-limit state. This SHALL NOT influence which provider a request uses — it is informational only, for `/ui` and for callers deciding where to route a request.
