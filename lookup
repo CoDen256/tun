@@ -2,14 +2,22 @@
 
 # lookup — query SMIA for pronunciation (IPA) and translation
 # Usage:
-#   lookup -e "a door"           # English → Norwegian translation + IPA
-#   lookup -d "ein Tisch"        # German → Norwegian translation + IPA
-#   lookup "bok"                 # Norwegian → IPA (default)
-#   lookup -e -i "a door"        # English → IPA only (no translation)
+#   lookup -e "a door"                                  # English → Norwegian translation + IPA
+#   lookup -d "ein Tisch"                                # German → Norwegian translation + IPA
+#   lookup "bok"                                         # Norwegian → IPA (default)
+#   lookup -i "bok"                                      # IPA only (no translation)
+#   lookup -e "a door" "a cat" -d "ein Tisch" -n "bok"   # mixed, several words per language
 #
-# Output format:
-#   "translation,[ipa]"
-#   "[ipa]"                      # if -i flag is used
+# A language flag (-e/-d/-n) is STICKY: it switches the language for every
+# word that follows, until the next language flag. -n switches explicitly
+# back to Norwegian (the default at the start of the command, so it's only
+# needed to switch back mid-command). One result block is printed per word.
+#
+# Output, one fenced block per word:
+#   ```
+#   translation
+#   [ipa]
+#   ```
 #
 # Auth / host (D159/D160 — the one shared check in libs/pyservice/auth.py):
 #   direct to smia-backend (dev loopback, no gateway in front) needs
@@ -32,31 +40,39 @@ HOST="${SMIA_HOST:-https://coden256.dev/smia}"
 TOKEN="${INTERNAL_TOKEN:-}"
 OPERATOR_USER_NAME="${OPERATOR_USER:-operator}"
 OPERATOR_PASS="${OPERATOR_AUTH_TOKEN:-}"
-LANG_FROM="nb"
 IPA_ONLY=false
 PROVIDER="${PROVIDER:-nst}"
 TRANSLATE_PROVIDER="${TRANSLATE_PROVIDER:-google}"
 
 usage() {
-	echo "Usage: lookup [-e|-d] [-i] [-H host] [-T token] [-u user] [-p pass] WORD" >&2
-	echo "  -e        English input" >&2
-	echo "  -d        German input" >&2
-	echo "  -i        IPA only (no translation)" >&2
-	echo "  -H host   SMIA base URL (default http://localhost:5055)" >&2
+	echo "Usage: lookup [-e|-d|-n] [WORD...] ... [-i] [-H host] [-T token] [-u user] [-p pass]" >&2
+	echo "  -e        following words are English input, until the next -e/-d/-n" >&2
+	echo "  -d        following words are German input, until the next -e/-d/-n" >&2
+	echo "  -n        following words are Norwegian input (the default)" >&2
+	echo "  -i        IPA only (no translation), applies to every word" >&2
+	echo "  -H host   SMIA base URL (default https://coden256.dev/smia)" >&2
 	echo "  -T token  internal token (Bearer auth, direct loopback access)" >&2
 	echo "  -u user   operator basic-auth username (default: operator)" >&2
 	echo "  -p pass   operator basic-auth password (through the gateway)" >&2
 	exit 1
 }
 
+CURRENT_LANG="nb"
+WORDS=()      # parallel arrays: lang + text per word, in order given
+WORD_LANGS=()
+
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		-e)
-			LANG_FROM="en"
+			CURRENT_LANG="en"
 			shift
 			;;
 		-d)
-			LANG_FROM="de"
+			CURRENT_LANG="de"
+			shift
+			;;
+		-n)
+			CURRENT_LANG="nb"
 			shift
 			;;
 		-i)
@@ -84,13 +100,14 @@ while [[ $# -gt 0 ]]; do
 			usage
 			;;
 		*)
-			break
+			WORDS+=("$1")
+			WORD_LANGS+=("$CURRENT_LANG")
+			shift
 			;;
 	esac
 done
 
-QUERY="$1"
-if [[ -z "$QUERY" ]]; then
+if [[ ${#WORDS[@]} -eq 0 ]]; then
 	usage
 fi
 
@@ -146,29 +163,48 @@ get_translation() {
 	echo "$response" | jq -r '.candidates[0].text // empty'
 }
 
-if [[ "$IPA_ONLY" == true ]]; then
-	ipa=$(get_ipa "$QUERY" "$LANG_FROM") || exit 1
-	if [[ -n "$ipa" ]]; then
-		echo -e "\n[$ipa]"
-	else
-		echo -e "No IPA found" >&2
-		exit 1
+lookup_one() {
+	local query="$1"
+	local lang_from="$2"
+
+	if [[ "$IPA_ONLY" == true ]]; then
+		local ipa
+		ipa=$(get_ipa "$query" "$lang_from") || { echo '```' && echo "error" && echo '```'; return; }
+		echo '```'
+		if [[ -n "$ipa" ]]; then
+			echo "[$ipa]"
+		else
+			echo "no IPA found"
+		fi
+		echo '```'
+		return
 	fi
-else
-	if [[ "$LANG_FROM" == "nb" ]]; then
-		translation="$QUERY"
+
+	local translation
+	if [[ "$lang_from" == "nb" ]]; then
+		translation="$query"
 	else
-		translation=$(get_translation "$QUERY" "$LANG_FROM" "nb") || exit 1
+		translation=$(get_translation "$query" "$lang_from" "nb") || { echo '```' && echo "error" && echo '```'; return; }
 		if [[ -z "$translation" ]]; then
-			echo -e "No translation found for: $QUERY" >&2
-			exit 1
+			echo '```'
+			echo "no translation found for: $query"
+			echo '```'
+			return
 		fi
 	fi
 
-	ipa=$(get_ipa "$translation" "nb") || exit 1
-	if [[ -z "$ipa" ]]; then
-		echo -e "$translation\n[no IPA found]"
+	local ipa
+	ipa=$(get_ipa "$translation" "nb") || { echo '```' && echo "$translation" && echo "error" && echo '```'; return; }
+	echo '```'
+	echo "$translation"
+	if [[ -n "$ipa" ]]; then
+		echo "[$ipa]"
 	else
-		echo -e "$translation\n[$ipa]"
+		echo "no IPA found"
 	fi
-fi
+	echo '```'
+}
+
+for i in "${!WORDS[@]}"; do
+	lookup_one "${WORDS[$i]}" "${WORD_LANGS[$i]}"
+done
