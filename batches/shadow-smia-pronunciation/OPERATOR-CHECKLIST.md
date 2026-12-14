@@ -762,3 +762,17 @@ reviewer read the diff and found nothing blocking.
   adapted builder must do one full re-pull.
 - Not tested at all: every other criterion (SM-A…SM-F outside the fix scope) is
   **built, not agent-verified (operator scope)**; SM-D08 cannot be shown on dev data.
+
+### Spec archive of the smia changes (2026-12-14)
+
+All eight smia changes were archived with spec sync, in dependency order,
+`openspec validate --specs` passing after each (16/16). `openspec archive`
+refused the overlapping deltas, so the specs were merged by hand through the
+sync skill; incomplete tasks were archived as-is (provider-contract-unify 28/29,
+ipa-afterfixes 25/27, inflections-afterfixes 13/14). Skim the main specs
+under `smia/openspec/specs/` for these **known stale spots**: translate-api's
+first two requirements (still `{text, context?}` candidates), older tts-api
+scenarios (synthetic dict.cc voice, `{text, lang}` request shapes), and
+smia-ui's TBD Purpose. `examples-api` was deleted (all requirements removed by
+senses-and-expressions); candidate-contract's `/definitions` gender text was
+edited to match that change's design.
