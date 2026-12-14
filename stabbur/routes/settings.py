@@ -78,6 +78,8 @@ ALLOWED_SETTINGS_KEYS = {
     "override_prefill", "default_target_langs", "providers",
     "triage_navigate_save", "theme", "value_color", "value_color_custom",
     "youtube_clip_before_sec", "youtube_clip_after_sec",
+    # note-list-filters NL7.
+    "notes_rows_per_page",
     # stabbur-senses-model: one object per Settings section (settings_store).
     *settings_store.SECTION_COLUMNS,
 }
@@ -190,6 +192,9 @@ def _validate_patch_body(body: dict) -> str | None:
         value = body["youtube_clip_after_sec"]
         if not isinstance(value, int) or isinstance(value, bool) or not (lo <= value <= hi):
             return f"youtube_clip_after_sec must be an integer between {lo} and {hi}"
+
+    if "notes_rows_per_page" in body and body["notes_rows_per_page"] not in settings_store.NOTES_ROWS_PER_PAGE_CHOICES:
+        return f"notes_rows_per_page must be one of {settings_store.NOTES_ROWS_PER_PAGE_CHOICES}"
 
     for section in settings_store.SECTION_COLUMNS:
         if section in body:

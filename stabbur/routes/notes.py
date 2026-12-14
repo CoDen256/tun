@@ -11,8 +11,9 @@ import datetime
 import json
 
 from flask import jsonify, request
-from sqlalchemy import Float, Text, and_, case, cast, func, literal, or_, select
+from sqlalchemy import Text, case, cast, func, literal, or_, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.types import UserDefinedType
 
 import similarity
 from db.models import (
@@ -169,87 +170,9 @@ def _is_missing(column):
     return or_(column.is_(None), column == "")
 
 
-# stabbur-editor-redesign notes-browser delta: the editor's done-markers,
-# computed in SQL so the list can sort on them server-side and page. Since
-# stabbur-senses-model the applicable fields follow the note TYPE (SM5,
-# db/models.py NOTE_TYPE_FIELDS), exactly as the editor's markers do (ui.js
-# `groups`):
-#   Word    text, type; on a word note also pos, headword, + inflections
-#           when the pos has a paradigm (every completeness slot filled)
-#   Sound   audio; transcription (IPA) on every type but grammar
-#   Meaning senses on word/expression; translations on expression,
-#           listening, pronunciation, grammar
-#   Grammar the linked rule — counted only when type = grammar
-# The paradigm slots are smia's canonical order (smia adapters/_paradigms.py,
-# SM17), the editor's SHAPES. Completeness counts only the slots every
-# paradigm of the pos has: a verb's four participles are absent for a
-# carried particle (`ta opp`) and stay empty by design, so they do not count.
-# Adverb's slots are not a paradigm and do not count.
-PARADIGM_FIELDS = {
-    "substantiv": ("article", "sg_indef", "sg_def", "pl_indef", "pl_def"),
-    "adjektiv": ("positiv", "nøytrum", "flertall", "komparativ", "superlativ"),
-    "verb": (
-        "infinitiv", "presens", "preteritum", "perfektum",
-        "presens_partisipp", "perfektum_partisipp",
-        "perfektum_partisipp_nøytrum", "perfektum_partisipp_flertall",
-    ),
-}
-COMPLETENESS_PARADIGM_FIELDS = {**PARADIGM_FIELDS, "verb": PARADIGM_FIELDS["verb"][:4]}
-
-
 def _filled(column):
     return case((_is_missing(column), 0), else_=1)
 
-
-def _when(condition, value):
-    return case((condition, value), else_=0)
-
-
-def _completeness_columns():
-    """(filled, applicable) as SQL expressions over `notes`."""
-    paradigm_filled = case(
-        *[
-            (
-                and_(
-                    Note.pos == pos,
-                    *[func.coalesce(func.btrim(Note.inflections[key].astext), "") != "" for key in keys],
-                ),
-                1,
-            )
-            for pos, keys in COMPLETENESS_PARADIGM_FIELDS.items()
-        ],
-        else_=0,
-    )
-    paradigm_applicable = case((Note.pos.in_(tuple(PARADIGM_FIELDS)), 1), else_=0)
-    is_word = Note.type == "word"
-    has_ipa = Note.type != "grammar"
-    has_senses = Note.type.in_(SENSE_NOTE_TYPES)
-    has_translations = Note.type.in_(TRANSLATION_NOTE_TYPES)
-    is_grammar = Note.type == "grammar"
-    grammar_filled = case((and_(is_grammar, Note.grammar_rule_id.is_not(None)), 1), else_=0)
-    filled = (
-        _filled(Note.text)
-        + _filled(Note.type)
-        + _filled(Note.audio_blob)
-        + _when(is_word, _filled(Note.pos) + _filled(Note.headword) + paradigm_filled)
-        + _when(has_ipa, _filled(Note.transcription))
-        + _when(has_senses, _filled(Note.senses))
-        + _when(has_translations, _filled(Note.translations))
-        + grammar_filled
-    )
-    applicable = (
-        literal(3)
-        + _when(is_word, 2 + paradigm_applicable)
-        + _when(has_ipa, 1)
-        + _when(has_senses, 1)
-        + _when(has_translations, 1)
-        + _when(is_grammar, 1)
-    )
-    return filled, applicable
-
-
-COMPLETENESS_FILLED, COMPLETENESS_APPLICABLE = _completeness_columns()
-COMPLETENESS_RATIO = cast(COMPLETENESS_FILLED, Float) / cast(COMPLETENESS_APPLICABLE, Float)
 
 # The notes browser's multi-value filters: a comma-separated list (repeating
 # the parameter works too). "missing" names a field the operator wants
@@ -272,17 +195,158 @@ UPDATED_WITHIN_WINDOWS = {
     "month": datetime.timedelta(days=30),
 }
 
-AUTHORING_SORTS = {
-    # Least complete first; ties by most recently updated.
-    "complete_asc": (COMPLETENESS_RATIO.asc(), Note.updated_at.desc()),
-    "complete_desc": (COMPLETENESS_RATIO.desc(), Note.updated_at.desc()),
-    "updated_desc": Note.updated_at.desc(),
-    "updated_asc": Note.updated_at.asc(),
-    "created_desc": Note.created_at.desc(),
-    "created_asc": Note.created_at.asc(),
-    "text_asc": Note.text.asc(),
-    "text_desc": Note.text.desc(),
+# note-list-filters NL4/NL5: sorting by any of the nine columns, either
+# direction, server-side (so paging stays consistent), plus the "best
+# match" relevance order used while a search term is present and no column
+# has been picked. `translation` mirrors ui.js's `glossOf` well enough for
+# sorting (first sense's definition, falling back to the first
+# translation) without needing jsonb key-order guarantees for anything
+# load-bearing — it is a sort tiebreak, not a search match.
+class _JSONPath(UserDefinedType):
+    """Postgres' `jsonpath` type — no SQLAlchemy built-in exists for it."""
+
+    cache_ok = True
+
+    def get_col_spec(self, **kw):
+        return "jsonpath"
+
+
+_REGEX_SPECIAL = set(".^$*+?()[]{}\\|")
+
+
+def _regex_escape(value: str) -> str:
+    """Escapes a plain substring for jsonpath's `like_regex`, so a search
+    term is matched literally rather than as a pattern."""
+    return "".join(f"\\{c}" if c in _REGEX_SPECIAL else c for c in value)
+
+
+def _like_escape(value: str) -> str:
+    """Escapes SQL LIKE/ILIKE wildcards so a literal `%` or `_` in a search
+    term is matched literally, not as a wildcard."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _jsonpath_string_literal(value: str) -> str:
+    """Escapes `value` as a double-quoted jsonpath string literal (backslash
+    and `"` are the only characters jsonpath's string-literal grammar
+    requires escaped)."""
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _jsonb_value_match(column, path_template: str, pattern: str):
+    """True when some STRING VALUE — never a key — reached by the path
+    contains `pattern`, case-insensitively. A jsonpath filter's `@` only
+    ever binds to a member's VALUE or an array element, never to an object
+    key, which is what keeps this from ever matching a stored key name
+    (NL5's "definition" scenario).
+
+    Postgres' jsonpath grammar requires `like_regex`'s pattern to be a
+    STRING LITERAL — unlike every other jsonpath operand, it cannot be a
+    `vars` reference (confirmed against PG17: `like_regex $pattern` is a
+    syntax error, not a runtime one). So the pattern is interpolated into
+    the path text itself, as a properly escaped jsonpath string literal —
+    `path_template` takes a `{pattern}` placeholder for exactly that
+    literal, never the raw pattern, so this can't be reshaped into
+    anything other than the `like_regex` operand."""
+    path = path_template.format(pattern=_jsonpath_string_literal(pattern))
+    return func.jsonb_path_exists(column, cast(literal(path), _JSONPath()))
+
+
+SEARCH_SCOPES = ("text", "senses", "examples", "translations")
+
+
+def _search_scope_predicate(scope: str, pattern: str, like: str):
+    if scope == "text":
+        return or_(Note.text.ilike(like, escape="\\"), Note.headword.ilike(like, escape="\\"))
+    if scope == "senses":
+        # senses[].definition is {lang: [pill, ...]} — every pill string,
+        # never a language key.
+        return _jsonb_value_match(
+            Note.senses,
+            '$[*].definition.*[*] ? (@.type() == "string" && @ like_regex {pattern} flag "i")',
+            pattern,
+        )
+    if scope == "examples":
+        return or_(
+            _jsonb_value_match(
+                Note.senses,
+                '$[*].examples[*].* ? (@.type() == "string" && @ like_regex {pattern} flag "i")',
+                pattern,
+            ),
+            _jsonb_value_match(
+                Note.unsorted_examples,
+                '$[*].* ? (@.type() == "string" && @ like_regex {pattern} flag "i")',
+                pattern,
+            ),
+        )
+    if scope == "translations":
+        return _jsonb_value_match(
+            Note.translations,
+            '$[*].text ? (@.type() == "string" && @ like_regex {pattern} flag "i")',
+            pattern,
+        )
+    raise ValueError(scope)
+
+
+def _parse_date_bound(value: str, field: str) -> datetime.date:
+    try:
+        return datetime.date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"{field} must be an ISO date (YYYY-MM-DD)") from exc
+
+
+def _date_range_clauses(column, from_date, to_date):
+    """Inclusive-day range on a UTC timestamp column: `from` is that day's
+    midnight, `to` is the midnight of the day AFTER (exclusive), so the
+    whole `to` day counts."""
+    clauses = []
+    if from_date is not None:
+        clauses.append(column >= datetime.datetime.combine(from_date, datetime.time.min, tzinfo=datetime.timezone.utc))
+    if to_date is not None:
+        day_after = to_date + datetime.timedelta(days=1)
+        clauses.append(column < datetime.datetime.combine(day_after, datetime.time.min, tzinfo=datetime.timezone.utc))
+    return clauses
+
+
+TRANSLATION_SORT_EXPR = func.lower(
+    func.coalesce(
+        Note.senses[0]["definition"]["nb"].astext,
+        Note.translations[0]["text"].astext,
+        literal(""),
+    )
+)
+
+SORT_COLUMNS = {
+    "text": Note.text,
+    "type": Note.type,
+    "pos": Note.pos,
+    "translation": TRANSLATION_SORT_EXPR,
+    "origin": Note.origin,
+    "status": Note.status,
+    "audio": _filled(Note.audio_blob),
+    "created": Note.created_at,
+    "updated": Note.updated_at,
 }
+# NL4: Created, Updated and Audio start descending (the UI's first click);
+# every other column starts ascending.
+SORT_DESCENDING_FIRST = {"created", "updated", "audio"}
+
+
+def _column_order(column: str, direction: str):
+    expr = SORT_COLUMNS[column]
+    primary = expr.desc() if direction == "desc" else expr.asc()
+    # NL4: ties are always broken by text A-Z — except on the text column
+    # itself, which needs no tiebreak.
+    return (primary,) if column == "text" else (primary, Note.text.asc())
+
+
+AUTHORING_SORTS = {f"{col}_{d}": _column_order(col, d) for col in SORT_COLUMNS for d in ("asc", "desc")}
+# note-list-filters NL6: the Complete column/bar/sorts are retired. A
+# `complete_*` sort — a stale bookmark, or a queue not yet read through
+# settings_store's migration — reads as the same thing that migration maps
+# it to (Updated, newest first), so this endpoint never 400s on one.
+AUTHORING_SORTS["complete_asc"] = AUTHORING_SORTS["updated_desc"]
+AUTHORING_SORTS["complete_desc"] = AUTHORING_SORTS["updated_desc"]
 
 REQUIRED_CREATE_FIELDS = ("type", "source_lang", "text")
 
@@ -982,9 +1046,13 @@ def register_notes_routes(app):
                 400,
             )
 
+        # note-list-filters NL4/NL5: any of the nine columns in either
+        # direction, or "best" — relevance order, meaningful only with a
+        # search term (q, below); with no term it falls back to Updated ▼,
+        # the same as not having picked a column at all.
         sort = request.args.get("sort", "updated_desc")
-        if sort not in AUTHORING_SORTS:
-            return jsonify({"error": f"sort must be one of {sorted(AUTHORING_SORTS)}"}), 400
+        if sort != "best" and sort not in AUTHORING_SORTS:
+            return jsonify({"error": f"sort must be one of {sorted({*AUTHORING_SORTS, 'best'})}"}), 400
 
         stmt = select(Note).where(Note.deleted_at.is_(None))
         if status:
@@ -1015,17 +1083,33 @@ def register_notes_routes(app):
         source_lang = request.args.get("source_lang")
         if source_lang:
             stmt = stmt.where(Note.source_lang == source_lang)
-        q = request.args.get("q")
+        # note-list-filters NL5: values only, never a stored key name (never
+        # "definition" purely because a sense has that key), limited to the
+        # scope chips (default every scope); ranking for `sort=best` is
+        # computed below, once `q` is known.
+        q = (request.args.get("q") or "").strip()
+        scopes = _multi_arg("scope") or list(SEARCH_SCOPES)
+        bad_scopes = [s for s in scopes if s not in SEARCH_SCOPES]
+        if bad_scopes:
+            return jsonify({"error": f"scope must be one or more of {list(SEARCH_SCOPES)}"}), 400
         if q:
-            needle = f"%{q}%"
-            stmt = stmt.where(
-                or_(
-                    Note.text.ilike(needle),
-                    Note.headword.ilike(needle),
-                    cast(Note.translations, Text).ilike(needle),
-                    cast(Note.senses, Text).ilike(needle),
-                )
-            )
+            pattern = _regex_escape(q)
+            like = f"%{_like_escape(q)}%"
+            stmt = stmt.where(or_(*(_search_scope_predicate(s, pattern, like) for s in scopes)))
+
+        # note-list-filters NL2: Created and Updated are inclusive date
+        # ranges (from, to, or both) — the quick chips (Today/7 days/30
+        # days) are a client-side concern that resolves to `from` before
+        # the request is sent, so this endpoint only ever sees plain dates.
+        try:
+            created_from = _parse_date_bound(request.args["created_from"], "created_from") if request.args.get("created_from") else None
+            created_to = _parse_date_bound(request.args["created_to"], "created_to") if request.args.get("created_to") else None
+            updated_from = _parse_date_bound(request.args["updated_from"], "updated_from") if request.args.get("updated_from") else None
+            updated_to = _parse_date_bound(request.args["updated_to"], "updated_to") if request.args.get("updated_to") else None
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        for clause in (*_date_range_clauses(Note.created_at, created_from, created_to), *_date_range_clauses(Note.updated_at, updated_from, updated_to)):
+            stmt = stmt.where(clause)
 
         # stabbur-triage-queues task 1.1: two dimensions added beyond the
         # operator's list, both free from columns that already exist.
@@ -1073,8 +1157,24 @@ def register_notes_routes(app):
         if offset < 0:
             return jsonify({"error": "offset must not be negative"}), 400
 
-        order = AUTHORING_SORTS[sort]
-        stmt = stmt.order_by(*(order if isinstance(order, tuple) else (order,)))
+        if sort == "best" and q:
+            # NL5: exact text, then starts-with, then the rest; each tier
+            # shorter text first, then A-Z. Scoped by the Text chip only —
+            # ranking is about the headline match, not every scope.
+            needle = q.lower()
+            if "text" in scopes:
+                rank_expr = case(
+                    (func.lower(Note.text) == needle, 0),
+                    (func.lower(Note.text).like(f"{_like_escape(needle)}%", escape="\\"), 1),
+                    else_=2,
+                )
+            else:
+                rank_expr = literal(3)
+            order = (rank_expr.asc(), func.length(Note.text).asc(), Note.text.asc())
+        else:
+            order = AUTHORING_SORTS[sort if sort != "best" else "updated_desc"]
+            order = order if isinstance(order, tuple) else (order,)
+        stmt = stmt.order_by(*order)
 
         with session_scope() as db:
             # The total counts the FILTERS, not the page (task 2.2) — it is
@@ -1096,16 +1196,8 @@ def register_notes_routes(app):
             missing_audio = db.scalar(
                 select(func.count()).select_from(counted).where(_is_missing(counted.c.audio_blob))
             )
-            page = db.execute(
-                stmt.add_columns(COMPLETENESS_FILLED, COMPLETENESS_APPLICABLE).limit(limit).offset(offset)
-            ).all()
-            rows = []
-            for note, filled, applicable in page:
-                row = _serialize_authoring(note)
-                # The same numbers `sort=complete_asc` orders by, for the
-                # list's Complete column.
-                row["completeness"] = {"filled": filled, "applicable": applicable}
-                rows.append(row)
+            page = db.scalars(stmt.limit(limit).offset(offset)).all()
+            rows = [_serialize_authoring(note) for note in page]
             return (
                 jsonify(
                     {

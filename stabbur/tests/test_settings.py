@@ -522,6 +522,26 @@ def test_youtube_clip_window_rejects_out_of_range_value(client, monkeypatch):
     _mock_catalogue(monkeypatch, {})
     assert client.patch("/api/settings", json={"youtube_clip_before_sec": 31}, headers=AUTH).status_code == 400
     assert client.patch("/api/settings", json={"youtube_clip_before_sec": 0}, headers=AUTH).status_code == 400
+
+
+# note-list-filters NL7 (D165): Rows per page is an operator setting, same
+# device everywhere, default 50.
+def test_notes_rows_per_page_defaults_to_fifty(client, monkeypatch):
+    _mock_catalogue(monkeypatch, {})
+    body = client.get("/api/settings", headers=AUTH).get_json()
+    assert body["notes_rows_per_page"] == 50
+
+
+def test_notes_rows_per_page_accepts_only_the_four_choices(client, monkeypatch):
+    _mock_catalogue(monkeypatch, {})
+    for choice in (25, 50, 100, 200):
+        resp = client.patch("/api/settings", json={"notes_rows_per_page": choice}, headers=AUTH)
+        assert resp.status_code == 200, resp.get_json()
+        assert resp.get_json()["notes_rows_per_page"] == choice
+    assert client.patch("/api/settings", json={"notes_rows_per_page": 30}, headers=AUTH).status_code == 400
+
+    body = client.get("/api/settings", headers=AUTH).get_json()
+    assert body["notes_rows_per_page"] == 200
     assert client.patch("/api/settings", json={"youtube_clip_before_sec": "5"}, headers=AUTH).status_code == 400
     assert client.patch("/api/settings", json={"youtube_clip_after_sec": 31}, headers=AUTH).status_code == 400
     assert client.patch("/api/settings", json={"youtube_clip_after_sec": 0}, headers=AUTH).status_code == 400

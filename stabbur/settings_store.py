@@ -38,6 +38,10 @@ TRIAGE_NAVIGATE_SAVE_MODES = ("autosave", "manual")
 DEFAULT_OVERRIDE_PREFILL = True
 DEFAULT_TARGET_LANGS = ("en", "de")
 DEFAULT_TRIAGE_NAVIGATE_SAVE = "autosave"
+# note-list-filters NL7: Rows per page is an operator setting (D165) so it
+# reads the same on every device, not a per-browser localStorage value.
+NOTES_ROWS_PER_PAGE_CHOICES = (25, 50, 100, 200)
+DEFAULT_NOTES_ROWS_PER_PAGE = 50
 # ytdlp-client-unification follow-up: not symmetrical — independent
 # before/after values. Both default to 5, matching the original hardcoded
 # +/-5s until the operator tunes either one.
@@ -66,6 +70,9 @@ QUEUE_FILTER_KEYS = (
     "source_lang",
     "updated_since",
     "q",
+    # note-list-filters NL5: which scopes the search matched against —
+    # comma-separated, a subset of SEARCH_SCOPES; omitted means every scope.
+    "scope",
     "audio_blob_presence",
     "transcription_presence",
     "inflections_presence",
@@ -84,20 +91,49 @@ QUEUE_FILTER_KEYS = (
     "audio",
     "missing",
     "updated_within",
+    # note-list-filters NL2: Created/Updated date ranges. A quick chip
+    # (today/7d/30d) is kept RELATIVE in storage — materialised to a concrete
+    # `from` date only when the queue is actually read for notes — so "7
+    # days" always means the last seven days, not a frozen date window.
+    "created_quick",
+    "created_from",
+    "created_to",
+    "updated_quick",
+    "updated_from",
+    "updated_to",
 )
+SEARCH_SCOPES = ("text", "senses", "examples", "translations")
+DATE_QUICK_CHIPS = ("today", "7d", "30d")
 
 QUEUE_SORTS = (
-    "updated_asc",
-    "updated_desc",
-    "created_asc",
-    "created_desc",
-    "text_asc",
-    "text_desc",
-    "complete_asc",
-    "complete_desc",
+    "best",
+    *(f"{col}_{d}" for col in ("text", "type", "pos", "translation", "origin", "status", "audio", "created", "updated") for d in ("asc", "desc")),
 )
 DEFAULT_QUEUE_SORT = "updated_asc"
 MAX_QUEUE_NAME_LENGTH = 60
+
+# note-list-filters tasks.md 8: a queue saved before this change maps once,
+# read-time, idempotently — applying it to an already-migrated queue is a
+# no-op because the legacy keys it looks for are gone after the first pass.
+_LEGACY_SORT_MAP = {"complete_asc": "updated_desc", "complete_desc": "updated_desc"}
+_LEGACY_UPDATED_SINCE_TO_QUICK = {"24h": "today", "7d": "7d", "30d": "30d"}
+_LEGACY_UPDATED_WITHIN_TO_QUICK = {"today": "today", "week": "7d", "month": "30d"}
+
+
+def _migrate_queue_sort(sort: str) -> str:
+    return _LEGACY_SORT_MAP.get(sort, sort)
+
+
+def _migrate_queue_filters(filters: dict) -> dict:
+    filters = dict(filters)
+    since = filters.pop("updated_since", None)
+    within = filters.pop("updated_within", None)
+    has_updated_range = "updated_quick" in filters or "updated_from" in filters or "updated_to" in filters
+    if not has_updated_range:
+        quick = _LEGACY_UPDATED_SINCE_TO_QUICK.get(since) or _LEGACY_UPDATED_WITHIN_TO_QUICK.get(within)
+        if quick:
+            filters["updated_quick"] = quick
+    return filters
 
 
 def builtin_queues() -> list[dict]:
@@ -128,8 +164,8 @@ def read_queues(db) -> list[dict]:
                 "id": q.get("id"),
                 "name": q.get("name") or "(unnamed)",
                 "builtin": False,
-                "filters": q.get("filters") or {},
-                "sort": q.get("sort") or DEFAULT_QUEUE_SORT,
+                "filters": _migrate_queue_filters(q.get("filters") or {}),
+                "sort": _migrate_queue_sort(q.get("sort") or DEFAULT_QUEUE_SORT),
             }
         )
     return builtin_queues() + own
@@ -198,6 +234,7 @@ def read_scalars(db) -> dict:
         or DEFAULT_YOUTUBE_CLIP_BEFORE_SEC,
         "youtube_clip_after_sec": (row.youtube_clip_after_sec if row else None)
         or DEFAULT_YOUTUBE_CLIP_AFTER_SEC,
+        "notes_rows_per_page": (row.notes_rows_per_page if row else None) or DEFAULT_NOTES_ROWS_PER_PAGE,
     }
 
 
@@ -531,7 +568,7 @@ def write(db, updates: dict, kinds: tuple[str, ...]) -> None:
         row.default_target_langs = updates["default_target_langs"]
     for key in (
         "triage_navigate_save", "theme", "value_color", "value_color_custom",
-        "youtube_clip_before_sec", "youtube_clip_after_sec",
+        "youtube_clip_before_sec", "youtube_clip_after_sec", "notes_rows_per_page",
     ):
         if key in updates:
             setattr(row, key, updates[key])

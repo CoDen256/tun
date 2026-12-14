@@ -335,60 +335,36 @@ def _complete_word(client, text, **overrides):
     return _create(client, **fields)
 
 
-def test_least_complete_first(client):
-    # C11, counted per type since stabbur-senses-model (SM5).
-    _complete_word(client, "complete")
-    _complete_word(client, "lacking", transcription=None, senses=[])
-    _complete_word(client, "nearly", senses=[])
-    body = _list(client, "?sort=complete_asc")
-    assert [n["text"] for n in body["notes"]] == ["lacking", "nearly", "complete"]
-    by_text = {n["text"]: n["completeness"] for n in body["notes"]}
-    # word: text, type, audio + pos, headword + inflections (verb) + IPA +
-    # senses = 8. A word note's translations do not count (SM4).
-    assert by_text["complete"] == {"filled": 8, "applicable": 8}
-    assert by_text["nearly"] == {"filled": 7, "applicable": 8}
-    assert by_text["lacking"] == {"filled": 6, "applicable": 8}
-    assert [n["text"] for n in _list(client, "?sort=complete_desc")["notes"]] == ["complete", "nearly", "lacking"]
+# note-list-filters NL6: the Complete column, its bar and its sorts are
+# retired from the list — `completeness` is no longer on a row, and
+# `complete_asc`/`complete_desc` read as Updated, newest first (so a
+# bookmarked or stored sort never 400s), exactly the `notes-browser` spec
+# delta's "Least complete first" scenario.
+def test_complete_sorts_retired_read_as_updated_desc(client):
+    Session = get_sessionmaker()
+    older = _complete_word(client, "older")
+    newer = _complete_word(client, "newer", senses=[])
+    with Session() as db:
+        db.execute(update(Note).where(Note.id == older["id"]).values(updated_at=datetime.datetime(2020, 1, 1)))
+        db.execute(update(Note).where(Note.id == newer["id"]).values(updated_at=datetime.datetime(2020, 1, 2)))
+        db.commit()
+    for sort in ("complete_asc", "complete_desc"):
+        body = _list(client, f"?sort={sort}")
+        assert [n["text"] for n in body["notes"]] == ["newer", "older"]
+        assert "completeness" not in body["notes"][0]
 
 
-def test_completeness_counts_inflections_only_for_a_paradigm_pos(client):
-    _complete_word(client, "verb-partial", inflections={"infinitiv": "gå", "presens": "går"})
-    # The four participle slots never count: a carried particle has none.
-    _complete_word(client, "verb-no-participles", inflections={
-        "infinitiv": "å ta", "presens": "tar", "preteritum": "tok", "perfektum": "har tatt"})
-    _complete_word(client, "adverb", pos="adverb", inflections={})
-    _complete_word(client, "no-pos", pos=None, inflections={})
-    _complete_word(client, "noun-blank-slot", pos="substantiv",
-                   inflections={"article": "en", "sg_indef": "bil", "sg_def": "bilen", "pl_indef": "biler",
-                                "pl_def": " "})
-    by_text = {n["text"]: n["completeness"] for n in _list(client)["notes"]}
-    assert by_text["verb-partial"] == {"filled": 7, "applicable": 8}
-    assert by_text["verb-no-participles"] == {"filled": 8, "applicable": 8}
-    assert by_text["adverb"] == {"filled": 7, "applicable": 7}
-    assert by_text["no-pos"] == {"filled": 6, "applicable": 7}
-    assert by_text["noun-blank-slot"] == {"filled": 7, "applicable": 8}
+def test_sort_choices_do_not_offer_completeness(client):
+    from routes.notes import AUTHORING_SORTS
 
-
-def test_completeness_counts_the_rule_only_on_a_grammar_note(client):
-    rule = client.post("/api/grammar_rules", json={"title": "V2", "html": "<p>x</p>"}, headers=AUTH).get_json()
-    _complete_word(client, "grammar", type="grammar", pos=None, inflections={}, grammar_rule_id=rule["id"])
-    _complete_word(client, "word-with-rule", pos=None, inflections={}, grammar_rule_id=rule["id"])
-    by_text = {n["text"]: n["completeness"] for n in _list(client)["notes"]}
-    # grammar: text, type, audio + translations + rule; no IPA, no senses.
-    assert by_text["grammar"] == {"filled": 5, "applicable": 5}
-    # word, no pos: text, type, audio, pos, headword, IPA, senses — the rule
-    # is not a word note's field.
-    assert by_text["word-with-rule"] == {"filled": 6, "applicable": 7}
-
-
-def test_completeness_of_expression_and_listening(client):
-    _create(client, type="expression", text="i det hele tatt", translations=[{"lang": "en", "text": "at all"}])
-    _create(client, type="listening", text="hei", transcription="hæi", translations=[{"lang": "en", "text": "hi"}])
-    by_text = {n["text"]: n["completeness"] for n in _list(client)["notes"]}
-    # expression: text, type, audio, IPA, senses, translations.
-    assert by_text["i det hele tatt"] == {"filled": 3, "applicable": 6}
-    # listening: text, type, audio, IPA, translations.
-    assert by_text["hei"] == {"filled": 4, "applicable": 5}
+    # `complete_asc`/`complete_desc` are still ACCEPTED (never a 400, for a
+    # stale bookmark or an unmigrated queue) but alias straight to
+    # `updated_desc` — no sort of their own is offered any more.
+    assert AUTHORING_SORTS["complete_asc"] is AUTHORING_SORTS["updated_desc"]
+    assert AUTHORING_SORTS["complete_desc"] is AUTHORING_SORTS["updated_desc"]
+    _complete_word(client, "plain")
+    body = _list(client)
+    assert "completeness" not in body["notes"][0]
 
 
 def test_filters_page_and_total_together(client):

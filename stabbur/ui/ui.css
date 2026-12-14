@@ -392,9 +392,40 @@ kbd{font:500 10.5px var(--f-mono);color:var(--faint);border:1px solid var(--line
 .tbl tr{cursor:pointer}
 .tbl tbody tr:hover td:first-child{color:var(--accent)}
 .tbl .num{font-family:var(--f-mono);font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
-.cbar{display:inline-block;width:44px;height:3px;background:var(--line);border-radius:2px;vertical-align:middle;position:relative;overflow:hidden}
-.cbar i{position:absolute;inset:0 auto 0 0;background:var(--ink-2)}
 .tblw{overflow-x:auto}
+
+/* ------------------------------------------- note-list-filters -- */
+/* Copied from openspec/changes/note-list-filters/mockups/
+   stabbur-note-list-filters.html "new in this design" block (design: the
+   mockup is normative). The shared filter component (desktop popovers,
+   phone sheet, queue editor) and the sortable table/full pager. */
+.fbw{position:relative;display:inline-flex}
+.fpop{top:38px;left:0;padding:8px}
+.fpop.r{left:auto;right:0}
+.fpop.wide{width:320px;max-width:none}
+.fpop .mi{font-size:13.5px;padding:7px 10px}
+.scp{display:flex;gap:4px;flex-wrap:wrap}
+.vp-phone .scp{padding-top:10px}
+.fc.sm{font-size:12px;padding:2px 9px}
+.pres{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding-top:2px}
+.pres .k{font-size:13.5px;color:var(--ink-2)}
+.seg.xs button{padding:3px 10px;font-size:12px}
+.seg button.any[aria-pressed="true"]{background:var(--sunk);color:var(--ink-2)}
+.drng{display:flex;align-items:center;gap:10px}
+.drng .in{font-size:14px;color:var(--ink);width:auto;flex:1;min-width:0}
+.drng span{color:var(--faint)}
+.drng+.chips{padding-top:8px}
+.tbl th.srt{cursor:pointer;user-select:none}
+.tbl th.srt:hover{color:var(--ink-2)}
+.tbl th.on{color:var(--ink)}
+.ar{font-size:8.5px;margin-left:3px;vertical-align:1px}
+.fc .ar{margin-left:5px}
+.lmeta .fbw .fpop{left:auto;right:0;top:26px}
+.tbl{table-layout:fixed}
+.pager{gap:4px;flex-wrap:wrap}
+.pager button.cur{background:var(--ink);color:var(--bg)}
+.pager>span{margin-left:12px}
+.tbl td.trc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:0}
 
 /* settings */
 .sets{display:flex;flex-direction:column;max-width:720px;padding-bottom:40px}

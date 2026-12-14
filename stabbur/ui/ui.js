@@ -255,20 +255,89 @@
     queue: [], index: 0, history: [], loading: false, truncated: false, busy: false,
   };
   const N = {
-    F: blankFilters(), sort: 'updated', q: '', limit: 50, offset: 0,
+    F: blankFilters(), sort: 'updated_desc', sortExplicit: false, limit: null, offset: 0,
     rows: [], total: 0, all: null, loading: false, seq: 0, error: null,
   };
   const G = { list: null, rule: null, used: [], edit: false, title: '', html: '', isNew: false, loading: false };
   // stabbur-duplicates: the Duplicates page.
   const D = { groups: null, groupCount: 0, readyCount: 0, error: null, seq: 0 };
 
-  function blankFilters() { return { status: 'any', type: [], pos: [], origin: [], audio: 'any', missing: [], within: 'any' }; }
+  // note-list-filters NL1: one flat filter object, the SAME shape a stored
+  // queue uses (settings_store.py QUEUE_FILTER_KEYS) — multi-value fields
+  // are comma-joined strings, a key is simply absent when it means "any".
+  // This is what lets the Notes list and the queue editor share every
+  // rendering and event-handling helper below (`ctx` is 'n' or 'q').
+  function blankFilters() { return {}; }
+  const ORIGIN_OPTS = [['manual', 'Manual'], ['capture', 'Capture'], ['import', 'Import']];
+  const LANG_OPTS = [['no', 'no'], ['de', 'de'], ['en', 'en']];
+  const PRES_FIELDS = [
+    ['audio_blob', 'Audio'], ['transcription', 'IPA'], ['inflections', 'Inflections'],
+    ['senses', 'Senses'], ['unsorted_examples', 'Unsorted examples'], ['translations', 'Translations'],
+    ['headword', 'Headword'],
+  ];
+  const SEARCH_SCOPES = [['text', 'Text'], ['senses', 'Senses'], ['examples', 'Examples'], ['translations', 'Translations']];
+  const DATE_QUICK = [['today', 'Today'], ['7d', '7 days'], ['30d', '30 days']];
+  const QUICK_DAYS = { today: 0, '7d': 7, '30d': 30 };
+  // NL4: the nine sortable columns, in header order; Created/Updated/Audio
+  // start descending (the first click), everything else ascending.
+  const SORT_COLS = [
+    ['text', 'Text'], ['type', 'Type'], ['pos', 'Part of speech'], ['translation', 'Translation'],
+    ['origin', 'Origin'], ['status', 'Status'], ['audio', 'Audio'], ['created', 'Created'], ['updated', 'Updated'],
+  ];
+  const SORT_DESC_FIRST = new Set(['created', 'updated', 'audio']);
+  function ctxF(ctx) { return ctx === 'q' ? S.sheet.qe.filters : N.F; }
+  function multiVals(F, k) { return String(F[k] || '').split(',').map((x) => x.trim()).filter(Boolean); }
+  function setMulti(F, k, vals) { if (vals.length) F[k] = vals.join(','); else delete F[k]; }
+  function toggleMulti(F, k, v) { const cur = multiVals(F, k); const i = cur.indexOf(v); if (i < 0) cur.push(v); else cur.splice(i, 1); setMulti(F, k, cur); }
+  function setSingle(F, k, v) { if (!v || v === 'any') delete F[k]; else F[k] = v; }
+  // NL5: scope is "every scope" when the key is absent — toggling off the
+  // last active one is a no-op (at least one scope always stays on).
+  function activeScopes(F) { return F.scope ? multiVals(F, 'scope') : SEARCH_SCOPES.map(([k]) => k); }
+  function toggleScope(F, k) {
+    const cur = activeScopes(F);
+    const next = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k];
+    if (!next.length) return;
+    setMulti(F, 'scope', next.length === SEARCH_SCOPES.length ? [] : next);
+  }
+  function daysAgoISO(n) { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); }
+  // NL2: a quick chip (today/7d/30d) is stored RELATIVE (`${k}_quick`) so a
+  // saved queue's "last 7 days" always means the seven days before the
+  // moment it is read, never a frozen window — resolved to an absolute
+  // `from` only here, right before the request goes out.
+  function resolveDateRange(F, k) {
+    const quick = F[`${k}_quick`];
+    if (quick) return { from: daysAgoISO(QUICK_DAYS[quick]), to: '' };
+    return { from: F[`${k}_from`] || '', to: F[`${k}_to`] || '' };
+  }
+  function setDateQuick(F, k, v) {
+    const cur = F[`${k}_quick`];
+    delete F[`${k}_from`]; delete F[`${k}_to`];
+    if (cur === v) delete F[`${k}_quick`]; else F[`${k}_quick`] = v;
+  }
+  function setDateBound(F, k, which, v) {
+    delete F[`${k}_quick`];
+    if (v) F[`${k}_${which}`] = v; else delete F[`${k}_${which}`];
+  }
+  const DSHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function dshort(d) { if (!d) return ''; const [, m, dd] = d.split('-'); return `${+dd} ${DSHORT_MONTHS[+m - 1]}`; }
+  function dateRangeLabel(F, k) {
+    const quick = F[`${k}_quick`];
+    if (quick) return quick === 'today' ? 'today' : `last ${QUICK_DAYS[quick]} days`;
+    const from = F[`${k}_from`]; const to = F[`${k}_to`];
+    if (from && to) return `${dshort(from)} – ${dshort(to)}`;
+    if (from) return `from ${dshort(from)}`;
+    if (to) return `until ${dshort(to)}`;
+    return '';
+  }
+  function notesRowsPerPage() { return N.limit || settings().notes_rows_per_page || 50; }
 
   /* -------------------------------------------------- settings + look -- */
   const DEFAULT_SETTINGS = {
     default_target_langs: ['en', 'de'], providers: {}, triage_navigate_save: 'autosave',
     override_prefill: true, theme: 'auto', value_color: 'blue', value_color_custom: null,
     youtube_clip_before_sec: 5, youtube_clip_after_sec: 5,
+    // note-list-filters NL7: the Rows-per-page picker (D165, operator-level).
+    notes_rows_per_page: 50,
     // stabbur-senses-model: the Settings sections (settings_store.py
     // SECTION_DEFAULTS), used only until the first settings read lands.
     prefill: { on_open: { triage: true, editor: false }, inflection_gate: true, auto_continue: { triage: 0, editor: 0 }, next_tab_after_continue: { triage: true, editor: true }, stages: { definitions: 2, ipa: 2, audio: 2, expressions: 2 } },
@@ -1895,17 +1964,17 @@
   }
 
   /* ----------------------------------------------------- picker menus -- */
+  // note-list-filters NL1: the list-style sections of the one shared filter
+  // model (status/type/pos/origin/source language) — presence, the date
+  // ranges and search/sort have their own renderers below, since they are
+  // not a flat option list.
   const FDEF = {
     status: { l: 'Status', single: 1, o: [['any', 'Any'], ['draft', 'Draft'], ['ready', 'Ready']] },
     type: { l: 'Type', o: TYPES.map((t) => [t, t]) },
     pos: { l: 'Part of speech', o: POS.map((t) => [t, t]) },
-    origin: { l: 'Origin', o: [['manual', 'Manual'], ['capture', 'Capture'], ['import', 'Import']] },
-    audio: { l: 'Audio', single: 1, o: [['any', 'Any'], ['has', 'Has audio'], ['none', 'No audio']] },
-    missing: { l: 'Missing', o: [['ipa', 'No IPA'], ['translations', 'No translation'], ['senses', 'No senses'], ['headword', 'No headword']] },
-    within: { l: 'Updated', single: 1, o: [['any', 'Any time'], ['today', 'Today'], ['week', 'This week'], ['month', 'This month']] },
+    origin: { l: 'Origin', o: ORIGIN_OPTS },
+    source_lang: { l: 'Source language', single: 1, o: [['any', 'Any'], ...LANG_OPTS] },
   };
-  const SORTS = [['updated', 'Recently updated'], ['created', 'Recently created'], ['az', 'Text A–Z'], ['complete', 'Least complete first']];
-  const SORT_API = { updated: 'updated_desc', created: 'created_desc', az: 'text_asc', complete: 'complete_asc' };
 
   function langOptions(current) {
     const out = [];
@@ -1936,15 +2005,49 @@
         },
       };
     }
-    if (k === 'sort') return { h: 'Sort by', o: SORTS, get: () => N.sort, set: (v) => { N.sort = v; N.offset = 0; fetchNotes(); } };
+    // note-list-filters NL4: the phone/desktop quick Sort popover — a
+    // single-select list whose re-pick of the active column flips its
+    // direction, via the same setSortFor() the headers and sheets use.
+    if (k === 'sort') {
+      const hasQ = !!(N.F.q || '').trim();
+      const isBest = effectiveSort('n') === 'best';
+      const curCol = N.sort.replace(/_(asc|desc)$/, '');
+      return {
+        h: 'Sort by',
+        o: [...(hasQ ? [['__best', 'Best match']] : []), ...SORT_COLS],
+        get: () => (isBest ? '__best' : curCol),
+        set: (v) => { setSortFor('n', v); N.offset = 0; fetchNotes(); },
+      };
+    }
+    // NL7: the Rows-per-page picker, stored server-side (D165).
+    if (k === 'rows') {
+      return {
+        h: 'Rows per page',
+        o: [25, 50, 100, 200].map((n) => [String(n), String(n)]),
+        get: () => String(notesRowsPerPage()),
+        set: (v) => { N.limit = Number(v); N.offset = 0; patchSettings({ notes_rows_per_page: Number(v) }); fetchNotes(); },
+      };
+    }
     if (k.startsWith('f:')) {
       const f = k.slice(2); const D = FDEF[f];
-      return { h: D.l, o: D.o, multi: !D.single, get: () => N.F[f], set: (v) => { fToggle(f, v); N.offset = 0; fetchNotes(); } };
+      if (!D) return null; // 'f:pres' / 'f:created' / 'f:updated' — custom popovers, see menuHtml()
+      return {
+        h: D.l, o: D.o, multi: !D.single,
+        get: () => (D.single ? (N.F[f] || 'any') : multiVals(N.F, f)),
+        set: (v) => { if (D.single) setSingle(N.F, f, v); else toggleMulti(N.F, f, v); N.offset = 0; fetchNotes(); },
+      };
     }
     return null;
   }
   function menuHtml() {
     if (!S.pick) return '';
+    // The desktop Has/missing, Created and Updated filter buttons open a
+    // custom popover (a presence grid or a date-range block), not a plain
+    // option list — same positioning as every other picker, different body.
+    if (['f:pres', 'f:created', 'f:updated'].includes(S.pick.k)) {
+      const body = S.pick.k === 'f:pres' ? presGridHtml('n', N.F) : dateBlockHtml('n', N.F, S.pick.k.slice(2));
+      return `<div class="menu fpop wide ${S.pick.up ? 'up' : ''}" style="left:${S.pick.x}px;top:${S.pick.y}px">${body}</div>`;
+    }
     const D = pickDef(S.pick.k);
     if (!D) return '';
     const val = D.get();
@@ -3179,30 +3282,64 @@
   const pickAway = (sh, keep) => sh.ids.find((id) => id !== keep && sh.notes[id] && sh.notes[id].status === 'draft') || sh.ids.find((id) => id !== keep);
 
   /* ----------------------------------------------- notes list + filters -- */
-  function fToggle(f, v) {
-    const D = FDEF[f];
-    if (D.single) N.F[f] = (N.F[f] === v && v !== 'any') ? 'any' : v;
-    else { const a = N.F[f]; const i = a.indexOf(v); if (i < 0) a.push(v); else a.splice(i, 1); }
-  }
+  // note-list-filters NL1: everything below renders the SAME filter set for
+  // two contexts — 'n' (the Notes list, reading/writing N.F) and 'q' (the
+  // queue editor, reading/writing S.sheet.qe.filters) — and both use the
+  // flat, comma-joined shape settings_store.py's QUEUE_FILTER_KEYS already
+  // defines, so a chip toggled here and a queue loaded from storage are the
+  // same data.
   function activeChips() {
-    const out = [];
-    Object.keys(FDEF).forEach((f) => {
-      const D = FDEF[f];
-      if (D.single) { if (N.F[f] !== 'any') out.push([f, N.F[f], D.o.find((o) => o[0] === N.F[f])[1].toLowerCase()]); } else N.F[f].forEach((v) => out.push([f, v, D.o.find((o) => o[0] === v)[1].toLowerCase()]));
+    const F = N.F; const out = [];
+    if (F.status) out.push(['status', F.status, FDEF.status.o.find((o) => o[0] === F.status)[1].toLowerCase()]);
+    if (F.source_lang) out.push(['source_lang', F.source_lang, `source ${F.source_lang}`]);
+    ['type', 'pos', 'origin'].forEach((f) => {
+      multiVals(F, f).forEach((v) => { const opt = FDEF[f].o.find((o) => o[0] === v); out.push([f, v, (opt ? opt[1] : v).toLowerCase()]); });
+    });
+    PRES_FIELDS.forEach(([k, l]) => {
+      const key = `${k}_presence`; const state = F[key];
+      if (state) out.push(['pres', key, `${state === 'has' ? 'Has' : 'Missing'} ${l === 'IPA' ? l : l.toLowerCase()}`]);
+    });
+    ['created', 'updated'].forEach((k) => {
+      const lbl = dateRangeLabel(F, k);
+      if (lbl) out.push([k, '', `${k === 'created' ? 'Created' : 'Updated'} ${lbl}`]);
     });
     return out;
   }
-  function notesFilterParams() {
-    const F = N.F; const p = {};
-    if (F.status !== 'any') p.status = F.status;
-    if (F.type.length) p.type = F.type.join(',');
-    if (F.pos.length) p.pos = F.pos.join(',');
-    if (F.origin.length) p.origin = F.origin.join(',');
-    if (F.audio !== 'any') p.audio = F.audio;
-    if (F.missing.length) p.missing = F.missing.join(',');
-    if (F.within !== 'any') p.updated_within = F.within;
-    if (N.q.trim()) p.q = N.q.trim();
+  function resolvedFilterParams(F) {
+    const p = { ...F };
+    ['created', 'updated'].forEach((k) => {
+      delete p[`${k}_quick`];
+      const r = resolveDateRange(F, k);
+      if (r.from) p[`${k}_from`] = r.from; else delete p[`${k}_from`];
+      if (r.to) p[`${k}_to`] = r.to; else delete p[`${k}_to`];
+    });
     return p;
+  }
+  function notesFilterParams() { return resolvedFilterParams(N.F); }
+  // NL4/NL5: the effective sort sent to the server — a column the operator
+  // explicitly picked wins; otherwise a search term means Best match and no
+  // term means Updated, newest first (the same as before this change).
+  function effectiveSort(ctx) {
+    if (ctx === 'q') return S.sheet.qe.sort || 'updated_asc';
+    if (N.sortExplicit) return N.sort;
+    return (N.F.q || '').trim() ? 'best' : 'updated_desc';
+  }
+  function setSortFor(ctx, v) {
+    if (v === '__best') {
+      if (ctx === 'q') S.sheet.qe.sort = 'best'; else N.sortExplicit = false;
+      return;
+    }
+    if (ctx === 'q') {
+      const qe = S.sheet.qe;
+      const curCol = (qe.sort || '').replace(/_(asc|desc)$/, ''); const curDir = (qe.sort || '').endsWith('_asc') ? 'asc' : 'desc';
+      const showing = qe.sort !== 'best' && curCol === v;
+      qe.sort = showing ? `${v}_${curDir === 'asc' ? 'desc' : 'asc'}` : `${v}_${SORT_DESC_FIRST.has(v) ? 'desc' : 'asc'}`;
+      return;
+    }
+    const curCol = N.sort.replace(/_(asc|desc)$/, '');
+    const showing = N.sortExplicit && curCol === v;
+    N.sort = showing ? (N.sort.endsWith('_asc') ? `${v}_desc` : `${v}_asc`) : `${v}_${SORT_DESC_FIRST.has(v) ? 'desc' : 'asc'}`;
+    N.sortExplicit = true;
   }
   let notesTimer;
   function fetchNotesSoon() { clearTimeout(notesTimer); notesTimer = setTimeout(fetchNotes, 250); }
@@ -3210,7 +3347,7 @@
     const seq = ++N.seq;
     N.loading = true;
     scheduleRender();
-    const r = await api(`/api/notes/authoring${qs({ ...notesFilterParams(), sort: SORT_API[N.sort], limit: N.limit, offset: N.offset })}`);
+    const r = await api(`/api/notes/authoring${qs({ ...notesFilterParams(), sort: effectiveSort('n'), limit: notesRowsPerPage(), offset: N.offset })}`);
     if (seq !== N.seq) return;
     N.loading = false;
     if (r.status === 200) { N.rows = r.body.notes || []; N.total = r.body.total || 0; N.error = null; } else { N.rows = []; N.total = 0; N.error = errMsg(r, 'Could not load notes'); }
@@ -3229,43 +3366,117 @@
     if (d < 365) return `${Math.round(d / 30)} mo`;
     return `${Math.round(d / 365)} y`;
   }
+  // ---- the shared filter component (NL1): sections rendered flat, in the
+  // design's fixed order, read/written through `ctx` ('n' or 'q').
+  const fcBtn = (ctx, act, k, v, on, label, cls) => `<button class="${cls || 'fc'}" data-act="${act}" data-ctx="${ctx}" data-k="${esc(k)}" data-v="${esc(v)}" aria-pressed="${on}">${label}</button>`;
+  const filterSec = (label, html) => `<div class="fsec"><span class="lb">${label}</span>${html}</div>`;
+  function singleChipsHtml(ctx, F, key, opts) {
+    const cur = F[key] || 'any';
+    return `<div class="chips">${opts.map(([v, l]) => fcBtn(ctx, 'fst', key, v, cur === v, esc(l))).join('')}</div>`;
+  }
+  function multiChipsHtml(ctx, F, key, opts) {
+    const cur = multiVals(F, key);
+    return `<div class="chips">${opts.map(([v, l]) => fcBtn(ctx, 'fmt', key, v, cur.includes(v), esc(l))).join('')}</div>`;
+  }
+  function presGridHtml(ctx, F) {
+    return `<div class="pres">${PRES_FIELDS.map(([k, l]) => {
+      const key = `${k}_presence`; const cur = F[key] || 'any';
+      return `<span class="k">${l}</span><div class="seg xs">${[['any', 'Any'], ['has', 'Has'], ['missing', 'Missing']].map(([v, t]) => `<button class="${v === 'any' ? 'any' : ''}" data-act="pr" data-ctx="${ctx}" data-k="${key}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
+    }).join('')}</div>`;
+  }
+  function dateBlockHtml(ctx, F, k) {
+    const from = F[`${k}_from`] || ''; const to = F[`${k}_to`] || ''; const quick = F[`${k}_quick`] || '';
+    const today = new Date().toISOString().slice(0, 10);
+    return `<div class="drng"><input class="in" type="date" data-in="from" data-ctx="${ctx}" data-k="${k}" value="${esc(from)}" max="${today}" aria-label="${k === 'created' ? 'Created' : 'Updated'} from"><span>–</span><input class="in" type="date" data-in="to" data-ctx="${ctx}" data-k="${k}" value="${esc(to)}" max="${today}" aria-label="${k === 'created' ? 'Created' : 'Updated'} to"></div><div class="chips">${DATE_QUICK.map(([v, l]) => fcBtn(ctx, 'dq', k, v, quick === v, l)).join('')}</div>`;
+  }
+  function scopeChipsHtml(ctx, F, cls) {
+    const active = activeScopes(F);
+    return SEARCH_SCOPES.map(([k, l]) => fcBtn(ctx, 'sc', 'scope', k, active.includes(k), l, cls || 'fc sm')).join('');
+  }
+  function sortChipsHtml(ctx) {
+    const F = ctxF(ctx); const hasQ = !!(F.q || '').trim();
+    const val = effectiveSort(ctx);
+    const isBest = val === 'best';
+    const curCol = val.replace(/_(asc|desc)$/, ''); const curDir = val.endsWith('_asc') ? 'asc' : 'desc';
+    const arrow = (dir) => `<span class="ar">${dir === 'asc' ? '▲' : '▼'}</span>`;
+    return `<div class="chips">${hasQ ? fcBtn(ctx, 'so', '', '__best', isBest, 'Best match') : ''}${SORT_COLS.map(([k, l]) => {
+      const on = !isBest && curCol === k;
+      return fcBtn(ctx, 'so', '', k, on, `${l}${on ? arrow(curDir) : ''}`);
+    }).join('')}</div>`;
+  }
+  function filterBody(ctx) {
+    const F = ctxF(ctx);
+    return `${filterSec('Search', `<input class="in" data-f="${ctx === 'q' ? 'qq' : 'search'}" id="q-${ctx}" value="${esc(F.q || '')}" aria-label="Search" placeholder="Search text, senses, examples, translations"><div class="chips">${scopeChipsHtml(ctx, F)}</div>`)}
+      ${filterSec('Status', singleChipsHtml(ctx, F, 'status', FDEF.status.o))}
+      ${filterSec('Type', multiChipsHtml(ctx, F, 'type', FDEF.type.o))}
+      ${filterSec('Part of speech', multiChipsHtml(ctx, F, 'pos', FDEF.pos.o))}
+      ${filterSec('Origin', multiChipsHtml(ctx, F, 'origin', FDEF.origin.o))}
+      ${filterSec('Source language', singleChipsHtml(ctx, F, 'source_lang', FDEF.source_lang.o))}
+      ${filterSec('Has / missing', presGridHtml(ctx, F))}
+      ${filterSec('Created', dateBlockHtml(ctx, F, 'created'))}
+      ${filterSec('Updated', dateBlockHtml(ctx, F, 'updated'))}
+      ${filterSec('Sort by', sortChipsHtml(ctx))}`;
+  }
   function filterSheet() {
-    const sec = (f) => {
-      const D = FDEF[f];
-      return `<div class="fsec"><span class="lb">${D.l}</span><div class="chips">${D.o.map(([v, l]) => { const on = D.single ? N.F[f] === v : N.F[f].includes(v); return `<button class="fc" data-act="fset" data-k="${f}" data-v="${v}" aria-pressed="${on}">${l}</button>`; }).join('')}</div></div>`;
-    };
-    const inner = `<div class="shb">${Object.keys(FDEF).map(sec).join('')}
-      <div class="fsec"><span class="lb">Sort by</span><div class="chips">${SORTS.map(([v, l]) => `<button class="fc" data-act="sortset" data-v="${v}" aria-pressed="${N.sort === v}">${l}</button>`).join('')}</div></div></div>`;
     const n = N.total;
+    const inner = `<div class="shb">${filterBody('n')}</div>`;
     return sheetShell('Filters', 'Filters', inner, `<div class="shfoot"><button class="sec" data-act="freset">Reset</button><button class="pri" data-act="close">${N.loading ? 'Counting…' : `Show ${n} note${n === 1 ? '' : 's'}`}</button></div>`);
   }
   function notesPage() {
     const d = S.vp === 'desktop'; const L = N.rows; const A = activeChips();
-    const sortL = SORTS.find((s) => s[0] === N.sort)[1];
-    const chips = A.length ? `<div class="achips">${A.map(([f, v, l]) => `<button class="ac" data-act="frm" data-k="${f}" data-v="${v}" aria-label="Remove filter ${esc(l)}">${esc(l)} ${ic('x')}</button>`).join('')}<button class="clr" data-act="freset">Clear all</button></div>` : '';
+    const hasQ = !!(N.F.q || '').trim();
+    const limit = notesRowsPerPage();
+    const chips = A.length ? `<div class="achips">${A.map(([f, v, l]) => `<button class="ac" data-act="rm" data-k="${f}" data-v="${v}" aria-label="Remove filter ${esc(l)}">${esc(l)} ${ic('x')}</button>`).join('')}<button class="clr" data-act="freset">Clear all</button></div>` : '';
     const sub = (n) => [n.type, n.pos, glossOf(n), rel(n.updated_at)].filter(Boolean).map(esc).join(' · ');
-    const pct = (n) => (n.completeness && n.completeness.applicable ? Math.round(n.completeness.filled / n.completeness.applicable * 100) : 0);
+    const isBest = effectiveSort('n') === 'best';
+    const curCol = N.sort.replace(/_(asc|desc)$/, ''); const curDir = N.sort.endsWith('_asc') ? 'asc' : 'desc';
+    const arrow = (dir) => `<span class="ar">${dir === 'asc' ? '▲' : '▼'}</span>`;
     let rows;
     if (N.error) rows = `<div class="nores">${esc(N.error)}</div>`;
     else if (!L.length) rows = `<div class="nores">${N.loading ? 'Loading…' : (N.total ? 'No notes on this page — the filters changed under it.' : 'No notes match these filters.')}</div>`;
     else if (d) {
-      rows = `<div class="tblw"><table class="tbl"><thead><tr><th>Text</th><th>Type</th><th>Part of speech</th><th>Translation</th><th>Origin</th><th>Status</th><th>Audio</th><th>Complete</th><th>Updated</th></tr></thead><tbody>
-      ${L.map((n) => `<tr data-act="open" data-v="${esc(n.id)}" tabindex="0"><td>${esc(n.text)}</td><td>${esc(n.type)}</td><td>${n.pos ? esc(n.pos) : '<span style="color:var(--faint)">—</span>'}</td><td>${esc(glossOf(n))}</td><td>${esc(n.origin)}</td><td><span class="st ${n.status}">${n.status}</span></td><td style="color:var(--faint)">${n.audio_blob ? ic('snd', 's') : '—'}</td><td><span class="cbar" title="${n.completeness ? `${n.completeness.filled}/${n.completeness.applicable}` : ''}"><i style="width:${pct(n)}%"></i></span></td><td class="num">${esc(rel(n.updated_at))}</td></tr>`).join('')}</tbody></table></div>`;
+      // NL6: nine sortable columns, no Complete column; the table is
+      // `table-layout:fixed` (ui.css) so a long translation (or text) is
+      // the only thing that ever grows — cut with `…`, full value in the
+      // title tooltip (NL6's acceptance 4).
+      rows = `<div class="tblw"><table class="tbl"><thead><tr>${SORT_COLS.map(([k, l]) => {
+        const on = !isBest && curCol === k;
+        return `<th class="srt${on ? ' on' : ''}" data-act="hs" data-v="${k}">${l}${on ? arrow(curDir) : ''}</th>`;
+      }).join('')}</tr></thead><tbody>
+      ${L.map((n) => { const gl = glossOf(n); return `<tr data-act="open" data-v="${esc(n.id)}" tabindex="0"><td class="trc" title="${esc(n.text)}">${esc(n.text)}</td><td>${esc(n.type)}</td><td>${n.pos ? esc(n.pos) : '<span style="color:var(--faint)">—</span>'}</td><td class="trc" title="${esc(gl)}">${esc(gl)}</td><td>${esc(n.origin)}</td><td><span class="st ${n.status}">${n.status}</span></td><td style="color:var(--faint)">${n.audio_blob ? ic('snd', 's') : '—'}</td><td class="num">${esc(rel(n.created_at))}</td><td class="num">${esc(rel(n.updated_at))}</td></tr>`; }).join('')}</tbody></table></div>`;
     } else {
       rows = `<div class="nlist">${L.map((n) => `<button class="nrow" data-act="open" data-v="${esc(n.id)}"><div class="ntop"><span class="nhw">${esc(n.text)}</span><span class="ngl"><span class="${n.audio_blob ? '' : 'off'}" title="${n.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><span class="sdot ${n.status}" title="${n.status}"></span></span></div><div class="nsub">${sub(n)}</div></button>`).join('')}</div>`;
     }
-    const fb = d ? `<div class="fbar">${Object.keys(FDEF).map((f) => { const D = FDEF[f]; const c = D.single ? (N.F[f] !== 'any' ? 1 : 0) : N.F[f].length; return pickBtn(`f:${f}`, `${D.l}${c ? ` <b>${D.single ? D.o.find((o) => o[0] === N.F[f])[1] : c}</b>` : ''} ${ic('caret')}`, `fbx${c ? ' on' : ''}`); }).join('')}<span class="sp"></span>${pickBtn('sort', `${ic('sort')} ${sortL} ${ic('caret')}`, 'fbx')}</div>` : '';
-    const from = N.total ? N.offset + 1 : 0; const to = Math.min(N.offset + N.limit, N.total);
-    const page = Math.floor(N.offset / N.limit) + 1; const pages = Math.max(1, Math.ceil(N.total / N.limit));
+    const presCount = PRES_FIELDS.filter(([k]) => N.F[`${k}_presence`]).length;
+    const fb = d ? `<div class="fbar">${[
+      pickBtn('f:status', `Status${N.F.status ? ` <b>${FDEF.status.o.find((o) => o[0] === N.F.status)[1]}</b>` : ''} ${ic('caret')}`, `fbx${N.F.status ? ' on' : ''}`),
+      pickBtn('f:type', `Type${multiVals(N.F, 'type').length ? ` <b>${multiVals(N.F, 'type').length}</b>` : ''} ${ic('caret')}`, `fbx${multiVals(N.F, 'type').length ? ' on' : ''}`),
+      pickBtn('f:pos', `Part of speech${multiVals(N.F, 'pos').length ? ` <b>${multiVals(N.F, 'pos').length}</b>` : ''} ${ic('caret')}`, `fbx${multiVals(N.F, 'pos').length ? ' on' : ''}`),
+      pickBtn('f:origin', `Origin${multiVals(N.F, 'origin').length ? ` <b>${multiVals(N.F, 'origin').length}</b>` : ''} ${ic('caret')}`, `fbx${multiVals(N.F, 'origin').length ? ' on' : ''}`),
+      pickBtn('f:source_lang', `Source language${N.F.source_lang ? ` <b>${N.F.source_lang}</b>` : ''} ${ic('caret')}`, `fbx${N.F.source_lang ? ' on' : ''}`),
+      pickBtn('f:pres', `Has / missing${presCount ? ` <b>${presCount}</b>` : ''} ${ic('caret')}`, `fbx${presCount ? ' on' : ''}`),
+      pickBtn('f:created', `Created${dateRangeLabel(N.F, 'created') ? ' <b>1</b>' : ''} ${ic('caret')}`, `fbx${dateRangeLabel(N.F, 'created') ? ' on' : ''}`),
+      pickBtn('f:updated', `Updated${dateRangeLabel(N.F, 'updated') ? ' <b>1</b>' : ''} ${ic('caret')}`, `fbx${dateRangeLabel(N.F, 'updated') ? ' on' : ''}`),
+    ].join('')}</div>` : '';
+    const scp = hasQ ? `<div class="scp">${scopeChipsHtml('n', N.F)}</div>` : '';
+    const from = N.total ? N.offset + 1 : 0; const to = Math.min(N.offset + limit, N.total);
+    const page = Math.floor(N.offset / limit) + 1; const pages = Math.max(1, Math.ceil(N.total / limit));
+    // NL7: « ‹ up to 3 pages either side › » then the shown range, plus a
+    // Rows-per-page picker (reuses the pickDef('rows') list below).
+    const pb = (p, label, dis, cur) => `<button data-act="pg" data-v="${p}" ${dis ? 'disabled' : ''} ${cur ? 'class="cur" aria-current="page"' : ''} aria-label="${typeof label === 'number' ? `Page ${label}` : esc(label)}">${label}</button>`;
+    const nums = []; for (let p = Math.max(1, page - 3); p <= Math.min(pages, page + 3); p += 1) nums.push(pb(p, p, false, p === page));
+    const pager = `<div class="pager">${pb(1, '«', page === 1)}${pb(Math.max(1, page - 1), '‹', page === 1)}${nums.join('')}${pb(Math.min(pages, page + 1), '›', page === pages)}${pb(pages, '»', page === pages)}${pickBtn('rows', `Rows ${limit} ${ic('caret', 's')}`, 'sortb')}<span>${from}–${to} of ${N.total}</span></div>`;
+    const sortL = isBest ? 'Best match' : `${(SORT_COLS.find((c) => c[0] === curCol) || [curCol, curCol])[1]} ${curDir === 'asc' ? '▲' : '▼'}`;
     return `<div class="wrap"><div class="ph"><h1>Notes</h1><span class="n">${N.total}${N.all !== null ? ` of ${N.all}` : ''}</span><span class="sp"></span>
       ${d ? '<button class="btn-s" data-act="triage-these">Triage these</button>' : ''}<a class="btn-p" href="#/new-note">${ic('plus')} New note</a></div>
-      <div class="srch"><label class="box">${ic('search')}<input class="in" id="srch" data-f="search" placeholder="Search text or translation" value="${esc(N.q)}"></label>
-        ${d ? '' : `<button class="fbtn" data-act="fsheet">${ic('filter')} Filters ${A.length ? `<b>${A.length}</b>` : ''}</button>`}</div>
+      <div class="srch"><label class="box">${ic('search')}<input class="in" id="srch" data-f="search" placeholder="Search text, senses, examples, translations" value="${esc(N.F.q || '')}"></label>
+        ${d ? scp : `<button class="fbtn" data-act="fsheet">${ic('filter')} Filters ${A.length ? `<b>${A.length}</b>` : ''}</button>`}</div>
+      ${d ? '' : scp}
       ${fb}${chips}
-      ${d ? '' : `<div class="lmeta"><span>${N.total} note${N.total === 1 ? '' : 's'}</span><span class="sp"></span>${pickBtn('sort', `${ic('sort')} ${sortL} ${ic('caret')}`, 'sortb')}</div>`}
+      ${d ? '' : `<div class="lmeta"><span>${N.total} note${N.total === 1 ? '' : 's'}</span><span class="sp"></span>${pickBtn('sort', `${ic('sort')} ${esc(sortL)} ${ic('caret')}`, 'sortb')}</div>`}
       ${rows}
-      ${!d && (A.length || N.q.trim()) ? `<div style="padding-top:12px"><button class="btn-s" data-act="triage-these">Triage these ${N.total}</button></div>` : ''}
-      <div class="pager"><button data-act="page" data-v="-1" aria-label="Previous page" ${page <= 1 ? 'disabled' : ''}>‹</button><span class="pg">${page}</span><button data-act="page" data-v="1" aria-label="Next page" ${page >= pages ? 'disabled' : ''}>›</button><span>${from}–${to} of ${N.total}</span></div></div>`;
+      ${!d && (A.length || hasQ) ? `<div style="padding-top:12px"><button class="btn-s" data-act="triage-these">Triage these ${N.total}</button></div>` : ''}
+      ${pager}</div>`;
   }
 
   /* ---------------------------------------------------------- settings -- */
@@ -3389,8 +3600,6 @@
   }
 
   /* -------------------------------------------------------- queue sheet -- */
-  const QUEUE_SORT_LABELS = [['updated_asc', 'Oldest updated'], ['updated_desc', 'Newest updated'], ['created_asc', 'Oldest created'], ['created_desc', 'Newest created'], ['text_asc', 'A–Z'], ['text_desc', 'Z–A'], ['complete_asc', 'Least complete'], ['complete_desc', 'Most complete']];
-  const PRESENCE_FIELDS = [['audio_blob', 'Audio'], ['transcription', 'IPA'], ['inflections', 'Inflections'], ['senses', 'Senses'], ['unsorted_examples', 'Unsorted examples'], ['translations', 'Translations'], ['headword', 'Headword']];
   function openQueueEditor(asNew) {
     const q = activeQueue();
     const isNew = asNew || !q || q.builtin || q.adhoc;
@@ -3399,26 +3608,14 @@
       qe: { id: q && !isNew ? q.id : null, isNew, builtin: !!(q && q.builtin), name: q && !q.builtin ? (q.name || '') : '', filters: { ...((q && q.filters) || {}) }, sort: (q && q.sort) || 'updated_asc' },
     };
   }
+  // note-list-filters NL1/spec `note-triage`: the SAME sections, in the SAME
+  // order, as the Notes list's filter sheet (filterBody('q') below) — only
+  // a Name field is added at the top, and Delete/Save replace Reset/Show N.
   function queueSheet() {
-    const qe = S.sheet.qe; const f = qe.filters;
-    const multi = (key) => String(f[key] || '').split(',').map((x) => x.trim()).filter(Boolean);
-    const chips = (key, opts, single) => `<div class="chips">${opts.map(([v, l]) => {
-      const on = single ? String(f[key] || '') === v : multi(key).includes(v);
-      return `<button class="fc" data-act="qset" data-k="${key}" data-v="${esc(v)}" data-single="${single ? 1 : ''}" aria-pressed="${on}">${esc(l)}</button>`;
-    }).join('')}</div>`;
-    const sec = (label, html) => `<div class="fsec"><span class="lb">${label}</span>${html}</div>`;
+    const qe = S.sheet.qe;
     const inner = `<div class="shb">
-      ${sec('Name', `<input class="in qname" data-f="qname" value="${esc(qe.name)}" placeholder="Name this queue" aria-label="Queue name">`)}
-      ${qe.builtin && !qe.isNew ? '' : ''}
-      ${sec('Status', chips('status', [['', 'Any'], ['draft', 'Draft'], ['ready', 'Ready']], true))}
-      ${sec('Type', chips('type', TYPES.map((t) => [t, t])))}
-      ${sec('Origin', chips('origin', [['manual', 'Manual'], ['capture', 'Capture'], ['import', 'Import']]))}
-      ${sec('Part of speech', chips('pos', POS.map((t) => [t, t])))}
-      ${sec('Source language', chips('source_lang', [['', 'Any'], ['no', 'no'], ['de', 'de'], ['en', 'en']], true))}
-      ${sec('Updated since', chips('updated_since', [['', 'Any time'], ['24h', '24 hours'], ['7d', '7 days'], ['30d', '30 days']], true))}
-      ${PRESENCE_FIELDS.map(([key, label]) => sec(label, chips(`${key}_presence`, [['', 'Any'], ['missing', 'Missing'], ['has', 'Has']], true))).join('')}
-      ${sec('Text search', `<input class="in" data-f="qq" value="${esc(f.q || '')}" placeholder="Text, headword or translation" aria-label="Text search">`)}
-      ${sec('Order the belt by', `<div class="chips">${QUEUE_SORT_LABELS.map(([v, l]) => `<button class="fc" data-act="qsort" data-v="${v}" aria-pressed="${qe.sort === v}">${l}</button>`).join('')}</div>`)}
+      ${filterSec('Name', `<input class="in qname" data-f="qname" value="${esc(qe.name)}" placeholder="Name this queue" aria-label="Queue name">`)}
+      ${filterBody('q')}
       <div class="shf">${qe.isNew ? (activeQueue() && activeQueue().builtin ? 'A built-in queue cannot be edited — this saves a new queue.' : 'Saved as a new queue.') : 'The order is stored with the queue, not globally.'}</div></div>`;
     const foot = `<div class="shfoot">${qe.isNew ? '<button class="sec" data-act="close">Cancel</button>' : '<button class="sec" data-act="qdel" style="color:var(--danger)">Delete queue</button>'}<button class="pri" data-act="qsave">${qe.isNew ? 'Save as new queue' : 'Save queue'}</button></div>`;
     return sheetShell('Queue', qe.isNew ? 'New queue' : 'Edit queue', inner, foot);
@@ -3933,7 +4130,11 @@
   const TRIAGE_QUEUE_MAX = 5000;
   function queueParams(queue) {
     const params = { limit: TRIAGE_QUEUE_PAGE, sort: (queue && queue.sort) || 'updated_asc' };
-    Object.entries((queue && queue.filters) || {}).forEach(([k, v]) => {
+    // note-list-filters NL2: a stored `${k}_quick` is resolved to a concrete
+    // `from` right here — every load of the queue, so "last 7 days" always
+    // means the seven days before THIS moment, never a frozen window.
+    const resolved = resolvedFilterParams((queue && queue.filters) || {});
+    Object.entries(resolved).forEach(([k, v]) => {
       if (v === '' || v === null || v === undefined || v === 'any') return;
       params[k] = Array.isArray(v) ? v.join(',') : v;
     });
@@ -4807,6 +5008,9 @@
     }
     if (b.disabled) return;
     const a = b.dataset.act; const v = b.dataset.v;
+    // note-list-filters: the shared filter component's data-ctx ('n' or
+    // 'q') and data-k, read once here for every fst/fmt/pr/dq/sc/so/rm case.
+    const ctx = b.dataset.ctx; const k = b.dataset.k;
     // Clicking into a sense's own text edits it; it does not fold the row.
     if (a === 's-exp' && e.target.closest('[contenteditable]')) return;
     const sMenuWas = S.sact || S.spop;
@@ -4814,7 +5018,10 @@
     // The desktop identical-notes popover closes on any click outside it.
     if (S.dpop && S.vp === 'desktop' && !b.closest('.dupwrap')) S.dpop = false;
     if ((S.menu || S.confirm) && !b.closest('.pop') && !['menu', 't-del', 'n-del', 'grdel'].includes(a)) { S.menu = S.confirm = null; }
-    if (S.pick && a !== 'pickv' && a !== 'pick') S.pick = null;
+    // A custom desktop popover (Has/missing, Created, Updated) stays open
+    // while its own buttons are clicked — only 'pickv'/'pick' do for the
+    // generic list ones, so the presence/date acts need the same exemption.
+    if (S.pick && !['pickv', 'pick', 'pr', 'dq'].includes(a)) S.pick = null;
     const st = E && S.sheet && E.cands[S.sheet.kind];
     switch (a) {
       case 'go': go(v); break;
@@ -4964,14 +5171,26 @@
       case 'new-save': createNote(v); break;
       case 'open': go(`notes/${v}`); break;
       case 'fsheet': S.sheet = { kind: 'filters', anim: true }; render(); break;
-      case 'fset': fToggle(b.dataset.k, v); N.offset = 0; fetchNotes(); render(); break;
-      case 'sortset': N.sort = v; N.offset = 0; fetchNotes(); render(); break;
-      case 'frm': { const f = b.dataset.k; if (FDEF[f].single) N.F[f] = 'any'; else N.F[f] = N.F[f].filter((x) => x !== v); N.offset = 0; fetchNotes(); render(); break; }
-      case 'freset': N.F = blankFilters(); N.sort = 'updated'; N.offset = 0; fetchNotes(); render(); break;
-      case 'page': N.offset = Math.max(0, N.offset + Number(v) * N.limit); fetchNotes(); app.querySelector('.scroll').scrollTop = 0; break;
+      // note-list-filters NL1: ctx routes to N.F ('n') or the queue editor's
+      // filters ('q') — a fetch only ever follows a Notes-list ('n') change.
+      case 'fst': { const F = ctxF(ctx); setSingle(F, k, v); if (ctx === 'n') { N.offset = 0; fetchNotes(); } render(); break; }
+      case 'fmt': { const F = ctxF(ctx); toggleMulti(F, k, v); if (ctx === 'n') { N.offset = 0; fetchNotes(); } render(); break; }
+      case 'pr': { const F = ctxF(ctx); const cur = F[k] || 'any'; if (cur === v || v === 'any') delete F[k]; else F[k] = v; if (ctx === 'n') { N.offset = 0; fetchNotes(); } render(); break; }
+      case 'dq': { const F = ctxF(ctx); setDateQuick(F, k, v); if (ctx === 'n') { N.offset = 0; fetchNotes(); } render(); break; }
+      case 'sc': { const F = ctxF(ctx); toggleScope(F, v); if (ctx === 'n') { N.offset = 0; fetchNotes(); } render(); break; }
+      case 'so': { setSortFor(ctx, v); if (ctx === 'n') { N.offset = 0; fetchNotes(); } render(); break; }
+      case 'hs': setSortFor('n', v); N.offset = 0; fetchNotes(); render(); break;
+      case 'rm': {
+        if (k === 'pres') delete N.F[v];
+        else if (k === 'created' || k === 'updated') { delete N.F[`${k}_quick`]; delete N.F[`${k}_from`]; delete N.F[`${k}_to`]; }
+        else if (FDEF[k] && FDEF[k].single) delete N.F[k];
+        else toggleMulti(N.F, k, v);
+        N.offset = 0; fetchNotes(); render(); break;
+      }
+      case 'freset': { const q = N.F.q; const scope = N.F.scope; N.F = blankFilters(); if (q) N.F.q = q; if (scope) N.F.scope = scope; N.sort = 'updated_desc'; N.sortExplicit = false; N.offset = 0; fetchNotes(); render(); break; }
+      case 'pg': { const p = Math.max(1, Number(v)); N.offset = (p - 1) * notesRowsPerPage(); fetchNotes(); app.querySelector('.scroll').scrollTop = 0; break; }
       case 'triage-these': {
-        const filters = notesFilterParams();
-        T.adhoc = { adhoc: true, name: 'These results', filters, sort: SORT_API[N.sort] };
+        T.adhoc = { adhoc: true, name: 'These results', filters: { ...N.F }, sort: effectiveSort('n') };
         go('triage');
         S.pendingToast = 'Triaging the current filter';
         break;
@@ -5099,18 +5318,6 @@
         break;
       }
       case 'grsave': saveRule(); break;
-      case 'qset': {
-        const qe = S.sheet.qe; const k = b.dataset.k;
-        if (b.dataset.single) qe.filters[k] = v;
-        else {
-          const cur = String(qe.filters[k] || '').split(',').map((x) => x.trim()).filter(Boolean);
-          const i = cur.indexOf(v); if (i < 0) cur.push(v); else cur.splice(i, 1);
-          qe.filters[k] = cur.join(',');
-        }
-        render();
-        break;
-      }
-      case 'qsort': S.sheet.qe.sort = v; render(); break;
       case 'qsave': saveQueueFromSheet(); break;
       case 'qdel': {
         const qe = S.sheet.qe;
@@ -5155,7 +5362,7 @@
     }
     const f = el.dataset && el.dataset.f;
     if (!f) return;
-    if (f === 'search') { N.q = el.value; N.offset = 0; fetchNotesSoon(); return; }
+    if (f === 'search') { N.F.q = el.value; N.offset = 0; fetchNotesSoon(); return; }
     if (f === 'rq') {
       const rf = S.sheet && S.sheet.rf;
       if (rf) { rf.q = el.value; clearTimeout(rfTimer); rfTimer = setTimeout(() => fetchRefill(rf, false), 250); }
@@ -5199,6 +5406,16 @@
       const file = el.files[0];
       el.value = '';
       await uploadAudioFile(file);
+      return;
+    }
+    // note-list-filters NL2: a Created/Updated date-range input (ctx 'n' or
+    // 'q'), typing an absolute bound clears that range's quick chip.
+    if (el.dataset && el.dataset.in && el.dataset.k) {
+      const F = el.dataset.ctx === 'q' ? (S.sheet && S.sheet.qe && S.sheet.qe.filters) : N.F;
+      if (F) {
+        setDateBound(F, el.dataset.k, el.dataset.in, el.value);
+        if (el.dataset.ctx === 'q') { render(); } else { N.offset = 0; fetchNotes(); render(); }
+      }
       return;
     }
     const f = el.dataset && el.dataset.f;

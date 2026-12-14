@@ -218,6 +218,9 @@ SETTINGS_TRIAGE_NAVIGATE_SAVE_MODES = ("autosave", "manual")
 # fat-fingered value can't demand a multi-minute download.
 SETTINGS_YOUTUBE_CLIP_BEFORE_SEC_RANGE = (1, 30)
 SETTINGS_YOUTUBE_CLIP_AFTER_SEC_RANGE = (1, 30)
+# note-list-filters NL7: the Rows-per-page picker, stored server-side (D165)
+# so it reads the same on every device rather than per-browser.
+SETTINGS_NOTES_ROWS_PER_PAGE_CHOICES = (25, 50, 100, 200)
 
 
 class Settings(Base):
@@ -256,6 +259,10 @@ class Settings(Base):
             "youtube_clip_after_sec IS NULL OR youtube_clip_after_sec BETWEEN "
             f"{SETTINGS_YOUTUBE_CLIP_AFTER_SEC_RANGE[0]} AND {SETTINGS_YOUTUBE_CLIP_AFTER_SEC_RANGE[1]}",
             name="ck_settings_youtube_clip_after_sec",
+        ),
+        CheckConstraint(
+            f"notes_rows_per_page IS NULL OR notes_rows_per_page IN {SETTINGS_NOTES_ROWS_PER_PAGE_CHOICES!r}",
+            name="ck_settings_notes_rows_per_page",
         ),
     )
 
@@ -301,3 +308,6 @@ class Settings(Base):
     # same convention as every other scalar here.
     youtube_clip_before_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
     youtube_clip_after_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # note-list-filters NL7: Rows per page (25/50/100/200), NULL meaning the
+    # code-level default (50).
+    notes_rows_per_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
