@@ -108,7 +108,7 @@ projects: stabbur
 | package | status |
 |---|---|
 | smia dictionary adapter fixes | archived: `smia/openspec/changes/archive/2026-12-14-dictionary-adapter-fixes` (DA1-DA5) + `…/2026-12-14-dictionary-adapter-afterfixes` (AF1-AF4) |
-| stabbur senses & expressions editor rehaul | building: `smia/openspec/changes/sense-synonym-lists`, `stabbur/openspec/changes/senses-editor-rehaul`, `stabbur/openspec/changes/editor-panel-nav`, `stabbur/openspec/changes/note-list-filters` |
+| stabbur senses & expressions editor rehaul | archived: `smia/openspec/changes/archive/2026-12-14-sense-synonym-lists`, `stabbur/openspec/changes/archive/2026-12-14-senses-editor-rehaul`, `stabbur/openspec/changes/archive/2026-12-14-editor-panel-nav`, `stabbur/openspec/changes/archive/2026-12-14-note-list-filters` |
 | alternative spellings | pending |
 | stabbur superset audio resolution | pending |
 | stabbur stored gender-mark cleanup | pending |
@@ -159,3 +159,32 @@ projects: stabbur
   notes table. It was folded into `note-list-filters` NL6, so it is not a new
   backlog item.
 
+
+## Build notes: stabbur senses & expressions editor rehaul (2026-12-14)
+
+- **claude-in-chrome could not be used for any of the four changes in this
+  package.** The gateway's operator HTTP Basic Auth makes the browser
+  automation hang indefinitely on any request through it — reproduced
+  repeatedly, both on top-level navigation and on an explicit-header
+  same-origin `fetch()` from an already-loaded page, so it is not specific to
+  navigation. Verification fell back to direct API/DB checks for every
+  criterion with a backend-observable end state; purely client-side
+  rendering/drag/undo criteria are unverified by an agent and are called out
+  per-change in `OPERATOR-CHECKLIST.md`. If a future package in this batch
+  also needs live UI verification, expect the same blocker until whatever
+  causes it in this environment is fixed.
+- **Known, accepted deviation** (not a `sense-synonym-lists` bug): `rett`
+  ordbokene's adjective sense shows 7 definition pills, not the 5 the
+  acceptance scenario named, because smia's `merge_items` has merged
+  definitions transitively on any shared synonym since an operator decision
+  on 2026-12-09 — unchanged by this package. See
+  `OPERATOR-CHECKLIST.md` for detail. Revisiting it means reopening that
+  2026-12-09 decision, out of scope here.
+- One build session hit its token/usage limit mid-task on `note-list-filters`
+  after completing solid backend work but before the frontend, tests, or a
+  commit; a fresh agent resumed from the uncommitted state rather than
+  restarting the change.
+- `editor-panel-nav`'s `tasks.md` originally claimed (task 7) that every
+  acceptance criterion was observed live; only 1 of 12 actually was. Corrected
+  in place before archiving (commit `0e07f2bcf`) rather than archived as
+  written — see CLAUDE.md's note on corrected findings.
