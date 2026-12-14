@@ -1,6 +1,47 @@
 # System-Wide Master Backlog
 
 ## Quick Log (Manual Dump)
+
+# stabbur ui review
+
+- ordbokene "brukt som" displayed falsly, i think it should be as a separate expression, or example + pos, but it just says "brukt som"
+- expressions as examples of senses
+- smia inflection suggestions go out of rahmen in stabbur, make the labels cut
+- after continue on phone jump to next tab automatically (after the gate, should be toggled in settings)
+- dictionary cc, prepositions + noe/noen is a sense with complement, not expression, + plain noe/noen without preposition
+- expressions should be also queriable with prompt and editable promt per provider as before for other providers. Definitions also missing per provider prompt editing as before
+- ordboka classifies banne på as Partikel not preposition
+- headword should include aa and en/et/ei
+- en/et works for audio dict_cc but not for defintions and expressions
+- i need also to sort the cities (oslo before elenrum)
+- after i press ready and next, the drawer should close on pc
+- senses still should be added even though there is already sense and example on the note
+- would be nice to see examples in the drawer and also have the ability to drag them, without dragging the whole sense
+- also would be nice to drag examples out of expressions
+- expressions by default are of type word, but should be expressions always
+- improve defintions ui, a little hard to edit those senses on the phone and pc, rehaul the approach, it should be really easily modifieable, transferrable, everything
+- stabbur note list improve search and order, i can't easily use any column as order, plus filters and sorters are different when making triage queue and just setting up note list, they should be the same, also would like to use more rich filters, like (created is from to) 
+- make translations as pills and transfarrable/draggable, also we might split the same senses, just synonyms into separate words in a list, and not join by "/", ",", ";", a lot of stuff is doing joining differently, stabbur and smia should support it
+- on phone the mobile panel still covers all the buttons, from time to time, i cannot esablish pattern when it works
+- removiing of examples is difficult, instead of "move to new sense/unordered" it should just remove them, but allow go back in the editor, rehaul whole definition ui approach
+- german remove gender in {}
+- smia should support alternative written form, vedlegge/legge ved, lyve ljuge lyge juge, and stabbur should support alternative spellings of the same word (skåre, score, lyve, lyge)
+- dict cc no answer for "forrest" (smia problem)
+- dictcc "svær" classifies ungewöhnlich "uvanlig" as label not as sense + "et syn" label but should be sense "evne til å se"
+- sense english a duck and duck is the same sense
+- also a lot of expressions are quite similar, but they appear very afar and should be ideally grouped
+- also reload/edit prompt for expression suggestions
+- expressions a lot of similar but are not classified as such (falle)
+- et gull dict cc two identical audios even though two different speakers
+- save and mark ready swap with delete button (put delete in tray), save and mark ready(without next) put on the panel
+
+
+----
+- forvo not includes "overraske" when searching for "å overraske" and vice verca, same goes with "en/ei", and it also sometimes provides examplse, where it has no pronounciation for "vilje", but there is one for "med vilje" (or similar)
+- forvo add implement as seprate provider, crawl the website, or use the api, try to crawl first
+- filmot include channels: https://filmot.com/search/%22straks%22/1?channelID=UCYM3pKj9tFQOXc2XcJmj8Vg%2CUCbrUYR892qBNQyY3DEqfTBg%2CUC-kvsbMKDTLfbdzmgGQ7rNQ%2CUCztnwIx2n5Emrz8czAE7IpQ%2CUCqXBQZy_jJ-o8-xTaYiB12g%2CUC581Mv3nv_E2bzHpKI-1Svw%2CUCYtPCrC03j9txRKY1Kw3EFw%2CUC9ji5i742uSV6hR4Cb7P5rQ%2CUCfkUVxHfwtQE4yN9nDsJhAQ%2CUCqWoJZtKdR5j5gC8xrQV1lQ&lang=no&hideDeleted=1&gridView=1&, let it be easily configurable in smia
+- filmot and forvo should ignore the en/et/ei and complements or
+
 if /inflections returns headword without complement, then how the mjolnir is going to display that complement, if ideally it has to take the lemma as its first headword
 
 
