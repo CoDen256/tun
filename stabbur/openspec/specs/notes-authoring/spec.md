@@ -97,17 +97,16 @@ on them without a second lookup.
 The system SHALL NOT add `origin` or `import_ref` to the public read API's
 response, and SHALL NOT offer either as a filter there, because a note's
 provenance has no bearing on whether a downstream consumer should use it.
+(The read API's shape does change, for the senses model only, under
+`notes-read-api`.)
 
 #### Scenario: Reading notes through the public API
-- **WHEN** `GET /api/notes` is called after this change
-- **THEN** its response shape is identical to before, containing neither
-  `origin` nor `import_ref`
+- **WHEN** `GET /api/notes` is called
+- **THEN** its response contains neither `origin` nor `import_ref`
 
 #### Scenario: Attempting to filter the public API by origin
 - **WHEN** `GET /api/notes` is called with an `origin` parameter
 - **THEN** the parameter has no effect on which notes are returned
-</content>
-</invoke>
 
 ### Requirement: A note can be duplicated
 The system SHALL create a duplicate of an existing note on request. The new

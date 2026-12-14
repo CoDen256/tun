@@ -250,23 +250,6 @@ unaffected and still prefill under the automatic setting.
 - **WHEN** they press Prefill
 - **THEN** that note's empty fields are filled as usual
 
-### Requirement: A prefilled field shows which provider supplied its value
-The system SHALL display, for each field filled by prefill, which provider
-the value came from, so that no value appears in a reviewed note without
-the operator being able to see its source.
-
-This is required rather than cosmetic: consulting providers in a
-configured order is permitted only where the answering provider is
-identified.
-
-#### Scenario: Reviewing a prefilled note
-- **WHEN** a note's fields have been filled from providers
-- **THEN** each filled field indicates the provider that supplied its value
-
-#### Scenario: A field the operator typed
-- **WHEN** the operator types into a field themselves
-- **THEN** it is not attributed to any provider
-
 ### Requirement: Suggestion panels start closed during triage
 The system SHALL present each note for review with every suggestion panel
 closed, showing prefilled values in the fields themselves, so that
@@ -461,6 +444,7 @@ It SHALL NOT be inside the ⋯ menu.
 #### Scenario: Prefill from the bar
 - **WHEN** the operator presses the bar's Prefill button on a note with empty fields
 - **THEN** the empty fields are filled from the operator's primary providers, exactly as the existing prefill rules state
+
 ### Requirement: Force prefill overwrites values that are already there
 Alongside the gap-filling Prefill, the system SHALL offer a **Force prefill**
 action that runs the same walk over the same providers in the same order but
@@ -524,3 +508,38 @@ set rather than append.
 - **GIVEN** a note with three examples
 - **WHEN** the operator chooses Force prefill
 - **THEN** the examples field holds only the freshly fetched sentences
+
+### Requirement: Prefill is two-phase when the inflection gate is on
+With the Inflection gate setting on, Prefill on a word note SHALL run
+stage 1 first:
+- `/inflections`;
+- plus any kind set to Stage 1, which queries the text as written.
+
+Stage 2 (every other kind) SHALL start only on Continue, or after the
+context's automatic-continue delay. The delay SHALL run only when Prefill
+ran on open in that context, and SHALL stop when the operator Uses another
+row or presses Edit.
+
+With the gate off, Prefill SHALL run in one phase.
+
+#### Scenario: Default settings
+- **WHEN** a word note is prefilled with default settings
+- **THEN** the gate shows with no countdown and stage 2 waits for Continue
+
+#### Scenario: Triage with automatic continue
+- **WHEN** Prefill on open is on for Triage and Continue automatically is 5 s
+- **THEN** stage 2 starts about 5 s after the gate appears unless the operator Uses a row or presses Edit first
+
+### Requirement: Senses are prefilled from the base provider's leading group
+Senses Prefill SHALL take, from the first enabled Definitions provider that
+answers:
+- the senses of smia's leading `(pos, gender)` candidate;
+- at most N senses, and at most M examples each;
+- only the languages ticked for that provider.
+
+It SHALL NOT merge across providers. It SHALL leave a note that already has
+senses alone, unless Force is used.
+
+#### Scenario: Caps and languages
+- **WHEN** N=2, M=1, dict.cc is the base provider with only `en` ticked
+- **THEN** the note gets exactly 2 senses, each with only an `en` line and at most 1 example

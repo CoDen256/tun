@@ -36,10 +36,15 @@ to report back which notes it consumed or what it did with them.
 
 ### Requirement: The response shape matches the documented contract exactly
 The system SHALL return each note with exactly the fields of the documented
-read contract (D-N4), with one amendment from `stabbur-editor-redesign`:
-`examples`, an array of strings, replaces `context_text`. No other field is
-renamed, omitted or added.
+read contract (D-N4), amended twice:
+- by `stabbur-editor-redesign`: `examples` replaced `context_text`;
+- by `stabbur-senses-model`: `headword` replaces `lemma`, `senses` and
+  `unsorted_examples` replace `examples`, and a word note's `translations`
+  is always empty.
+
+No other field is renamed, omitted or added. This change is BREAKING for
+the Mjølnir builder, a break the operator accepted (SM11).
 
 #### Scenario: A consumer built against the documented shape
 - **WHEN** a consumer parses the read API's response using the documented field names and types
-- **THEN** every field is present with the documented name and type, `examples` is an array of strings, and no `context_text` field is present
+- **THEN** every field is present with the documented name and type, `senses` is an array of sense items, `unsorted_examples` is an array of `{nb, en?, de?}`, and no `lemma`, `examples` or `context_text` field is present
