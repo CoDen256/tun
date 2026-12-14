@@ -126,6 +126,7 @@ For `provider=kaikki`, the candidates SHALL be the `derived` items of the entrie
 - A **multi-word** `derived` item (one that contains `headword` as whole words and is not `headword` itself) that is itself a kaikki entry SHALL be filled from that entry by the `/definitions` kaikki item rules. It carries the entry's `pos` when that is a canonical value, and no `pos` for `phrase` or `proverb`.
 - Any other `derived` item — including a single-word compound or derivation that has a kaikki entry of its own (`loddrett`, `vannrett`, `godta`) — SHALL be a bare candidate.
 - Duplicates SHALL collapse to the richest form.
+- A candidate whose text does not contain `headword`, or an inflected form of it, case-insensitively as a word or inside a compound, SHALL NOT be returned. Text from ` = ` onward SHALL be removed (`sense-synonym-lists` SY4).
 
 #### Scenario: Derived entry filled in
 - **WHEN** `POST /expressions {query:"rett", provider:"kaikki"}` is called
@@ -134,6 +135,10 @@ For `provider=kaikki`, the candidates SHALL be the `derived` items of the entrie
 #### Scenario: Not listed, not returned
 - **WHEN** the same call is made
 - **THEN** `holde tunga rett i munnen` is not a candidate
+
+#### Scenario: English glosses are not expressions
+- **WHEN** `POST /expressions {query:"falle", lang:"nb", provider:"kaikki"}` is called
+- **THEN** none of `fall`, `fallen`, `ramshackle`, `noen`, `be discontinued`, `break down`, `turn out well` is a candidate, `forfalle` and `falle bort` are, and `falleferdig` is a candidate with no ` = ` in its text
 
 ### Requirement: dict.cc serves its multi-word entries containing the word
 For `provider=dictcc_api` and `provider=dictcc_static`, the candidates SHALL be the dict.cc entries whose Norwegian term contains `headword` as whole words and consists of two or more words, matched after every `[…]` and `{…}` annotation group is removed. A term that, so cleaned and with a leading `å` removed, equals `headword` SHALL NOT be a candidate. On `lang: "nb"` both NO-EN and NO-DE SHALL be read.

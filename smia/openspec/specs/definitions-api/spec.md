@@ -44,7 +44,7 @@ A `/definitions` candidate SHALL be one `(entry, pos, gender)` group of the look
 Every source entry, article or homograph that yields the same `entry`, `pos` and `gender` SHALL feed the same candidate.
 
 An item SHALL carry:
-- **`definition`**: an object keyed by language code (`nb`, `en`, `de`), each value one string explaining or rendering this sense in that language. Only the languages the provider holds for this sense are present.
+- **`definition`**: an object keyed by language code (`nb`, `en`, `de`), each value a non-empty list of strings, each one synonym or explanation of this sense in that language, in source order, without case-insensitive duplicates (`sense-synonym-lists` SY1, D173). Only the languages the provider holds for this sense are present.
 - **`complement`**: optional (see above).
 - **`labels`**: when non-empty, a list of plain strings without brackets. These are the sense's labels, register and grammar notes and subject tags, source-side before target-side, deduplicated.
 - **`examples`**: when the provider files examples under this sense, a list of objects keyed by language code. `nb` is always present. `en` or `de` appears only when the source aligns a translation of that example. Examples are in source order.
@@ -68,6 +68,29 @@ Text SHALL be returned as the source writes it. No capitalisation and no final p
 #### Scenario: Source casing is kept
 - **WHEN** `ordbokene` is asked for `ta`
 - **THEN** the first item's `examples` begins with `{nb: "ta tauet"}`, not `Ta tauet.`
+
+### Requirement: Definition values are split per provider
+ordbokene, lexin and kaikki SHALL split each definition value on `,` and `;`
+that are not inside `( )` or `[ ]`, each part one list entry, empty parts
+dropped. dict.cc and google SHALL NOT split a value; they SHALL emit the
+values they already hold as list entries instead of joining them. Examples,
+labels and complements SHALL never be split.
+
+#### Scenario: ordbokene semicolons and commas
+- **WHEN** `POST /definitions {query:"rett", lang:"nb", provider:"ordbokene"}` is called
+- **THEN** an adjective item has `definition.nb` `["i samsvar med regler eller lover","riktig","korrekt","høvelig","passende"]`
+
+#### Scenario: Parentheses hold
+- **WHEN** `POST /definitions {query:"rett", lang:"nb", provider:"kaikki"}` is called
+- **THEN** a noun item has `definition.en` `["dish","course (part of a meal)"]`
+
+#### Scenario: dict.cc slashes inside a term survive
+- **WHEN** `POST /definitions {query:"fyr", lang:"nb", provider:"dictcc_static"}` is called
+- **THEN** an item has `definition.de` `["Kerl","Typ","Bursche"]`, and no list entry anywhere in any dict.cc answer ends in `jdn.` or `sb.`
+
+#### Scenario: google synonyms
+- **WHEN** `POST /definitions {query:"heim", lang:"nb", provider:"google"}` is called
+- **THEN** no `definition` value contains ` / `, and an item has more than one `nb` entry
 
 ### Requirement: Senses are one bracket carrying labels and the article
 *(Superseded by SE2: the article is the candidate's `gender`, and the labels are the item's `labels`.)*
@@ -407,11 +430,11 @@ A bracket SHALL be a gloss only when every comma-separated part is one or more w
 - **THEN** that text is the item's `definition.nb` and not a label
 
 ### Requirement: Items sharing a definition value are one item
-Within one candidate, on every `/definitions` and `/expressions` provider, two items SHALL be merged when they share a definition value in the same language, compared case-insensitively, and carry the same `complement` (or none). Complements that differ only in their final object slot (`noe`, `noen`, `noe/noen`, `noen/noe`) count as the same; the merged item's complement SHALL write that slot `noe/noen`. Merging is transitive. The merged item SHALL sit where its first member was. Its values per language SHALL be joined with `/` in first-appearance order without duplicates, and its `labels` and `examples` SHALL be the deduplicated union in first-appearance order. Items without a definition SHALL not be merged.
+Within one candidate, on every `/definitions` and `/expressions` provider, two items SHALL be merged when they share a definition value in the same language, compared case-insensitively, and carry the same `complement` (or none). Complements that differ only in their final object slot (`noe`, `noen`, `noe/noen`, `noen/noe`) count as the same; the merged item's complement SHALL write that slot `noe/noen`. Merging is transitive. The merged item SHALL sit where its first member was. Its values per language SHALL be the union of its members' values in first-appearance order without case-insensitive duplicates, as a list and never joined, and its `labels` and `examples` SHALL be the deduplicated union in first-appearance order. Items without a definition SHALL not be merged.
 
 #### Scenario: Transitive merge
-- **WHEN** a candidate holds `{nb:"ung mann", de:"Bursche"}`, `{nb:"mann", de:"Kerl"}` and `{nb:"mann", de:"Kerl/Bursche"}` as raw entries
-- **THEN** it holds one item `{nb:"ung mann/mann", de:"Bursche/Kerl"}`
+- **WHEN** a candidate holds `{nb:"ung mann", de:"Bursche"}`, `{nb:"mann", de:"Kerl"}` and `{nb:"mann", de:["Kerl","Bursche"]}` as raw entries
+- **THEN** it holds one item `{nb:["ung mann","mann"], de:["Bursche","Kerl"]}`
 
 #### Scenario: Same spelling in two languages does not merge
 - **WHEN** a candidate holds `{en:"still"}` and `{de:"still"}`
