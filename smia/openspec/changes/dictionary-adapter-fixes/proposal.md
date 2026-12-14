@@ -43,6 +43,11 @@ operator has to fix by hand.
   kept as a label. `gull` then answers definitions, its two recordings are
   two exact candidates with their own audio, and `gull <Au>` is no longer an
   expression of `gull`.
+- **DA5: no German gender marks.** No dict.cc output in any language carries a
+  `{…}` gender mark (`Typ {m}` is always `Typ`), including marks nested inside
+  `[…]` brackets, which are now stripped before the gloss test. Notes already
+  stored in stabbur are cleaned by a separate package of the batch
+  (`stabbur stored gender-mark cleanup`).
 
 ## Capabilities
 
@@ -50,7 +55,7 @@ operator has to fix by hand.
 - none
 
 ### Modified Capabilities
-- `definitions-api`: dict.cc's exact-headword rule admits complement entries; a complement may come from dict.cc's object slot; items merge across a `noe`/`noen` complement difference; ordbokene drops "Se:" explanations; every spelling of the `brukt som <pos>` note is a PoS switch; relation placeholders expand; dict.cc `<…>` marks are annotation groups; a dict.cc gloss may be up to five words and `uvanlig` is not a context word.
+- `definitions-api`: dict.cc's exact-headword rule admits complement entries; a complement may come from dict.cc's object slot; items merge across a `noe`/`noen` complement difference; ordbokene drops "Se:" explanations; every spelling of the `brukt som <pos>` note is a PoS switch; relation placeholders expand; dict.cc `<…>` marks are annotation groups; dict.cc output carries no `{…}` gender mark; a dict.cc gloss may be up to five words and `uvanlig` is not a context word.
 - `expressions-api`: dict.cc complement entries of the headword are no longer expression candidates; `<…>` marks are annotation groups.
 - `tts-api`: dict.cc `<…>` marks are annotation groups, so `gull <Au>` recordings are exact matches.
 

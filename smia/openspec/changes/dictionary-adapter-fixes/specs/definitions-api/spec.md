@@ -2,6 +2,17 @@
 
 ## ADDED Requirements
 
+### Requirement: dict.cc output carries no gender mark
+For `provider=dictcc_api` and `provider=dictcc_static` on `/definitions` and `/expressions`, no emitted value in any language, no `labels` entry and no `entry`/`expression` SHALL contain a `{…}` group. A `{…}` group nested inside a `[…]` bracket SHALL be removed before the bracket is classified as gloss or context (`[Kerl {m}, Bursche {m}]` → glosses `Kerl`, `Bursche`). The source side's own `{…}` stays the candidate's `gender`, as before.
+
+#### Scenario: Nested gender marks
+- **WHEN** a dict.cc row's German side is `Typ {m} [ugs.] [Kerl {m}, Bursche {m}]`
+- **THEN** the item's `definition.de` is `Typ/Kerl/Bursche` and no value or label contains `{`
+
+#### Scenario: Survey
+- **WHEN** `dictcc_api` is asked for `fyr`, `mann`, `gutt`, `bok` and `hus` on `/definitions` and `/expressions`
+- **THEN** no value, label, `entry` or `expression` in any answer contains `{`
+
 ### Requirement: dict.cc <…> marks are annotation groups
 For `provider=dictcc_api` and `provider=dictcc_static`, a `<…>` group in a dict.cc term (an abbreviation or symbol mark, `gull <Au>`) SHALL be an annotation group exactly like `{…}` and `[…]`: removed before any headword comparison and from every emitted text. Its content SHALL be kept as a label of the item.
 

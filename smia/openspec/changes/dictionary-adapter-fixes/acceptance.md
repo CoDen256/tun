@@ -88,3 +88,13 @@ described end state is actually seen on screen.
 22. In stabbur, a word note `et gull` → audio sheet, provider dict.cc: two
     speaker rows for `gull`. Taking each one in turn stores a different audio
     blob, so the note's audio hash changes between the two takes.
+
+## DA5: no gender marks
+
+23. smia try-it console, `POST /definitions` and `POST /expressions` with
+    provider `dictcc_api`, then again with `dictcc_static`, for `fyr`, `mann`,
+    `gutt`, `bok` and `hus`: browser find for `{` matches nothing in any
+    result body.
+24. `POST /definitions {query:"en fyr", provider:"dictcc_api"}` shows the
+    German `Typ` (merged as `Typ/Kerl/Bursche`), never `Typ {m}`, and the
+    candidate still carries `gender: "en"`.

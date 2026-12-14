@@ -23,10 +23,14 @@
 
 - [ ] 5.1 Treat `<…>` as an annotation group in dict.cc term parsing (kept as a label) for `/definitions`, `/expressions` and `/tts` (stripped from `transcript`, in `senses`); verify by tests that `gull` answers definitions with label `Au`, `gull <Au>` is not an expression, and `/tts` `et gull` returns two exact candidates with different `sha256`
 
-## 6. Cache and verification
+## 6. DA5: no gender marks
 
-- [ ] 6.1 Make dict.cc and ordbokene `/definitions` + `/expressions` answers and dict.cc `/tts` answers cached before this change unreachable after deploy (mechanism is the builder's, tier 2); verify a cold and a warm call return the new shape
-- [ ] 6.2 Run `pytest` in `smia/` green, then check every criterion in `acceptance.md` against the running dev stack
+- [ ] 6.1 Strip `{…}` groups nested inside `[…]` brackets before gloss/context classification, and assert no `{` in any dict.cc `/definitions`/`/expressions` value, label, entry or expression; verify with a fixture test on `Typ {m} [ugs.] [Kerl {m}, Bursche {m}]` and a dump-wide test over `dictcc_static` that no output contains `{`
+
+## 7. Cache and verification
+
+- [ ] 7.1 Make dict.cc and ordbokene `/definitions` + `/expressions` answers and dict.cc `/tts` answers cached before this change unreachable after deploy (mechanism is the builder's, tier 2); verify a cold and a warm call return the new shape
+- [ ] 7.2 Run `pytest` in `smia/` green, then check every criterion in `acceptance.md` against the running dev stack
 
 ## Workflow follow-up
 

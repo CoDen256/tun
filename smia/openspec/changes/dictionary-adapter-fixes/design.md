@@ -180,3 +180,28 @@ dict.cc writes the entry as `gull <Au>`. smia strips `{…}` and `[…]` but not
    resolve to the first hit) is **not** in this smia-only package. The
    operator placed it in a new package of the same batch, `stabbur superset
    audio resolution`.
+
+## DA5: no German gender marks
+
+> german remove gender in {}
+
+### What was observed
+
+This could not be reproduced on 2026-12-14. Current smia output for `fyr`,
+`mann`, `syn`, `hus`, `bok`, `stille` and `gutt` (dict.cc API and dump,
+definitions and expressions) contains no `{m}`/`{f}`/`{n}`, and no dev
+stabbur note's senses do either. The operator's rule is general all the same:
+"i don't need the german genders next to the word, drop them completely.
+`Typ {m}` is always just `Typ`." One path can still leak one: a `{…}` nested
+inside a `[…]` bracket (`[Kerl {m}, Bursche {m}]`) is captured whole, fails
+the gloss test because of the `{`, and lands in `labels`.
+
+### Decisions
+
+1. smia guarantees that no dict.cc `/definitions` or `/expressions` output, in
+   any language, values, labels, entry or expression, contains a `{…}` group.
+   Nested marks are stripped before the gloss test. The source side's own
+   `{…}` remains the candidate's `gender`, as before.
+2. Stored data is **not** this change's concern: smia is stateless. The
+   operator asked for a one-time cleanup of stored stabbur senses as a
+   separate package of this batch, `stabbur stored gender-mark cleanup`.

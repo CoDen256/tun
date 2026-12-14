@@ -63,6 +63,19 @@ projects: stabbur
   `gull <Au>` case that exposed it. This package fixes the resolution itself
   (for example, matching the speaker as well as the transcript).
 
+### stabbur stored gender-mark cleanup
+projects: stabbur
+
+- *(Split out of `smia dictionary adapter fixes` during its design session,
+  2026-12-14, on operator direction. It is the stabbur half of "german remove
+  gender in {}".)* smia stops emitting `{m}`/`{f}`/`{n}` gender marks (its
+  DA5). Notes already stored on the live system may still hold them in
+  sense definitions (`Typ {m}`), for example from translations folded in by
+  the D172 migration `5b8e2c7d1f43`. This package does a one-time cleanup of
+  stored senses. It changes stored data, so its scope and dry-run need the
+  operator's design sign-off. None were found in the dev database on
+  2026-12-14, so the live data must be surveyed first.
+
 ## Dependencies
 
 - `smia dictionary adapter fixes` before `stabbur senses & expressions editor rehaul`.
@@ -80,6 +93,10 @@ projects: stabbur
 - `stabbur senses & expressions editor rehaul` before `stabbur superset audio resolution`
   (it edits `stabbur/ui/ui.js` too, so it joins the serial queue of the
   other four).
+- `stabbur stored gender-mark cleanup` adds a stabbur migration. Build it one at
+  a time with `stabbur senses & expressions editor rehaul` and `alternative
+  spellings`, which may also touch the note model, so the Alembic chain stays
+  linear.
 - Design sessions can all run in parallel. Only builds follow the order above.
 
 ## Status
@@ -91,6 +108,7 @@ projects: stabbur
 | stabbur editor panel & navigation | pending |
 | alternative spellings | pending |
 | stabbur superset audio resolution | pending |
+| stabbur stored gender-mark cleanup | pending |
 
 ## Dropped / deferred
 
