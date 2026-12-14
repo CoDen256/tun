@@ -103,7 +103,7 @@ projects: stabbur
 
 | package | status |
 |---|---|
-| smia dictionary adapter fixes | designed: `smia/openspec/changes/dictionary-adapter-fixes` (DA1-DA5) |
+| smia dictionary adapter fixes | building: `smia/openspec/changes/dictionary-adapter-fixes` (DA1-DA5) |
 | stabbur senses & expressions editor rehaul | pending |
 | stabbur editor panel & navigation | pending |
 | alternative spellings | pending |
