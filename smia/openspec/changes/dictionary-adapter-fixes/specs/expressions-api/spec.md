@@ -1,5 +1,14 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: dict.cc <…> marks are annotation groups
+For `provider=dictcc_api` and `provider=dictcc_static`, a `<…>` group in a dict.cc term (an abbreviation or symbol mark, `gull <Au>`) SHALL be an annotation group exactly like `{…}` and `[…]`: removed before any headword comparison and from every emitted text. Its content SHALL be kept as a label of the item.
+
+#### Scenario: gull is not its own expression
+- **WHEN** `POST /expressions {query:"gull", provider:"dictcc_api"}` is called
+- **THEN** no candidate's `expression` is `gull <Au>` or `gull`
+
 ## MODIFIED Requirements
 
 ### Requirement: dict.cc serves its multi-word entries containing the word

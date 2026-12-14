@@ -19,10 +19,14 @@
 
 - [ ] 4.1 Remove `uvanlig` from the context words and raise the gloss word limit to 5; verify by tests on `svær` and `et syn` (the two new scenarios) and that `å stille [et spørsmål]` and `[for å bli henrettet]` remain labels
 
-## 5. Cache and verification
+## 5. DA4: dict.cc `<…>` marks
 
-- [ ] 5.1 Make dict.cc and ordbokene `/definitions` + `/expressions` answers cached before this change unreachable after deploy (mechanism is the builder's, tier 2); verify a cold and a warm call return the new shape
-- [ ] 5.2 Run `pytest` in `smia/` green, then check every criterion in `acceptance.md` against the running dev stack
+- [ ] 5.1 Treat `<…>` as an annotation group in dict.cc term parsing (kept as a label) for `/definitions`, `/expressions` and `/tts` (stripped from `transcript`, in `senses`); verify by tests that `gull` answers definitions with label `Au`, `gull <Au>` is not an expression, and `/tts` `et gull` returns two exact candidates with different `sha256`
+
+## 6. Cache and verification
+
+- [ ] 6.1 Make dict.cc and ordbokene `/definitions` + `/expressions` answers and dict.cc `/tts` answers cached before this change unreachable after deploy (mechanism is the builder's, tier 2); verify a cold and a warm call return the new shape
+- [ ] 6.2 Run `pytest` in `smia/` green, then check every criterion in `acceptance.md` against the running dev stack
 
 ## Workflow follow-up
 

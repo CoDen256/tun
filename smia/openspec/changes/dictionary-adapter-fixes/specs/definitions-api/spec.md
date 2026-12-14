@@ -2,6 +2,13 @@
 
 ## ADDED Requirements
 
+### Requirement: dict.cc <…> marks are annotation groups
+For `provider=dictcc_api` and `provider=dictcc_static`, a `<…>` group in a dict.cc term (an abbreviation or symbol mark, `gull <Au>`) SHALL be an annotation group exactly like `{…}` and `[…]`: removed before any headword comparison and from every emitted text. Its content SHALL be kept as a label of the item.
+
+#### Scenario: gull answers
+- **WHEN** `dictcc_api` is asked for `gull`
+- **THEN** a `substantiv` candidate with `entry` `gull` holds an item with `definition.en` `gold` and `definition.de` `Gold`, whose `labels` contain `Au`, and no value anywhere contains `<`
+
 ### Requirement: dict.cc complement entries are senses of the headword
 For `provider=dictcc_api` and `provider=dictcc_static`, an entry whose cleaned source term is `headword` followed by a tail of the form `OBJ` or `P OBJ` SHALL contribute to `headword`'s candidates as an item with `complement` = that tail as dict.cc writes it. `OBJ` is one of `noe`, `noen`, `noe/noen`, `noen/noe`. `P` is one word that is not an adverb-only particle (`opp`, `ned`, `fram`, `frem`, `inn`, `ut`, `igjen`, `bort`, `tilbake`, `hjem`, …; the list is the builder's and may be extended). No other tail SHALL qualify.
 

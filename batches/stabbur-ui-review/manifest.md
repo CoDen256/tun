@@ -50,6 +50,19 @@ projects: smia, stabbur
 
 - smia should support alternative written form, vedlegge/legge ved, lyve ljuge lyge juge, and stabbur should support alternative spellings of the same word (skåre, score, lyve, lyge)
 
+### stabbur superset audio resolution
+projects: stabbur
+
+- *(Split out of `smia dictionary adapter fixes` during its design session,
+  2026-12-14, on operator direction. Not a Quick Log item. It is the stabbur
+  half of "et gull dict cc two identical audios even though two different
+  speakers".)* stabbur resolves a superset `/tts` candidate (`audio: true`,
+  no `sha256`) by asking `/tts` for its transcript and taking the first hit
+  (`stabbur/ui/ui.js` ~1983, also ~2335). Two speakers recording the same
+  phrase therefore both play the first speaker's audio. smia's DA4 fixes the
+  `gull <Au>` case that exposed it. This package fixes the resolution itself
+  (for example, matching the speaker as well as the transcript).
+
 ## Dependencies
 
 - `smia dictionary adapter fixes` before `stabbur senses & expressions editor rehaul`.
@@ -64,6 +77,9 @@ projects: smia, stabbur
   changes the note model (`stabbur/db/models.py`) that the rehaul may touch.
 - `alternative spellings` and `smia dictionary adapter fixes` both touch smia
   lookup. Build them one at a time.
+- `stabbur senses & expressions editor rehaul` before `stabbur superset audio resolution`
+  (it edits `stabbur/ui/ui.js` too, so it joins the serial queue of the
+  other four).
 - Design sessions can all run in parallel. Only builds follow the order above.
 
 ## Status
@@ -74,6 +90,7 @@ projects: smia, stabbur
 | stabbur senses & expressions editor rehaul | pending |
 | stabbur editor panel & navigation | pending |
 | alternative spellings | pending |
+| stabbur superset audio resolution | pending |
 
 ## Dropped / deferred
 

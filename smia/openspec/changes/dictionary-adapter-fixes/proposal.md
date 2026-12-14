@@ -38,6 +38,11 @@ operator has to fix by hand.
 - **DA3: dict.cc gloss rule.** `uvanlig` is no longer a context word, and a
   gloss may be up to five words (was three): `svær [uvanlig]` and
   `et syn [evne til å se]` become senses instead of labels.
+- **DA4: dict.cc `<…>` marks.** `<Au>`, `<FN>` and similar marks are
+  annotation groups like `{…}`/`[…]`, removed from text and transcripts and
+  kept as a label. `gull` then answers definitions, its two recordings are
+  two exact candidates with their own audio, and `gull <Au>` is no longer an
+  expression of `gull`.
 
 ## Capabilities
 
@@ -45,13 +50,15 @@ operator has to fix by hand.
 - none
 
 ### Modified Capabilities
-- `definitions-api`: dict.cc's exact-headword rule admits complement entries; a complement may come from dict.cc's object slot; items merge across a `noe`/`noen` complement difference; ordbokene drops "Se:" explanations; every spelling of the `brukt som <pos>` note is a PoS switch; relation placeholders expand; a dict.cc gloss may be up to five words and `uvanlig` is not a context word.
-- `expressions-api`: dict.cc complement entries of the headword are no longer expression candidates.
+- `definitions-api`: dict.cc's exact-headword rule admits complement entries; a complement may come from dict.cc's object slot; items merge across a `noe`/`noen` complement difference; ordbokene drops "Se:" explanations; every spelling of the `brukt som <pos>` note is a PoS switch; relation placeholders expand; dict.cc `<…>` marks are annotation groups; a dict.cc gloss may be up to five words and `uvanlig` is not a context word.
+- `expressions-api`: dict.cc complement entries of the headword are no longer expression candidates; `<…>` marks are annotation groups.
+- `tts-api`: dict.cc `<…>` marks are annotation groups, so `gull <Au>` recordings are exact matches.
 
 ## Impact
 
 - `smia/adapters/_dictcc_terms.py` (definition and expression builders),
-  `smia/senses.py` (merge rule), `smia/adapters/ordbokene_definitions.py`.
+  `smia/senses.py` (merge rule), `smia/adapters/ordbokene_definitions.py`,
+  `smia/adapters/_ordbokene.py`, `smia/adapters/dictcc_api.py` (`/tts`).
 - Cached `/definitions` and `/expressions` answers of dict.cc and ordbokene are
   stale after deploy. They must be invalidated so they are not served forever.
 - stabbur already stores `complement` per sense (D172), so it needs no change.

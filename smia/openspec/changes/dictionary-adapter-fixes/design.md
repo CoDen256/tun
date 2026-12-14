@@ -150,3 +150,33 @@ hellig".
    `[for å bli henrettet]`) remain labels through the opener rule.
 3. Glosses already apply to `/expressions` too, so the same change reaches
    both kinds.
+
+## DA4: dict.cc `<…>` marks
+
+> et gull dict cc two identical audios even though two different speakers
+
+### What was observed
+
+dict.cc writes the entry as `gull <Au>`. smia strips `{…}` and `[…]` but not
+`<…>`, which is dict.cc's abbreviation/symbol mark. As a result:
+
+- neither `gull` recording is an exact match, so both are returned as
+  supersets with `audio: true`, no hash, and transcript `gull <Au>`;
+- stabbur resolves a superset by asking `/tts` for its transcript and taking
+  the first hit (`stabbur/ui/ui.js` around line 1983), so both speakers play
+  the same recording;
+- dict.cc `/definitions` for `gull` is empty, and `gull <Au>` appears as an
+  `/expressions` candidate of `gull`.
+
+### Decisions
+
+1. `<…>` is an annotation group on every dict.cc kind: `/definitions`,
+   `/expressions` and `/tts`. It is removed before matching and from every
+   emitted text (`entry`, `expression`, values, `transcript`).
+2. Its content is kept as a **label**: in the item's `labels` on
+   `/definitions` and `/expressions`, and on `/tts` among the candidate's
+   `senses` brackets.
+3. The stabbur-side weakness (equal transcripts from different speakers
+   resolve to the first hit) is **not** in this smia-only package. The
+   operator placed it in a new package of the same batch, `stabbur superset
+   audio resolution`.

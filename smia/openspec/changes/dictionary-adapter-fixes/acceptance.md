@@ -72,3 +72,19 @@ described end state is actually seen on screen.
     label, not as a definition.
 18. In stabbur, a word note `svær` → definitions sheet, provider dict.cc, lists
     a suggestion whose Norwegian definition is `uvanlig`.
+
+## DA4: dict.cc `<…>` marks
+
+19. smia try-it console, `POST /definitions {query:"gull", provider:"dictcc_api"}`:
+    a `substantiv` candidate `gull` (gender `et`) shows `gold` / `Gold` with the
+    label `Au`. No text in the result contains `<`.
+20. `POST /expressions {query:"gull", provider:"dictcc_api"}` lists no
+    candidate `gull <Au>`. The proverbs (`Morgenstund har gull i munn.` and so
+    on) are still listed.
+21. `POST /tts {query:"et gull", provider:"dictcc_api"}`: two candidates with
+    transcript `gull` (voices `DasNi23` and `mtbboy1993`), each with its own
+    inline player. Playing both gives two audibly different recordings, and the
+    two `sha256` values in the result differ.
+22. In stabbur, a word note `et gull` → audio sheet, provider dict.cc: two
+    speaker rows for `gull`. Taking each one in turn stores a different audio
+    blob, so the note's audio hash changes between the two takes.
