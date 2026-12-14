@@ -80,12 +80,18 @@ projects: stabbur
   The rehaul's synonyms-as-a-list item changes how smia joins and merges sense
   items (`smia/senses.py`, `merge_items(joiner="/")`) and how the adapters
   emit them. The adapter package fixes those same adapters' parsing first.
-- `stabbur senses & expressions editor rehaul` before `stabbur per-provider query editing`,
-  `stabbur editor panel & navigation`, `stabbur note list search, sort & filters` and
-  `alternative spellings`. All five edit `stabbur/ui/ui.js`, and the rehaul
-  rewrites the largest part of it. The other four rebase on it and build one
-  at a time, in any order, never concurrently. `alternative spellings` also
-  changes the note model (`stabbur/db/models.py`) that the rehaul may touch.
+- `stabbur senses & expressions editor rehaul` before `alternative spellings`.
+  Both edit `stabbur/ui/ui.js`, and the rehaul rewrites the largest part of
+  it. `alternative spellings` also changes the note model
+  (`stabbur/db/models.py`) that the rehaul changes (D173). *(Corrected
+  2026-12-14, design session. This line used to also name `stabbur
+  per-provider query editing`, `stabbur editor panel & navigation` and
+  `stabbur note list search, sort & filters`. The operator merged those three
+  into the rehaul package before design, and they are now its changes
+  `editor-panel-nav` and `note-list-filters`.)*
+- Inside the rehaul package, build order: smia `sense-synonym-lists` and
+  stabbur `senses-editor-rehaul` first (they deploy together), then
+  `editor-panel-nav` and `note-list-filters` one at a time, in either order.
 - `alternative spellings` and `smia dictionary adapter fixes` both touch smia
   lookup. Build them one at a time.
 - `stabbur senses & expressions editor rehaul` before `stabbur superset audio resolution`
@@ -102,7 +108,7 @@ projects: stabbur
 | package | status |
 |---|---|
 | smia dictionary adapter fixes | archived: `smia/openspec/changes/archive/2026-12-14-dictionary-adapter-fixes` (DA1-DA5) + `…/2026-12-14-dictionary-adapter-afterfixes` (AF1-AF4) |
-| stabbur senses & expressions editor rehaul | designing: `stabbur/openspec/changes/senses-editor-rehaul` + `smia/openspec/changes/sense-synonym-lists` captured; `stabbur/openspec/changes/editor-panel-nav` captured; `note-list-filters` pending |
+| stabbur senses & expressions editor rehaul | designed: `smia/openspec/changes/sense-synonym-lists`, `stabbur/openspec/changes/senses-editor-rehaul`, `stabbur/openspec/changes/editor-panel-nav`, `stabbur/openspec/changes/note-list-filters` |
 | alternative spellings | pending |
 | stabbur superset audio resolution | pending |
 | stabbur stored gender-mark cleanup | pending |
@@ -134,3 +140,22 @@ projects: stabbur
   operator decision 2026-12-14). Live acceptance is in
   `batches/shadow-smia-pronunciation/OPERATOR-CHECKLIST.md`. If a live check
   fails, it comes back as a new backlog item.
+
+## Builder's judgment (tier 2): stabbur senses & expressions editor rehaul
+
+- `senses-editor-rehaul`: the undo history depth (≥ 50), whether opening a
+  sheet is an undo step, how pills wrap on narrow screens, and the drag
+  mechanics (pointer events vs HTML5).
+- `sense-synonym-lists`: how stale smia `/definitions` and `/expressions`
+  cache rows are invalidated on deploy. The step must land in
+  `OPERATOR-CHECKLIST.md`.
+- `editor-panel-nav`: the phone icon and desktop shortcut for Save & mark
+  ready on the triage bar, and the root cause and fix of the phone bar being
+  covered (PN5).
+- `note-list-filters`: the query-param names and the relevance SQL, and how
+  stored queues are mapped (`updated_since`, `complete_*` sorts), which must
+  be idempotent.
+- The operator noted, during design, a long translation overflowing the
+  notes table. It was folded into `note-list-filters` NL6, so it is not a new
+  backlog item.
+
