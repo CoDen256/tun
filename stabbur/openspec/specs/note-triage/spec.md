@@ -411,6 +411,20 @@ queues. The three built-in queues SHALL be neither editable nor deletable.
 - **WHEN** the queue list is shown
 - **THEN** the three origin queues are present and offer no delete control
 
+### Requirement: Queues use the notes list's filter model
+A queue's filters and sort SHALL be exactly the notes list's: the same
+sections, in the same order, in the same component, plus a Name. A stored
+queue using `updated_since` SHALL read as the equivalent relative Updated
+range, and one sorted by completeness SHALL read as Updated, newest first.
+
+#### Scenario: Same sections
+- **WHEN** the operator opens Edit queue and the phone Filters sheet in turn
+- **THEN** both show Search, Status, Type, Part of speech, Origin, Source language, Has / missing, Created, Updated and Sort by, in that order
+
+#### Scenario: A created-range queue
+- **WHEN** a queue is saved with Created = 7 days and opened three days later
+- **THEN** its belt holds the notes created in the seven days before that later day
+
 ### Requirement: A filtered result set can be triaged directly
 The notes browser SHALL offer an action that opens the triage belt over
 exactly the notes its current filters describe, without requiring the
@@ -554,9 +568,19 @@ answers:
 - at most N senses, and at most M examples each;
 - only the languages ticked for that provider.
 
-It SHALL NOT merge across providers. It SHALL leave a note that already has
-senses alone, unless Force is used.
+It SHALL NOT merge across providers' answers. On a note that already has
+senses it SHALL add to them (`senses-editor-rehaul` SR8): an incoming sense
+sharing at least one equal pill with an existing sense SHALL merge into it
+by the pill-union merge; every other incoming sense SHALL be appended.
 
 #### Scenario: Caps and languages
 - **WHEN** N=2, M=1, dict.cc is the base provider with only `en` ticked
 - **THEN** the note gets exactly 2 senses, each with only an `en` line and at most 1 example
+
+#### Scenario: A note that already has a sense
+- **WHEN** a note `fyr` with one sense `nb:["mann"]` is prefilled from ordbokene answering `mann, kar` / `ild` / `fyrrom` / `fyringsanlegg`
+- **THEN** the note has four senses: ① `nb:["mann","kar"]`, then `ild`, `fyrrom`, `fyringsanlegg`
+
+#### Scenario: Prefill twice
+- **WHEN** Prefill runs a second time on the same note with the same answer
+- **THEN** the senses are unchanged
