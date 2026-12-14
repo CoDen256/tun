@@ -108,7 +108,7 @@ projects: stabbur
 | package | status |
 |---|---|
 | smia dictionary adapter fixes | archived: `smia/openspec/changes/archive/2026-12-14-dictionary-adapter-fixes` (DA1-DA5) + `…/2026-12-14-dictionary-adapter-afterfixes` (AF1-AF4) |
-| stabbur senses & expressions editor rehaul | designed: `smia/openspec/changes/sense-synonym-lists`, `stabbur/openspec/changes/senses-editor-rehaul`, `stabbur/openspec/changes/editor-panel-nav`, `stabbur/openspec/changes/note-list-filters` |
+| stabbur senses & expressions editor rehaul | building: `smia/openspec/changes/sense-synonym-lists`, `stabbur/openspec/changes/senses-editor-rehaul`, `stabbur/openspec/changes/editor-panel-nav`, `stabbur/openspec/changes/note-list-filters` |
 | alternative spellings | pending |
 | stabbur superset audio resolution | pending |
 | stabbur stored gender-mark cleanup | pending |
