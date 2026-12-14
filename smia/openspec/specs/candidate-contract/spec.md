@@ -155,3 +155,35 @@ The former exception for a provider that answers with a link instead of audio (`
 #### Scenario: Lookup-level metadata survives an empty result
 - **WHEN** `/definitions` finds no entry for a word
 - **THEN** the response still carries `headword`, alongside `candidates: []`
+
+### Requirement: Dialect is one vocabulary across every kind
+A candidate that attributes its answer to a Norwegian dialect SHALL report it
+as `dialect`, one of `standard`, `east`, `southwest`, `west`, `central`,
+`north` — the same six values, from the same mapping table, on every kind
+that has dialect data (`/ipa`, `/tts`). A recording town is a separate
+`place` field and SHALL NOT be used as a dialect value.
+
+A kind SHALL NOT carry a dialect inside another field: a speaker field means
+the **speaker**, not the region. A provider with no dialect information SHALL
+omit both fields rather than inventing a value.
+
+#### Scenario: One table, two kinds
+- **WHEN** `/ipa` and `/tts` both report a candidate recorded in Bergen
+- **THEN** both carry `dialect: "west"` and `place: "Bergen"`
+
+#### Scenario: A speaker field holds a speaker
+- **WHEN** dict.cc names the speaker `mtbboy1993` and no dialect is assigned to them
+- **THEN** that is the candidate's `voice`, and the candidate carries no `dialect`
+
+### Requirement: A candidate may describe audio it has not fetched
+A kind that returns audio MAY return a candidate whose audio has **not** been
+downloaded. Such a candidate SHALL carry `audio: true` and SHALL NOT carry
+`sha256`; a candidate whose audio has been fetched SHALL carry `sha256`. A
+caller distinguishes the two by the presence of `sha256`, never by guessing.
+
+This keeps a provider's full offering visible without paying to download all
+of it, and is the shape `/examples` already uses for dict.cc recordings.
+
+#### Scenario: Two shapes, told apart by sha256
+- **WHEN** `/tts` returns an exact match and a superset match in one response
+- **THEN** the exact one carries `sha256` and no `audio` key, and the superset carries `audio: true` and no `sha256`

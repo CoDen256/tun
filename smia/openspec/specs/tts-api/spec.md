@@ -18,7 +18,7 @@
 - **THEN** the response's `candidates` array contains exactly one entry
 
 ### Requirement: Provider set
-`/tts` SHALL be backed by: Forvo (manual-link fallback — no free tier available, see the manual-link requirement below), `dictcc_api` (dict.cc's mobile-app audio backend, real recordings and synthesized voices), kaikki.org (`sounds[].mp3_url`, real recordings), `pygmalion` (NTNU Pygmalion/LearnNoW human recordings in several Norwegian dialects, served from a local table), and filmot.com (manual-link fallback — no free tier available, see the manual-link requirement below). piper is explicitly excluded from this change. ElevenLabs was implemented and live-tested as a synthesis provider in `add-elevenlabs-provider`, then unregistered after live testing found its free tier 402s synthesizing with any voice this adapter can reach — it is not part of the provider set.
+`/tts` providers are `dictcc_api` (dict.cc's mobile-app audio backend, human recordings), `kaikki` (kaikki.org `sounds[].mp3_url`, real recordings) and `pygmalion` (NTNU Pygmalion/LearnNoW human recordings in several Norwegian dialects, served from a local table) — every one of them able to return audio bytes. `forvo` and `filmot` SHALL NOT be `/tts` providers; they live in `links-api`. piper is explicitly excluded. ElevenLabs was implemented and live-tested as a synthesis provider in `add-elevenlabs-provider`, then unregistered after live testing found its free tier 402s synthesizing with any voice this adapter can reach — it is not part of the provider set.
 
 Because dict.cc has no monolingual Norwegian dictionary, a `lang=nb` lookup against `dictcc_api` SHALL check both Norwegian-touching dict.cc pairs (NO↔DE and NO↔EN) and merge their audio candidates, rather than only the one pair a word happens to be filed under. Identical recordings from both pairs SHALL be deduplicated into a single candidate, keyed on dict.cc's recording id (see "dict.cc recordings are identified by recording id, not content hash"), which supersedes deduplication by `sha256`.
 
@@ -46,22 +46,13 @@ Because dict.cc has no monolingual Norwegian dictionary, a `lang=nb` lookup agai
 - **WHEN** `GET /providers` is called after the pygmalion recordings have been imported
 - **THEN** the `tts` kind lists `pygmalion` and reports its current recording count, per the `provider-catalog` capability
 
-### Requirement: Manual-link response for providers with no accessible API
-A provider with no accessible API SHALL answer with a link a human can
-open, never with audio bytes.
+#### Scenario: Only audio providers
+- **WHEN** `GET /providers` is called
+- **THEN** the `tts` list holds exactly `dictcc_api`, `kaikki`, `pygmalion`
 
-The filmot link SHALL wrap a **multiword** query in literal double quotes
-before percent-encoding, so filmot searches the phrase rather than its
-separate words. A single-word query SHALL NOT be quoted. The link's query
-parameters SHALL be otherwise unchanged.
-
-#### Scenario: A phrase is searched as a phrase
-- **WHEN** a filmot link is built for the Norwegian query `fastsatt av`
-- **THEN** the URL path segment is the percent-encoded form of `"fastsatt av"`, carrying `%22` at both ends
-
-#### Scenario: A single word is not quoted
-- **WHEN** a filmot link is built for the Norwegian query `hus`
-- **THEN** the URL is exactly what it was before this change, with no quote characters
+#### Scenario: A link provider is not a /tts provider
+- **WHEN** `POST /tts` is called with `provider: "forvo"` or `"filmot"`
+- **THEN** the response is `400` naming it as an unknown `/tts` provider
 
 ### Requirement: Audio bytes served by content hash
 The system SHALL expose `GET /tts/{sha256}` returning the raw audio bytes for a previously created clip, independent of the `lookup-cache` metadata-only `GET /<kind>/{id}` contract.
@@ -95,9 +86,10 @@ the requested language, and SHALL ask for each pair with the requested
 language on its correct side — a self-lookup directed at the wrong side
 returns nothing and silently hides that pair's entire dataset.
 
-Audio bytes SHALL be fetched inside the lookup (no deferred fetch), which
-the exact-headword rule above makes cheap: the recordings that are fetched
-are the ones the caller can use.
+Audio bytes of an exact headword match SHALL be fetched inside the lookup; a
+superset match is listed without its audio (Requirement: A superset
+candidate is listed, not downloaded), which keeps the fetches to the recordings
+the caller can use.
 
 The request SHALL accept the optional `pos` hint, and SHALL read a gender
 hint from the article inside `query`; neither SHALL filter — superseding
@@ -129,21 +121,17 @@ parameter and that ordering by part of speech is the caller's.
 - **THEN** the lookup raises rather than pairing recordings with the wrong entries
 
 ### Requirement: Pygmalion dialect recordings
-`POST /tts` with `provider=pygmalion` and `lang=nb` SHALL look up the casefolded, whitespace-trimmed `text` first as an exact match against the imported Pygmalion recording table (falling back to the normalized and particle-stripped tiers of the requirement "Pygmalion falls back to normalized and particle-stripped matching" only when the exact match finds nothing), and SHALL return one candidate per recording of that word across all dialects. Each candidate SHALL be `{sha256, source: "human", voice}`, plus `context` on a fuzzy-tier match only, where `voice` is the speaker's dialect area (e.g. `Oslo`, `Bergen`, `Sandnessjøen`). The provider SHALL reuse the existing candidate metadata fields and SHALL NOT introduce any new field. Candidates SHALL be ordered with `Oslo` first, then the remaining dialects alphabetically, then by recording order within a dialect, and SHALL be deduplicated by `sha256`. The provider SHALL NOT apply the `norwegian-input` query-variant fan-out or any inflection. A word with no recording SHALL yield `{provider, candidates: []}`, which is a successful response and not an error. A `lang` other than `nb` SHALL yield `candidates: []`.
+`POST /tts` with `provider=pygmalion` and `lang=nb` SHALL look up the casefolded, whitespace-trimmed `text` first as an exact match against the imported Pygmalion recording table (falling back to the normalized tier of the requirement "Pygmalion falls back to normalized matching" only when the exact match finds nothing), and SHALL return one candidate per recording of that word across all dialects. Each candidate SHALL be `{sha256, source: "human", transcript, dialect, place}`, where `transcript` is the stored word the recording speaks, `dialect` one of the six canonical values (candidate-contract) via the shared mapping table, and `place` the recording town (e.g. `Oslo`, `Bergen`, `Sandnessjøen`); it carries no `voice` and no `context`. Candidates SHALL be ordered in the fixed dialect order, then by recording order within a place, and SHALL be deduplicated by `sha256`. The provider SHALL NOT apply the `norwegian-input` query-variant fan-out or any inflection. A word with no recording SHALL yield `{provider, candidates: []}`, which is a successful response and not an error. A `lang` other than `nb` SHALL yield `candidates: []`.
 
 The audio bytes SHALL be stored in smia's private audio cache and served by `GET /tts/{sha256}`, and the provider's source data SHALL be loaded from the committed Pygmalion manifest at startup only when its table is empty.
 
 #### Scenario: A word with recordings in several dialects
 - **WHEN** `POST /tts` is called with `{text: "led", lang: "nb", provider: "pygmalion"}` and the data holds two Oslo recordings and one Bergen recording of `led`
-- **THEN** the response's `candidates` contains three entries, each with `source: "human"` and a `sha256`, the two Oslo entries with `voice: "Oslo"` first and the Bergen entry with `voice: "Bergen"` after
+- **THEN** the response's `candidates` contains three entries, each with `source: "human"` and a `sha256`, the two Oslo entries (`dialect: "east"`, `place: "Oslo"`) first and the Bergen entry (`dialect: "west"`, `place: "Bergen"`) after
 
 #### Scenario: Multiple recordings in one dialect are all returned
 - **WHEN** a word has two recordings in the Oslo dialect
 - **THEN** both are returned as separate candidates in recording order, rather than one being picked
-
-#### Scenario: The dialect appears under voice and no new field is added
-- **WHEN** any candidate is returned by `pygmalion`
-- **THEN** its keys are a subset of `sha256`, `source`, `voice` and (on a fuzzy-tier match only) `context`, and the dialect name is the value of `voice`
 
 #### Scenario: Matching ignores case and surrounding whitespace
 - **WHEN** `POST /tts` is called with `{text: "  Led ", lang: "nb", provider: "pygmalion"}`
@@ -163,7 +151,7 @@ The audio bytes SHALL be stored in smia's private audio cache and served by `GET
 
 #### Scenario: An exact phrase wins over its bare noun
 - **WHEN** `POST /tts` is called with `{text: "en kalv", lang: "nb", provider: "pygmalion"}` and the data holds the exact entry `en kalv`
-- **THEN** only `en kalv`'s recordings are returned, without `context`, and the bare noun `kalv` is not consulted
+- **THEN** only `en kalv`'s recordings are returned, each with `transcript: "en kalv"`, and the bare noun `kalv` is not consulted
 
 #### Scenario: Returned audio is retrievable
 - **WHEN** a `sha256` returned by `pygmalion` is requested with `GET /tts/{sha256}`
@@ -181,28 +169,28 @@ The audio bytes SHALL be stored in smia's private audio cache and served by `GET
 - **WHEN** the manifest file is absent at startup
 - **THEN** startup continues with a warning, and the provider returns empty candidate lists
 
-### Requirement: Pygmalion falls back to normalized and particle-stripped matching
-The `pygmalion` provider SHALL answer from the first of these tiers that yields at least one recording, and SHALL NOT mix tiers: (1) the casefolded, trimmed input equals the stored word; (2) the normalized input equals the stored word's normalized match key; (3) the normalized input with trailing particle/preposition/reflexive tokens removed equals the match key. Normalization SHALL casefold, collapse whitespace, drop surrounding punctuation, drop one leading `å`, `en`, `ei`, `et`, `ein` or `eit` when followed by another token, and join ` + ` compounds into one word. Candidates from tier 2 or 3 SHALL carry `context` set to the stored word text they matched; tier-1 candidates SHALL carry no `context`.
+### Requirement: Pygmalion falls back to normalized matching
+The `pygmalion` provider SHALL answer from the first of these tiers that yields at least one recording, and SHALL NOT mix tiers: (1) the casefolded, trimmed input equals the stored word; (2) the normalized input equals the stored word's normalized match key. There is no third, particle-stripped tier: removing a trailing particle would offer a recording of a subset of the query, which `/tts` never does (`tts-afterfixes` TA7). Normalization SHALL casefold, collapse whitespace, drop surrounding punctuation, drop one leading `å`, `en`, `ei`, `et`, `ein` or `eit` when followed by another token, and join ` + ` compounds into one word. Every candidate SHALL carry `transcript` set to the stored word text it matched, and none carries `context`.
 
 #### Scenario: Article-stored word found by its bare form
 - **WHEN** the corpus stores `ei avis` and the request is `{text: "avis", provider: "pygmalion"}`
-- **THEN** the response holds that word's recordings, each with `context: "ei avis"`
+- **THEN** the response holds that word's recordings, each with `transcript: "ei avis"`
 
 #### Scenario: Article in the query
 - **WHEN** the corpus stores `bil` and the request text is `en bil`
-- **THEN** the response holds `bil`'s recordings with `context: "bil"`
+- **THEN** the response holds `bil`'s recordings with `transcript: "bil"`
 
 #### Scenario: Compound written with plus
 - **WHEN** the corpus stores `bok + handel` and the request text is `bokhandel`
-- **THEN** the response holds its recordings with `context: "bok + handel"`
-
-#### Scenario: Trailing particle dropped only as a last resort
-- **WHEN** the request text is `stille opp`, no stored word matches it in tier 1 or 2, and `stille` is stored
-- **THEN** the response holds `stille`'s recordings with `context: "stille"`
+- **THEN** the response holds its recordings with `transcript: "bok + handel"`
 
 #### Scenario: Exact hit is not diluted
 - **WHEN** the corpus stores both `avis` and `ei avis` and the request text is `avis`
-- **THEN** only the recordings of `avis` are returned, without `context`
+- **THEN** only the recordings of `avis` are returned, with `transcript: "avis"`
+
+#### Scenario: A subset is never offered
+- **WHEN** audio is requested for `stille opp` from pygmalion, which holds a recording of `stille` but none of `stille opp`
+- **THEN** the response is `{"candidates": []}` and no candidate has `transcript: "stille"`
 
 ### Requirement: dict.cc human candidates name their speaker
 A `dictcc_api` `/tts` candidate with `source: "human"` SHALL carry `voice` set to the dict.cc user name of the recording it is, taken from the recording key `<recId>_<user>_<country>_lid<N>_v`. When dict.cc can serve a specific recording, every Norwegian recording of an entry SHALL be its own candidate with its own `voice`. When it cannot, `voice` SHALL be present only if the entry has exactly one Norwegian recording, and absent otherwise.
@@ -235,8 +223,8 @@ smia SHALL reduce `query` to its base form with the same parsing
 `/inflections` applies — parentheses ignored, a leading `å`, `en`, `ei`,
 `et` removed (the article still read as a gender hint), a trailing particle
 or `seg` kept — and SHALL NOT resolve an inflected form to its lemma. The
-`pygmalion` provider's own normalized and particle-stripped tiers are
-unaffected.
+`pygmalion` provider's own normalized tier is unaffected; its
+particle-stripped tier no longer exists.
 
 #### Scenario: Infinitive marker and article removed
 - **WHEN** `/tts` is called for `å stille` and for `stille`
@@ -247,15 +235,15 @@ unaffected.
 - **THEN** no candidate is returned, and in particular no recording of `hus`
 
 ### Requirement: A /tts candidate's part of speech is a list, or absent
-A candidate MAY carry `pos` and `gender` as **lists**, holding every value
+A candidate MAY carry `pos` as a **list**, holding every value
 the recording is filed under, because a recording is of a sound and not of
 a sense. A hint matches when it appears in the list. A provider whose
-recordings are word-level by construction SHALL omit both fields rather
+recordings are word-level by construction SHALL omit it rather
 than list every part of speech the word has.
 
 #### Scenario: One recording, several parts of speech
 - **WHEN** a dict.cc recording is listed by `adv`, `adj` and `noun {m}` entries of the same word
-- **THEN** its candidate's `pos` contains `adverb`, `adjektiv` and `substantiv`, and its `gender` is `["en"]` — the article, never the source's `m` (D2b)
+- **THEN** its candidate's `pos` contains `adverb`, `adjektiv` and `substantiv`, and the article in its `senses` is `{en}`, never the source's `m` (D2b)
 
 ### Requirement: The caller takes the first /tts candidate
 Candidates SHALL be ordered so that the first one is the one to take; no
@@ -266,16 +254,30 @@ contiguous-group obligation, because a caller stores one recording.
 - **WHEN** any `/tts` response is read
 - **THEN** no candidate carries `best` or `pick`
 
-### Requirement: dict.cc /tts returns only exact-headword recordings
-A `dictcc_api` candidate SHALL survive only when its entry's Norwegian
-phrase — stripped of every `{…}` and `[…]` group, a leading `å `, case and
-surrounding whitespace — equals the base form of the query. Recordings of
-sentences, phrasal verbs, collocations and compounds SHALL be dropped, and
-SHALL NOT be fetched.
+### Requirement: /tts offers every recording containing the query, never a subset of it
+*(Replaces "dict.cc /tts returns only exact-headword recordings". DT1's
+exact-only filter is reversed: it hid every expression the operator wanted
+offered. The rule applies to every `/tts` provider, not just dict.cc.)*
 
-#### Scenario: Phrase recordings are neither returned nor downloaded
-- **WHEN** audio is requested for `rett`
-- **THEN** the response holds only the recording of `rett` itself, and no audio request is made for `rett og slett`, `å ha rett`, `rett vinkel` or `Kunden har alltid rett.`
+- the query's **headword** is its text with `å` and a leading `en`/`ei`/`et`
+  removed, case- and punctuation-insensitive. Particles are **not** removed:
+  `stille` and `stille om` are different headwords;
+- a recording whose transcript **contains** that headword SHALL be offered;
+- a recording whose transcript is a **subset** of it SHALL NOT be offered,
+  ever.
+
+#### Scenario: A superset is offered
+- **WHEN** audio is requested for `stille`
+- **THEN** the response includes a candidate whose `transcript` is `å stille om`, alongside the exact `stille` and `å stille`
+
+#### Scenario: A subset is never offered
+- **WHEN** audio is requested for `stille opp` from pygmalion, which holds a recording of `stille` but none of `stille opp`
+- **THEN** the response is `{"candidates": []}` and no candidate has `transcript: "stille"`
+
+#### Scenario: Articles are ignored, particles are not
+- **WHEN** audio is requested for `avis`, and separately for `ei avis`
+- **THEN** both return the same candidates, each with `transcript: "ei avis"`
+- **AND** a request for `stille om` returns no candidate whose `transcript` is `stille` or `å stille`
 
 #### Scenario: A particle verb matches its own entry
 - **WHEN** audio is requested for `stille om`
@@ -298,32 +300,190 @@ pairs SHALL be deduplicated" is superseded by this one.
 ### Requirement: One dict.cc candidate per recording, naming every entry it reads for
 Surviving entries SHALL be grouped by recording id into one candidate
 carrying `sha256`, `source: "human"`, `voice` (the dict.cc user name),
-`context` (the phrase read, dict.cc's own form verbatim with the `{…}` and
-`[…]` groups removed), `pos` and `gender` as the lists of the contributing
-entries' values, and `sense` as their Norwegian sense labels joined ` / `
-when any is labelled. Ordering is: candidates whose `pos` contains the
-hint, then whose `gender` contains the gender hint, then the highest
-`vt_usage` among contributing entries, then dict.cc's order.
+`transcript` (the phrase read, dict.cc's own form verbatim with the `{…}` and
+`[…]` groups removed), `pos` as the list of the contributing entries' values,
+and `senses` per Requirement: Senses are a list with one member per gender.
+The candidate carries no `context`, `sense` or `gender`. Ordering is
+specified by Requirement: /tts orders candidates by part of speech, then
+headword, then gender.
 
 #### Scenario: A shared recording matches either part of speech
 - **WHEN** audio is requested for `rett` with `pos=adjektiv`, and again with `pos=substantiv`
-- **THEN** the same single candidate is returned both times, its `pos` listing `substantiv`, `adverb` and `adjektiv` and its `sense` holding `riktig`, `direkte` and `domstol` joined with ` / `
+- **THEN** the same single candidate is returned both times, its `pos` listing `substantiv`, `adverb` and `adjektiv` and its `senses` being `["[direkte / riktig]", "[domstol] {en}"]`
 
 ### Requirement: kaikki /tts deduplicates word-level recordings and carries no part of speech
 The `kaikki` provider SHALL return one candidate per distinct `mp3_url`,
 deduplicated across every part-of-speech row of the word **before** any
-audio is fetched, and SHALL carry neither `pos` nor `gender` — kaikki
+audio is fetched, and SHALL carry no `pos` — kaikki
 stores the same `sounds` array on every row of a word, so its recordings
 are word-level. The lookup SHALL match the base form case-insensitively.
-`voice` SHALL be the dialect from the sound item's `tags` when present,
-else the speaker name parsed from an `LL-…` filename, else absent; a
-boilerplate filename SHALL yield neither `voice` nor `context`.
+`dialect` (and `place`) SHALL come from the sound item's `tags` through the shared mapping table when present; `voice` SHALL be the speaker name parsed from an `LL-…` filename, else absent; a boilerplate filename SHALL yield no `voice`. `transcript` is the base form.
 
 #### Scenario: One recording, not one per part-of-speech row
 - **GIVEN** kaikki holds `hus` as both a noun and a verb entry with the same `sounds`
 - **WHEN** audio is requested for `hus`
 - **THEN** exactly one candidate is returned, with no `pos` key, and the file is downloaded once
 
-#### Scenario: Dialect becomes the voice
+#### Scenario: Dialect comes from the tags
 - **WHEN** a sound item carries `tags: ["Fredrikstad", "dialectal"]`
-- **THEN** its candidate carries `voice: "Fredrikstad"`
+- **THEN** its candidate carries `dialect: "east"` and `place: "Fredrikstad"`, and no `voice`
+
+### Requirement: A /tts candidate names what it speaks
+Every candidate, from every provider, SHALL carry **`transcript`**: the text
+the recording actually speaks. It SHALL be present even when it equals the
+query. The field `context` SHALL NOT be emitted by `/tts`.
+
+#### Scenario: Always present, one meaning
+- **WHEN** any provider returns any candidate
+- **THEN** it carries `transcript`, and no candidate carries `context`
+
+### Requirement: Senses are a list with one member per gender
+A candidate MAY carry **`senses`**, a **list** of strings with **one member
+per distinct gender** among **the source entries that candidate is attached
+to** — never over every entry of the word — each written
+`[sense / sense / …] {article}`:
+
+- entries are grouped by their **mapped article**, "no gender" being its own
+  group. Groups keep first-appearance order;
+- within a group, every distinct sense label is joined with ` / ` inside one
+  `[…]`, in first-appearance order;
+- the gender mark goes in `{…}` **mapped to the article vocabulary**
+  (`m`→`en`, `f`→`ei`, `n`→`et`, `m/f`→`en/ei`). A payload SHALL NOT contain
+  `{m}`, `{f}` or `{n}` — D2b is unchanged and no exception to it exists;
+- **register labels are dropped** (`uform.`, `også fig.`): they describe how
+  a word is used, not which sense it is;
+- a group with **neither** sense nor gender contributes nothing, and `senses`
+  SHALL be **omitted entirely** when it would be empty — never `[]`.
+
+The singular `sense` field SHALL NOT be emitted.
+
+#### Scenario: Entries sharing a gender merge into one member
+- **WHEN** audio is requested for `fyr`, whose two recordings are each attached to masculine and neuter dict.cc entries
+- **THEN** each candidate's `senses` has exactly one member ending `{en}` and one ending `{et}`, with that candidate's own masculine sense labels joined by ` / ` inside the `{en}` member
+- **AND** no member contains `uform.`, `også fig.`, `{m}` or `{n}`
+
+#### Scenario: A candidate shows only its own entries' senses
+- **WHEN** two recordings of one word are attached to different subsets of its entries
+- **THEN** neither candidate's `senses` contains a label from an entry it is not attached to
+
+#### Scenario: The genderless group is its own member
+- **WHEN** audio is requested for `rett`, held as `rett`, `rett [direkte]`, `rett [riktig]`, `rett {m}` and `rett {m} [domstol]`
+- **THEN** `senses` is exactly `["[direkte / riktig]", "[domstol] {en}"]`
+
+#### Scenario: Nothing to say, no field
+- **WHEN** a recording's only entry carries neither a sense label nor a gender, as the bare `stille` does
+- **THEN** the candidate carries no `senses` key, not an empty list
+
+### Requirement: /tts carries no gender field
+A `/tts` candidate SHALL NOT carry `gender`. It is derivable from what the
+candidate already shows — the `{article}` inside `senses`, or the article
+inside `transcript` — so a separate field would repeat it.
+
+smia SHALL still derive gender internally to order candidates. This is a
+named `/tts` exception to the candidate-contract's gender requirement.
+
+#### Scenario: No gender key
+- **WHEN** any `/tts` candidate is returned
+- **THEN** it carries no `gender` key and no singular `sense` key
+
+#### Scenario: Gender remains readable
+- **WHEN** dict.cc returns a recording attached to both neuter and masculine entries of `fyr`
+- **THEN** `{et}` and `{en}` both appear in that candidate's `senses`, so the neuter reading is visible without a `gender` field
+
+### Requirement: A recording that belongs to a dialect says so
+A candidate whose source attributes it to a Norwegian dialect SHALL carry
+`dialect` — one of `standard, east, southwest, west, central, north` — and
+MAY carry `place`, the recording town, using the **same vocabulary and
+mapping table** `/ipa` uses. No second copy of that table exists.
+
+`voice` SHALL mean the **speaker** and SHALL be absent when the provider has
+no speaker name. A provider with no dialect information SHALL carry neither
+`dialect` nor `place` rather than inventing one.
+
+Candidates SHALL be returned in the fixed dialect order, and **every**
+recording SHALL be returned — several takes of one word in one place are each
+their own candidate.
+
+#### Scenario: Pygmalion recordings carry their dialect
+- **WHEN** audio is requested for `vann` from pygmalion
+- **THEN** the Oslo recording carries `dialect: "east"`, `place: "Oslo"`, and no `voice`
+- **AND** Bergen carries `west`, Stavanger `southwest`, Trondheim and Malm `central`, Tromsø and Sandnessjøen `north`
+
+#### Scenario: Every take is kept, in dialect order
+- **WHEN** audio is requested for `led` from pygmalion, which holds two takes in each of eight places
+- **THEN** sixteen candidates are returned, their `dialect` values in the order `east, southwest, west, central, north`
+
+### Requirement: A speaker's dialect is assigned by the operator
+smia SHALL store a mapping from **`(provider, speaker)`** to one canonical
+dialect, and `/tts` SHALL emit `dialect` for a candidate whose speaker is
+assigned. An **unassigned** speaker SHALL carry no `dialect` key — never a
+guessed one.
+
+The operator SHALL be able to see every speaker smia has observed, assigned
+or not, and to assign one, with the change taking effect on the next request
+and without a restart.
+
+#### Scenario: Unassigned speaker, no dialect
+- **WHEN** dict.cc returns a recording by `mtbboy1993` and no assignment exists
+- **THEN** the candidate carries `voice: "mtbboy1993"` and no `dialect`
+
+#### Scenario: Assignment takes effect immediately
+- **WHEN** the operator assigns `mtbboy1993` the dialect `east`
+- **THEN** the next `/tts` response for that recording carries `dialect: "east"`, with no restart
+
+#### Scenario: The key includes the provider
+- **WHEN** two providers each name a speaker `x`
+- **THEN** assigning one does not assign the other
+
+### Requirement: A superset candidate is listed, not downloaded
+An **exact** headword match SHALL be returned with its audio fetched and its
+`sha256` present. A **superset** match SHALL be returned as metadata only:
+`transcript` and `senses` present, `audio: true`, **no `sha256`**, and no
+audio downloaded for it.
+
+The caller obtains a superset's audio by calling `POST /tts` again with that
+exact transcript, which returns it as an exact match with `sha256`.
+
+#### Scenario: Supersets cost no downloads
+- **WHEN** audio is requested for `rett`, which dict.cc holds alongside `rett og slett`, `å ha rett`, `rett vinkel` and `Kunden har alltid rett.`
+- **THEN** only the recording of `rett` itself is downloaded
+- **AND** the others appear as candidates carrying `audio: true` and no `sha256`
+
+#### Scenario: Fetching a listed superset
+- **WHEN** `POST /tts` is called with the transcript `å stille om`
+- **THEN** one candidate is returned with `sha256`, and `GET /tts/{sha256}` serves the audio bytes
+
+### Requirement: /tts orders candidates by part of speech, then headword, then gender
+`/tts` SHALL order its candidates after the cache read, by these keys, major
+first:
+
+1. `pos` contains the request's hint;
+2. the candidate's transcript headword equals the query's headword;
+3. the derived gender matches the gender read from the query's article.
+
+Within one bucket the provider's own order is kept, and the dialect order
+applies. Ordering SHALL NOT withhold any candidate.
+
+When no explicit `pos` is given, the request SHALL read the **text's own**
+part-of-speech signal, exactly as `/inflections` and `/ipa` do — `å stille`
+asserts *verb*.
+
+#### Scenario: The exact headword outranks a superset
+- **WHEN** audio is requested for `stille` with `pos: "verb"`
+- **THEN** the first candidate's `transcript` is `å stille`, and one whose `transcript` is `å stille om` sorts after it
+
+#### Scenario: The text's own signal is read
+- **WHEN** audio is requested for `å stille` with no `pos` field
+- **THEN** the first candidate's `pos` contains `verb`
+
+#### Scenario: The hint changes order only
+- **WHEN** audio is requested for `stille` with `pos: "verb"`, and again with `pos: "adjektiv"`
+- **THEN** the same candidates are returned both times, in a different order
+
+### Requirement: /tts rejects a lemma field
+`POST /tts` SHALL answer `400` when the body carries `lemma`, naming it as an
+unknown field — the same treatment `/ipa` gives it.
+
+#### Scenario: lemma is refused
+- **WHEN** a caller posts `{"query": "bil", "lemma": "bil", "lang": "nb"}`
+- **THEN** the response is `400` naming `lemma` as an unknown field
