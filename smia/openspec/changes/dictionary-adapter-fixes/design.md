@@ -127,3 +127,26 @@ hellig".
    published concepts table (`class: relation`), the same way an abbreviation
    (`entity`) already does. The operator included this side bug in the
    package.
+
+## DA3: dict.cc gloss vs label
+
+> dictcc "svær" classifies ungewöhnlich "uvanlig" as label not as sense + "et
+> syn" label but should be sense "evne til å se"
+
+### What was observed
+
+- `svær` → `ungewöhnlich [uvanlig]`: `uvanlig` is on the hard-coded context
+  word list, because dict.cc also writes `[uvanlig]` to mean "rarely used".
+- `et syn` → `Sehkraft [evne til å se]`: four words, and the gloss rule allowed
+  at most three.
+
+### Decisions
+
+1. `uvanlig` leaves the context-word list. A `[uvanlig]` bracket is a gloss
+   wherever it appears, including the places where dict.cc meant "rarely
+   used". The operator accepted that trade.
+2. A gloss part may be **one to five words** (was three). Every other gloss
+   rule stays as it is. Object and complement brackets (`[et spørsmål]`,
+   `[for å bli henrettet]`) remain labels through the opener rule.
+3. Glosses already apply to `/expressions` too, so the same change reaches
+   both kinds.

@@ -58,3 +58,17 @@ described end state is actually seen on screen.
 14. In stabbur, a word note `god` → definitions sheet, provider ordbokene:
     the adverb group lists `i høy grad`, and no suggestion on the sheet shows
     the text "brukt som adverb".
+
+## DA3: dict.cc gloss rule
+
+15. smia try-it console, `POST /definitions {query:"svær", provider:"dictcc_api"}`:
+    an item shows `definition.nb` `uvanlig` with `definition.de`
+    `ungewöhnlich`. No item has `uvanlig` in `labels`.
+16. `POST /definitions {query:"et syn", provider:"dictcc_api"}`: an item shows
+    `definition.nb` `evne til å se` with `Sehkraft` in `definition.de`. No item
+    has `evne til å se` in `labels`.
+17. `POST /expressions {query:"stille", provider:"dictcc_api"}`:
+    `å stille noen opp mot veggen` still carries `for å bli henrettet` as a
+    label, not as a definition.
+18. In stabbur, a word note `svær` → definitions sheet, provider dict.cc, lists
+    a suggestion whose Norwegian definition is `uvanlig`.

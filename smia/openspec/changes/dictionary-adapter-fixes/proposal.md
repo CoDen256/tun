@@ -35,6 +35,9 @@ operator has to fix by hand.
   the named PoS's candidate. The note's own text, when there is any, becomes
   the definition. The note itself never shows. ordbokene `relation`
   placeholders (`el` → `eller`) are expanded instead of dropped.
+- **DA3: dict.cc gloss rule.** `uvanlig` is no longer a context word, and a
+  gloss may be up to five words (was three): `svær [uvanlig]` and
+  `et syn [evne til å se]` become senses instead of labels.
 
 ## Capabilities
 
@@ -42,7 +45,7 @@ operator has to fix by hand.
 - none
 
 ### Modified Capabilities
-- `definitions-api`: dict.cc's exact-headword rule admits complement entries; a complement may come from dict.cc's object slot; items merge across a `noe`/`noen` complement difference; ordbokene drops "Se:" explanations; every spelling of the `brukt som <pos>` note is a PoS switch; relation placeholders expand.
+- `definitions-api`: dict.cc's exact-headword rule admits complement entries; a complement may come from dict.cc's object slot; items merge across a `noe`/`noen` complement difference; ordbokene drops "Se:" explanations; every spelling of the `brukt som <pos>` note is a PoS switch; relation placeholders expand; a dict.cc gloss may be up to five words and `uvanlig` is not a context word.
 - `expressions-api`: dict.cc complement entries of the headword are no longer expression candidates.
 
 ## Impact

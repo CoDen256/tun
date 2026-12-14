@@ -15,10 +15,14 @@
 - [ ] 3.1 Recognise every `brukt som <pos>` / `brukt <pos>` spelling (colon, `;`, none, abbreviated) as a PoS switch, using the note's own trailing text as the definition when present; verify by tests on `fast`, `god`, `helt`, `rett` (adverb items present, no value or label contains `brukt som adverb`) and `vel` (`brukt som sarkastisk kommentar` kept)
 - [ ] 3.2 Expand `relation` placeholder items through the concepts table; verify by test that `banne i kirken` reads `motsi eller spotte en autoritet eller noe hellig`
 
-## 4. Cache and verification
+## 4. DA3: dict.cc gloss rule
 
-- [ ] 4.1 Make dict.cc and ordbokene `/definitions` + `/expressions` answers cached before this change unreachable after deploy (mechanism is the builder's, tier 2); verify a cold and a warm call return the new shape
-- [ ] 4.2 Run `pytest` in `smia/` green, then check every DA1 criterion in `acceptance.md` against the running dev stack
+- [ ] 4.1 Remove `uvanlig` from the context words and raise the gloss word limit to 5; verify by tests on `svær` and `et syn` (the two new scenarios) and that `å stille [et spørsmål]` and `[for å bli henrettet]` remain labels
+
+## 5. Cache and verification
+
+- [ ] 5.1 Make dict.cc and ordbokene `/definitions` + `/expressions` answers cached before this change unreachable after deploy (mechanism is the builder's, tier 2); verify a cold and a warm call return the new shape
+- [ ] 5.2 Run `pytest` in `smia/` green, then check every criterion in `acceptance.md` against the running dev stack
 
 ## Workflow follow-up
 

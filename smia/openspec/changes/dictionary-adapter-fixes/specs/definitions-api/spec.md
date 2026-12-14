@@ -139,3 +139,24 @@ Within one candidate, on every `/definitions` and `/expressions` provider, two i
 #### Scenario: Different prepositions never merge
 - **WHEN** a candidate holds `{en:"to stumble across something", complement:"over noe"}` and `{en:"to stumble across something", complement:"på noe"}`
 - **THEN** they stay two items
+
+### Requirement: dict.cc glosses are definition values
+A dict.cc `[…]` bracket that is not a register label SHALL be classified as a **gloss** (another word for the entry) or **context**. A gloss SHALL be a definition value: on the Norwegian side in `definition.nb`, on the target side in that pair's language, split on commas. Context SHALL stay in `labels`. This applies to `/definitions` and `/expressions` alike.
+
+A bracket SHALL be a gloss only when every comma-separated part is one to five words of letters (an inner hyphen or apostrophe allowed) with no dot, digit, `+`, `{`, `:` or parenthesis; the first word is not an article, pronoun, preposition or adverb such as `et`, `noen`, `for`, `a`, `sth`, `jdn`, `auch`; no word is capitalised on the Norwegian and English sides; no capitalised word is followed by a lower-case one on the German side; and the part is not a known context or category word (`stjernebilde`, `sjakk`, `Schach`, `food`, `veraltend`, …). The lists are the builder's and may be extended; a wrong classification moves a word between `labels` and `definition`, and never drops it.
+
+#### Scenario: A Norwegian gloss
+- **WHEN** `dictcc_api` is asked for `fyr`
+- **THEN** no `labels` list contains `mann`, `brann` or `fyrtøy`, and items carry them as `definition.nb`
+
+#### Scenario: Objects and categories stay labels
+- **WHEN** `dictcc_static` is asked for `stille` and for `løper`
+- **THEN** the `å stille` item has `labels:["et spørsmål","a question"]`, and a `løper` item has `sjakk` and `Schach` in `labels` and in no `definition`
+
+#### Scenario: uvanlig is a gloss
+- **WHEN** `dictcc_api` is asked for `svær`
+- **THEN** an item has `definition.nb` `uvanlig` and `definition.de` `ungewöhnlich`, and no `labels` list contains `uvanlig`
+
+#### Scenario: A four-word gloss
+- **WHEN** `dictcc_api` is asked for `et syn`
+- **THEN** an item has `definition.nb` `evne til å se` and `definition.de` containing `Sehkraft`, and no `labels` list contains `evne til å se`
