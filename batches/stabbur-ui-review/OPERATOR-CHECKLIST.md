@@ -44,3 +44,22 @@ agent-verified, so they are yours.
 - [ ] **German gender (DA5):** no `{m}`, `{f}` or `{n}` anywhere in dict.cc
   suggestions (try `en fyr`: `Typ/Kerl/Bursche`). Notes stored before this
   deploy are the `stabbur stored gender-mark cleanup` package's job.
+
+### Follow-up: `dictionary-adapter-afterfixes` (`smia/openspec/changes/archive/2026-12-14-dictionary-adapter-afterfixes`)
+
+Verified against the live dev adapters; no browser testing (waived).
+
+- **One-time migration `c4e9a2f7d1b3`** runs automatically after boot, right
+  after `a7d3c5e9f2b4`. It purges the cached dict.cc (`dictcc_api`,
+  `dictcc_static`) `/definitions` and `/expressions` answers. Confirm:
+  `docker compose exec smia-backend alembic current` → `c4e9a2f7d1b3 (head)`.
+- [ ] **`ta` expressions, dict.cc:** `å ta opp` shows two senses, complement
+  `noe` (`etw. aufnehmen`) and `noe (med noen)` (`bringe frem noe til
+  drøfting`, `etw. (jdm. gegenüber) ansprechen/thematisieren`). No
+  `å ta opp noe` row. `å ta seg` has `av noe`, and `å ta igjen` has `noen`
+  (that is how dict.cc writes it).
+- [ ] **No case labels:** no `Akk.`, `Dat.`, `Gen.` or `Nom.` on any dict.cc
+  suggestion (try `stille opp`, `ta`). `in einer Schlange` still shows as a
+  label on `å stille seg i kø`.
+- [ ] **Long glosses:** `muggen`, dict.cc: the sense text reads
+  `dekket av mugg eller som lukter mugg`, not a label.

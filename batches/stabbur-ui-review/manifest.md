@@ -101,7 +101,7 @@ projects: stabbur
 
 | package | status |
 |---|---|
-| smia dictionary adapter fixes | archived: `smia/openspec/changes/archive/2026-12-14-dictionary-adapter-fixes` (DA1-DA5) |
+| smia dictionary adapter fixes | archived: `smia/openspec/changes/archive/2026-12-14-dictionary-adapter-fixes` (DA1-DA5) + `…/2026-12-14-dictionary-adapter-afterfixes` (AF1-AF4) |
 | stabbur senses & expressions editor rehaul | pending |
 | alternative spellings | pending |
 | stabbur superset audio resolution | pending |
