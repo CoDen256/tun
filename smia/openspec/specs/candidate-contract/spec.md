@@ -91,6 +91,10 @@ The `m`/`f`/`n` prohibition is **unchanged and unqualified**: the `senses` strin
 - **WHEN** `/inflections`, `/tts` or `/definitions` returns a noun candidate
 - **THEN** it has no `gender` key
 
+#### Scenario: Inflections has no gender key
+- **WHEN** `/inflections` returns a noun candidate
+- **THEN** it has no `gender` key, and its `paradigm.article` holds the article
+
 #### Scenario: A source gender mark never reaches a payload
 - **WHEN** dict.cc marks an entry `{m}` or `{n}`
 - **THEN** every place it surfaces — including a `/tts` or `/definitions` `senses` string — spells it `{en}` or `{et}`
