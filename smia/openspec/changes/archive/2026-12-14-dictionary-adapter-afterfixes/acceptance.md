@@ -9,8 +9,9 @@ adapter's live answer) by an agent that did not write the code.
    `{complement:"noe (med noen)"}` with `nb` `bringe frem noe til drøfting`,
    `de` `etw. (jdm. gegenüber) ansprechen/thematisieren`. No candidate reads
    `å ta opp noe` or `å ta opp noe (med noen)`.
-2. Same call: `å ta igjen` holds an item with complement `noe`; `å ta seg`
-   holds an item with complement `av noe`.
+2. Same call: `å ta igjen` holds an item with complement `noen`; `å ta seg`
+   holds an item with complement `av noe`. *(Corrected at build: dict.cc's
+   only object entry is `å ta igjen noen`, and the tail is kept as written.)*
 3. `/expressions {query:"stille", provider:"dictcc_api"}`:
    `å stille noe til rådighet` is listed unchanged; `å stille opp` holds an
    item with complement `noe` (`etw. aufstellen`).

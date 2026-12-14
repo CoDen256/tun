@@ -58,4 +58,4 @@ An entry **with** a Norwegian gloss (`å gå bort [dø]`) names a sense and SHAL
 
 #### Scenario: Preposition plus object after a reflexive
 - **WHEN** the same call is made
-- **THEN** a candidate `å ta seg` holds an item with `complement: "av noe"`, and candidates `å ta igjen` holds an item with `complement: "noe"`
+- **THEN** a candidate `å ta seg` holds an item with `complement: "av noe"`, and the candidate `å ta igjen` holds an item with `complement: "noen"`

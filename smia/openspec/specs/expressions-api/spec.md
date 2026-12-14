@@ -138,7 +138,9 @@ For `provider=kaikki`, the candidates SHALL be the `derived` items of the entrie
 ### Requirement: dict.cc serves its multi-word entries containing the word
 For `provider=dictcc_api` and `provider=dictcc_static`, the candidates SHALL be the dict.cc entries whose Norwegian term contains `headword` as whole words and consists of two or more words, matched after every `[…]` and `{…}` annotation group is removed. A term that, so cleaned and with a leading `å` removed, equals `headword` SHALL NOT be a candidate. On `lang: "nb"` both NO-EN and NO-DE SHALL be read.
 
-A term that `definitions-api` makes a sense of `headword` (Requirement: dict.cc complement entries are senses of the headword: `<headword> noe|noen|noe/noen|noen/noe` or `<headword> <preposition> noe|…`) SHALL NOT be a candidate. A term whose word after `headword` is an adverb-only particle (`å stille opp noe` for `stille`) remains a candidate.
+A term that `definitions-api` makes a sense of `headword` (Requirement: dict.cc complement entries are senses of the headword: `<headword> noe|noen|noe/noen|noen/noe` or `<headword> <preposition> noe|…`) SHALL NOT be a candidate. A term whose word after `headword` is not a preposition (`å stille opp noe` for `stille`) remains a candidate.
+
+When a candidate term ends in a complement tail (as defined in `definitions-api`, Requirement: dict.cc complement entries are senses of the headword) and something other than `headword` remains before it, the tail SHALL be removed from `expression` and carried as that item's `complement`: `å ta opp noe` is the expression `å ta opp` with an item of `complement: "noe"`; `å ta seg av noe` is `å ta seg` with `complement: "av noe"`. Entries whose stripped `expression` is the same SHALL be one candidate, with one item per distinct complement (and the uncomplemented entries' item, if any). A term with an object anywhere but the end (`å stille noe til rådighet`) is unchanged.
 
 `expression` SHALL be the Norwegian term as dict.cc writes it, with annotation groups removed and whitespace collapsed. Its casing, punctuation and ` / ` spacing are kept. Entries with the same `expression` SHALL be one candidate. Its entries **without** a Norwegian gloss SHALL form **one** item:
 - `definition.en` is the English targets and their glosses, joined with `/`.
@@ -182,6 +184,14 @@ An entry **with** a Norwegian gloss (`å gå bort [dø]`) names a sense and SHAL
 #### Scenario: Particle verbs stay expressions
 - **WHEN** `POST /expressions {query:"stille", provider:"dictcc_api"}` is called
 - **THEN** `å stille opp noe` is a candidate
+
+#### Scenario: Object slot moves to the complement
+- **WHEN** `POST /expressions {query:"ta", provider:"dictcc_static"}` is called
+- **THEN** a candidate `å ta opp` holds an item `{complement:"noe", definition.de:"etw. aufnehmen"}` and an item `{complement:"noe (med noen)", definition.nb:"bringe frem noe til drøfting", definition.de:"etw. (jdm. gegenüber) ansprechen/thematisieren"}`, and no candidate's `expression` is `å ta opp noe`
+
+#### Scenario: Preposition plus object after a reflexive
+- **WHEN** the same call is made
+- **THEN** a candidate `å ta seg` holds an item with `complement: "av noe"`, and the candidate `å ta igjen` holds an item with `complement: "noen"`
 
 ### Requirement: dict.cc <…> marks are annotation groups
 For `provider=dictcc_api` and `provider=dictcc_static`, a `<…>` group in a dict.cc term (an abbreviation or symbol mark, `gull <Au>`) SHALL be an annotation group exactly like `{…}` and `[…]`: removed before any headword comparison and from every emitted text. Its content SHALL be kept as a label of the item.
