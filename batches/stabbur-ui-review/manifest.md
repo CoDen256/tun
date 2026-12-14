@@ -32,13 +32,6 @@ projects: stabbur, smia
 - also a lot of expressions are quite similar, but they appear very afar and should be ideally grouped
 - expressions a lot of similar but are not classified as such (falle)
 need to think through stabbur and how our new changes in model and ui are going to be done
-
-### stabbur per-provider query editing
-projects: stabbur
-
-- expressions should be also queriable with prompt and editable promt per provider as before for other providers. Definitions also missing per provider prompt editing as before
-- also reload/edit prompt for expression suggestions
-
 ### stabbur editor panel & navigation
 projects: stabbur
 
@@ -48,11 +41,9 @@ projects: stabbur
 - after i press ready and next, the drawer should close on pc
 - on phone the mobile panel still covers all the buttons, from time to time, i cannot esablish pattern when it works
 - save and mark ready swap with delete button (put delete in tray), save and mark ready(without next) put on the panel
-
-### stabbur note list search, sort & filters
-projects: stabbur
-
 - stabbur note list improve search and order, i can't easily use any column as order, plus filters and sorters are different when making triage queue and just setting up note list, they should be the same, also would like to use more rich filters, like (created is from to) 
+- expressions should be also queriable with prompt and editable promt per provider as before for other providers. Definitions also missing per provider prompt editing as before
+- also reload/edit prompt for expression suggestions
 
 ### alternative spellings
 projects: smia, stabbur
@@ -81,9 +72,7 @@ projects: smia, stabbur
 |---|---|
 | smia dictionary adapter fixes | pending |
 | stabbur senses & expressions editor rehaul | pending |
-| stabbur per-provider query editing | pending |
 | stabbur editor panel & navigation | pending |
-| stabbur note list search, sort & filters | pending |
 | alternative spellings | pending |
 
 ## Dropped / deferred
