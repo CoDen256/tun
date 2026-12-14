@@ -384,8 +384,14 @@ def validate_section(section: str, value) -> str | None:
             if not isinstance(value["languages"], dict):
                 return "definitions.languages must be an object keyed by provider"
             for provider, langs in value["languages"].items():
+                if provider not in DEFAULT_DEFINITION_LANGUAGES:
+                    return f"definitions.languages: unknown provider {provider!r}; must be one of {list(DEFAULT_DEFINITION_LANGUAGES)}"
                 if not isinstance(langs, list) or not all(isinstance(lang, str) and lang for lang in langs):
                     return f"definitions.languages.{provider} must be a list of language codes"
+                allowed = DEFAULT_DEFINITION_LANGUAGES[provider]
+                bad = [lang for lang in langs if lang not in allowed]
+                if bad:
+                    return f"definitions.languages.{provider}: unknown language(s) {bad}; {provider} returns {allowed}"
         if "grouping" in value and value["grouping"] not in DEFINITIONS_GROUPINGS:
             return f"definitions.grouping must be one of {list(DEFINITIONS_GROUPINGS)}"
         for key, (lo, hi) in (("prefill_senses", PREFILL_SENSES_RANGE), ("prefill_examples", PREFILL_EXAMPLES_RANGE)):

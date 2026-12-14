@@ -187,42 +187,14 @@
   // comes back in smia's order. The client-side tag parsing and re-ordering
   // (`contextPosTag`, `normalizePosTag`, `orderByPos`) are gone with it.
 
-  // Norwegian paradigm forms carry their grammatical marker in running text
-  // (å ringe, har ringt, en ring); once filed under their own labelled field
-  // the marker is stripped. A superlativ "strengest/strengeste" keeps the
-  // first form.
-  const INFL_PREFIX_STOPWORDS = { infinitiv: ['å'], perfektum: ['har', 'er'], sg_indef: ['en', 'et', 'ei'], sg_def: ['en', 'et', 'ei'] };
-  // stabbur-senses-model SM17 retires that stripping: slot values are stored
-  // AS SMIA SENDS THEM (`å kaste`, `har kastet`, `kastet/kasta`). The
-  // function stays as the one seam every slot value passes through.
-  function normalizeInflectionValue(field, value) {
-    return value;
-  }
-  // The article cut off sg_indef/sg_def is the noun's own `article` field.
-  function deriveArticleToken(paradigm) {
-    const source = paradigm && (paradigm.sg_indef || paradigm.sg_def);
-    if (typeof source !== 'string') return null;
-    const tokens = source.trim().split(/\s+/);
-    return tokens.length > 1 && INFL_PREFIX_STOPWORDS.sg_indef.includes(tokens[0].toLowerCase()) ? tokens[0].toLowerCase() : null;
-  }
-
-  // Lemma follows a guess derived from the text until it is edited directly:
-  // a leading article / infinitive marker and a trailing particle are
-  // stripped ("å legge til" -> "legge").
+  // stabbur-senses-model SM17: paradigm slot values are stored AS SMIA SENDS
+  // THEM (`å kaste`, `har kastet`, `en tank`) — nothing is stripped. The
+  // noun's article slot comes from smia's `paradigm.article`. The headword
+  // comes only from the gate or smia (never derived from the text).
   const LEMMA_PREFIX_STOPWORDS = new Set(['en', 'ei', 'et', 'å']);
-  const LEMMA_SUFFIX_STOPWORDS = new Set(['til', 'ut', 'inn', 'opp', 'ned', 'av', 'på', 'i', 'om', 'for', 'fra', 'med', 'etter', 'over', 'under', 'sammen']);
-  function deriveLemmaGuess(text) {
-    const tokens = (text || '').trim().split(/\s+/).filter(Boolean);
-    if (tokens.length <= 1) return tokens[0] || '';
-    let start = 0;
-    let end = tokens.length - 1;
-    while (start < end && LEMMA_PREFIX_STOPWORDS.has(tokens[start].toLowerCase())) start += 1;
-    while (end > start && LEMMA_SUFFIX_STOPWORDS.has(tokens[end].toLowerCase())) end -= 1;
-    return tokens.slice(start, end + 1).join(' ');
-  }
-  // Examples and audio search the whole phrase, only a leading article or
-  // infinitive marker stripped.
-  function deriveExamplesQuery(text) {
+  // Audio on a note type with no headword searches the text as written,
+  // only a leading article or infinitive marker stripped.
+  function audioTextQuery(text) {
     const tokens = (text || '').trim().split(/\s+/).filter(Boolean);
     if (tokens.length <= 1) return tokens[0] || '';
     let start = 0;
@@ -559,7 +531,7 @@
   /* ----------------------------------------------------------- the form -- */
   function normInfl(infl) {
     const out = {};
-    Object.entries(infl || {}).forEach(([k, v]) => { out[k] = normalizeInflectionValue(k, v == null ? '' : String(v)); });
+    Object.entries(infl || {}).forEach(([k, v]) => { out[k] = v == null ? '' : String(v); });
     return out;
   }
   // stabbur-senses-model: a sense is {definition: {lang: text}, complement?,
@@ -611,7 +583,7 @@
     if (SHAPES[f.pos] && !unseen) {
       inflections = {};
       shapeKeys(f.pos).forEach((k) => {
-        const v = normalizeInflectionValue(k, (f.inflections[k] || '').trim());
+        const v = (f.inflections[k] || '').trim();
         if (v) inflections[k] = v;
       });
     } else {
@@ -636,8 +608,8 @@
     E = {
       ctx, id: note && note.id ? note.id : null, stored: note && note.id ? note : null,
       f: formFrom(note || {}), base: '', sim: [], simLoaded: false, dup: [], dupSig: null, dupSeq: 0,
-      cands: {}, prov: {}, audioFrom: note && note.audio_blob ? 'stored' : '',
-      headwordDirty: false, customPos: false, prefilling: false, seq: (E ? E.seq : 0) + 1,
+      cands: {}, audioFrom: note && note.audio_blob ? 'stored' : '',
+      customPos: false, prefilling: false, seq: (E ? E.seq : 0) + 1,
       // stabbur-senses-model: the inflection gate (Item B) and the senses
       // editor's own state (Item C: open rows, taken suggestions, flash).
       gate: null, s1q: {}, pend: {}, au: {},
@@ -648,26 +620,10 @@
     E.customPos = !!(E.f.pos && !POS.includes(E.f.pos));
     E.shapeSeen = E.f.pos; // the form's inflections are the stored ones
     E.base = snapshot(E.f, ctx);
-    // AFTER the baseline, deliberately: a derived lemma has to count as an
-    // unsaved edit, or Save would read "Saved" and the value would never
-    // reach the database (design D2).
-    deriveLemmaOnOpen();
     if (E.f.audio_blob) loadWave(E.f.audio_blob);
     S.tab = 'word'; S.dpop = false;
     checkIdentical(true);
     return E;
-  }
-  // The lemma leads every lemma-queried lookup (inflections, part of
-  // speech), so it is derived when a note is OPENED — in all three contexts,
-  // not only on the belt, where Prefill used to be the only way to reach a
-  // lemma-less note. A lemma the operator has actually set (one that differs
-  // from the raw text) is never touched.
-  function deriveLemmaOnOpen() {
-    if (!E) return;
-    const raw = E.f.text;
-    if (E.f.headword.trim() && E.f.headword.trim() !== raw.trim()) return;
-    const guess = deriveLemmaGuess(raw);
-    if (guess && guess !== E.f.headword.trim()) { E.f.headword = guess; E.prov.headword = 'derived from text'; }
   }
   // After a save or a merge: the stored row is the new baseline; everything
   // the session learned (candidates, provenance) stays.
@@ -830,17 +786,16 @@
   function agreedQuery() {
     const f = E.f; const hw = f.headword.trim();
     if (!hw) return f.text.trim();
-    const art = f.pos === 'substantiv' ? String(f.inflections.article || '').trim() : '';
-    return art && !hw.toLowerCase().startsWith(`${art.toLowerCase()} `) ? `${art} ${hw}` : hw;
+    return hw; // exactly as smia wrote it, article included (`en tank`)
   }
   const atStage1 = (kind) => !!(E && E.s1q && E.s1q[kind] !== undefined);
   function defaultQuery(kind) {
     const f = E.f;
     if (atStage1(kind)) return E.s1q[kind];
-    if (kind === 'inflections') return f.headword.trim();
+    if (kind === 'inflections') return f.headword.trim() || f.text.trim();
     if (kind === 'pos') return f.headword.trim() || f.text.trim();
     if (HEADWORD_KINDS.includes(kind) && typeHas('headword')) return agreedQuery();
-    if (kind === 'audio') return deriveExamplesQuery(f.text.trim());
+    if (kind === 'audio') return audioTextQuery(f.text.trim());
     if (kind === 'stt') return 'current audio';
     return f.text.trim();
   }
@@ -1248,7 +1203,13 @@
   const CIRC = '①②③④⑤⑥⑦⑧⑨⑩';
   const circ = (n) => CIRC[n - 1] || `(${n})`;
   const hasL = (d, l) => !!d && d[l] != null && String(d[l]).trim() !== '';
-  const senseHead = (d) => (hasL(d, 'nb') ? ['nb', d.nb] : hasL(d, 'en') ? ['en', d.en] : hasL(d, 'de') ? ['de', d.de] : ['nb', '']);
+  // Every language key a definition carries is drawn (a migrated `fr` line
+  // included), the three standard ones first.
+  const defLangs = (d) => [...SENSE_LANGS, ...Object.keys(d || {}).filter((l) => !SENSE_LANGS.includes(l))];
+  const senseHead = (d) => {
+    const l = defLangs(d).find((k) => hasL(d, k));
+    return l ? [l, d[l]] : ['nb', ''];
+  };
   const sIdx = (id) => E.f.senses.findIndex((c) => c._id === id);
   const sCard = (id) => E.f.senses.find((c) => c._id === id);
   // SM23: the languages ticked for a provider in Settings → Definitions.
@@ -1288,14 +1249,17 @@
   }
   function mergeInto(c, item) {
     const langs = []; const from = c.examples.length;
-    SENSE_LANGS.forEach((l) => {
+    defLangs(item.def).forEach((l) => {
       if (!hasL(item.def, l)) return;
       const r = joinVal(c.definition[l], item.def[l]);
       if (r.changed) { c.definition[l] = r.v; langs.push(l); }
     });
     if (item.complement && !hasText(c.complement)) c.complement = item.complement;
+    // SM21: examples are appended; only an exact {nb, en, de} duplicate is
+    // dropped (one differing in case or in a translation is kept).
     (item.examples || []).forEach((e) => {
-      if (!c.examples.some((x) => String(x.nb || '').toLowerCase() === String(e.nb || '').toLowerCase())) c.examples.push({ ...e });
+      const same = (x) => ['nb', 'en', 'de'].every((l) => String(x[l] || '') === String(e[l] || ''));
+      if (!c.examples.some(same)) c.examples.push({ ...e });
     });
     return { id: c._id, langs, ex: from };
   }
@@ -1303,7 +1267,7 @@
     const c = { _id: nextSid(), definition: {}, examples: (item.examples || []).map((e) => ({ ...e })) };
     if (item.complement) c.complement = item.complement;
     if (item.provider) c.provider = item.provider;
-    SENSE_LANGS.forEach((l) => { if (item.def && item.def[l] != null) c.definition[l] = item.def[l]; });
+    defLangs(item.def).forEach((l) => { if (item.def && item.def[l] != null) c.definition[l] = item.def[l]; });
     E.f.senses.splice(at == null ? E.f.senses.length : at, 0, c);
     return c;
   }
@@ -1390,9 +1354,9 @@
     const d = S.vp === 'desktop'; const open = !!E.sx.open[c._id];
     const fl = E.sx.flash && E.sx.flash.id === c._id ? E.sx.flash : null;
     const [hl, ht] = senseHead(c.definition);
-    const others = SENSE_LANGS.filter((l) => l !== hl && c.definition[l] != null);
+    const others = defLangs(c.definition).filter((l) => l !== hl && c.definition[l] != null);
     const cpx = (open || hasText(c.complement)) ? `<span class="cpx" contenteditable="plaintext-only" spellcheck="false" data-ed="cpl:${c._id}" data-ph="+ complement" title="Complement">${esc(c.complement || '')}</span>` : '';
-    const meta = `<span class="smt">${SENSE_LANGS.filter((l) => l !== hl && hasL(c.definition, l)).join(' ')}${c.examples.length ? `<b class="exn">+${c.examples.length}</b>` : ''}</span>`;
+    const meta = `<span class="smt">${defLangs(c.definition).filter((l) => l !== hl && hasL(c.definition, l)).join(' ')}${c.examples.length ? `<b class="exn">+${c.examples.length}</b>` : ''}</span>`;
     let body = '';
     if (open) {
       const lines = others.map((l) => `<div class="tl ${fl && fl.langs.includes(l) ? 'hl' : ''}"><span class="lang" ${d ? `draggable="true" data-dg="line:${c._id}:${l}"` : ''}>${l}</span><span class="v" contenteditable="plaintext-only" spellcheck="false" data-ed="def:${c._id}:${l}">${esc(c.definition[l])}</span><button class="x" data-act="s-ldel" data-c="${c._id}" data-l="${l}" aria-label="Remove ${l}">${ic('x')}</button></div>`).join('');
@@ -1503,7 +1467,7 @@
     if (!m) return [];
     if (m.kind === 'card') {
       const c = sCard(m.c); if (!c) return [];
-      const i = sIdx(m.c); const langs = SENSE_LANGS.filter((l) => hasL(c.definition, l));
+      const i = sIdx(m.c); const langs = defLangs(c.definition).filter((l) => hasL(c.definition, l));
       return [
         `<button class="mi" data-act="s-mv" data-v="-1" ${i === 0 ? 'disabled' : ''}>${ic('upa')} Move up</button>`,
         `<button class="mi" data-act="s-mv" data-v="1" ${i === E.f.senses.length - 1 ? 'disabled' : ''}>${ic('dna')} Move down</button>`,
@@ -1818,7 +1782,7 @@
     if (k === 'ipa') return f.transcription.trim() === c.v;
     if (k === 'inflections') {
       const keys = shapeKeys(f.pos).filter((x) => x in c.v);
-      return keys.length > 0 && keys.every((x) => (f.inflections[x] || '') === normalizeInflectionValue(x, c.v[x]));
+      return keys.length > 0 && keys.every((x) => (f.inflections[x] || '') === String(c.v[x]));
     }
     if (k === 'stt') return f.text.trim() === c.v;
     if (k === 'audio') { const A = E.au[audKey(c)]; const sha = c.sha || (A && A.sha); return !!sha && E.usedSha === sha && f.audio_blob === E.usedBlob; }
@@ -2258,10 +2222,10 @@
   // example, the complement token; labels faint, never copied.
   function xSenseRow(s, i) {
     const [hl, ht] = senseHead(s.def);
-    const others = XLANGS.filter((l) => l !== hl && s.def[l] != null);
+    const others = defLangs(s.def).filter((l) => l !== hl && s.def[l] != null);
     const cpx = `<span class="cpx" contenteditable="plaintext-only" spellcheck="false" data-ed="xcpl:${s.id}" data-ph="+ complement" title="Complement">${esc(s.complement)}</span>`;
     const lbt = s.labels.length ? `<span class="lbt">${esc(s.labels.join(' · '))}</span>` : '';
-    const meta = `<span class="smt">${XLANGS.filter((l) => l !== hl && hasL(s.def, l)).join(' ')}${s.examples.length ? `<b class="exn">+${s.examples.length}</b>` : ''}</span>`;
+    const meta = `<span class="smt">${defLangs(s.def).filter((l) => l !== hl && hasL(s.def, l)).join(' ')}${s.examples.length ? `<b class="exn">+${s.examples.length}</b>` : ''}</span>`;
     const lines = others.map((l) => `<div class="tl"><span class="lang">${l}</span><span class="v" contenteditable="plaintext-only" spellcheck="false" data-ed="xdef:${s.id}:${l}">${esc(s.def[l])}</span><button class="x" data-act="x-ldel" data-c="${s.id}" data-l="${l}" aria-label="Remove ${l}">${ic('x')}</button></div>`).join('');
     const miss = XLANGS.filter((l) => s.def[l] == null);
     const body = `<div class="snb">${lines}${miss.length ? `<div class="addl">${miss.map((l) => `<button data-act="x-addlang" data-c="${s.id}" data-l="${l}">+ ${l}</button>`).join('')}</div>` : ''}
@@ -3185,7 +3149,6 @@
     E.shapeSeen = v; // menu, sheet and prefill reshape the form's paradigm themselves
     const typed = shapeKeys(v).some((k) => hasText(E.f.inflections[k]));
     if (!typed && E.stored && E.stored.pos === v) E.f.inflections = { ...E.f.inflections, ...normInfl(E.stored.inflections) };
-    if (!fromPrefill) delete E.prov.pos;
     // note-triage: a changed part of speech reshapes the paradigm to a fresh
     // set of gaps, so the triage belt re-runs the inflections walk at once.
     if (E.ctx === 'triage' && v && v !== old && SHAPES[v]) prefillInflectionsOnly();
@@ -3199,18 +3162,13 @@
     const keys = shapeKeys(E.f.pos);
     if (keys.length) E.shapeSeen = E.f.pos; // the paradigm is now the form's own
     let filled = 0;
-    keys.forEach((k) => { if (c.v[k] !== undefined) { E.f.inflections[k] = normalizeInflectionValue(k, String(c.v[k])); filled += 1; } });
-    if (keys.includes('article') && !hasText(E.f.inflections.article)) {
-      const art = deriveArticleToken(c.v);
-      if (art) { E.f.inflections.article = art; filled += 1; }
-    }
+    keys.forEach((k) => { if (c.v[k] !== undefined) { E.f.inflections[k] = String(c.v[k]); filled += 1; } });
     return filled;
   }
   function setAudio(sha, from, provName) {
     E.f.audio_blob = sha;
     E.f.audio_sel_ms = null;
     E.audioFrom = from;
-    if (provName) E.prov.audio = provName;
     loadWave(sha);
   }
   async function useCand(p, i) {
@@ -3229,7 +3187,6 @@
       const key = `${p}:${i}`;
       if (E.f.text.trim() && E.f.text.trim() !== c.v && S.sheet.confirmStt !== key) { S.sheet.confirmStt = key; render(); return; }
       E.f.text = c.v;
-      if (!E.headwordDirty) E.f.headword = deriveLemmaGuess(c.v);
     } else if (k === 'audio') {
       // SM28: Use on a row that has not loaded yet waits for its load
       // (a superset's own /tts first), then attaches.
@@ -3245,7 +3202,6 @@
       setAudio(r.body.sha256, p, p);
       E.usedSha = A.sha; E.usedBlob = r.body.sha256;
     }
-    E.prov[k === 'stt' ? 'stt' : k] = p;
     if (['pos', 'inflections', 'stt'].includes(k)) S.sheet = null;
     render();
     toast(msg);
@@ -3268,7 +3224,6 @@
       const hit = await walkKind('pos', force, (P) => P.list.map((c) => c.v).find(Boolean) || null);
       if (!hit) return false;
       setPos(hit.v, true);
-      E.prov.pos = hit.p;
       return true;
     },
     // SM29: dialect-major — the IPA dialect list, then providers, the first
@@ -3283,7 +3238,6 @@
       const hit = ipaPick(st);
       if (!hit || (E.f.transcription.trim() && !force)) return false;
       E.f.transcription = hit.c.v;
-      E.prov.ipa = hit.p;
       return true;
     },
     // Each language is walked in ITS OWN provider order (design D4).
@@ -3315,25 +3269,23 @@
         E.f.translations = E.f.translations.filter((t) => hasText(t.text)
           && !(force && (t.lang || '').toLowerCase() === lang.toLowerCase()));
         E.f.translations.push({ lang, text: hit.v });
-        E.prov.translations = hit.p;
         any = true;
       });
       return any;
     },
     async inflections(force) {
-      if (!SHAPES[E.f.pos] || !E.f.headword.trim()) return false;
+      if (!SHAPES[E.f.pos] || !defaultQuery('inflections')) return false;
       const hit = await walkKind('inflections', force, (P) => (P.list[0] && P.list[0].v ? P.list[0] : null));
       const c = hit && hit.v;
       if (!c || !c.v) return false;
       let any = false;
+      // Gate off, no headword yet: the lookup ran on the text as written and
+      // the headword is smia's first candidate's, exactly as it spelled it.
+      if (!E.f.headword.trim() && typeHas('headword') && c.headword) { E.f.headword = String(c.headword).trim(); any = true; }
       shapeKeys(E.f.pos).forEach((k) => {
-        if ((force || !hasText(E.f.inflections[k])) && c.v[k]) { E.f.inflections[k] = normalizeInflectionValue(k, String(c.v[k])); any = true; }
+        if ((force || !hasText(E.f.inflections[k])) && c.v[k]) { E.f.inflections[k] = String(c.v[k]); any = true; }
       });
-      if (shapeKeys(E.f.pos).includes('article') && (force || !hasText(E.f.inflections.article))) {
-        const art = deriveArticleToken(c.v);
-        if (art) { E.f.inflections.article = art; any = true; }
-      }
-      if (any) { E.prov.inflections = hit.p; E.shapeSeen = E.f.pos; }
+      if (any) E.shapeSeen = E.f.pos;
       return any;
     },
     // SM29: the audio dialect list (Unassigned at its configured place),
@@ -3439,10 +3391,6 @@
     // from, so Prefill derives it itself rather than refusing for want of
     // one (design D2) — a note whose lemma the operator cleared still
     // prefills.
-    if (typeHas('headword') && !E.f.headword.trim()) {
-      const guess = deriveLemmaGuess(E.f.text);
-      if (guess) { E.f.headword = guess; E.prov.headword = 'derived from text'; }
-    }
     render();
     // SM-B10: the single phase. Only part of speech has dependents —
     // inflections need its shape, and the others take it as smia's hint.
@@ -3460,14 +3408,6 @@
   /* ----------------------------------------------- the gate, behaviour -- */
   let gateTick = null;
   const gateCtx = () => (E.ctx === 'triage' ? 'triage' : 'editor');
-  // smia writes a noun's headword with its article (`en tank`); the article
-  // is the paradigm's own slot (SM9), so the headword is the bare noun.
-  function stripArticle(hw, pos) {
-    const t = String(hw || '').trim();
-    if (pos !== 'substantiv') return t;
-    const m = /^(?:en|ei|et)(?:\/(?:en|ei|et))*\s+(.+)$/i.exec(t);
-    return m ? m[1] : t;
-  }
   const formParadigm = (pos) => Object.fromEntries(shapeKeys(pos).map((k) => [k, E.f.inflections[k] || '']));
   async function openGate(force, onOpen) {
     const e0 = E;
@@ -3502,7 +3442,7 @@
       if (r.status !== 200 || !r.body || !Array.isArray(r.body.candidates)) { errs.push(`${p}: ${errMsg(r, 'Lookup failed')}`); return; }
       r.body.candidates.forEach((c) => {
         const pos = canonicalPos(c.pos) || c.pos || '';
-        const hw = stripArticle(c.headword, pos);
+        const hw = String(c.headword || '').trim();
         // The same reading (headword, part of speech, a noun's article) from
         // a LATER provider is dropped; one provider's own homographs stay.
         const key = `${hw.toLowerCase()}|${pos}|${(c.paradigm || {}).article || ''}`;
@@ -3548,7 +3488,6 @@
     if (c && !c.note) {
       const pos = c.pos || '';
       E.f.headword = String(c.hw || '').trim();
-      E.headwordDirty = true;
       E.f.pos = pos;
       E.customPos = !!pos && !POS.includes(pos);
       if (SHAPES[pos]) {
@@ -4755,17 +4694,16 @@
     if (f === 'text') {
       F.text = el.value.replace(/\n/g, ' ');
       if (el.value !== F.text) el.value = F.text;
-      if (!E.headwordDirty) { F.headword = deriveLemmaGuess(F.text); const l = app.querySelector('#f_headword'); if (l) l.value = F.headword; }
       if (!CSS.supports('field-sizing', 'content')) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }
-    } else if (f === 'headword') { F.headword = el.value; E.headwordDirty = true; delete E.prov.headword; }
-    else if (f === 'ipa') { F.transcription = el.value; delete E.prov.ipa; }
+    } else if (f === 'headword') { F.headword = el.value; }
+    else if (f === 'ipa') { F.transcription = el.value; }
     else if (f === 'posc') {
-      F.pos = el.value.trim(); delete E.prov.pos;
+      F.pos = el.value.trim();
       const np = app.querySelector('.nopara');
       if (np && !SHAPES[F.pos]) np.textContent = F.pos ? `No paradigm for ${F.pos}` : 'Choose a part of speech to see its paradigm';
     }
-    else if (f === 'infl') { F.inflections[el.dataset.k] = el.value; delete E.prov.inflections; }
-    else if (f === 'trt') { F.translations[+el.dataset.i].text = el.value; delete E.prov.translations; }
+    else if (f === 'infl') { F.inflections[el.dataset.k] = el.value; }
+    else if (f === 'trt') { F.translations[+el.dataset.i].text = el.value; }
     afterEdit();
   });
 

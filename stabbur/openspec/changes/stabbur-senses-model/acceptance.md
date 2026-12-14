@@ -80,10 +80,13 @@ Mockup `mockups/stabbur-gate.html` v3 is the visual reference (1-1).
   - the browser's network panel shows no `/api/enrich/definitions`, `tts`
     or `expressions` request yet.
 - **SM-B02.** In that gate, click Use on `tank`, then Continue. The headword
-  field reads `tank` and the PoS `substantiv`. The network panel then shows
-  `/api/enrich/definitions` with a query of `en tank` (or `tank` with no
-  article), never `tanken`, and `pos: "substantiv"`. The note's text still
-  reads `tanken`.
+  field reads `en tank` (exactly as smia returns it, article included) and
+  the PoS `substantiv`. The network panel then shows
+  `/api/enrich/definitions` with a query of `en tank` (the headword as it
+  stands, no article added a second time), never `tanken`, and
+  `pos: "substantiv"`; definitions, expressions, IPA and audio all query
+  `en tank`. The note's text still reads `tanken`. *(Amended 2026-12-14,
+  fix pass #5: the headword was `tank` with the article stripped.)*
 - **SM-B03.** Run Prefill on a word note `stilte opp`. A verb row with
   headword `å stille opp` is offered, and its table has no participle rows.
   Use the `å stille` row instead: the inflections grid then shows eight verb

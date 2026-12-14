@@ -50,7 +50,10 @@ survives and reappears if the type changes back. Why: a mis-click on the type
 pill must not destroy senses.
 
 **SM8. `lemma` → `headword`.** smia's term, stored as smia writes it, with
-`å` on verbs. Existing values are renamed, not rewritten.
+`å` on verbs. Existing values are renamed, not rewritten. A noun's headword
+includes its article, exactly as smia returns it (`en tank`); the gate never
+strips or derives anything, and the headword never follows later text edits
+(fix pass #1–#5, operator directive 2026-12-14).
 
 **SM9. Gender stays in `inflections.article`.** smia's `/definitions` gender
 is an ordering signal for which candidate to take. It is not a second place
@@ -96,8 +99,9 @@ before a headword exists, which is the price of putting it there.
 - The complement is not shown (SM2).
 
 **SM14. Stage 2 queries the agreed headword with the PoS hint.** This covers
-definitions, IPA, audio and expressions, with a noun's article in `query` as
-smia's gender hint. The note's text stays as written.
+definitions, IPA, audio and expressions. The headword already carries a
+noun's article (`en tank`), so it is the `query` as it stands — nothing is
+added. The note's text stays as written.
 
 **SM15. Settings → Prefill.**
 - **Prefill on open** is set separately for Triage and for the Note editor.

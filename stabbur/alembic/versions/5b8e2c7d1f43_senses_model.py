@@ -47,7 +47,8 @@ def fold_into_sense(translations, examples):
         text = (row.get('text') or '').strip()
         if not text:
             continue
-        lang = row.get('lang') or ''
+        # lowercased and trimmed: `EN` and `en` are one language, not two keys
+        lang = (row.get('lang') or '').strip().lower()
         definition[lang] = f"{definition[lang]}{JOIN}{text}" if lang in definition else text
     sentences = [
         {'nb': e.strip()} for e in (examples or []) if isinstance(e, str) and e.strip()

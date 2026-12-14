@@ -340,9 +340,8 @@ def test_freq6k_unmappable_pos_resolves_to_none():
 
 
 # ---------------------------------------------------------------------------
-# Lemma derivation (task 4.1-4.2, design D5) — parity with ui/ui.js's
-# deriveLemmaGuess, the function actually wired to the editor's "From
-# text" action.
+# Lemma derivation (task 4.1-4.2, design D5) for the import tool only (the
+# editor no longer derives a headword from text — fix pass 2026-12-14).
 # ---------------------------------------------------------------------------
 
 

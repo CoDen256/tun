@@ -130,21 +130,29 @@ def upload_audio(audio_bytes: bytes) -> str:
 SENSE_NOTE_TYPES = ("word", "expression")
 
 
+def _load_migration_fold():
+    """The ONE fold: the migration's own `fold_into_sense` (loaded by path,
+    its module name starts with a digit), so an imported note and a migrated
+    one cannot drift apart."""
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "5b8e2c7d1f43_senses_model.py"
+    spec = importlib.util.spec_from_file_location("senses_migration_fold", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.fold_into_sense
+
+
+_fold_into_sense = _load_migration_fold()
+
+
 def _fold_meaning(note_type: str, translations: list, examples: list) -> dict:
     if note_type not in SENSE_NOTE_TYPES:
         # SM5: listening/pronunciation/grammar have no examples at all.
         return {"translations": translations, "senses": [], "unsorted_examples": []}
-    definition: dict = {}
-    for row in translations or []:
-        text = (row.get("text") or "").strip() if isinstance(row, dict) else ""
-        if not text:
-            continue
-        lang = row.get("lang") or ""
-        definition[lang] = f"{definition[lang]} / {text}" if lang in definition else text
-    sentences = [{"nb": e.strip()} for e in examples or [] if isinstance(e, str) and e.strip()]
-    if not definition and not sentences:
-        return {"translations": [], "senses": [], "unsorted_examples": []}
-    return {"translations": [], "senses": [{"definition": definition, "examples": sentences}], "unsorted_examples": []}
+    sense = _fold_into_sense(translations, examples)
+    return {"translations": [], "senses": [sense] if sense else [], "unsorted_examples": []}
 
 
 def build_note_payload(fields: dict, sources: dict, audio_blob: str | None, source_note_id: str, run_id: int) -> dict:

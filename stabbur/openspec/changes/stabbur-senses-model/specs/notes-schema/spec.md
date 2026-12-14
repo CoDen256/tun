@@ -4,7 +4,10 @@
 The system SHALL store a word or expression note's meanings as `senses`, an
 ordered array of sense items, each:
 - `definition`: an object keyed by language (`nb`, `en`, `de`), each value
-  one string; at least one language present
+  one string; a sense with examples only (the migration of a note that had
+  examples but no translations, SM10) has `definition: {}`, so no language
+  need be present. Every language key present is kept and shown — a code is
+  lowercased and trimmed on migration.
 - `complement`: an optional string (e.g. `for`)
 - `examples`: an ordered array of `{nb, en?, de?}`
 - `provider`: an optional string naming where the sense was taken from

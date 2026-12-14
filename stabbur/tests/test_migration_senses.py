@@ -170,6 +170,11 @@ def test_fold_is_the_sm10_rule():
         "definition": {"en": "a / c", "de": "b"},
         "examples": [],
     }
+    # a language code is lowercased and trimmed: `EN` and `en` are one key
+    assert fold([{"lang": "EN ", "text": "a"}, {"lang": "en", "text": "b"}, {"lang": " Fr", "text": "c"}], []) == {
+        "definition": {"en": "a / b", "fr": "c"},
+        "examples": [],
+    }
 
 
 def test_settings_migration_carries_prefill_timing(migration_db_url):
