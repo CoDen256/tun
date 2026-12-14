@@ -20,7 +20,8 @@ projects: smia
 ### stabbur senses & expressions editor rehaul
 projects: stabbur, smia
 
-- expressions as examples of senses
+- add ability to add expressions as examples of senses, and their examples, if for example the expressions gets falsely classified as expression, which actually just a different sense or the same sense but can be used still as example with its own examples
+- expressions and defintions suggest drawer should show the examples as well and let me pick those separately
 - senses still should be added even though there is already sense and example on the note
 - would be nice to see examples in the drawer and also have the ability to drag them, without dragging the whole sense
 - also would be nice to drag examples out of expressions
@@ -31,10 +32,7 @@ projects: stabbur, smia
 - sense english a duck and duck is the same sense
 - also a lot of expressions are quite similar, but they appear very afar and should be ideally grouped
 - expressions a lot of similar but are not classified as such (falle)
-need to think through stabbur and how our new changes in model and ui are going to be done
-### stabbur editor panel & navigation
-projects: stabbur
-
+- need to think through stabbur and how our new changes in model and ui are going to be done
 - smia inflection suggestions go out of rahmen in stabbur, make the labels cut
 - after continue on phone jump to next tab automatically (after the gate, should be toggled in settings)
 - i need also to sort the cities (oslo before elenrum)
@@ -105,7 +103,6 @@ projects: stabbur
 |---|---|
 | smia dictionary adapter fixes | archived: `smia/openspec/changes/archive/2026-12-14-dictionary-adapter-fixes` (DA1-DA5) |
 | stabbur senses & expressions editor rehaul | pending |
-| stabbur editor panel & navigation | pending |
 | alternative spellings | pending |
 | stabbur superset audio resolution | pending |
 | stabbur stored gender-mark cleanup | pending |
