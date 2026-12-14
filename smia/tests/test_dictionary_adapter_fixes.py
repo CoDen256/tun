@@ -152,8 +152,12 @@ def test_stille_keeps_particle_verbs_and_long_tails_out_of_its_senses():
 
 def test_stille_still_lists_its_particle_verbs_and_long_tails_as_expressions():
     by_text = {c["expression"]: c for c in _expressions("stille")}
-    for phrase in ("å stille opp noe", "å stille noe til rådighet", "å stille seg tvilende til noe"):
+    # AF2 (`dictionary-adapter-afterfixes`): a trailing object slot moves to
+    # the item's complement; an object NOT at the end leaves the term alone.
+    for phrase in ("å stille opp", "å stille noe til rådighet", "å stille seg tvilende"):
         assert phrase in by_text, phrase
+    assert "å stille opp noe" not in by_text
+    assert any(i.get("complement") == "til noe" for i in by_text["å stille seg tvilende"]["definitions"])
 
 
 def test_the_particle_verb_has_its_own_object_sense():
@@ -180,7 +184,8 @@ def test_ta_complements():
 
 def test_ta_expressions_keep_particle_verbs_and_drop_complement_senses():
     expressions = {c["expression"] for c in _expressions("ta")}
-    assert "å ta opp noe" in expressions and "å ta inn noen/noe" in expressions
+    # AF2: the particle verbs are listed without their trailing object slot.
+    assert "å ta opp" in expressions and "å ta inn" in expressions
     for phrase in ("å ta på noen/noe", "å ta av noe", "å ta imot noe", "å ta imot noen"):
         assert phrase not in expressions, phrase
 
@@ -210,13 +215,10 @@ def test_the_builder_does_the_same_for_dump_rows():
     assert build_definition_candidates(rows, "stille") == []
     (stille_opp,) = build_definition_candidates(rows, "stille opp")
     assert stille_opp["entry"] == "å stille opp"
-    assert stille_opp["definitions"] == [
-        {"definition": {"de": "etw. aufstellen"}, "labels": ["Akk."], "complement": "noe"}
-    ] or stille_opp["definitions"] == [
-        {"definition": {"de": "etw. aufstellen"}, "complement": "noe", "labels": ["Akk."]}
-    ]
+    # `[Akk.]` is a case label, dropped since `dictionary-adapter-afterfixes` AF1.
+    assert stille_opp["definitions"] == [{"definition": {"de": "etw. aufstellen"}, "complement": "noe"}]
     expressions = {c["expression"] for c in build_expression_candidates(rows, "stille")}
-    assert expressions == {"å stille opp noe", "å stille noe til rådighet"}
+    assert expressions == {"å stille opp", "å stille noe til rådighet"}  # AF2
     assert {c["expression"] for c in build_expression_candidates(rows, "banne")} == set()
 
 

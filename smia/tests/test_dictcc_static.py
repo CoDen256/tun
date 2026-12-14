@@ -114,7 +114,13 @@ def test_expressions_are_multi_word_entries_written_as_dictcc_writes_them():
     assert "Stille vann har dypest grunn." in by_text
     assert "stille" not in by_text and "å stille" not in by_text
     assert all("audio" not in c for c in result["candidates"])
-    assert all(len(c.get("definitions", [])) <= 1 for c in result["candidates"])
+    # At most one UNcomplemented item per expression; since
+    # `dictionary-adapter-afterfixes` AF2 a stripped object slot adds an
+    # item of its own (`å stille opp` + `complement: "noe"`).
+    assert all(
+        len([i for i in c.get("definitions", []) if not i.get("complement")]) <= 1
+        for c in result["candidates"]
+    )
 
 
 # --- ST1-ST4: the shared parser, dump order, word classes, subject tags ----

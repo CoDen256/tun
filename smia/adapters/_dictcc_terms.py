@@ -183,12 +183,46 @@ def _no_braces(text: str) -> str:
     return " ".join(text.split()).replace(" ,", ",")
 
 
+# --- German case labels (`dictionary-adapter-afterfixes` AF1) ---------------
+#
+# `etw. [Akk.] aufnehmen`, `[+Dat.]`, `[Gen., ugs. auch Dat.]`: a bracket made
+# ONLY of case markers and connecting words says which case the German object
+# takes, which nobody learning Norwegian needs. Dropped at parse time, so every
+# dict.cc kind (`/definitions`, `/expressions`, `/tts` senses) loses it alike.
+# A bracket with any other word in it (`auf +Akk.`, `österr., schweiz.: +Dat.`)
+# is kept whole. `seltener` and `und` are the builder's additions (tier 2).
+
+_CASE_MARKERS = frozenset({"nom.", "akk.", "dat.", "gen."})
+_CASE_CONNECTORS = frozenset({
+    "auch", "oder", "od.", "meist", "selten", "ugs.", "veraltet", "pl.", "im",
+    "mit", "+",
+    # builder's additions
+    "seltener", "und",
+})
+_CASE_SPLIT_RE = re.compile(r"[\s,;/]+")
+
+
+def is_case_label(label: str) -> bool:
+    """`Akk.`, `+Dat.`, `Gen., ugs. auch Dat.` -> True; `ugs.` (no case
+    marker), `auf +Akk.`, `in einer Schlange` -> False."""
+    tokens = [t for t in _CASE_SPLIT_RE.split((label or "").casefold()) if t]
+    seen_case = False
+    for token in tokens:
+        bare = token.lstrip("+")
+        if bare in _CASE_MARKERS:
+            seen_case = True
+        elif token not in _CASE_CONNECTORS:
+            return False
+    return seen_case
+
+
 def parse_term(raw: str) -> Term:
     raw = raw or ""
     # `[…]` first, so a `{m}` NESTED inside a bracket (`[Kerl {m}, Bursche
     # {m}]`) is stripped from the bracket and never read as the term's own
     # gender (DA5).
     labels = [_no_braces(l) for l in _BRACKET_RE.findall(raw)]
+    labels = [l for l in labels if not is_case_label(l)]  # AF1
     rest = _BRACKET_RE.sub(" ", raw)
     marks = [_no_braces(m) for m in _ANGLE_RE.findall(rest)]
     rest = _ANGLE_RE.sub(" ", rest)
@@ -265,8 +299,8 @@ def _sense_labels(source: Term, target: Term, row: "Row") -> list[str]:
 # definition value in its side's language (`nb` on the Norwegian side); context
 # stays a label. dict.cc does not mark which is which, so this is a HEURISTIC,
 # tuned on the bracket survey of both dumps: a gloss is plain lower-case words
-# (German may be capitalised — its nouns are), at most five per comma part
-# (three until `dictionary-adapter-fixes` DA3: `syn [evne til å se]`),
+# (German may be capitalised — its nouns are), any number per comma part
+# (three until DA3, five until `dictionary-adapter-afterfixes` AF3),
 # no abbreviation dot, digit, `+`, `{`, `:` or parenthesis, not opened by an
 # article/pronoun/preposition (that is an object or a complement, not a
 # synonym), and not a known context word. A wrong guess moves a word between
@@ -326,7 +360,10 @@ _CONTEXT_WORDS = {
 
 # DA3: `[evne til å se]` is a gloss; `[for å bli henrettet]` is still context
 # (opened by a preposition), and `[uvanlig]` left the context words above.
-_GLOSS_MAX_WORDS = 5
+# `dictionary-adapter-afterfixes` AF3 removed the word cap altogether: the
+# survey found every longer bracket to be an explanation (`[person som leder
+# husholdningen ved et hoff …]`), and the other rules still keep objects and
+# categories as labels.
 
 
 def is_gloss(text: str, lang: str) -> bool:
@@ -337,7 +374,7 @@ def is_gloss(text: str, lang: str) -> bool:
         if len(part) < 2 or not _GLOSS_CHARS.match(part) or part.casefold() in _CONTEXT_WORDS:
             return False
         words = part.split()
-        if len(words) > _GLOSS_MAX_WORDS or words[0].casefold() in _OPENERS.get(lang, ()):
+        if words[0].casefold() in _OPENERS.get(lang, ()):
             return False
         capital = [w[0] != w[0].casefold() for w in words]
         if lang != "de" and any(capital):
@@ -378,54 +415,105 @@ def _rank(row: "Row") -> tuple:
     return (-row.usage, row.sort_num, row.order)
 
 
-# --- complement entries (`dictionary-adapter-fixes` DA1) --------------------
+# --- complement entries (`dictionary-adapter-fixes` DA1, amended by
+# `dictionary-adapter-afterfixes` AF2/AF4) -----------------------------------
 #
 # dict.cc writes a verb's object slot into the term: `å banne over noen/noe`,
-# `å stille noe`. Such a term is a SENSE of the headword with that tail as its
-# `complement` — `<headword> OBJ` or `<headword> P OBJ` — unless `P` is an
-# adverb-only particle, which makes it a different (particle) verb: `å stille
-# opp noe` is an expression of `stille` and a `complement: "noe"` sense of
-# `stille opp`. Nothing longer qualifies (`å stille noe til rådighet`).
+# `å stille noe`, `å ta opp noe (med noen)`. The COMPLEMENT TAIL of a term is
+# `OBJ` or `P OBJ`, optionally followed by ONE parenthesised group (`noe (med
+# noen)`), where `OBJ` is `noe|noen|noe/noen|noen/noe` and `P` is a word from
+# the closed PREPOSITION list below (AF4: the prepositions are a closed class,
+# the adverbs are not — anything else before the object is a particle and
+# belongs to the expression).
 #
-# The particle list is closed and hand-written (DA1.2's floor plus a few the
-# builder added). A word that can be a particle OR a preposition (`av`, `på`,
-# `over`, `i`, `med`, `til`, `om`, …) counts as a preposition. A wrong call
-# moves an entry between a sense and an expression; it never drops one.
+# - When the term minus its tail IS the headword, the term is a sense of the
+#   headword with that tail as its `complement` (`complement_of`).
+# - When something else remains (`å ta opp noe` under `ta`), the term is an
+#   expression `å ta opp` whose item carries `complement: "noe"` (AF2,
+#   `build_expression_candidates`); and under `ta opp` it is a sense again.
+#
+# A word that can be a particle OR a preposition (`av`, `på`, `over`, `i`,
+# `med`, `til`, `om`) counts as a preposition. `opp`, `ned`, `inn`, `ut`,
+# `fram`, `frem`, `igjen`, `bort` are never on the list (`ta opp noe` stays an
+# expression, as the operator ruled). A wrong call moves an entry between a
+# sense and an expression; it never drops one.
 
-ADVERB_PARTICLES = frozenset({
-    # DA1.2's floor
-    "opp", "ned", "fram", "frem", "inn", "ut", "igjen", "bort", "tilbake",
-    "hjem", "unna", "sammen", "vekk", "løs", "fast",
-    # builder's additions (tier 2): adverbs that are never a preposition
-    "hit", "dit", "ihjel", "istykker", "itu", "videre", "bakover",
-    "framover", "fremover", "oppover", "nedover", "innover", "hjemover",
-    "innpå",
+PREPOSITIONS = frozenset({
+    # AF4's floor
+    "av", "bak", "blant", "etter", "for", "foran", "forbi", "fra", "før",
+    "gjennom", "hos", "i", "ifølge", "imellom", "imot", "innen", "innenfor",
+    "istedenfor", "langs", "med", "mellom", "mot", "nedenfor", "om",
+    "ovenfor", "over", "overfor", "på", "rundt", "siden", "til", "under",
+    "uten", "utenfor", "ved", "via", "bortover", "nedover", "oppover",
+    "innover", "utover",
+    # builder's additions (tier 2): further true prepositions
+    "bakom", "hinsides", "innafor", "utafor", "nedafor", "ovafor", "oppå",
+    "omkring", "angående", "vedrørende", "trass", "tross", "per", "pr.",
+    "à", "inklusive", "eksklusive", "unntatt", "medregnet",
 })
+
+
+def split_complement_tail(phrase: str) -> tuple[str, str] | None:
+    """`(rest, tail)` when the cleaned dict.cc term `phrase` ends in a
+    complement tail, else None. The tail is kept exactly as dict.cc writes
+    it, parentheses included; `rest` is never empty.
+
+    `"å ta opp noe (med noen)"` -> `("å ta opp", "noe (med noen)")`,
+    `"å ta seg av noe"` -> `("å ta seg", "av noe")`,
+    `"å stille noe til rådighet"` -> None (the object is not at the end)."""
+    words = " ".join((phrase or "").split()).split(" ")
+    end = len(words)
+    if words and words[-1].endswith(")"):
+        start = end - 1
+        while start >= 0 and not words[start].startswith("("):
+            start -= 1
+        if start < 0:
+            return None
+        group = " ".join(words[start:end])
+        if group.count("(") != 1 or group.count(")") != 1:
+            return None
+        end = start
+    if end < 2 or words[end - 1].casefold() not in OBJECT_SLOTS:
+        return None
+    begin = end - 1
+    if begin >= 2 and words[begin - 1].casefold() in PREPOSITIONS:
+        begin -= 1
+    return " ".join(words[:begin]), " ".join(words[begin:])
 
 
 def complement_of(phrase: str, query_base: str) -> tuple[str, str] | None:
     """`(entry, complement)` when the dict.cc term `phrase` (annotation groups
-    already removed) is a complement sense of `query_base`, else None.
+    already removed) is a complement sense of `query_base` — the term minus
+    its complement tail is the headword — else None.
 
     `("å banne over noen/noe", "banne")` -> `("å banne", "over noen/noe")`.
     The complement is the tail exactly as dict.cc writes it; the entry is
     the term without it, which is the headword's own entry (`å banne`)."""
     wanted = normalise_phrase(query_base)
-    norm = normalise_phrase(phrase)
-    if not wanted or not norm.startswith(wanted + " "):
+    split = split_complement_tail(phrase)
+    if not wanted or split is None or normalise_phrase(split[0]) != wanted:
         return None
-    tail = norm[len(wanted) + 1:].split(" ")
-    if not 1 <= len(tail) <= 2 or tail[-1] not in OBJECT_SLOTS:
-        return None
-    if len(tail) == 2 and tail[0] in ADVERB_PARTICLES:
-        return None  # a particle verb: `å stille opp noe` under `stille`
-    words = " ".join((phrase or "").split()).split(" ")
-    if len(words) <= len(tail):
-        return None
-    complement = " ".join(words[-len(tail):])
-    if complement.casefold() != " ".join(tail):
-        return None  # trailing punctuation or the like: not the plain shape
-    return " ".join(words[:-len(tail)]), complement
+    return split
+
+
+def expression_split(phrase: str, query_base: str) -> tuple[str, str | None]:
+    """AF2: `(expression, complement)` of an expression term. A term ending
+    in a complement tail with something besides the headword before it drops
+    the tail into the item's `complement` (`å ta opp noe` -> `("å ta opp",
+    "noe")`); any other term is unchanged, with no complement.
+
+    The stripped expression must still contain the headword (builder's rule,
+    tier 2): `å ta seg av noe` looked up under `av` stays as it is rather
+    than becoming `å ta seg`, which no longer mentions the word looked up."""
+    split = split_complement_tail(phrase)
+    if split is None:
+        return phrase, None
+    rest, tail = split
+    if normalise_phrase(rest) == normalise_phrase(query_base):
+        return phrase, None  # a complement sense; `is_expression_of` drops it
+    if not _contains_whole_words(rest, query_base):
+        return phrase, None
+    return rest, tail
 
 
 class _Senses:
@@ -636,11 +724,16 @@ def is_expression_of(phrase: str, query_base: str) -> bool:
 
     Nor is a COMPLEMENT entry of the headword (`å banne over noen/noe` for
     `banne`, DA1.4): that is a sense on `/definitions`, never in both
-    places. A particle verb (`å stille opp noe` for `stille`) still is one."""
+    places. A particle verb (`å stille opp noe` for `stille`) still is one
+    (as `å stille opp` with `complement: "noe"`, AF2)."""
     if normalise_phrase(phrase) == normalise_phrase(query_base):
         return False
     if complement_of(phrase, query_base) is not None:
         return False
+    return _contains_whole_words(phrase, query_base)
+
+
+def _contains_whole_words(phrase: str, query_base: str) -> bool:
     hay = _words(phrase)
     needle = _words(query_base)
     if len(hay) < 2 or not needle or len(needle) > len(hay):
@@ -663,22 +756,31 @@ def build_expression_candidates(rows, query_base: str, recorded: set | None = No
     (sentences, proverbs) carry none. `recorded` is the set of `(lang, row
     order)` keys whose entry has a human Norwegian recording — only the API
     can know it, so `dictcc_static` passes nothing and never sets `audio`.
+
+    AF2: a term ending in a complement tail (`å ta opp noe`, `å ta seg av
+    noe`) is grouped under the term WITHOUT it (`å ta opp`, `å ta seg`), and
+    its item carries the tail as `complement` — one item per distinct
+    complement, beside the uncomplemented entries' item.
     """
     recorded = recorded or set()
     groups: dict[str, dict] = {}
     for lang, row in rows:
         source = parse_term(row.source)
-        phrase = source.phrase
-        if not phrase or not is_expression_of(phrase, query_base):
+        if not source.phrase or not is_expression_of(source.phrase, query_base):
             continue
+        # AF2: a trailing complement tail leaves the expression for the item.
+        phrase, complement = expression_split(source.phrase, query_base)
         target = parse_term(row.target)
         group = groups.get(phrase)
         if group is None:
-            group = groups[phrase] = {"pos": None, "senses": _Senses(), "audio": False}
+            group = groups[phrase] = {"pos": None, "senses": {}, "audio": False}
         if group["pos"] is None:
             values = entry_pos_list(row.entry_type)
             group["pos"] = values[0] if values else None
-        group["senses"].add(lang, row, source, target)
+        senses = group["senses"].get(complement)
+        if senses is None:
+            senses = group["senses"][complement] = _Senses(complement)
+        senses.add(lang, row, source, target)
         if (lang, row.order) in recorded:
             group["audio"] = True
 
@@ -689,7 +791,12 @@ def build_expression_candidates(rows, query_base: str, recorded: set | None = No
             candidate["pos"] = group["pos"]
         if group["audio"]:
             candidate["audio"] = True
-        items = merge_items(group["senses"].raw_items())
+        # The uncomplemented entries' item first, then one per distinct
+        # complement in first-appearance order (AF2); `merge_items` then
+        # joins `noe`/`noen` slots (DA1.5).
+        ordered = sorted(group["senses"].items(), key=lambda kv: kv[0] is not None)
+        raw = [item for _c, senses in ordered for item in senses.raw_items()]
+        items = merge_items(raw)
         if items:
             candidate["definitions"] = items
         candidates.append(candidate)
