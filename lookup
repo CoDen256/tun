@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+
+# lookup — query SMIA for pronunciation (IPA) and translation
+# Usage:
+#   lookup -e "a door"           # English → Norwegian translation + IPA
+#   lookup -d "ein Tisch"        # German → Norwegian translation + IPA
+#   lookup "bok"                 # Norwegian → IPA (default)
+#   lookup -e -i "a door"        # English → IPA only (no translation)
+#
+# Output format:
+#   "translation,[ipa]"
+#   "[ipa]"                      # if -i flag is used
+#
+# Auth / host (D159/D160 — the one shared check in libs/pyservice/auth.py):
+#   direct to smia-backend (dev loopback, no gateway in front) needs
+#     Authorization: Bearer INTERNAL_TOKEN
+#   through the gateway (grind/caddy) needs HTTP Basic operator/OPERATOR_AUTH_TOKEN
+#     and the /smia prefix
+#
+#   -H HOST     base URL (default https://coden256.dev/smia, or $SMIA_HOST)
+#   -T TOKEN    internal token, sent as Bearer (default $INTERNAL_TOKEN)
+#   -u USER     operator basic-auth user (default "operator", or $OPERATOR_USER)
+#   -p PASS     operator basic-auth password (default $OPERATOR_AUTH_TOKEN)
+#
+# Basic auth (-u/-p or OPERATOR_AUTH_TOKEN) takes precedence over the
+# bearer token when both are set, since that's the gateway path and the
+# usual one for a non-loopback HOST.
+
+set -e
+
+HOST="${SMIA_HOST:-https://coden256.dev/smia}"
+TOKEN="${INTERNAL_TOKEN:-}"
+OPERATOR_USER_NAME="${OPERATOR_USER:-operator}"
+OPERATOR_PASS="${OPERATOR_AUTH_TOKEN:-}"
+LANG_FROM="nb"
+IPA_ONLY=false
+PROVIDER="${PROVIDER:-nst}"
+TRANSLATE_PROVIDER="${TRANSLATE_PROVIDER:-google}"
+
+usage() {
+	echo "Usage: lookup [-e|-d] [-i] [-H host] [-T token] [-u user] [-p pass] WORD" >&2
+	echo "  -e        English input" >&2
+	echo "  -d        German input" >&2
+	echo "  -i        IPA only (no translation)" >&2
+	echo "  -H host   SMIA base URL (default http://localhost:5055)" >&2
+	echo "  -T token  internal token (Bearer auth, direct loopback access)" >&2
+	echo "  -u user   operator basic-auth username (default: operator)" >&2
+	echo "  -p pass   operator basic-auth password (through the gateway)" >&2
+	exit 1
+}
+
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		-e)
+			LANG_FROM="en"
+			shift
+			;;
+		-d)
+			LANG_FROM="de"
+			shift
+			;;
+		-i)
+			IPA_ONLY=true
+			shift
+			;;
+		-H)
+			HOST="$2"
+			shift 2
+			;;
+		-T)
+			TOKEN="$2"
+			shift 2
+			;;
+		-u)
+			OPERATOR_USER_NAME="$2"
+			shift 2
+			;;
+		-p)
+			OPERATOR_PASS="$2"
+			shift 2
+			;;
+		-*)
+			echo "unknown flag: $1" >&2
+			usage
+			;;
+		*)
+			break
+			;;
+	esac
+done
+
+QUERY="$1"
+if [[ -z "$QUERY" ]]; then
+	usage
+fi
+
+HOST="${HOST%/}"
+
+# Auth args for curl, built once. Basic auth (gateway path) wins when a
+# password is set; otherwise fall back to the bearer token (direct, dev
+# loopback); otherwise no credential at all (will 401 against a real service).
+AUTH_ARGS=()
+if [[ -n "$OPERATOR_PASS" ]]; then
+	AUTH_ARGS=(-u "$OPERATOR_USER_NAME:$OPERATOR_PASS")
+elif [[ -n "$TOKEN" ]]; then
+	AUTH_ARGS=(-H "Authorization: Bearer $TOKEN")
+fi
+
+smia_post() {
+	local path="$1"
+	local body="$2"
+	local response status
+
+	response=$(curl -s -w '\n%{http_code}' -X POST "$HOST$path" \
+		"${AUTH_ARGS[@]}" \
+		-H "Content-Type: application/json" \
+		-d "$body")
+	status="${response##*$'\n'}"
+	response="${response%$'\n'*}"
+
+	if [[ "$status" != "200" ]]; then
+		echo "$path -> HTTP $status: $response" >&2
+		return 1
+	fi
+	echo "$response"
+}
+
+# Fetch IPA
+get_ipa() {
+	local word="$1"
+	local lang="${2:-nb}"
+	local response
+	response=$(smia_post "/ipa" \
+		"{\"query\": \"$word\", \"lang\": \"$lang\", \"provider\": \"$PROVIDER\"}") || return 1
+	echo "$response" | jq -r '.candidates[0].ipa // empty'
+}
+
+# Fetch translation
+get_translation() {
+	local word="$1"
+	local from="$2"
+	local to="${3:-nb}"
+	local response
+	response=$(smia_post "/translations" \
+		"{\"query\": \"$word\", \"lang_from\": \"$from\", \"lang_to\": \"$to\", \"provider\": \"$TRANSLATE_PROVIDER\"}") || return 1
+	echo "$response" | jq -r '.candidates[0].text // empty'
+}
+
+if [[ "$IPA_ONLY" == true ]]; then
+	ipa=$(get_ipa "$QUERY" "$LANG_FROM") || exit 1
+	if [[ -n "$ipa" ]]; then
+		echo -e "\n[$ipa]"
+	else
+		echo -e "No IPA found" >&2
+		exit 1
+	fi
+else
+	if [[ "$LANG_FROM" == "nb" ]]; then
+		translation="$QUERY"
+	else
+		translation=$(get_translation "$QUERY" "$LANG_FROM" "nb") || exit 1
+		if [[ -z "$translation" ]]; then
+			echo -e "No translation found for: $QUERY" >&2
+			exit 1
+		fi
+	fi
+
+	ipa=$(get_ipa "$translation" "nb") || exit 1
+	if [[ -z "$ipa" ]]; then
+		echo -e "$translation\n[no IPA found]"
+	else
+		echo -e "$translation\n[$ipa]"
+	fi
+fi
