@@ -1,0 +1,52 @@
+# Proposal
+
+Package `smia dictionary adapter fixes` of batch `stabbur-ui-review`
+(`batches/stabbur-ui-review/manifest.md`). This proposal grows item by item as
+the design session locks them in; each locked item has a section in
+`design.md` (DA*n*) and criteria in `acceptance.md`.
+
+## Why
+
+The operator's live review of `stabbur-senses-model` found the dictionary
+adapters misreading their sources: verb senses that need a preposition and an
+object come out as stand-alone expressions instead of senses of the verb, and
+ordbokene's "Se: …" cross-reference leaks into a sense as a fake label. Every
+one of these reaches stabbur's suggestion sheets as a wrong suggestion the
+operator has to fix by hand.
+
+## What Changes
+
+- **DA1: dict.cc complement senses.** A dict.cc entry written
+  `å <headword> [preposition] noe|noen|noe/noen|noen/noe` is now a **sense of
+  the headword** on `/definitions`, with `complement` = everything after the
+  headword (`over noen/noe`, `noe`), and is no longer an `/expressions`
+  candidate. A particle that can only be an adverb (`opp`, `ned`, `fram`, …)
+  marks a different verb: `å stille opp noe` stays an expression of `stille`,
+  and becomes a `complement: "noe"` sense when `stille opp` itself is the
+  query. Senses whose `en`/`de` definition is the same and whose complements
+  differ only by `noe` vs `noen` merge into one, complement `… noe/noen`.
+- **DA1: ordbokene `Se:` leak.** On `/definitions`, a "Se: …" explanation is
+  navigation and is dropped, as `/expressions` already does. `banne på`, which
+  ordbokene files as a sub-article with no preposition mark, **stays** an
+  `/expressions` candidate: an accepted limitation of ordbokene's data, not
+  something smia guesses around.
+
+## Capabilities
+
+### New Capabilities
+- none
+
+### Modified Capabilities
+- `definitions-api`: dict.cc's exact-headword rule admits complement entries; a complement may come from dict.cc's object slot; items merge across a `noe`/`noen` complement difference; ordbokene drops "Se:" explanations.
+- `expressions-api`: dict.cc complement entries of the headword are no longer expression candidates.
+
+## Impact
+
+- `smia/adapters/_dictcc_terms.py` (definition and expression builders),
+  `smia/senses.py` (merge rule), `smia/adapters/ordbokene_definitions.py`.
+- Cached `/definitions` and `/expressions` answers of dict.cc and ordbokene are
+  stale after deploy. They must be invalidated so they are not served forever.
+- stabbur already stores `complement` per sense (D172), so it needs no change.
+  These senses simply appear in its definitions sheet.
+- No device-plane contact. No ADR conflict: D171's item shape already has
+  `complement`. This change widens where a complement may come from.
