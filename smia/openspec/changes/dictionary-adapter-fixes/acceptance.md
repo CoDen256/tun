@@ -54,7 +54,8 @@ described end state is actually seen on screen.
 12. `POST /definitions {query:"vel", provider:"ordbokene"}` still shows an item
     whose text is `brukt som sarkastisk kommentar`.
 13. `POST /expressions {query:"banne", provider:"ordbokene"}`: `banne i kirken`
-    reads `motsi eller spotte en autoritet eller noe hellig`.
+    reads `motsi/spotte en autoritet/noe hellig` (no spaces around
+    either `/`).
 14. In stabbur, a word note `god` → definitions sheet, provider ordbokene:
     the adverb group lists `i høy grad`, and no suggestion on the sheet shows
     the text "brukt som adverb".

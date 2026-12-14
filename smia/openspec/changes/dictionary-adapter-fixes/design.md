@@ -123,85 +123,10 @@ hellig".
    examples and sits in the candidate of the named PoS.
 3. **The note itself is never output.** Not in `definition`, not in `labels`.
 4. **Non-PoS "brukt som …"** stays an ordinary explanation.
-5. **Relation placeholders** (`el` → `eller`) expand through ordbokene's
-   published concepts table (`class: relation`), the same way an abbreviation
-   (`entity`) already does. The operator included this side bug in the
-   package.
-
-## DA3: dict.cc gloss vs label
-
-> dictcc "svær" classifies ungewöhnlich "uvanlig" as label not as sense + "et
-> syn" label but should be sense "evne til å se"
-
-### What was observed
-
-- `svær` → `ungewöhnlich [uvanlig]`: `uvanlig` is on the hard-coded context
-  word list, because dict.cc also writes `[uvanlig]` to mean "rarely used".
-- `et syn` → `Sehkraft [evne til å se]`: four words, and the gloss rule allowed
-  at most three.
-
-### Decisions
-
-1. `uvanlig` leaves the context-word list. A `[uvanlig]` bracket is a gloss
-   wherever it appears, including the places where dict.cc meant "rarely
-   used". The operator accepted that trade.
-2. A gloss part may be **one to five words** (was three). Every other gloss
-   rule stays as it is. Object and complement brackets (`[et spørsmål]`,
-   `[for å bli henrettet]`) remain labels through the opener rule.
-3. Glosses already apply to `/expressions` too, so the same change reaches
-   both kinds.
-
-## DA4: dict.cc `<…>` marks
-
-> et gull dict cc two identical audios even though two different speakers
-
-### What was observed
-
-dict.cc writes the entry as `gull <Au>`. smia strips `{…}` and `[…]` but not
-`<…>`, which is dict.cc's abbreviation/symbol mark. As a result:
-
-- neither `gull` recording is an exact match, so both are returned as
-  supersets with `audio: true`, no hash, and transcript `gull <Au>`;
-- stabbur resolves a superset by asking `/tts` for its transcript and taking
-  the first hit (`stabbur/ui/ui.js` around line 1983), so both speakers play
-  the same recording;
-- dict.cc `/definitions` for `gull` is empty, and `gull <Au>` appears as an
-  `/expressions` candidate of `gull`.
-
-### Decisions
-
-1. `<…>` is an annotation group on every dict.cc kind: `/definitions`,
-   `/expressions` and `/tts`. It is removed before matching and from every
-   emitted text (`entry`, `expression`, values, `transcript`).
-2. Its content is kept as a **label**: in the item's `labels` on
-   `/definitions` and `/expressions`, and on `/tts` among the candidate's
-   `senses` brackets.
-3. The stabbur-side weakness (equal transcripts from different speakers
-   resolve to the first hit) is **not** in this smia-only package. The
-   operator placed it in a new package of the same batch, `stabbur superset
-   audio resolution`.
-
-## DA5: no German gender marks
-
-> german remove gender in {}
-
-### What was observed
-
-This could not be reproduced on 2026-12-14. Current smia output for `fyr`,
-`mann`, `syn`, `hus`, `bok`, `stille` and `gutt` (dict.cc API and dump,
-definitions and expressions) contains no `{m}`/`{f}`/`{n}`, and no dev
-stabbur note's senses do either. The operator's rule is general all the same:
-"i don't need the german genders next to the word, drop them completely.
-`Typ {m}` is always just `Typ`." One path can still leak one: a `{…}` nested
-inside a `[…]` bracket (`[Kerl {m}, Bursche {m}]`) is captured whole, fails
-the gloss test because of the `{`, and lands in `labels`.
-
-### Decisions
-
-1. smia guarantees that no dict.cc `/definitions` or `/expressions` output, in
-   any language, values, labels, entry or expression, contains a `{…}` group.
-   Nested marks are stripped before the gloss test. The source side's own
-   `{…}` remains the candidate's `gender`, as before.
-2. Stored data is **not** this change's concern: smia is stateless. The
-   operator asked for a one-time cleanup of stored stabbur senses as a
-   separate package of this batch, `stabbur stored gender-mark cleanup`.
+5. **Relation placeholders.** `el` ("eller") becomes `/` with no spaces
+   around it, so `motsi $ spotte en autoritet $ noe hellig` reads
+   `motsi/spotte en autoritet/noe hellig`. The operator ruled this
+   2026-12-14, after first accepting "eller": the slash is how alternatives
+   are written everywhere else in the senses. Any other `relation` id expands
+   through ordbokene's concepts table, as an abbreviation does. The operator
+   included this side bug in the package.

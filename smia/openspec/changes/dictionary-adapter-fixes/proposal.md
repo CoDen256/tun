@@ -34,7 +34,8 @@ operator has to fix by hand.
   (`brukt som adverb`, `…;`, `…: <own text>`, `adv`) moves its examples to
   the named PoS's candidate. The note's own text, when there is any, becomes
   the definition. The note itself never shows. ordbokene `relation`
-  placeholders (`el` → `eller`) are expanded instead of dropped.
+  placeholders are no longer dropped: `el` becomes `/` with no spaces
+  (`motsi/spotte`).
 - **DA3: dict.cc gloss rule.** `uvanlig` is no longer a context word, and a
   gloss may be up to five words (was three): `svær [uvanlig]` and
   `et syn [evne til å se]` become senses instead of labels.

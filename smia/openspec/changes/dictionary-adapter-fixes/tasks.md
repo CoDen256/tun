@@ -13,7 +13,7 @@
 ## 3. DA2: ordbokene "brukt som" and relations
 
 - [ ] 3.1 Recognise every `brukt som <pos>` / `brukt <pos>` spelling (colon, `;`, none, abbreviated) as a PoS switch, using the note's own trailing text as the definition when present; verify by tests on `fast`, `god`, `helt`, `rett` (adverb items present, no value or label contains `brukt som adverb`) and `vel` (`brukt som sarkastisk kommentar` kept)
-- [ ] 3.2 Expand `relation` placeholder items through the concepts table; verify by test that `banne i kirken` reads `motsi eller spotte en autoritet eller noe hellig`
+- [ ] 3.2 Resolve the `el` relation placeholder to `/` joined without spaces (other relation ids expand through the concepts table); verify by test that `banne i kirken` reads `motsi/spotte en autoritet/noe hellig`
 
 ## 4. DA3: dict.cc gloss rule
 

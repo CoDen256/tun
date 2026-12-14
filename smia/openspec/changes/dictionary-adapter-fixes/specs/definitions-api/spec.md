@@ -47,11 +47,11 @@ For `provider=ordbokene` on `/definitions`, an explanation reading `Se: …` SHA
 - **THEN** its item is `{definition:{nb:"være sikker på"}, examples:[{nb:"det kan du banne på"}]}`, with no `labels`
 
 ### Requirement: ordbokene relation placeholders are expanded
-For `provider=ordbokene` on `/definitions` and `/expressions`, a `relation` placeholder item (`el`) SHALL resolve to its expansion in ordbokene's published concepts table (`eller`), exactly as an abbreviation does. It SHALL never resolve to an empty string.
+For `provider=ordbokene` on `/definitions` and `/expressions`, the `relation` placeholder `el` ("eller") SHALL resolve to `/`, with the whitespace on both sides removed so the alternatives are joined directly (`motsi/spotte`). Any other `relation` id SHALL resolve to its expansion in ordbokene's published concepts table, as an abbreviation does. A relation SHALL never resolve to an empty string.
 
-#### Scenario: eller restored
+#### Scenario: Alternatives joined by a slash
 - **WHEN** `POST /expressions {query:"banne", provider:"ordbokene"}` is called
-- **THEN** `banne i kirken` has `definition.nb` `motsi eller spotte en autoritet eller noe hellig`
+- **THEN** `banne i kirken` has `definition.nb` `motsi/spotte en autoritet/noe hellig`
 
 ## MODIFIED Requirements
 
