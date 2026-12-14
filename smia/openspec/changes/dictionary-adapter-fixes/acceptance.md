@@ -48,11 +48,16 @@ described end state is actually seen on screen.
     candidate holds `i høy grad` (example `da han hørte det, ble han godt
     forbannet`) and `vel; gjerne`. Neither item appears in the `adjektiv`
     candidate. No `labels` and no text contain `brukt som`.
-11. `POST /definitions {query:"helt", provider:"ordbokene"}`: an `adverb`
+11. `POST /definitions {query:"hel", provider:"ordbokene"}`: an `adverb`
     candidate holds `fullt ut, fullstendig, aldeles`. A `substantiv` candidate
     exists for the `brukt som substantiv:` node. Nothing contains `brukt som`.
-12. `POST /definitions {query:"vel", provider:"ordbokene"}` still shows an item
-    whose text is `brukt som sarkastisk kommentar`.
+    *(Corrected at build: the design session named `helt`, but the note sits
+    in the `hel` article, which OB6's exact-headword rule keeps out of a
+    `helt` query.)*
+12. `POST /expressions {query:"vel", provider:"ordbokene"}` still shows, under
+    `vel bekomme`, an item whose text is `brukt som sarkastisk kommentar`.
+    *(Corrected at build: ordbokene files it under that sub-article, not on
+    `/definitions`.)*
 13. `POST /expressions {query:"banne", provider:"ordbokene"}`: `banne i kirken`
     reads `motsi/spotte en autoritet/noe hellig` (no spaces around
     either `/`).
