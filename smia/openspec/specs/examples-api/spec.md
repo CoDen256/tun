@@ -167,6 +167,8 @@ Dictionary providers SHALL NOT apply this ranking: they order by type, part of s
 ### Requirement: Dictionary providers resolve source-specific example encodings
 `ordbokene` SHALL walk an article's definitions recursively, since example nodes nest inside definition elements, and SHALL resolve the placeholder markers the API uses inside example quotes by substituting the quote's own usage items in order. An example whose placeholder count does not match its available substitutions SHALL be skipped rather than returned with an unresolved placeholder.
 
+A placeholder item that names one of ordbokene's own abbreviations SHALL be expanded using the expansion published by ordbokene's concepts table, not a locally maintained list — a locally maintained list covering only part of the vocabulary emits raw identifiers for the rest. An identifier absent from the fetched table, or a fetch that fails, SHALL fall back to the identifier itself: a visible gap, never a guess, and never a failed lookup.
+
 `kaikki` SHALL exclude examples that are morphology or derivation illustrations rather than usage examples (text containing `→` or ` + `, or a single token), and SHALL repair or exclude defective source records:
 
 - an example with no translation whose `ref` is not a citation (does not start with a year) and ends in a parenthesised source SHALL be returned with `example` = that `ref` without the parenthesised source, and `translation` = the source's `text`;
@@ -177,6 +179,14 @@ Dictionary providers SHALL NOT apply this ranking: they order by type, part of s
 #### Scenario: Placeholder resolution
 - **WHEN** `provider=ordbokene` returns an example whose quote contains a placeholder marker and a corresponding usage item
 - **THEN** the candidate's `example` has the placeholder replaced by that item, with no marker character remaining
+
+#### Scenario: Abbreviations are expanded, not emitted raw
+- **WHEN** an ordbokene sense resolves an abbreviation such as the one for `til forskjell fra` or `eller lignende`
+- **THEN** the sense text carries that expansion, and no candidate's `sense` contains a raw identifier such as `t_forsk_f` or `e_l`
+
+#### Scenario: Unknown abbreviation degrades visibly
+- **WHEN** an ordbokene item names an abbreviation absent from the concepts table, or the concepts table could not be fetched
+- **THEN** the identifier itself appears and the lookup still returns its candidates
 
 #### Scenario: Example without a placeholder
 - **WHEN** an ordbokene example quote contains no placeholder

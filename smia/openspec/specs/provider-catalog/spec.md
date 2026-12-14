@@ -15,7 +15,7 @@ A provider name MAY appear under more than one kind. The same name under two kin
 
 #### Scenario: The definitions kind is enumerated
 - **WHEN** `GET /providers` is called
-- **THEN** the response includes a `definitions` entry listing `dictcc_api`, `dictcc_static`, `lexin` and `google`
+- **THEN** the response includes a `definitions` entry listing `dictcc_api`, `dictcc_static`, `google`, `lexin` and `ordbokene`
 
 #### Scenario: Translations lists machine translation only
 - **WHEN** `GET /providers` is called
@@ -23,14 +23,14 @@ A provider name MAY appear under more than one kind. The same name under two kin
 
 #### Scenario: One provider under two kinds
 - **WHEN** `GET /providers` is called
-- **THEN** `google` appears under both `translations` and `definitions`
+- **THEN** `google` appears under both `translations` and `definitions`, and `ordbokene` under both `examples` and `definitions`
 
 #### Scenario: Table-backed provider reports its record count
 - **WHEN** `GET /providers` is called and a provider (e.g. `dictcc_static`) is backed by an imported table
 - **THEN** the response includes that provider's current row count under every kind it serves, computed live rather than from a stale or cached figure
 
 #### Scenario: Live/API-backed provider reports no count
-- **WHEN** `GET /providers` is called and a provider (e.g. `deepl`, `google`) answers via a live call or a pure URL function with no local table
+- **WHEN** `GET /providers` is called and a provider (e.g. `deepl`, `google`, `ordbokene`) answers via a live call or a pure URL function with no local table
 - **THEN** the response includes no count field for that provider, rather than a zero or null placeholder
 
 #### Scenario: Newly-imported data is reflected without a restart
