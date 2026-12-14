@@ -30,6 +30,11 @@ operator has to fix by hand.
   ordbokene files as a sub-article with no preposition mark, **stays** an
   `/expressions` candidate: an accepted limitation of ordbokene's data, not
   something smia guesses around.
+- **DA2: ordbokene "brukt som".** Every spelling of the PoS-switch note
+  (`brukt som adverb`, `…;`, `…: <own text>`, `adv`) moves its examples to
+  the named PoS's candidate. The note's own text, when there is any, becomes
+  the definition. The note itself never shows. ordbokene `relation`
+  placeholders (`el` → `eller`) are expanded instead of dropped.
 
 ## Capabilities
 
@@ -37,7 +42,7 @@ operator has to fix by hand.
 - none
 
 ### Modified Capabilities
-- `definitions-api`: dict.cc's exact-headword rule admits complement entries; a complement may come from dict.cc's object slot; items merge across a `noe`/`noen` complement difference; ordbokene drops "Se:" explanations.
+- `definitions-api`: dict.cc's exact-headword rule admits complement entries; a complement may come from dict.cc's object slot; items merge across a `noe`/`noen` complement difference; ordbokene drops "Se:" explanations; every spelling of the `brukt som <pos>` note is a PoS switch; relation placeholders expand.
 - `expressions-api`: dict.cc complement entries of the headword are no longer expression candidates.
 
 ## Impact

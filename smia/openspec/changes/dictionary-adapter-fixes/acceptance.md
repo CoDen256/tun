@@ -37,3 +37,24 @@ described end state is actually seen on screen.
    answer. A dict.cc `/definitions` answer for `banne` that was cached before
    deploy is not served: the dev cache is seeded first by running the old
    code once.
+
+## DA2: ordbokene "brukt som"; relation placeholders
+
+9. smia try-it console, `POST /definitions {query:"fast", provider:"ordbokene"}`:
+   an `adverb` candidate holds an item `som ikke kan flyttes` with the example
+   `det står fast`. Searching the result for `brukt som` (browser find) finds
+   nothing.
+10. `POST /definitions {query:"god", provider:"ordbokene"}`: an `adverb`
+    candidate holds `i høy grad` (example `da han hørte det, ble han godt
+    forbannet`) and `vel; gjerne`. Neither item appears in the `adjektiv`
+    candidate. No `labels` and no text contain `brukt som`.
+11. `POST /definitions {query:"helt", provider:"ordbokene"}`: an `adverb`
+    candidate holds `fullt ut, fullstendig, aldeles`. A `substantiv` candidate
+    exists for the `brukt som substantiv:` node. Nothing contains `brukt som`.
+12. `POST /definitions {query:"vel", provider:"ordbokene"}` still shows an item
+    whose text is `brukt som sarkastisk kommentar`.
+13. `POST /expressions {query:"banne", provider:"ordbokene"}`: `banne i kirken`
+    reads `motsi eller spotte en autoritet eller noe hellig`.
+14. In stabbur, a word note `god` → definitions sheet, provider ordbokene:
+    the adverb group lists `i høy grad`, and no suggestion on the sheet shows
+    the text "brukt som adverb".

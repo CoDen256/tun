@@ -28,7 +28,60 @@ For `provider=ordbokene` on `/definitions`, an explanation reading `Se: …` SHA
 - **WHEN** `ordbokene` is asked for `banne på`
 - **THEN** its item is `{definition:{nb:"være sikker på"}, examples:[{nb:"det kan du banne på"}]}`, with no `labels`
 
+### Requirement: ordbokene relation placeholders are expanded
+For `provider=ordbokene` on `/definitions` and `/expressions`, a `relation` placeholder item (`el`) SHALL resolve to its expansion in ordbokene's published concepts table (`eller`), exactly as an abbreviation does. It SHALL never resolve to an empty string.
+
+#### Scenario: eller restored
+- **WHEN** `POST /expressions {query:"banne", provider:"ordbokene"}` is called
+- **THEN** `banne i kirken` has `definition.nb` `motsi eller spotte en autoritet eller noe hellig`
+
 ## MODIFIED Requirements
+
+### Requirement: An ordbokene candidate is one definition node
+*(Amended by SE7: a definition node is now one item, and items are grouped into candidates by entry, PoS and gender.)*
+
+For `provider=ordbokene`, a definition node SHALL be one item when it carries at least one explanation of its own, and SHALL be recursed into rather than emitted when it carries none.
+
+`definition.nb` SHALL be the node's explanations under the existing rules:
+- Placeholders are resolved, the parts joined with `; ` and whitespace collapsed.
+- A reference resolves to the referenced lemma alone.
+- An explanation with a placeholder count mismatch is dropped.
+- A node whose every explanation is dropped yields no item.
+- A cross-reference-only definition is kept, with the referenced lemma as its text.
+
+`examples` SHALL be the `example` nodes directly under that node, each `{nb: …}`, with placeholders filled from the quote's own items; an example with a count mismatch is skipped.
+
+A part-of-speech switch note is an explanation that starts `brukt som <pos>` or `brukt <pos>`, where `<pos>` maps to the canonical vocabulary (abbreviations such as `adv` included), followed by a colon, a semicolon or nothing. A sub-node carrying such a note SHALL yield an item placed in the candidate of the part of speech the note names, holding the sub-node's examples. Its `definition` SHALL be the text after the note when there is any (`brukt som adverb: i høy grad` → `i høy grad`), and otherwise the enclosing node's `definition`. The note text SHALL appear in no field, `labels` included. An explanation that merely contains `brukt som` followed by something that is not a part of speech (`brukt som sarkastisk kommentar`) is an ordinary explanation.
+
+Articles with the same lemma, PoS and gender (homographs) SHALL merge into one candidate, keeping article and definition order. A `sub_article` SHALL contribute nothing on this kind.
+
+#### Scenario: Items carry their examples
+- **WHEN** `ordbokene` is asked for `stille`
+- **THEN** the `verb` candidate holds an item `{definition:{nb:"legge fram"}, examples:[{nb:"stille et spørsmål"},{nb:"stille betingelser"},{nb:"legen har stilt en diagnose"}]}`
+
+#### Scenario: A sense without examples is still an item
+- **WHEN** `ordbokene` is asked for `ta`
+- **THEN** the one `verb` candidate has 21 or more items, at least one of which has `definition` and no `examples`
+
+#### Scenario: Used as adverb lands in the adverb candidate
+- **WHEN** `ordbokene` is asked for `stille`
+- **THEN** an `adverb` candidate holds an item with `definition.nb` `uten bråk og uro; lydløs` whose `examples` contain `{nb:"snøen falt tett og stille"}`, and no value anywhere contains `brukt som`
+
+#### Scenario: Expressions are not definitions of the word
+- **WHEN** `ordbokene` is asked for `fyr`
+- **THEN** no candidate's `entry` is `ta fyr`, `gi fyr` or `i fyr og flamme`
+
+#### Scenario: Switch note without a colon
+- **WHEN** `ordbokene` is asked for `fast`
+- **THEN** an `adverb` candidate holds an item with `definition.nb` `som ikke kan flyttes` whose `examples` contain `{nb:"det står fast"}`, and no value anywhere is `brukt som adverb`
+
+#### Scenario: Switch note with its own definition
+- **WHEN** `ordbokene` is asked for `god`
+- **THEN** an `adverb` candidate holds `{definition:{nb:"i høy grad"}, examples:[{nb:"da han hørte det, ble han godt forbannet"}]}`, and no `labels` anywhere contains `brukt som adverb`
+
+#### Scenario: Not a part of speech
+- **WHEN** `ordbokene` is asked for `vel`
+- **THEN** an item's `definition.nb` is `brukt som sarkastisk kommentar`
 
 ### Requirement: dict.cc matches the headword exactly, never a superset
 For `provider=dictcc_api` and `provider=dictcc_static`, an entry SHALL contribute only when its source-language side — with every `{…}` and `[…]` group, a leading `å `, a leading `en`/`ei`/`et`, surrounding whitespace, punctuation and letter case removed — **equals** the request's `headword`. An entry whose source side merely contains the headword SHALL NOT contribute, with the one exception of Requirement: dict.cc complement entries are senses of the headword.

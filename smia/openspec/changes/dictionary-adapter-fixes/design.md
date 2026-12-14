@@ -85,3 +85,45 @@ dict.cc and ordbokene `/definitions` and `/expressions` answers already in
 `lookup_cache` describe the old shape. They must not be served after deploy.
 How they are invalidated is the builder's call (tier 2). The deploy step goes
 in `OPERATOR-CHECKLIST.md`.
+
+## DA2: ordbokene "brukt som" in every spelling; relation placeholders
+
+> ordbokene "brukt som" displayed falsly, i think it should be as a separate
+> expression, or example + pos, but it just says "brukt som"
+
+### What was observed (live, 2026-12-14)
+
+SE7 handles only `brukt som <pos>:` followed by examples. ordbokene writes the
+same note several other ways (a survey of 10 words):
+
+| spelling | words | result today |
+|---|---|---|
+| `brukt som adverb` (no colon) | `fast`, `høy` | the note becomes `definition.nb` |
+| `brukt som adverb;` | `god` | the note becomes `definition.nb` |
+| `brukt som adverb: i høy grad` (own text) | `god`, `helt`, `rett`, `bra` (`gradsadverb: temmelig`) | label "brukt som adverb" on an item left in the **adjective** candidate |
+| `brukt som adv: svært, riktig` (abbreviated) | `rett` | same as above |
+| `brukt som sarkastisk kommentar` | `vel` | correct: this is a real definition, not a PoS switch |
+
+Side bug, found in the same adapter: ordbokene writes `motsi $ spotte en
+autoritet $ noe hellig` with two `relation` items (`el`). smia resolves those
+to an empty string, so `banne i kirken` reads "motsi spotte en autoritet noe
+hellig".
+
+### Decisions
+
+1. **Example + PoS, every spelling.** The operator chose this over "separate
+   expression". Any explanation starting `brukt som <pos>` / `brukt <pos>`
+   whose `<pos>` maps to the canonical vocabulary is a PoS switch, whether a
+   colon, a semicolon or nothing follows it. `gradsadverb` maps to `adverb`.
+   Whether other compounds map is the builder's tier-2 call.
+2. **Which definition.** If the note has text of its own after it
+   (`i høy grad`, `temmelig`, `fullt ut, fullstendig, aldeles`), that text is
+   the item's definition. Otherwise the item borrows the enclosing node's
+   definition, as SE7 already does. Either way the item holds the sub-node's
+   examples and sits in the candidate of the named PoS.
+3. **The note itself is never output.** Not in `definition`, not in `labels`.
+4. **Non-PoS "brukt som …"** stays an ordinary explanation.
+5. **Relation placeholders** (`el` → `eller`) expand through ordbokene's
+   published concepts table (`class: relation`), the same way an abbreviation
+   (`entity`) already does. The operator included this side bug in the
+   package.
