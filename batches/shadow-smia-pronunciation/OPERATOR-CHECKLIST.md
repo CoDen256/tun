@@ -734,3 +734,31 @@ back, so check that the latest dump exists before you deploy.
 - **Card building stays suspended** — `GET /api/notes` no longer returns
   `lemma`/`examples`, and word notes return no `translations` (builder break
   accepted, SM11).
+
+### Fix pass (2026-12-14) — NOT agent-verified: run these live
+
+The fix pass (c39e212fd: FIXES #1–5, #8–10, #12–14) was **archived unverified**
+at your direction: no browser test ran and the DB-backed pytest was not run on
+it. Run `cd stabbur && PYTHONPATH=../libs python3 -m pytest -q` (as the `stabbur`
+role, against `stabbur_test`, never as `tunadmin`) before you trust it. The
+reviewer read the diff and found nothing blocking.
+
+- **Headword is never recomputed.** Open an old `å ta opp` note: headword stays
+  `å ta opp`, the note is not dirty, no autosave. Open a listening,
+  pronunciation, grammar and expression note: nothing turns dirty.
+- **Typo fix in the text** of a note with an agreed headword leaves the headword alone.
+- **Headword keeps its article as smia writes it**: gate → Use `en tank` → Continue;
+  the field reads `en tank`, text still `tanken`; definitions, expressions, IPA
+  and audio all query `en tank` (network panel). This replaces the old
+  "headword `tank`" behaviour and the old SM-B02.
+- **Gate off**, text `ta opp`: queried as written; the headword is taken from the
+  first `/inflections` candidate.
+- **Merge**: an example differing only in case is appended, not dropped.
+- **Definition languages**: a definition with `fr` (or any key) shows a row.
+- **Watch for** (reviewer, unverified): two gate rows for one reading if one
+  provider returns a bare noun and another `en tank`; gate off + a PoS with no
+  paradigm leaves the headword empty.
+- **Later builder package:** migrated notes keep their old `updated_at`; the
+  adapted builder must do one full re-pull.
+- Not tested at all: every other criterion (SM-A…SM-F outside the fix scope) is
+  **built, not agent-verified (operator scope)**; SM-D08 cannot be shown on dev data.
