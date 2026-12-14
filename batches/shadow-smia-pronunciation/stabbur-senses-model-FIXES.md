@@ -63,15 +63,40 @@ The operator's own live review is in `BACKLOG.md` under "stabbur ui review"
      run on `5e6a0eb58`.
    - **Fix:** the operator re-owns the tables, or drops `stabbur_test` and
      lets it be recreated, then runs the suite.
+   - **DONE 2026-12-14:** `stabbur_test` was dropped and recreated empty,
+     `OWNER stabbur`, with `pg_trgm` installed by `tunadmin` (the `stabbur`
+     role has no CREATEDB, so the suite cannot create the database itself).
+     The suite creates its own tables as `stabbur`. Never run it as
+     `tunadmin` again. The backend image does not ship `tests/`, so run it
+     from the host as before.
 7. **The acceptance test run is still owed.**
    - The tester got through screenshots and scripts for A, B, C and part
      of D, but recorded no PASS or FAIL. The scripts are in the session
      scratchpad, which is temporary.
-   - **Fix:** re-run the tester on all 72 criteria after #1–#5.
+   - **Fix:** ~~re-run the tester on all 72 criteria after #1–#5.~~
+   - **Operator decision 2026-12-14: only the criteria the fixes touch.**
+     That means every criterion on the headword, the gate, single-phase and
+     two-phase Prefill, and stage-2 queries (#1–#5, SM-B02 as amended), the
+     note-type fields criteria that derive-on-open broke (#2), and the merge
+     and definition-language criteria (#8, #9). The builder picks the exact
+     list (tier 2) and writes it into `DECISIONS-MADE.md`. Every other
+     criterion is archived as **built, not agent-verified (operator
+     scope)**. The senses editor (Item C) is reworked in the next batch
+     anyway.
    - SM-D08 cannot be shown on dev data, because pygmalion has no `rett`
      recording.
    - The tester may have left settings that are not the defaults. Restore
      them before the test.
+
+### Backlog items folded in here (operator, 2026-12-14)
+
+Two lines of the "stabbur ui review" backlog are the same defect as #4/#5.
+They are fixed here and not triaged again:
+- "headword should include aa and en/et/ei" → #5
+- "en/et works for audio dict_cc but not for defintions and expressions" →
+  #4/#5. Stage-2 definitions and expressions must query the headword with
+  its article, exactly as audio does. Add a check to the fix-touched
+  criteria.
 
 ## Should fix (minor)
 
@@ -98,8 +123,10 @@ The operator's own live review is in `BACKLOG.md` under "stabbur ui review"
     - **What happens:** hover-translate translations are written to a
       promoted **word** note's hidden `translations`. They still feed
       similar-notes and reappear if the type changes.
-    - **Needs:** the operator to confirm this, or to send the gloss to the
-      sense or tray instead.
+    - ~~**Needs:** the operator to confirm this, or to send the gloss to the
+      sense or tray instead.~~
+    - **Operator decision 2026-12-14: do nothing.** No change to the capture
+      path or to hover-translate for now. Leave `captures.py` as it is.
 12. **Logic copied in two places, which can drift apart:**
     - `DEFAULT_SETTINGS` ↔ `settings_store.SECTION_DEFAULTS`
     - `TYPE_FIELDS` ↔ `NOTE_TYPE_FIELDS`
