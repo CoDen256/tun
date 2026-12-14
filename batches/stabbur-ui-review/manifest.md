@@ -1,0 +1,96 @@
+# stabbur-ui-review
+
+Batch opened 2026-12-14 from the operator's live review of
+`stabbur-senses-model` (batch `shadow-smia-pronunciation`, archived
+unverified 2026-12-14), the "stabbur ui review" part of the Quick Log.
+
+## Packages
+
+### smia dictionary adapter fixes
+projects: smia
+
+- ordbokene "brukt som" displayed falsly, i think it should be as a separate expression, or example + pos, but it just says "brukt som"
+- dictionary cc, prepositions + noe/noen is a sense with complement, not expression, + plain noe/noen without preposition
+- ordboka classifies banne på as Partikel not preposition
+- german remove gender in {}
+- dict cc no answer for "forrest" (smia problem)
+- dictcc "svær" classifies ungewöhnlich "uvanlig" as label not as sense + "et syn" label but should be sense "evne til å se"
+- et gull dict cc two identical audios even though two different speakers
+
+### stabbur senses & expressions editor rehaul
+projects: stabbur, smia
+
+- expressions as examples of senses
+- senses still should be added even though there is already sense and example on the note
+- would be nice to see examples in the drawer and also have the ability to drag them, without dragging the whole sense
+- also would be nice to drag examples out of expressions
+- expressions by default are of type word, but should be expressions always
+- improve defintions ui, a little hard to edit those senses on the phone and pc, rehaul the approach, it should be really easily modifieable, transferrable, everything
+- make translations as pills and transfarrable/draggable, also we might split the same senses, just synonyms into separate words in a list, and not join by "/", ",", ";", a lot of stuff is doing joining differently, stabbur and smia should support it
+- removiing of examples is difficult, instead of "move to new sense/unordered" it should just remove them, but allow go back in the editor, rehaul whole definition ui approach
+- sense english a duck and duck is the same sense
+- also a lot of expressions are quite similar, but they appear very afar and should be ideally grouped
+- expressions a lot of similar but are not classified as such (falle)
+need to think through stabbur and how our new changes in model and ui are going to be done
+
+### stabbur per-provider query editing
+projects: stabbur
+
+- expressions should be also queriable with prompt and editable promt per provider as before for other providers. Definitions also missing per provider prompt editing as before
+- also reload/edit prompt for expression suggestions
+
+### stabbur editor panel & navigation
+projects: stabbur
+
+- smia inflection suggestions go out of rahmen in stabbur, make the labels cut
+- after continue on phone jump to next tab automatically (after the gate, should be toggled in settings)
+- i need also to sort the cities (oslo before elenrum)
+- after i press ready and next, the drawer should close on pc
+- on phone the mobile panel still covers all the buttons, from time to time, i cannot esablish pattern when it works
+- save and mark ready swap with delete button (put delete in tray), save and mark ready(without next) put on the panel
+
+### stabbur note list search, sort & filters
+projects: stabbur
+
+- stabbur note list improve search and order, i can't easily use any column as order, plus filters and sorters are different when making triage queue and just setting up note list, they should be the same, also would like to use more rich filters, like (created is from to) 
+
+### alternative spellings
+projects: smia, stabbur
+
+- smia should support alternative written form, vedlegge/legge ved, lyve ljuge lyge juge, and stabbur should support alternative spellings of the same word (skåre, score, lyve, lyge)
+
+## Dependencies
+
+- `smia dictionary adapter fixes` before `stabbur senses & expressions editor rehaul`.
+  The rehaul's synonyms-as-a-list item changes how smia joins and merges sense
+  items (`smia/senses.py`, `merge_items(joiner="/")`) and how the adapters
+  emit them. The adapter package fixes those same adapters' parsing first.
+- `stabbur senses & expressions editor rehaul` before `stabbur per-provider query editing`,
+  `stabbur editor panel & navigation`, `stabbur note list search, sort & filters` and
+  `alternative spellings`. All five edit `stabbur/ui/ui.js`, and the rehaul
+  rewrites the largest part of it. The other four rebase on it and build one
+  at a time, in any order, never concurrently. `alternative spellings` also
+  changes the note model (`stabbur/db/models.py`) that the rehaul may touch.
+- `alternative spellings` and `smia dictionary adapter fixes` both touch smia
+  lookup. Build them one at a time.
+- Design sessions can all run in parallel. Only builds follow the order above.
+
+## Status
+
+| package | status |
+|---|---|
+| smia dictionary adapter fixes | pending |
+| stabbur senses & expressions editor rehaul | pending |
+| stabbur per-provider query editing | pending |
+| stabbur editor panel & navigation | pending |
+| stabbur note list search, sort & filters | pending |
+| alternative spellings | pending |
+
+## Dropped / deferred
+
+- headword should include aa and en/et/ei
+- en/et works for audio dict_cc but not for defintions and expressions
+  → already fixed by `stabbur-senses-model` FIXES #4/#5 (`c39e212fd`,
+  operator decision 2026-12-14). Live acceptance is in
+  `batches/shadow-smia-pronunciation/OPERATOR-CHECKLIST.md`. If a live check
+  fails, it comes back as a new backlog item.
