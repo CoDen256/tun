@@ -62,8 +62,8 @@ A candidate's dialect SHALL be mapped from the provider's tags:
 - **THEN** every candidate carries `dialect: "standard"` and no candidate carries another dialect
 
 #### Scenario: Identical dialects stay separate
-- **WHEN** nst answers `se`, whose transcription is `'seː` in every dialect
-- **THEN** six candidates are returned, one per dialect, each with `ipa: "'seː"`
+- **WHEN** nst answers `se`, whose transcription is `¹seː` in every dialect
+- **THEN** six candidates are returned, one per dialect, each with `ipa: "¹seː"`
 
 #### Scenario: Missing dialects are omitted
 - **WHEN** a provider has transcriptions for `standard` and `west` only
@@ -92,47 +92,58 @@ removed on account of gender.
 
 #### Scenario: The hint picks the toneme
 - **WHEN** nst is asked for `tømmer` with `pos: "verb"`
-- **THEN** the first `standard` candidate's `ipa` is `"tœmːər`, with `pos` containing `verb` and
+- **THEN** the first `standard` candidate's `ipa` is `²tœmːər`, with `pos` containing `verb` and
   `substantiv`
-- **AND** `'tœmːər` (pos `substantiv`) follows it
+- **AND** `¹tœmːər` (pos `substantiv`) follows it
 
 #### Scenario: No hint keeps every candidate
 - **WHEN** the same lookup is made without `pos`
 - **THEN** both transcriptions are still present among the `standard` candidates
 
 ### Requirement: Multi-word text is assembled in smia per dialect
-For a multi-word `query`, the system SHALL first try the whole query against the named
-provider. A whole-phrase hit is returned as the provider gives it. Otherwise, in each
-group independently:
-- each word SHALL take its first candidate in that group under the in-group order,
-  with the PoS hint applied to every word;
-- the words SHALL be joined with single spaces into exactly one assembled candidate,
-  carrying a read-only `tokens` list of `{text, ipa}`.
+For a multi-word `query`, the system SHALL first try the whole query against
+the named provider. A whole-phrase hit is returned as the provider gives it.
 
-A leading `å`/`en`/`ei`/`et` SHALL be included in its unstressed form.
+Otherwise the query SHALL be read with the shared `parse_query`, and **only
+the head and its particle** SHALL be transcribed. A leading `å`, a leading
+article (`en`/`ei`/`et`/`en/ei`) and a **parenthesised complement** SHALL be
+absent from the `ipa` entirely — not rendered unstressed, not rendered in
+parentheses. A dropped complement SHALL NOT make a candidate partial.
 
-Words inside parentheses in `query` SHALL be rendered inside parentheses in the IPA,
-unstressed: stress and tone marks removed, and the provider's reduced variant
-preferred when it lists one. Words outside parentheses SHALL keep their dictionary
-stress.
+In each dialect independently:
+- the **head** SHALL take its first candidate in that dialect under the
+  in-dialect order **with the caller's PoS hint applied**;
+- every **following** word SHALL be picked **hint-free**, so a particle or a
+  reflexive pronoun is not resolved as the hinted part of speech;
+- the words SHALL be joined with single spaces into exactly one assembled
+  candidate.
 
-A word with no entry in a group SHALL make that group's assembled candidate partial:
+An assembled candidate SHALL NOT carry a `tokens` field; the joined `ipa` is
+the answer.
+
+A word with no entry in a dialect SHALL make that dialect's assembled
+candidate partial:
 - the gap is rendered `…`;
 - the candidate carries `partial: true`;
 - it sorts after every non-partial candidate.
 
-No word SHALL ever be filled from another group or another provider.
+No word SHALL ever be filled from another dialect or another provider, and a
+compound absent from the provider SHALL NOT be decomposed into its elements.
 
-#### Scenario: Per-dialect assembly
-- **WHEN** nst is asked for `å lyse opp` with `pos: "verb"`
-- **THEN** the first standard and east candidates are `ɔ "lyːsə 'ɔp`
-- **AND** the first southwest and west candidates are `ɔ "lyːsɑ 'ɔp`
-- **AND** the first central and north candidates are `ɔ "lyːs 'ɔp`
+#### Scenario: The hint reaches the head only
+- **WHEN** nst is asked for `glede seg` with `pos: "verb"`
+- **THEN** the standard candidate is `²gleːdə sæ͡ɪ`
+- **AND** it does not contain `seːg`, nst's verb-tagged row for `seg`
 
-#### Scenario: Phrasal verb vs optional preposition
-- **WHEN** nst is asked for `ta på`, and separately for `ta (på)`
-- **THEN** the standard group starts with `'tɑː 'poː` for the first
-- **AND** with `'tɑː (pɔ)` for the second
+#### Scenario: Article and complement are absent
+- **WHEN** nst is asked for `en bil`, and separately for `glede seg (over)`
+- **THEN** the first standard candidate is `¹bɪːl`, containing no `ən`
+- **AND** the second is `²gleːdə sæ͡ɪ`, containing no `(`, `)` or `oːvər`
+
+#### Scenario: A compound the provider lacks
+- **WHEN** nst is asked for `bokhyllestativ`, which it has no entry for
+- **THEN** the response is `{"candidates": []}`
+- **AND** no transcription assembled from `bokhylle` and `stativ` is returned
 
 #### Scenario: A word missing in a group
 - **WHEN** a provider knows one word of a two-word phrase only in `standard`, and the
@@ -142,15 +153,49 @@ No word SHALL ever be filled from another group or another provider.
 
 ### Requirement: IPA notation is unified across providers
 Every candidate's `ipa` SHALL use:
-- `'` for toneme 1 and `"` for toneme 2, before the stressed syllable;
+- `¹` for toneme 1 and `²` for toneme 2, immediately before the stressed
+  syllable;
 - `ˈ` before a stressed syllable whose toneme the provider does not give;
 - `ˌ` for secondary stress;
 - no `/…/` or `[…]` delimiters;
-- no syllable dots.
+- no syllable dots;
+- never `'` (U+0027) or `"` (U+0022), which this change retires.
+
+The mark SHALL be placed before the **stressed syllable**, not before the
+whole transcription, so that the mark carries the stress position as well as
+the tone.
+
+A transcription of a **single syllable** SHALL carry whatever tone the source
+gives it, exactly as a polysyllabic one does. The system SHALL NOT downgrade a
+monosyllabic toneme to `ˈ` and SHALL NOT drop its mark: a monosyllabic toneme 1
+is the correct neutralised realisation, and a monosyllabic toneme 2 is the
+**circumflex** of the apocope dialects (central, north) and is contrastive
+data (`ei sol` vs `å sôl seg`).
+
+`POST /ipa/normalize` SHALL emit this notation.
+
+#### Scenario: Tone marks are superscript digits
+- **WHEN** nst answers `tanken`
+- **THEN** the standard candidates are `²tɑːŋkən`, `¹tɑŋkən` and `²tɑŋkən`
+- **AND** no candidate's `ipa` contains `'` or `"`
 
 #### Scenario: Stress without tone
 - **WHEN** kaikki answers `abroddene`, whose source marks stress but no tone
-- **THEN** the candidate is `aˈbrɔdːənə`, containing `ˈ` and neither `'` nor `"`
+- **THEN** the candidate is `aˈbrɔdːənə`, containing `ˈ` and neither `¹` nor `²`
+
+#### Scenario: The mark sits before the stressed syllable
+- **WHEN** nst answers `sykkeltur`
+- **THEN** the standard candidate is `¹sʏkːəlˌtʉːr`, with `¹` before the first
+  syllable and `ˌ` before the stressed syllable of the second element
+
+#### Scenario: A monosyllable keeps its toneme
+- **WHEN** nst answers `vann`
+- **THEN** the standard candidate is `¹vɑnː`, not `ˈvɑnː` and not `vɑnː`
+
+#### Scenario: The circumflex survives
+- **WHEN** nst answers `sole`
+- **THEN** the central and north candidates are `²suːl` — one syllable
+  carrying toneme 2
 
 #### Scenario: No delimiters or dots
 - **WHEN** any provider answers any word
@@ -176,29 +221,29 @@ immediately after the first stressed vowel. It SHALL NOT mark:
 
 #### Scenario: Homograph tones
 - **WHEN** nst is asked for `lyse` with `pos: "verb"`
-- **THEN** the first `standard` candidate's `ipa` is `"lyːsə`
-- **AND** `'lyːsə` (pos `adjektiv`) is also present
+- **THEN** the first `standard` candidate's `ipa` is `²lyːsə`
+- **AND** `¹lyːsə` (pos `adjektiv`) is also present
 
 #### Scenario: New words and alternatives
 - **WHEN** nst is asked for `bacheloren`
 - **THEN** at least one `standard` candidate is returned
-- **AND** asking for `barnet` returns both `'bɑːɳə` and `'bɑːrnə` in `standard`
+- **AND** asking for `barnet` returns both `¹bɑːɳə` and `¹bɑːrnə` in `standard`
 
 #### Scenario: Dialect coverage
 - **WHEN** nst is asked for `kjøre`
-- **THEN** the first `central` candidate's `ipa` is `"çøːr`
-- **AND** the first `west` candidate's `ipa` is `"çøːrɑ`
+- **THEN** the first `central` candidate's `ipa` is `²çøːr`
+- **AND** the first `west` candidate's `ipa` is `²çøːrɑ`
 
 #### Scenario: Length derived, never over-marked at a prefix
 - **WHEN** nst is asked for `tømmer`, `rett`, `hest` and `samarbeid`
-- **THEN** their standard transcriptions are `"tœmːər` (verb first), `'rɛtː`,
-  `'hɛst` and one with no `ː` after the `m`
+- **THEN** their standard transcriptions are `²tœmːər` (verb first), `¹rɛtː`,
+  `¹hɛst` and one with no `ː` after the `m`
 
 ### Requirement: kaikki serves entry PoS, unified tone and merged notations
 The kaikki provider SHALL give each candidate the canonical PoS of the kaikki entry it
 came from.
 
-It SHALL convert tone to `'`/`"`:
+It SHALL convert tone to `¹`/`²`:
 - in phonemic forms, from the `¹`/`²` digit, placed at the `ˈ` position, or before
   the first syllable when there is no `ˈ`;
 - in phonetic forms, from a grave or circumflex accent on the stressed vowel.
@@ -216,8 +261,8 @@ and strings with unbalanced delimiters.
 
 #### Scenario: Homograph tones by PoS
 - **WHEN** kaikki is asked for `vatnet` with `pos: "substantiv"`
-- **THEN** the first `standard` candidate is `'ʋatnə` with `pos` containing `substantiv` and `notation: "phonetic"`
-- **AND** `"ʋatnə` (verb) follows
+- **THEN** the first `standard` candidate is `¹ʋatnə` with `pos` containing `substantiv` and `notation: "phonetic"`
+- **AND** `²ʋatnə` (verb) follows
 
 #### Scenario: Place tag
 - **WHEN** kaikki is asked for `grønnest`
@@ -228,7 +273,7 @@ and strings with unbalanced delimiters.
 `POST /ipa/normalize {ipa}` SHALL return `{ipa}`, the input rewritten under the
 unified notation, applying the same rules every `/ipa` provider's output goes through:
 - delimiters and syllable dots removed;
-- `¹`/`²` and grave/circumflex tone accents turned into `'`/`"`;
+- grave/circumflex tone accents turned into `¹`/`²`, and `¹`/`²` kept;
 - every tone diacritic removed;
 - `ˈ` kept when no tone is known.
 
@@ -236,8 +281,103 @@ Segments SHALL NOT change. The endpoint calls no provider and is not cached.
 
 #### Scenario: Old kaikki values
 - **WHEN** `/ipa/normalize` is called with `/¹ʋatnə/`, then with `[ˈʋâtnə̌]`
-- **THEN** it returns `'ʋatnə`, then `"ʋatnə`
+- **THEN** it returns `¹ʋatnə`, then `²ʋatnə`
 
 #### Scenario: Already normalised
-- **WHEN** it is called with `'seː`
-- **THEN** it returns `'seː`
+- **WHEN** it is called with `¹seː`
+- **THEN** it returns `¹seː`
+
+### Requirement: An assembled phrase carries one computed accent, chosen per dialect
+This rule governs **particle verbs**. When a multi-word query is read as one
+(`parse_query` finds a particle), the assembled candidate SHALL NOT
+concatenate its words' citation accents: each word's own PRIMARY accent mark
+SHALL be removed and exactly **one** primary mark SHALL be placed, chosen by
+the candidate's dialect:
+
+| dialect | pattern | mark |
+|---|---|---|
+| `standard`, `east`, `central` | *samansetjingsaksent* (compound accent) | `²` before the head's stressed syllable; every following word bare |
+| `west`, `southwest`, `north` | *partikkelaksent* | head bare; `ˈ` before the particle's stressed syllable |
+
+This is a **derived rule**, not provider data: no `/ipa` provider holds a
+multiword Norwegian entry, so every phrasal verb is assembled. The dialect
+split follows the lavtone/høytone division of Norwegian (Tengesdal &
+Lundquist; Tengesdal, Larsson & Lundquist 2024; Kristoffersen, *The Phonology
+of Norwegian*).
+
+Secondary stress `ˌ` is **not** an accent mark for this purpose and SHALL be
+preserved on every word, bearer or not: it describes the word's own internal
+structure and is NOFABET-derived data (PA1).
+
+Three cases carry **no computed accent**, and in each the words keep the
+marks the provider gave them:
+- a **single-word** query — there is no phrase;
+- a **reflexive-only** phrase (`glede seg`): the head keeps its own lexical
+  accent and the clitic is deaccented, because a reflexive verb is not a
+  particle verb and no reflexive is ever the accent bearer;
+- a multi-word query that is **not read as a particle verb** (`en stor bil`):
+  PA3 licenses no prosody for it, so none is asserted.
+
+When the accent-bearing word has no transcription in a dialect, that
+dialect's candidate SHALL carry no computed accent and SHALL be flagged
+`partial`; the mark SHALL NOT be moved to another word.
+
+An assembled phrase's `pos` is the head's (PA4). For a query that is not a
+particle verb this is the head word's part of speech, which need not be the
+phrase's — such queries are outside the headword contract (PA5).
+
+#### Scenario: Compound accent in the lavtone dialects
+- **WHEN** nst is asked for `ta opp` with `pos: "verb"`
+- **THEN** the standard, east and central candidates are `²tɑː ɔpː`
+- **AND** each contains exactly one primary accent mark, on the first word
+
+#### Scenario: Particle accent in the høytone dialects
+- **WHEN** nst is asked for `ta opp` with `pos: "verb"`
+- **THEN** the west, southwest and north candidates are `tɑː ˈɔpː`
+- **AND** each contains exactly one primary accent mark, on the second word
+
+#### Scenario: A particle verb is distinguishable from a verb with a preposition
+- **WHEN** nst is asked for `ta opp`, and separately for `ta (på)`
+- **THEN** the standard candidates differ: `²tɑː ɔpː` and `¹tɑː`
+
+#### Scenario: A reflexive does not block the compound accent
+- **WHEN** nst is asked for `legge seg ned` with `pos: "verb"`
+- **THEN** the standard candidate is `²lɛgːə sæ͡ɪ neː`, with `sæ͡ɪ` and `neː`
+  carrying no mark
+
+### Requirement: Homographs the part of speech cannot separate are returned as they are
+When a provider holds several transcriptions of one wordform that the
+canonical part of speech cannot tell apart, the system SHALL return all of
+them, in the provider's own order, without collapsing, dropping or annotating
+them. No `lemma` request field exists, and no candidate carries `lemma` or
+the provider's raw morphological features.
+
+Callers resolve the ambiguity by querying with the **headword**, where the
+homographs are different strings.
+
+#### Scenario: Three noun transcriptions of one wordform
+- **WHEN** nst is asked for `tanken`
+- **THEN** three standard candidates are returned, each with
+  `pos: ["substantiv"]`, and none carries `lemma` or `feats`
+
+#### Scenario: A lemma cannot be supplied
+- **WHEN** a caller posts `{"query": "tanken", "lemma": "tanke", "lang": "nb"}`
+- **THEN** the response is `400` naming `lemma` as an unknown field
+
+#### Scenario: The headword is unambiguous
+- **WHEN** nst is asked for `tanke`, and separately for `tank`
+- **THEN** each returns only that word's own transcriptions
+
+#### Scenario: Secondary stress survives the phrase accent
+- **WHEN** a compound word carrying `ˌ` is the head of a particle verb
+- **THEN** its `ˌ` is still present in the assembled candidate
+
+#### Scenario: A query that is not a particle verb gets no computed accent
+- **WHEN** nst is asked for `en stor bil`
+- **THEN** each word keeps the mark the provider gave it, and no word is
+  deaccented
+
+#### Scenario: The accent bearer is the missing word
+- **WHEN** the particle has no transcription in a dialect
+- **THEN** that dialect's candidate carries `partial: true` and no computed
+  accent mark, and the mark is not moved onto the head
