@@ -1,165 +1,243 @@
 ## Purpose
 
 `POST /ipa` looks up phonemic/phonetic pronunciation for Norwegian text, following the `lookup-cache` contract. Returns one candidate per distinct pronunciation when a provider has dialect/flavour data, merging varieties that share a transcription, rather than picking one. A multi-word request is tried as a whole phrase first and, on a miss, split word-by-word, with the response shape discriminated on `mode`.
+
 ## Requirements
-### Requirement: Pronunciation lookup returns multiple variety candidates
-`POST /ipa` SHALL accept `{text, lang, provider}` (`lang` defaults to `nb` — only Norwegian Bokmål is supported initially) and return a response carrying a `mode` field discriminating how the transcription was obtained, calling only the named provider per the `lookup-cache` no-fallback rule. Every candidate's transcription is under the single field `ipa`, regardless of whether the source provider calls it a phonemic or phonetic rendering — that distinction isn't surfaced to callers. A provider that has pronunciation data for more than one dialect/flavour SHALL return one candidate per **distinct transcription**, not one per variety: candidates that share an identical `ipa` value SHALL be merged into a single candidate, rather than appearing as separate, duplicate-sounding rows.
-
-Merging works as follows: when two or more candidates share the same `ipa` and at least one carries a `variety`, they collapse into one candidate whose `variety` is every one of their varieties joined with `/`, in first-seen order. When candidates share the same `ipa` and none carries a `variety`, they simply dedupe to one candidate with no `variety` key.
-
-For a single-word request, and for a multi-word request the named provider has a whole-phrase entry for, the response SHALL be `{provider, mode: "phrase", candidates: [{ipa, variety?}]}` — the `candidates` shape this capability has always returned, with `mode` added.
-
-For a multi-word request the named provider has no whole-phrase entry for, the response SHALL be `{provider, mode: "per_word", tokens: [{text, candidates: [{ipa, variety?}]}], joined?}`, as specified in the multi-word requirements below.
-
-#### Scenario: Dialect-aware provider
-- **WHEN** the named provider has pronunciation data for multiple dialect regions (e.g. the NST lexicon)
-- **THEN** the response's `candidates` array contains one entry per *distinct* transcription, each tagged with a `variety` naming every dialect that shares it (joined with `/` when more than one)
-
-#### Scenario: Identical transcriptions across varieties merge
-- **WHEN** two or more of a provider's dialect varieties produce byte-identical `ipa` transcriptions for the same word
-- **THEN** those varieties collapse into a single candidate whose `variety` lists all of them joined with `/`, rather than appearing as separate candidates with the same `ipa`
-
-#### Scenario: Duplicate candidates with no variety dedupe
-- **WHEN** a provider's lookup yields two or more candidates sharing the same `ipa` and none of them carries a `variety`
-- **THEN** the response's `candidates` array contains that `ipa` exactly once, with no `variety` key
-
-#### Scenario: Single-variety provider
-- **WHEN** the named provider has only one pronunciation per word (no dialect data)
-- **THEN** the response's `candidates` array contains exactly one entry, with a provider-defined default `variety`
-
-#### Scenario: Single-word request is unchanged apart from `mode`
-- **WHEN** `POST /ipa` is called with a single-word `text`
-- **THEN** the response is `mode: "phrase"` with the same `candidates` array this capability returned before multi-word support, and no `tokens` key
-
-#### Scenario: Single word with no entry still returns an empty candidate list
-- **WHEN** `POST /ipa` is called with a single word the named provider has no entry for
-- **THEN** the response is `{provider, mode: "phrase", candidates: []}` and the system does not attempt a per-word split
 
 ### Requirement: Provider set
-`/ipa` SHALL be backed by: the NST NOFABET lexicon (local, multi-dialect), the kaikki.org dump (`sounds[].ipa`), the ordbokene.no API (`body.pronunciation`), ipa-dict/nb, and wikipron's bundled data. espeak-ng (grapheme-to-phoneme) is explicitly excluded — every configured provider is a real pronunciation lookup, not a synthesized approximation.
+`/ipa` SHALL be backed by exactly two providers: `nst` (the NST lexicon with its 2022
+new words, alternative pronunciations and spoken dialect lexica, all local) and
+`kaikki` (the kaikki.org Wiktionary dump, local). espeak-ng and every other
+grapheme-to-phoneme engine are excluded: every provider is a real pronunciation
+lookup. `wikipron` and `ipadict` are removed entirely. `ordbokene` and `lexin` are not
+`/ipa` providers, because their pronunciations are Norwegian respellings, not IPA;
+they remain providers of their other kinds.
 
-Every provider's adapter matches a single wordform. Multi-word support is implemented above the provider layer (whole-phrase attempt, then per-token lookup), so no provider is required to handle phrases, and a provider that happens to hold multi-word entries is served by the whole-phrase attempt without special-casing.
+Every provider's adapter matches a single wordform. Phrase handling lives above the
+adapter layer (the phrase-first attempt, then per-group assembly), so no provider
+needs to handle phrases.
+
+#### Scenario: Catalogue
+- **WHEN** `GET /providers` is called
+- **THEN** the `ipa` list is exactly `kaikki` and `nst`
+- **AND** `examples` still lists `ordbokene` and `lexin`, and `translations` still lists `lexin`
+
+#### Scenario: Removed provider named
+- **WHEN** `POST /ipa` names `wikipron`, `ipadict`, `ordbokene` or `lexin`
+- **THEN** the request is rejected as an unknown provider
 
 #### Scenario: No g2p fallback
-- **WHEN** no configured provider has an entry for the requested `text`
-- **THEN** the system returns `{provider, candidates: []}` rather than falling back to a g2p engine
+- **WHEN** neither provider has an entry for the requested `query`
+- **THEN** every group is empty, rather than filled by a g2p engine
 
 #### Scenario: Multi-word support requires no adapter change
 - **WHEN** a new `/ipa` provider is added with a single-wordform lookup
-- **THEN** it gains whole-phrase and per-word behaviour without implementing either, because both live above the adapter layer
+- **THEN** it gains phrase-first lookup and per-group assembly without implementing either, because both live above the adapter layer
 
-### Requirement: Multi-word input is tried as a phrase before being split
-`POST /ipa` SHALL attempt the caller's whole `text` against the named provider first, and SHALL return `mode: "phrase"` when that provider has an entry for it. Only when the whole-phrase attempt yields no candidates SHALL the system tokenize the input and look each token up against the same provider.
+### Requirement: The response is a flat candidate list carrying the dialect
+`POST /ipa` SHALL accept `{query, lang, provider, pos?}` and return
+`{provider, query, pos_hint?, candidates}` — one flat, ordered array, per the
+`candidate-contract` rule that no kind groups candidates into keyed objects
+(amended 2026-12-06; the six `groups.<dialect>` keys this change first specified
+are gone).
 
-A provider *error* (network, parse, or other provider failure) during the whole-phrase attempt SHALL NOT trigger a split. The error SHALL be returned to the caller as it is for any other lookup, so a broken provider looks broken rather than silently degrading into a different response shape.
+Each candidate SHALL carry `dialect`, one of `standard`, `east`, `southwest`,
+`west`, `central`, `north`. Candidates SHALL be ordered by dialect in exactly
+that sequence, and within a dialect by the ordering rules below. A dialect the
+provider has no data for SHALL contribute **no candidate** — the response does
+not assert it; the caller knows the six dialects and renders the empty ones
+itself. Candidates of different dialects SHALL NOT be merged with each other,
+even when their `ipa` is identical.
 
-The whole-phrase attempt SHALL apply the `norwegian-input` capability's query variants to the full input before tokenizing anything, so that an input differing from a provider's entry only by a leading `en`/`ei`/`et`/`å` resolves as a phrase rather than being split.
+A candidate's dialect SHALL be mapped from the provider's tags:
+- An untagged candidate is `standard`.
+- A place-level tag (Fredrikstad, Bergen, …) takes its region's dialect and is
+  kept in the candidate's `place` field.
+- Tags that are not dialects are not passed through. `unstressed` marks the
+  provider's reduced form, which phrase assembly uses; the others (`stressed`,
+  `dated`, …) are dropped.
 
-#### Scenario: Provider has the phrase
-- **WHEN** `POST /ipa` is called with a multi-word `text` the named provider holds as a single entry (e.g. `av og til` in ipa-dict/nb)
-- **THEN** the response is `mode: "phrase"` with that entry's transcription in `candidates`, and no split is performed
+#### Scenario: A provider without dialect data
+- **WHEN** a provider with no dialect information answers `hus`
+- **THEN** every candidate carries `dialect: "standard"` and no candidate carries another dialect
 
-#### Scenario: Provider lacks the phrase
-- **WHEN** `POST /ipa` is called with a multi-word `text` the named provider has no whole-phrase entry for
-- **THEN** the system tokenizes the input and returns `mode: "per_word"`
+#### Scenario: Identical dialects stay separate
+- **WHEN** nst answers `se`, whose transcription is `'seː` in every dialect
+- **THEN** six candidates are returned, one per dialect, each with `ipa: "'seː"`
 
-#### Scenario: Provider error does not cause a split
-- **WHEN** the named provider raises an error during the whole-phrase attempt
-- **THEN** the system returns that failure to the caller and does not attempt a per-word lookup
+#### Scenario: Missing dialects are omitted
+- **WHEN** a provider has transcriptions for `standard` and `west` only
+- **THEN** `candidates` holds those two dialects' candidates, standard first, and nothing for the other four
 
-#### Scenario: A citation-form phrase resolves as a phrase, not a split
-- **WHEN** `POST /ipa` is called with `{text: "en kalv"}` and the named provider has an entry for `kalv`
-- **THEN** the response is `mode: "phrase"` carrying `kalv`'s transcription, rather than a per-word breakdown containing a transcription for the article
+### Requirement: Candidates carry PoS and are ordered by the hint
+Each candidate SHALL be `{ipa, dialect, pos?, notation, place?}`:
+- `pos` is a list in the canonical vocabulary (`candidate-contract`), omitted when the provider attributes none.
+- `notation` is `phonemic` or `phonetic`.
 
-### Requirement: Per-word responses report one token entry per token, including gaps
-A `mode: "per_word"` response SHALL contain a `tokens` array with exactly one entry per token produced by the `norwegian-input` capability's tokenizer, in input order. Each entry SHALL carry `text` (the token as looked up) and `candidates` (that token's transcription candidates, in the same shape as a phrase response's candidates).
+Candidates with an identical `ipa` inside one dialect SHALL be merged, with their `pos`
+lists unioned. Inside a dialect, candidates SHALL be ordered by these keys, in order:
+1. the hint is contained in `pos`
+2. phonetic before phonemic
+3. main pronunciation before alternative pronunciations
+4. region-wide before place-tagged
+5. the provider's own order
 
-A token the provider has no entry for SHALL be present with `candidates: []`. It SHALL NOT be omitted from the array, and SHALL NOT cause the request to fail — consistent with this capability's existing rule that a missing entry is an empty result, not an error.
+No candidate SHALL be removed because of its PoS. There SHALL be no `best` flag.
 
-Tokenization SHALL follow the `norwegian-input` rules: hyphenated compounds stay whole, digit-only tokens are dropped before lookup, and `seg` is kept as a legitimate standalone token.
+A provider that attributes gender to an entry SHALL insert "the candidate's gender
+matches the article in `query`" as the ordering key immediately after the PoS hint,
+and MAY carry that gender on the candidate as an article, display-only. No `gender`
+request field SHALL be accepted (`candidate-contract`), and no candidate SHALL be
+removed on account of gender.
 
-#### Scenario: Every token resolves
-- **WHEN** a two-word phrase is split and the provider has an entry for both words
-- **THEN** `tokens` has two entries, each with a non-empty `candidates` array
+#### Scenario: The hint picks the toneme
+- **WHEN** nst is asked for `tømmer` with `pos: "verb"`
+- **THEN** the first `standard` candidate's `ipa` is `"tœmːər`, with `pos` containing `verb` and
+  `substantiv`
+- **AND** `'tœmːər` (pos `substantiv`) follows it
 
-#### Scenario: A token has no entry
-- **WHEN** a phrase is split and the provider has no entry for one of its words
-- **THEN** that token is present in `tokens` with `candidates: []`, in its input position, and the request succeeds
+#### Scenario: No hint keeps every candidate
+- **WHEN** the same lookup is made without `pos`
+- **THEN** both transcriptions are still present among the `standard` candidates
 
-#### Scenario: No token has an entry
-- **WHEN** a phrase is split and the provider has no entry for any of its words
-- **THEN** the response is `mode: "per_word"` with every token carrying `candidates: []`, rather than an error
+### Requirement: Multi-word text is assembled in smia per dialect
+For a multi-word `query`, the system SHALL first try the whole query against the named
+provider. A whole-phrase hit is returned as the provider gives it. Otherwise, in each
+group independently:
+- each word SHALL take its first candidate in that group under the in-group order,
+  with the PoS hint applied to every word;
+- the words SHALL be joined with single spaces into exactly one assembled candidate,
+  carrying a read-only `tokens` list of `{text, ipa}`.
 
-#### Scenario: Dialect candidates survive per token
-- **WHEN** a phrase is split against a multi-dialect provider (e.g. the NST lexicon)
-- **THEN** each token's `candidates` array carries one entry per *distinct* transcription, merged across varieties exactly as a single-word lookup would
+A leading `å`/`en`/`ei`/`et` SHALL be included in its unstressed form.
 
-#### Scenario: A hyphenated compound is one token
-- **WHEN** a phrase containing a hyphenated compound is split
-- **THEN** the compound appears as a single token, not as its hyphen-separated parts
+Words inside parentheses in `query` SHALL be rendered inside parentheses in the IPA,
+unstressed: stress and tone marks removed, and the provider's reduced variant
+preferred when it lists one. Words outside parentheses SHALL keep their dictionary
+stress.
 
-#### Scenario: Digits are not looked up
-- **WHEN** a phrase containing a digit-only token is split
-- **THEN** no token entry is produced for the digits
+A word with no entry in a group SHALL make that group's assembled candidate partial:
+- the gap is rendered `…`;
+- the candidate carries `partial: true`;
+- it sorts after every non-partial candidate.
 
-#### Scenario: The reflexive is looked up on its own
-- **WHEN** `{text: "anstrenge seg"}` is split
-- **THEN** `tokens` contains an entry for `seg` with whatever candidates the provider has for it
+No word SHALL ever be filled from another group or another provider.
 
-### Requirement: The assembled `joined` string is present only when it requires no choice
-A `mode: "per_word"` response SHALL include a `joined` string, being each token's single candidate transcription concatenated in input order separated by single spaces, **if and only if** every token in `tokens` resolved to exactly one candidate.
+#### Scenario: Per-dialect assembly
+- **WHEN** nst is asked for `å lyse opp` with `pos: "verb"`
+- **THEN** the first standard and east candidates are `ɔ "lyːsə 'ɔp`
+- **AND** the first southwest and west candidates are `ɔ "lyːsɑ 'ɔp`
+- **AND** the first central and north candidates are `ɔ "lyːs 'ɔp`
 
-If any token has zero candidates, or any token has two or more candidates, `joined` SHALL be absent from the response entirely — not null, not an empty string. Its absence is the signal that assembling a phrase transcription requires a choice the system will not make on the caller's behalf.
+#### Scenario: Phrasal verb vs optional preposition
+- **WHEN** nst is asked for `ta på`, and separately for `ta (på)`
+- **THEN** the standard group starts with `'tɑː 'poː` for the first
+- **AND** with `'tɑː (pɔ)` for the second
 
-`joined` SHALL NOT be presented as the phrase's actual pronunciation. It is an assembly of citation forms; the `mode: "per_word"` discriminator on the same response is what records that. This is the single permitted exception to this capability's rule that every returned transcription is a real lookup, and it is bounded by the no-choice condition above — a provider's own multi-word entry, returned under `mode: "phrase"`, remains the only way this capability reports a real phrase transcription.
+#### Scenario: A word missing in a group
+- **WHEN** a provider knows one word of a two-word phrase only in `standard`, and the
+  other word in `east`
+- **THEN** the east group's candidate has `…` in place of the missing word and
+  carries `partial: true`
 
-#### Scenario: Unambiguous assembly
-- **WHEN** a phrase is split and every token resolved to exactly one candidate
-- **THEN** the response includes `joined` with those transcriptions space-separated in input order
+### Requirement: IPA notation is unified across providers
+Every candidate's `ipa` SHALL use:
+- `'` for toneme 1 and `"` for toneme 2, before the stressed syllable;
+- `ˈ` before a stressed syllable whose toneme the provider does not give;
+- `ˌ` for secondary stress;
+- no `/…/` or `[…]` delimiters;
+- no syllable dots.
 
-#### Scenario: An ambiguous token suppresses the assembly
-- **WHEN** a phrase is split and any token resolved to two or more candidates
-- **THEN** `joined` is absent from the response, and the caller is left to choose from each token's candidates
+#### Scenario: Stress without tone
+- **WHEN** kaikki answers `abroddene`, whose source marks stress but no tone
+- **THEN** the candidate is `aˈbrɔdːənə`, containing `ˈ` and neither `'` nor `"`
 
-#### Scenario: A missing token suppresses the assembly
-- **WHEN** a phrase is split and any token resolved to zero candidates
-- **THEN** `joined` is absent from the response
+#### Scenario: No delimiters or dots
+- **WHEN** any provider answers any word
+- **THEN** no candidate's `ipa` contains `/`, `[`, `]` or `.`
 
-#### Scenario: No winner is ever picked
-- **WHEN** `joined` is present
-- **THEN** there was exactly one possible assembly, and the system selected among nothing
+### Requirement: nst serves PoS, new words, alternatives, dialects and consonant length
+The nst provider SHALL serve:
+- PoS per transcription, from the NST lexicon's own PoS column;
+- the 2022 new-words list;
+- the `.pron` file's alternative pronunciations, as extra `standard` candidates;
+- the five spoken dialect lexica, as the `east`, `southwest`, `west`, `central` and
+  `north` dialects.
 
-### Requirement: The split stays within the named provider
-Every token lookup in a `mode: "per_word"` response SHALL use the single provider resolved for the request. The system SHALL NOT consult a different provider for a token the named provider lacks, SHALL NOT merge candidates from several providers into one token, and SHALL report exactly one `provider` on the response as it does for every other lookup.
+The standard import SHALL NOT depend on the dialect archive being present.
 
-#### Scenario: A gap is not filled by another provider
-- **WHEN** a phrase is split and the named provider has no entry for one token, while another configured provider does
-- **THEN** that token's `candidates` is empty and the other provider is not called
+nst SHALL mark consonant length (`ː`) on the single consonant that follows a short
+vowel with primary stress, when that consonant is followed by a vowel or the word end.
+At a compound seam, it also marks the consonant when the spelling doubles it
+immediately after the first stressed vowel. It SHALL NOT mark:
+- retroflex segments;
+- consonants after secondary-stressed or unstressed vowels;
+- the consonant after a short prefix followed directly by a vowel (`sam-`).
 
-#### Scenario: One provider on the response
-- **WHEN** a `mode: "per_word"` response is returned
-- **THEN** it carries a single top-level `provider` naming the provider every token was looked up against
+#### Scenario: Homograph tones
+- **WHEN** nst is asked for `lyse` with `pos: "verb"`
+- **THEN** the first `standard` candidate's `ipa` is `"lyːsə`
+- **AND** `'lyːsə` (pos `adjektiv`) is also present
 
-### Requirement: lexin pronunciation provider
-`/ipa` SHALL be backed additionally by `lexin`, a live call against LEXIN's findwords API (lexin.oslomet.no), reading each entry's pronunciation field. As with `ordbokene`, the value is LEXIN's own stress-marked respelling (`'a:vly:se`), not IPA symbols, and SHALL be surfaced under `ipa` unchanged.
+#### Scenario: New words and alternatives
+- **WHEN** nst is asked for `bacheloren`
+- **THEN** at least one `standard` candidate is returned
+- **AND** asking for `barnet` returns both `'bɑːɳə` and `'bɑːrnə` in `standard`
 
-Because an `/ipa` candidate carries no headword, only entries for the requested word SHALL contribute: an entry whose headword (compound markers removed, casefolded) or any token of whose inflection string equals the casefolded query. Entries LEXIN returns only because they contain the query SHALL NOT contribute their pronunciation. Identical transcriptions SHALL be collapsed in first-seen order, and a candidate SHALL carry no field beyond those this capability already defines. Only `lang=nb` is supported; any other `lang` SHALL return no candidates.
+#### Scenario: Dialect coverage
+- **WHEN** nst is asked for `kjøre`
+- **THEN** the first `central` candidate's `ipa` is `"çøːr`
+- **AND** the first `west` candidate's `ipa` is `"çøːrɑ`
 
-A lookup LEXIN refuses (an error body in an otherwise successful HTTP response) SHALL be a provider failure, never an empty `candidates` array.
+#### Scenario: Length derived, never over-marked at a prefix
+- **WHEN** nst is asked for `tømmer`, `rett`, `hest` and `samarbeid`
+- **THEN** their standard transcriptions are `"tœmːər` (verb first), `'rɛtː`,
+  `'hɛst` and one with no `ː` after the `m`
 
-#### Scenario: Headword match
-- **WHEN** `provider=lexin` is used for `avlyse`
-- **THEN** the candidates contain `{"ipa": "'a:vly:se"}`
+### Requirement: kaikki serves entry PoS, unified tone and merged notations
+The kaikki provider SHALL give each candidate the canonical PoS of the kaikki entry it
+came from.
 
-#### Scenario: Inflected form matches through the inflection string
-- **WHEN** `provider=lexin` is used for `skinner`
-- **THEN** the candidates contain the pronunciation of the entries whose inflection string contains `skinner`, and not the pronunciation of unrelated entries LEXIN also returned (e.g. `jernbane`)
+It SHALL convert tone to `'`/`"`:
+- in phonemic forms, from the `¹`/`²` digit, placed at the `ˈ` position, or before
+  the first syllable when there is no `ˈ`;
+- in phonetic forms, from a grave or circumflex accent on the stressed vowel.
 
-#### Scenario: Unknown word
-- **WHEN** `provider=lexin` is used for a word LEXIN has no entry for
-- **THEN** the response is `{provider, candidates: []}` and the request succeeds
+It SHALL then remove every tone diacritic.
 
-#### Scenario: Upstream refusal is a failure
-- **WHEN** LEXIN answers with `{"err": "Access denied", "error_exist": true}`
-- **THEN** the lookup fails as a provider error and is not cached as an empty answer
+Phonetic and phonemic forms that normalise to an identical string SHALL be merged into
+one phonetic candidate. Optional segments in parentheses SHALL be kept.
 
+It SHALL map place tags into dialects, use `unstressed` sounds as reduced forms
+for phrase assembly, and pass through no other tag or note.
+
+It SHALL drop character, symbol and letter entries, phoneme and letter-name sounds,
+and strings with unbalanced delimiters.
+
+#### Scenario: Homograph tones by PoS
+- **WHEN** kaikki is asked for `vatnet` with `pos: "substantiv"`
+- **THEN** the first `standard` candidate is `'ʋatnə` with `pos` containing `substantiv` and `notation: "phonetic"`
+- **AND** `"ʋatnə` (verb) follows
+
+#### Scenario: Place tag
+- **WHEN** kaikki is asked for `grønnest`
+- **THEN** an `east` candidate carries `place: "Fredrikstad"`
+- **AND** no `standard` candidate is returned
+
+### Requirement: The IPA normaliser is exposed
+`POST /ipa/normalize {ipa}` SHALL return `{ipa}`, the input rewritten under the
+unified notation, applying the same rules every `/ipa` provider's output goes through:
+- delimiters and syllable dots removed;
+- `¹`/`²` and grave/circumflex tone accents turned into `'`/`"`;
+- every tone diacritic removed;
+- `ˈ` kept when no tone is known.
+
+Segments SHALL NOT change. The endpoint calls no provider and is not cached.
+
+#### Scenario: Old kaikki values
+- **WHEN** `/ipa/normalize` is called with `/¹ʋatnə/`, then with `[ˈʋâtnə̌]`
+- **THEN** it returns `'ʋatnə`, then `"ʋatnə`
+
+#### Scenario: Already normalised
+- **WHEN** it is called with `'seː`
+- **THEN** it returns `'seː`

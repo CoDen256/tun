@@ -1,123 +1,106 @@
 ## Purpose
 
 `POST /inflections` looks up Norwegian inflection candidates for a surface form, following the `lookup-cache` contract. Returns candidates, never a single auto-picked answer, because Norwegian surface forms are often genuinely ambiguous.
+
 ## Requirements
+
 ### Requirement: Inflection lookup returns candidates, never one answer
-`POST /inflections` SHALL accept `{word, lang, provider}` (required: more than one provider is configured — see Requirement: Provider set) and return `{provider, candidates: [{lemma, pos, paradigm}]}`. The system SHALL NOT auto-select a single candidate when a surface form maps to more than one lemma/paradigm; all matches are returned for the caller (stabbur's triage UI) to pick from.
+`POST /inflections` SHALL accept `{query, lang, provider, pos?}` and return `{provider, detected: {pos, lemma}, candidates: [{lemma, pos, paradigm}]}`. `query` is the caller's text as written (the field formerly named `word`, then briefly `text`; renamed once more by the 2026-12-06 unification review so every kind shares one name). The system SHALL NOT drop a candidate on the basis of part of speech or gender. All matches are returned, ordered per Requirement: Candidates are ranked by part of speech, gender and lemma, and the first candidate is the one a caller that takes one value takes.
+
+`detected.pos` SHALL be the `pos` hint when given, else the part of speech the query signals, else the first candidate's `pos`. `detected.lemma` SHALL be the lemma as looked up, carrying a noun's article (`en bil`) — which is what makes a separate `detected.gender` unnecessary: **there SHALL be no `gender` key in `detected`** (removed 2026-12-06, operator: "it is obvious from the lemma what gender it picked"). A caller needing the gender reads the article of `detected.lemma`, or the `article` slot of the paradigm.
 
 #### Scenario: Ambiguous surface form
-- **WHEN** `/inflections` is called with a word that maps to multiple distinct `(lemma, pos)` pairs (e.g. Norwegian `skinner`, which is both a verb and a noun plural)
-- **THEN** the response's `candidates` array contains one entry per distinct lemma/pos/paradigm combination
+- **WHEN** `/inflections` is called with `text: "skinner"`
+- **THEN** `candidates` contains a `verb` candidate with lemma `skinne` and a `substantiv` candidate with lemma `en/ei skinne`
 
 #### Scenario: Unambiguous surface form
-- **WHEN** `/inflections` is called with a word that maps to exactly one lemma
+- **WHEN** `/inflections` is called with a text that maps to exactly one lemma, part of speech and gender class
 - **THEN** the response's `candidates` array contains exactly one entry
 
 #### Scenario: Unknown word
-- **WHEN** `/inflections` is called with a word not found by the named provider
-- **THEN** the system returns `{provider, candidates: []}` (a valid, cacheable negative result, not an error)
+- **WHEN** `/inflections` is called with a text not found by the named provider
+- **THEN** the system returns `{provider, detected, candidates: []}` (a valid, cacheable negative result, not an error)
+
+#### Scenario: Legacy field rejected
+- **WHEN** a request carries `word` and no `query`
+- **THEN** the request is rejected with a client error
 
 ### Requirement: Paradigm shape matches stabbur's storage model
-A `/inflections` candidate SHALL carry `lemma`, `pos`, and a `paradigm`
-whose keys are exactly the slot names stabbur stores for that part of
-speech. A slot the source has no form for SHALL be absent rather than
-empty.
+A `/inflections` candidate SHALL carry `lemma`, `pos`, and a `paradigm` whose keys are exactly the slot names stabbur stores for that part of speech:
 
-Where a source expresses **several forms for one slot** — a Norwegian noun
-that takes more than one gender, or a slot with alternative inflected
-forms — every form SHALL be preserved in that slot, joined as the source
-joined them. A slot SHALL NOT be reduced to one form, and a table SHALL
-NOT be split into one candidate per gender.
+- `substantiv`: `article`, `sg_indef`, `sg_def`, `pl_indef`, `pl_def`
+- `verb`: `infinitiv`, `presens`, `preteritum`, `perfektum`, `perfektum_partisipp`, `perfektum_partisipp_nøytrum`, `perfektum_partisipp_flertall`, `presens_partisipp`
+- `adjektiv`: `positiv`, `nøytrum`, `flertall`, `komparativ`, `superlativ` (indefinite forms only; the definite singular and definite superlative are not part of the shape)
+- `adverb`: `form`, `komparativ`, `superlativ`
+- every other part of speech: an empty `paradigm`
 
-Where a source marks an article on a slot, the article SHALL be lifted into
-the `article` key and SHALL comprise **every** article form that slot
-carries, not only the first. When the article forms cannot be told apart
-from the inflected form, the whole segment SHALL remain in the inflected
-slot and `article` SHALL be absent — a visible gap, never a guessed split.
+A slot the source has no form for SHALL be absent, never filled by copying another slot.
+
+There SHALL be one candidate per lemma × part of speech × gender class, where `en` and `ei` are one class and `et` is another. Alternative forms within one candidate SHALL be joined with `/` and no spaces, the et/en-form first; a merged masculine/feminine article SHALL read `en/ei`.
+
+`lemma` SHALL be the base form: for a verb the infinitive without `å`, including any carried particle; for an adjective the positiv; for a noun the article followed by the indefinite singular; otherwise the headword. It SHALL never be the query when the query is an inflected form.
+
+#### Scenario: Spelling variants merge into one candidate
+- **WHEN** `provider=ordbank` is asked for `text: "kaste"`
+- **THEN** exactly one `verb` candidate is returned, with `preteritum: "kastet/kasta"` and `perfektum: "kastet/kasta"`
+
+#### Scenario: Masculine and feminine paradigms merge, neuter stays apart
+- **WHEN** `provider=ordbank` is asked for `text: "ting"`
+- **THEN** one candidate carries `article: "en"` (or `en/ei`) with lemma ending `ting`, and a separate candidate carries `article: "et"`
+
+#### Scenario: Same-spelled lemmas stay apart
+- **WHEN** `provider=ordbank` is asked for `text: "bok"`
+- **THEN** exactly two `substantiv` candidates are returned, both with `article: "en/ei"`, one with `pl_indef: "bøker"` and one with `pl_indef: "boker"`
 
 #### Scenario: A two-gender noun keeps both articles
-- **WHEN** dict.cc returns the table `en / et do | doen / doet | doer / do | doene / doa` for the Norwegian noun `do`
-- **THEN** exactly one candidate is returned
-- **AND** its `paradigm.article` is `en/et`
-- **AND** its `paradigm.sg_indef` is `do` — not `/ et do`, and not absent
-- **AND** `sg_def`, `pl_indef` and `pl_def` carry `doen / doet`, `doer / do` and `doene / doa` respectively
+- **WHEN** a provider holds the noun `do` with both an `en` and an `et` paradigm
+- **THEN** two candidates are returned, one with `article: "en"` and one with `article: "et"`, each with `sg_indef: "do"`
 
 #### Scenario: A single-gender noun is unaffected
-- **WHEN** dict.cc returns a table whose article slot carries one article word
-- **THEN** `paradigm.article` is that word
-- **AND** the inflected slot carries the rest of the segment, exactly as before this change
+- **WHEN** a provider holds a noun with paradigms of one gender class only
+- **THEN** exactly one candidate is returned for that lemma, its `article` that class's article
 
-### Requirement: Provider set
-`/inflections` SHALL be backed by three providers: `ordbank` (the Norsk Ordbank import — primary, matches the paradigm shape directly, full coverage), `kaikki` (the kaikki.org/Wiktionary dump's `forms[]` field, secondary), and `dictcc_api` (dict.cc's mobile-app `inflections_repl` field, secondary, best-effort). Because more than one provider is configured, `provider` is a required request field per the `lookup-cache` contract.
+#### Scenario: Lemma is the base form, not the query
+- **WHEN** any provider is asked for `text: "kastet"`
+- **THEN** no candidate has `lemma: "kastet"`, and the verb candidate's lemma is `kaste`
 
-The `kaikki` provider's candidates SHALL exclude any form tagged `imperative` or `passive` — only forms that map onto the paradigm shapes defined in this capability are surfaced.
+### Requirement: Text signals part of speech and gender
+The provider SHALL derive part of speech and gender from the text: anything in parentheses is ignored; a leading `å` signals `verb`; a leading `en`, `ei` or `et` signals `substantiv` and that gender class; a trailing particle or `seg` signals `verb`. A multi-word headword the provider holds SHALL be used as is; otherwise a particle verb SHALL be inflected on its head verb and the particle SHALL be carried, after the verb form, through every slot.
 
-The `dictcc_api` provider's coverage is best-effort: dict.cc only returns an inflection table for some entries/word classes, unlike `ordbank`'s full paradigm coverage. Where dict.cc does return a table, its slots map directly onto the existing paradigm shapes (e.g. a `NOUN` table's `indefinite.sg | definite.sg | indefinite.pl | definite.pl` maps onto `substantiv {article, sg_indef, sg_def, pl_indef, pl_def}`). Because dict.cc has no monolingual Norwegian dictionary, a `lang=nb` lookup against `dictcc_api` SHALL check both Norwegian-touching dict.cc pairs (NO↔DE and NO↔EN) and merge their results, rather than only the one pair a word happens to be filed under. Identical paradigms from both pairs SHALL be deduplicated into a single candidate.
+#### Scenario: Particle carried through every form
+- **WHEN** `provider=ordbank` is asked for `text: "ta på"`
+- **THEN** the first candidate is a `verb` with `lemma: "ta på"`, `presens: "tar på"` and `preteritum: "tok på"`
 
-#### Scenario: kaikki candidate excludes imperative/passive forms
-- **WHEN** `provider=kaikki` is used for a verb whose `forms[]` includes entries tagged `imperative` or `passive`
-- **THEN** those entries are not included in the resulting `paradigm`
+#### Scenario: Parenthesised part ignored
+- **WHEN** `provider=ordbank` is asked for `text: "ta (på)"`
+- **THEN** the first candidate has `lemma: "ta"` and no slot contains `på`
 
-#### Scenario: dictcc_api returns a paradigm when dict.cc has an inflection table
-- **WHEN** `provider=dictcc_api` is used for a word dict.cc has inflection data for (e.g. a noun)
-- **THEN** the response's `candidates` includes a candidate whose `paradigm` is built from dict.cc's inflection table, using the existing per-POS shapes
+#### Scenario: Provider headword used for a multi-word verb
+- **WHEN** `provider=kaikki` is asked for `text: "ta opp"`
+- **THEN** the first candidate is the kaikki `ta opp` entry, with lemma `ta opp`
 
-#### Scenario: dictcc_api has no inflection table for an entry
-- **WHEN** `provider=dictcc_api` is used for a word dict.cc has a translation for but no inflection table
-- **THEN** the system returns `{provider, candidates: []}` rather than an error
+### Requirement: Candidates are ranked by part of speech, gender and lemma
+Candidates SHALL be ordered by these keys, most significant first: part of speech matches the hint (or, without a hint, the text's signal); gender class matches the text's article; the looked-up word is the candidate's lemma rather than only one of its forms. A key the request gives no signal for SHALL be neutral. The set of candidates SHALL be identical with and without a hint.
 
-#### Scenario: A Norwegian word is only in one of dict.cc's two pairs
-- **WHEN** `provider=dictcc_api`, `lang=nb` is used for a word that has an inflection table in dict.cc's NO↔EN data but not its NO↔DE data
-- **THEN** the response's `candidates` still includes that word's paradigm, sourced from the NO↔EN pair
+#### Scenario: Hint reorders
+- **WHEN** `provider=ordbank` is asked for `text: "kastet"` with `pos: "verb"`, and again with `pos: "substantiv"`
+- **THEN** the first response starts with the verb `kaste` and the second with the noun `et kast`, and both hold the same candidates
 
-#### Scenario: A Norwegian word's paradigm is identical in both pairs
-- **WHEN** both of dict.cc's Norwegian-touching pairs return the same paradigm for a word
-- **THEN** the response's `candidates` includes that paradigm once, not twice
+#### Scenario: Article reorders
+- **WHEN** `provider=ordbank` is asked for `text: "et ting"`
+- **THEN** the first candidate carries `article: "et"`
 
-#### Scenario: One pair fails, the other succeeds
-- **WHEN** `provider=dictcc_api`, `lang=nb` is used and one of the two Norwegian-touching pairs' requests fails (network or parse error) while the other succeeds
-- **THEN** the response still includes the successful pair's candidates, rather than the whole request failing
+### Requirement: Provider set is ordbank and kaikki
+`/inflections` SHALL be backed by exactly `ordbank` and `kaikki`. kaikki SHALL map `participle,present` to `presens_partisipp` and never into `presens`; SHALL fill `flertall` with plural forms only and `superlativ` with the indefinite superlative only; SHALL give a noun without a recorded single gender (`f or m`) the article `en/ei`; and SHALL resolve a "form of" entry (an imperative, an alternative form, a feminine form) to the candidate of the lemma it names rather than returning it as its own lemma.
 
-### Requirement: Citation-form input resolves against every inflections provider
-`POST /inflections` SHALL resolve a `lang=nb` word supplied in Norwegian citation form — an indefinite article plus noun (`en kalv`, `ei bok`, `et hus`) or the infinitive marker plus verb (`å komme`) — against every configured provider, not only the bare lemma. Each provider SHALL apply the `norwegian-input` capability's query-variant rules and merge the results, deduplicating by that provider's existing `(lemma, pos, paradigm)` identity.
+#### Scenario: dict.cc is not an inflections provider
+- **WHEN** `/inflections` is called with `provider: "dictcc_api"`
+- **THEN** the request is rejected as an unknown provider
 
-Because the unstripped input remains among the queried variants, a word whose dictionary entry legitimately includes the article SHALL still resolve, and where both the article-bearing entry and the bare entry exist, both SHALL be returned as separate candidates rather than the system choosing between them.
+#### Scenario: kaikki present participle
+- **WHEN** `provider=kaikki` is asked for `text: "kaste"`
+- **THEN** the verb candidate has `presens: "kaster"` and `presens_partisipp: "kastende"`
 
-The request and response shapes of `POST /inflections` are unchanged.
-
-#### Scenario: An indefinite noun phrase resolves to the noun's paradigm
-- **WHEN** `POST /inflections` is called with `{word: "en kalv", lang: "nb"}` and any configured provider
-- **THEN** the response's `candidates` contains the paradigm for `kalv`, rather than being empty
-
-#### Scenario: An infinitive resolves to the verb's paradigm
-- **WHEN** `POST /inflections` is called with `{word: "å komme", lang: "nb"}` and any configured provider
-- **THEN** the response's `candidates` contains the paradigm for `komme`, rather than being empty
-
-#### Scenario: ordbank resolves citation form
-- **WHEN** `provider=ordbank` is used with `{word: "et hus", lang: "nb"}`
-- **THEN** the local Norsk Ordbank lookup matches `hus` and returns its `substantiv` paradigm
-
-#### Scenario: kaikki resolves citation form
-- **WHEN** `provider=kaikki` is used with `{word: "ei bok", lang: "nb"}`
-- **THEN** the kaikki entry for `bok` is matched and its paradigm returned
-
-#### Scenario: dictcc_api crosses variants with its language pairs
-- **WHEN** `provider=dictcc_api`, `lang=nb` is used with `{word: "en kalv"}`
-- **THEN** each of dict.cc's two Norwegian-touching pairs is queried with both the as-given and the prefix-stripped variant, and the resulting paradigms are merged and deduplicated by `(pos, paradigm)`
-
-#### Scenario: A phrase whose article belongs to the entry is not lost
-- **WHEN** a provider has an entry filed under a phrase beginning with an indefinite article (e.g. `"en gang"`) and the caller supplies that phrase
-- **THEN** that entry's candidate is present in the response, because the unstripped variant is queried
-
-#### Scenario: Both the phrase entry and the bare-word entry survive
-- **WHEN** a provider has distinct entries for both the article-bearing phrase and the bare word
-- **THEN** both appear as separate candidates and the system does not pick one
-
-#### Scenario: A capitalised word is not lowercased away
-- **WHEN** `POST /inflections` is called with a capitalised word whose provider entry is also capitalised
-- **THEN** the as-given variant matches that entry and its candidate is returned
-
-#### Scenario: A single lowercase word behaves exactly as before
-- **WHEN** `POST /inflections` is called with a single already-lowercase word
-- **THEN** the provider performs the same lookups it performed before this change, and the response is unchanged
-
+#### Scenario: kaikki form-of entry redirected
+- **WHEN** `provider=kaikki` is asked for `text: "hus"`
+- **THEN** no candidate is a verb with `infinitiv: "hus"`, and a verb candidate with lemma `huse` is present
