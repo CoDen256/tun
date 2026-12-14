@@ -129,8 +129,8 @@ def test_banne_holds_its_complement_sense():
     (verb,) = candidates
     assert verb["pos"] == "verb"
     assert verb["definitions"] == [
-        {"definition": {"de": "fluchen"}},
-        {"definition": {"de": "jdn./etw. verfluchen/über jdn./etw. fluchen"},
+        {"definition": {"de": ["fluchen"]}},
+        {"definition": {"de": ["jdn./etw. verfluchen", "über jdn./etw. fluchen"]},
          "complement": "over noen/noe"},
     ]
 
@@ -163,7 +163,7 @@ def test_stille_still_lists_its_particle_verbs_and_long_tails_as_expressions():
 def test_the_particle_verb_has_its_own_object_sense():
     candidates = _definitions("stille_opp", "stille opp")
     items = [i for i in _items(candidates) if i.get("complement") == "noe"]
-    assert items and items[0]["definition"]["de"] == "etw. aufstellen"
+    assert items and items[0]["definition"]["de"] == ["etw. aufstellen"]
     assert {c["entry"] for c in candidates} == {"å stille opp"}
 
 
@@ -173,11 +173,11 @@ def test_ta_complements():
     for item in items:
         if item.get("complement"):
             by_complement.setdefault(item["complement"], []).append(item)
-    assert by_complement["på noen/noe"][0]["definition"]["de"] == "jdn./etw. anfassen"
-    assert by_complement["av noe"][0]["definition"]["de"] == "etw. ausziehen"
+    assert by_complement["på noen/noe"][0]["definition"]["de"] == ["jdn./etw. anfassen"]
+    assert by_complement["av noe"][0]["definition"]["de"] == ["etw. ausziehen"]
     # `etw. entgegennehmen` and `jdn. aufnehmen` share nothing: two items
-    assert by_complement["imot noe"][0]["definition"]["de"] == "etw. entgegennehmen"
-    assert by_complement["imot noen"][0]["definition"]["de"] == "jdn. aufnehmen/empfangen"
+    assert by_complement["imot noe"][0]["definition"]["de"] == ["etw. entgegennehmen"]
+    assert by_complement["imot noen"][0]["definition"]["de"] == ["jdn. aufnehmen", "empfangen"]
     for complement in by_complement:
         assert complement.split(" ")[0] not in ("opp", "ned", "inn", "igjen"), complement
 
@@ -193,7 +193,7 @@ def test_ta_expressions_keep_particle_verbs_and_drop_complement_senses():
 def test_komme_complement_is_a_mark():
     items = _items(_definitions("komme"))
     assert any(
-        i.get("complement") == "på noe" and i["definition"].get("de") == "auf etw. kommen"
+        i.get("complement") == "på noe" and i["definition"].get("de") == ["auf etw. kommen"]
         for i in items
     )
 
@@ -209,14 +209,14 @@ def test_the_builder_does_the_same_for_dump_rows():
     ]
     (banne,) = build_definition_candidates(rows, "banne")
     assert banne["definitions"][1] == {
-        "definition": {"de": "jdn./etw. verfluchen/über jdn./etw. fluchen"},
+        "definition": {"de": ["jdn./etw. verfluchen", "über jdn./etw. fluchen"]},
         "complement": "over noen/noe",
     }
     assert build_definition_candidates(rows, "stille") == []
     (stille_opp,) = build_definition_candidates(rows, "stille opp")
     assert stille_opp["entry"] == "å stille opp"
     # `[Akk.]` is a case label, dropped since `dictionary-adapter-afterfixes` AF1.
-    assert stille_opp["definitions"] == [{"definition": {"de": "etw. aufstellen"}, "complement": "noe"}]
+    assert stille_opp["definitions"] == [{"definition": {"de": ["etw. aufstellen"]}, "complement": "noe"}]
     expressions = {c["expression"] for c in build_expression_candidates(rows, "stille")}
     assert expressions == {"å stille opp", "å stille noe til rådighet"}  # AF2
     assert {c["expression"] for c in build_expression_candidates(rows, "banne")} == set()
@@ -248,7 +248,7 @@ def test_noe_and_noen_merge():
         {"definition": {"de": "etw. entgegennehmen"}, "complement": "imot noe"},
         {"definition": {"de": "etw. entgegennehmen"}, "complement": "imot noen"},
     ])
-    assert items == [{"definition": {"de": "etw. entgegennehmen"}, "complement": "imot noe/noen"}]
+    assert items == [{"definition": {"de": ["etw. entgegennehmen"]}, "complement": "imot noe/noen"}]
 
 
 def test_different_prepositions_never_merge():
@@ -283,7 +283,7 @@ def test_uvanlig_and_five_word_glosses():
 def test_svaer_uvanlig_is_a_sense():
     items = _items(_definitions("svær"))
     assert any(
-        i["definition"].get("nb") == "uvanlig" and i["definition"].get("de") == "ungewöhnlich"
+        i["definition"].get("nb") == ["uvanlig"] and i["definition"].get("de") == ["ungewöhnlich"]
         for i in items
     )
     assert not any("uvanlig" in i.get("labels", ()) for i in items)
@@ -292,7 +292,7 @@ def test_svaer_uvanlig_is_a_sense():
 def test_syn_evne_til_aa_se_is_a_sense():
     items = _items(_definitions("syn", "et syn"))
     assert any(
-        i["definition"].get("nb") == "evne til å se" and "Sehkraft" in i["definition"].get("de", "")
+        i["definition"].get("nb") == ["evne til å se"] and "Sehkraft" in i["definition"].get("de", [])
         for i in items
     )
     assert not any("evne til å se" in i.get("labels", ()) for i in items)
@@ -318,7 +318,7 @@ def test_gull_answers_definitions():
     noun = next(c for c in candidates if c["entry"] == "gull")
     assert noun["pos"] == "substantiv" and noun["gender"] == "et"
     assert any(
-        i["definition"].get("en") == "gold" and i["definition"].get("de") == "Gold"
+        i["definition"].get("en") == ["gold"] and i["definition"].get("de") == ["Gold"]
         and "Au" in i.get("labels", ())
         for i in noun["definitions"]
     )
@@ -373,7 +373,7 @@ def test_nested_gender_marks_are_removed():
     assert term.senses == ["Kerl, Bursche"] and term.registers == ["ugs."]
     rows = [("de", Row("fyr {m} [uform.] [mann]", "Typ {m} [ugs.] [Kerl {m}, Bursche {m}]", "noun"))]
     (candidate,) = build_definition_candidates(rows, "fyr")
-    assert candidate["definitions"][0]["definition"]["de"] == "Typ/Kerl/Bursche"
+    assert candidate["definitions"][0]["definition"]["de"] == ["Typ", "Kerl", "Bursche"]
     assert not any("{" in s for s in _strings(candidate))
 
 
@@ -448,7 +448,7 @@ def _no_switch_note(candidates):
 def test_banne_paa_drops_the_see_reference(recorded_ordbokene):
     (candidate,) = _ob("banne på")
     assert candidate["definitions"] == [
-        {"definition": {"nb": "være sikker på"}, "examples": [{"nb": "det kan du banne på"}]}
+        {"definition": {"nb": ["være sikker på"]}, "examples": [{"nb": "det kan du banne på"}]}
     ]
 
 
@@ -457,13 +457,13 @@ def test_banne_paa_stays_an_ordbokene_expression(recorded_ordbokene):
         {"query": "banne", "lang": "nb"})["candidates"]}
     assert "banne på" in by_text
     (item,) = by_text["banne i kirken"]["definitions"]
-    assert item["definition"]["nb"] == "motsi/spotte en autoritet/noe hellig"
+    assert item["definition"]["nb"] == ["motsi/spotte en autoritet/noe hellig"]
 
 
 def test_switch_note_without_a_colon(recorded_ordbokene):
     by_pos = _ob_by_pos("fast")
     assert any(
-        i["definition"]["nb"] == "som ikke kan flyttes" and {"nb": "det står fast"} in i.get("examples", ())
+        i["definition"]["nb"] == ["som ikke kan flyttes"] and {"nb": "det står fast"} in i.get("examples", ())
         for i in by_pos["adverb"]
     )
     _no_switch_note(_ob("fast"))
@@ -471,14 +471,15 @@ def test_switch_note_without_a_colon(recorded_ordbokene):
 
 def test_switch_note_with_its_own_definition(recorded_ordbokene):
     by_pos = _ob_by_pos("god")
-    adverbs = {i["definition"]["nb"]: i for i in by_pos["adverb"]}
-    assert adverbs["i høy grad"] == {
-        "definition": {"nb": "i høy grad"},
+    adverbs = by_pos["adverb"]
+    i_hoy_grad = next(i for i in adverbs if i["definition"]["nb"] == ["i høy grad"])
+    assert i_hoy_grad == {
+        "definition": {"nb": ["i høy grad"]},
         "examples": [{"nb": "da han hørte det, ble han godt forbannet"}],
     }
-    assert "vel; gjerne" in adverbs
-    adjectives = {i["definition"]["nb"] for i in by_pos["adjektiv"]}
-    assert "i høy grad" not in adjectives and "vel; gjerne" not in adjectives
+    assert any(i["definition"]["nb"] == ["vel", "gjerne"] for i in adverbs)
+    adjective_texts = [i["definition"]["nb"] for i in by_pos["adjektiv"]]
+    assert ["i høy grad"] not in adjective_texts and ["vel", "gjerne"] not in adjective_texts
     # `brukt som $;` (no own text) borrows its enclosing definition
     assert any({"nb": "komme godt overens"} in i.get("examples", ()) for i in by_pos["adverb"])
     _no_switch_note(_ob("god"))
@@ -488,23 +489,26 @@ def test_switch_note_with_its_own_definition(recorded_ordbokene):
 
 def test_hel_switches_to_adverb_and_to_noun(recorded_ordbokene):
     by_pos = _ob_by_pos("hel")
-    assert any(i["definition"]["nb"] == "fullt ut, fullstendig, aldeles" for i in by_pos["adverb"])
+    assert any(i["definition"]["nb"] == ["fullt ut", "fullstendig", "aldeles"] for i in by_pos["adverb"])
     assert any({"nb": "to halve er en hel"} in i.get("examples", ()) for i in by_pos["substantiv"])
     assert not any("brukt som" in s for s in _strings(_ob("hel")))
 
 
 def test_rett_abbreviated_switch(recorded_ordbokene):
     by_pos = _ob_by_pos("rett")
-    adverbs = {i["definition"]["nb"] for i in by_pos["adverb"]}
-    assert "svært, riktig" in adverbs
-    assert "uten omveier eller avbrudd; direkte" in adverbs
-    assert "like" in adverbs
+    adverb_texts = [i["definition"]["nb"] for i in by_pos["adverb"]]
+    # The abbreviated switch note (`brukt som adv: svært, riktig`) shares the
+    # fragment `riktig` with the enclosing adjective item once both are
+    # split, and the two merge into one (SY2/SY3) rather than staying apart.
+    assert any("svært" in values for values in adverb_texts)
+    assert ["uten omveier eller avbrudd", "direkte"] in adverb_texts
+    assert ["like"] in adverb_texts
     _no_switch_note(_ob("rett"))
 
 
 def test_bra_gradsadverb_is_an_adverb(recorded_ordbokene):
-    adverbs = {i["definition"]["nb"] for i in _ob_by_pos("bra")["adverb"]}
-    assert "temmelig" in adverbs
+    adverb_texts = [i["definition"]["nb"] for i in _ob_by_pos("bra")["adverb"]]
+    assert ["temmelig"] in adverb_texts
     _no_switch_note(_ob("bra"))
 
 
@@ -518,10 +522,10 @@ def test_a_non_pos_brukt_som_is_a_definition(recorded_ordbokene):
     # `vel møtt!`), so they are reached on /expressions.
     by_text = {c["expression"]: c for c in OrdbokeneExpressionsAdapter().lookup(
         {"query": "vel", "lang": "nb"})["candidates"]}
-    texts = {i["definition"]["nb"] for c in by_text.values() for i in c.get("definitions", ())
-             if "definition" in i}
-    assert "brukt som sarkastisk kommentar" in texts
-    assert "brukt som velkomsthilsen" in texts
+    texts = [i["definition"]["nb"] for c in by_text.values() for i in c.get("definitions", ())
+             if "definition" in i]
+    assert ["brukt som sarkastisk kommentar"] in texts
+    assert ["brukt som velkomsthilsen"] in texts
 
 
 def test_switch_pos_reads_one_word_only():

@@ -145,9 +145,10 @@ class GoogleDefinitionsAdapter:
     - a dictionary word: `{definition: {<target>: word}, labels: ["← …"]}`,
       by `score` descending within its group;
     - a synonym group, deduplicated across both responses:
-      `{definition: {nb: "a / b"}, labels: ["synonym"]}` — the label stops a
+      `{definition: {nb: [a, b]}, labels: ["synonym"]}` — the label stops a
       synonym from reading like a Norwegian explanation next to
-      ordbokene's.
+      ordbokene's. google never splits or joins (`sense-synonym-lists` SY3):
+      the synonym list it already holds is emitted as-is.
 
     google has no gender and no examples, so neither is ever set."""
 
@@ -210,8 +211,9 @@ class GoogleDefinitionsAdapter:
                     if not isinstance(item, dict):
                         continue
                     synonyms = [s for s in (item.get("synonym") or []) if isinstance(s, str) and s]
-                    definition = " / ".join(dict.fromkeys(synonyms))
-                    made = make_item({"nb": definition}, labels=["synonym"]) if definition else None
+                    # SY3: google never splits or joins — its synonym group
+                    # is emitted as the list it already is.
+                    made = make_item({"nb": synonyms}, labels=["synonym"]) if synonyms else None
                     if made is not None and made not in section:
                         section.append(made)
 

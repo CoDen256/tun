@@ -78,8 +78,16 @@ def _items(query: str) -> list[tuple[dict, dict]]:
     return [(c, i) for c in _lookup(query)["candidates"] for i in c["definitions"]]
 
 
-def _texts(query: str) -> list[str]:
+def _texts(query: str) -> list[list[str]]:
+    """Each item's `definition.nb` list, one per item, in order
+    (`sense-synonym-lists` SY1: never a joined string)."""
     return [i["definition"]["nb"] for _c, i in _items(query) if "definition" in i]
+
+
+def _flat_texts(query: str) -> list[str]:
+    """Every `definition.nb` list ENTRY flattened across every item — for
+    membership checks that don't care which item a value belongs to."""
+    return [value for values in _texts(query) for value in values]
 
 
 def _expressions(query: str) -> list[dict]:
@@ -109,9 +117,9 @@ def test_the_verb_is_one_candidate_holding_its_senses_in_order():
     verbs = [c for c in _lookup("stille")["candidates"] if c["pos"] == "verb"]
     assert len(verbs) == 1
     assert [i["definition"]["nb"] for i in verbs[0]["definitions"][:3]] == [
-        "stanse, stagge; tilfredsstille",
-        "dempe, lindre",
-        "stemme",
+        ["stanse", "stagge", "tilfredsstille"],
+        ["dempe", "lindre"],
+        ["stemme"],
     ]
 
 
@@ -119,7 +127,7 @@ def test_an_item_carries_the_examples_directly_under_its_node():
     # SE7 / SX08.
     verb = next(c for c in _lookup("stille")["candidates"] if c["pos"] == "verb")
     assert {
-        "definition": {"nb": "legge fram"},
+        "definition": {"nb": ["legge fram"]},
         "examples": [{"nb": "stille et spørsmål"}, {"nb": "stille betingelser"},
                      {"nb": "legen har stilt en diagnose"}],
     } in verb["definitions"]
@@ -134,18 +142,21 @@ def test_examples_are_lowercase_and_undotted_as_the_source_writes_them():
 
 def test_reference_decorations_never_appear():
     # OB2 — `hgno` and `definition_order` are separate fields, never read.
-    for text in _texts("stille"):
+    for text in _flat_texts("stille"):
         assert "(" not in text
         assert not any(ch.isdigit() for ch in text)
 
 
 def test_wrapper_nodes_are_not_items():
-    assert all(t.strip() for t in _texts("stille"))
-    assert "stanse, stagge; tilfredsstille; dempe, lindre; stemme" not in _texts("stille")
+    assert all(part.strip() for part in _flat_texts("stille"))
+    # A wrapper node bundling all three children's wording into one item
+    # never happens — each stays its own item (previous test).
+    wrapper_words = {"stanse", "stagge", "tilfredsstille", "dempe", "lindre", "stemme"}
+    assert not any(wrapper_words <= set(values) for values in _texts("stille"))
 
 
 def test_a_flat_article_works_the_same_way():
-    assert "mann, kar" in _texts("fyr")
+    assert ["mann", "kar"] in _texts("fyr")
 
 
 def test_a_pos_switch_sub_definition_lands_in_the_named_pos():
@@ -155,12 +166,12 @@ def test_a_pos_switch_sub_definition_lands_in_the_named_pos():
     candidates = _lookup("stille")["candidates"]
     adverb = next(c for c in candidates if c["pos"] == "adverb")
     adjektiv = next(c for c in candidates if c["pos"] == "adjektiv")
-    quiet = "uten bråk og uro; lydløs"
+    quiet = ["uten bråk og uro", "lydløs"]
     adv_item = next(i for i in adverb["definitions"] if i["definition"]["nb"] == quiet)
     adj_item = next(i for i in adjektiv["definitions"] if i["definition"]["nb"] == quiet)
     assert {"nb": "snøen falt tett og stille"} in adv_item["examples"]
     assert {"nb": "det er et stille og fredelig sted"} in adj_item["examples"]
-    assert not any("brukt" in t for t in _texts("stille"))
+    assert not any("brukt" in t for t in _flat_texts("stille"))
     assert "gender" not in adverb
 
 
@@ -169,7 +180,7 @@ def test_re_homed_items_follow_the_candidates_own_items():
     # `brukt som adjektiv:`) is appended AFTER the candidate's native items.
     adjektiv = next(c for c in _lookup("stille")["candidates"] if c["pos"] == "adjektiv")
     texts = [i["definition"]["nb"] for i in adjektiv["definitions"]]
-    assert texts[0] == "som er i ro; som ikke beveger seg; rolig"
+    assert texts[0] == ["som er i ro", "som ikke beveger seg", "rolig"]
     lent = [n for n, i in enumerate(adjektiv["definitions"])
             if {"nb": "hun er godt stilt"} in i.get("examples", [])]
     if lent:
@@ -177,7 +188,7 @@ def test_re_homed_items_follow_the_candidates_own_items():
 
 
 def test_explanations_of_one_node_join_with_a_semicolon():
-    assert "møte opp; innfinne seg" in _texts("stille")
+    assert ["møte opp", "innfinne seg"] in _texts("stille")
 
 
 # --- cross-references (OB3) ------------------------------------------------
@@ -185,9 +196,9 @@ def test_explanations_of_one_node_join_with_a_semicolon():
 
 def test_a_cross_reference_only_definition_is_kept():
     texts = _texts("fyr")
-    assert "ild" in texts
-    assert "fyrrom" in texts
-    assert "fyringsanlegg" in texts
+    assert ["ild"] in texts
+    assert ["fyrrom"] in texts
+    assert ["fyringsanlegg"] in texts
 
 
 def test_no_unresolved_placeholder_survives():
@@ -213,9 +224,9 @@ def test_an_inflected_query_finds_nothing():
 
 def test_every_homograph_contributes():
     texts = _texts("fyr")
-    assert "mann, kar" in texts
-    assert "ild" in texts
-    assert any(t.startswith("anlegg til å sende ut lys") for t in texts)
+    assert ["mann", "kar"] in texts
+    assert ["ild"] in texts
+    assert any(t[0].startswith("anlegg til å sende ut lys") for t in texts)
 
 
 def test_sub_articles_are_not_definitions():
@@ -228,10 +239,11 @@ def test_sub_articles_are_not_definitions():
 
 
 def test_gender_comes_from_the_paradigm_tags():
-    by_text = {i["definition"]["nb"]: c for c, i in _items("fyr")}
-    assert by_text["mann, kar"]["gender"] == "en"
-    lighthouse = next(t for t in by_text if t.startswith("anlegg til"))
-    assert by_text[lighthouse]["gender"] == "et"
+    items = _items("fyr")
+    mann = next(c for c, i in items if i["definition"]["nb"] == ["mann", "kar"])
+    assert mann["gender"] == "en"
+    lighthouse = next(c for c, i in items if i["definition"]["nb"][0].startswith("anlegg til"))
+    assert lighthouse["gender"] == "et"
 
 
 def test_two_paradigms_are_one_article_string():
@@ -241,7 +253,7 @@ def test_two_paradigms_are_one_article_string():
 def test_a_domain_label_is_lifted_out_of_the_definition():
     candidate = _lookup("inkontinens")["candidates"][0]
     assert candidate["gender"] == "en"
-    assert candidate["definitions"][0]["definition"] == {"nb": "svikt i evnen til å holde på urin og avføring"}
+    assert candidate["definitions"][0]["definition"] == {"nb": ["svikt i evnen til å holde på urin og avføring"]}
     assert candidate["definitions"][0]["labels"] == ["i medisin"]
 
 
@@ -251,7 +263,7 @@ def test_a_resolved_entity_can_form_the_label():
 
 
 def test_a_connective_entity_stays_in_the_text():
-    assert "heftede eller innbundne blader til å skrive eller tegne på" in _texts("bok")
+    assert "heftede eller innbundne blader til å skrive eller tegne på" in _flat_texts("bok")
 
 
 def test_no_raw_abbreviation_id_survives():
@@ -262,7 +274,7 @@ def test_no_raw_abbreviation_id_survives():
     )
     for word in ("fyr", "stille", "bok", "inkontinens"):
         for _c, item in _items(word):
-            for field in [item.get("definition", {}).get("nb", ""), *item.get("labels", [])]:
+            for field in [*item.get("definition", {}).get("nb", []), *item.get("labels", [])]:
                 assert not pattern.search(field), field
 
 
@@ -310,11 +322,11 @@ def test_expressions_are_the_sub_articles_of_the_words_own_articles():
     assert not any("[" in t or "|" in t for t in texts)
     assert all("pos" not in c for c in candidates)
     uke = next(c for c in candidates if c["expression"] == "den stille uke")
-    assert uke["definitions"][0]["definition"]["nb"].startswith("uka fra palmesøndag til påskeaften")
+    assert uke["definitions"][0]["definition"]["nb"][0].startswith("uka fra palmesøndag til påskeaften")
     assert "examples" not in uke["definitions"][0]
     for c in candidates:
         for item in c.get("definitions", ()):
-            assert not item.get("definition", {}).get("nb", "").startswith("Se:")
+            assert not any(v.startswith("Se:") for v in item.get("definition", {}).get("nb", []))
 
 
 def test_a_see_reference_is_dropped_on_expressions(monkeypatch):

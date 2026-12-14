@@ -73,7 +73,12 @@ def _api(word, query):
 
 
 def _words(candidates, lang):
-    return [i["definition"][lang] for c in candidates for i in c["definitions"] if lang in i["definition"]]
+    out = []
+    for c in candidates:
+        for i in c["definitions"]:
+            if lang in i["definition"]:
+                out.extend(i["definition"][lang])
+    return out
 
 
 def test_only_the_exact_headword_contributes():
@@ -95,11 +100,11 @@ def test_glosses_become_definitions_and_shared_values_merge():
     en = next(c for c in candidates if c.get("gender") == "en")
     assert en["definitions"] == [
         {
-            "definition": {"nb": "mann/ung mann", "en": "guy", "de": "Typ/Kerl/Bursche"},
+            "definition": {"nb": ["mann", "ung mann"], "en": ["guy"], "de": ["Typ", "Kerl", "Bursche"]},
             "labels": ["uform.", "coll.", "ugs."],
         },
-        {"definition": {"nb": "brann", "de": "Feuer"}, "labels": ["også fig.", "auch fig."]},
-        {"definition": {"nb": "fyrtøy", "de": "Feuerzeug"}},
+        {"definition": {"nb": ["brann"], "de": ["Feuer"]}, "labels": ["også fig.", "auch fig."]},
+        {"definition": {"nb": ["fyrtøy"], "de": ["Feuerzeug"]}},
     ]
 
 
@@ -109,7 +114,7 @@ def test_one_word_per_language_merges_into_one_item():
     candidates = _api("fyr", "et fyr")
     et = next(c for c in candidates if c.get("gender") == "et")
     assert et["definitions"] == [
-        {"definition": {"en": "lighthouse", "de": "Leuchtturm"}, "labels": ["naut."]}
+        {"definition": {"en": ["lighthouse"], "de": ["Leuchtturm"]}, "labels": ["naut."]}
     ]
 
 
@@ -128,11 +133,11 @@ def test_merge_rule_on_the_shared_builder():
     ]
     by_entry = {c["entry"]: c for c in build_definition_candidates(rows, "stille")}
     assert by_entry["å stille"]["definitions"] == [
-        {"definition": {"en": "to ask", "de": "fragen"}, "labels": ["et spørsmål", "a question"]}
+        {"definition": {"en": ["to ask"], "de": ["fragen"]}, "labels": ["et spørsmål", "a question"]}
     ]
     # two English words, one German, nothing shared: not paired
     assert [i["definition"] for i in by_entry["stille"]["definitions"]] == [
-        {"en": "quiet"}, {"en": "still"}, {"de": "leise"}
+        {"en": ["quiet"]}, {"en": ["still"]}, {"de": ["leise"]}
     ]
 
 
@@ -164,8 +169,8 @@ def test_a_glossed_expression_row_is_its_own_sense():
     ]
     (candidate,) = build_expression_candidates(rows, "gå")
     assert candidate["definitions"] == [
-        {"definition": {"en": "to walk away", "de": "weggehen"}},
-        {"definition": {"nb": "dø", "en": "to pass away/die", "de": "dahinscheiden"},
+        {"definition": {"en": ["to walk away"], "de": ["weggehen"]}},
+        {"definition": {"nb": ["dø"], "en": ["to pass away", "die"], "de": ["dahinscheiden"]},
          "labels": ["euph.", "geh."]},
     ]
 
@@ -183,11 +188,11 @@ def test_merge_items_is_transitive_and_per_language():
         {"definition": {"nb": "x"}, "complement": "i"},
     ]
     assert merge_items(items) == [
-        {"definition": {"nb": "ung mann/mann", "de": "Bursche/Kerl"}, "labels": ["uform."]},
-        {"definition": {"en": "still"}},
-        {"definition": {"de": "still"}},
-        {"definition": {"nb": "x"}, "complement": "for"},
-        {"definition": {"nb": "x"}, "complement": "i"},
+        {"definition": {"nb": ["ung mann", "mann"], "de": ["Bursche", "Kerl"]}, "labels": ["uform."]},
+        {"definition": {"en": ["still"]}},
+        {"definition": {"de": ["still"]}},
+        {"definition": {"nb": ["x"]}, "complement": "for"},
+        {"definition": {"nb": ["x"]}, "complement": "i"},
     ]
 
 
@@ -265,14 +270,14 @@ def test_same_word_two_genders_is_two_candidates():
     assert {c["gender"] for c in nouns} == {"en", "et"}
     et = next(c for c in nouns if c["gender"] == "et")
     # One English and one German word: one `{en, de}` item (SE15).
-    assert any("ubøy." in i.get("labels", ()) and i["definition"].get("en") == "English"
+    assert any("ubøy." in i.get("labels", ()) and i["definition"].get("en") == ["English"]
                for i in et["definitions"])
 
 
 def test_the_subject_tag_column_is_a_plain_label():
     et = next(c for c in _static("fyr") if c.get("gender") == "et")
     # One English and one German word: one `{en, de}` item (SE15).
-    assert {"definition": {"en": "lighthouse", "de": "Leuchtturm"}, "labels": ["naut."]} in et["definitions"]
+    assert {"definition": {"en": ["lighthouse"], "de": ["Leuchtturm"]}, "labels": ["naut."]} in et["definitions"]
 
 
 def test_dictcc_static_does_not_offer_supersets():
@@ -401,8 +406,8 @@ def test_google_items_are_nb_then_en_then_de_inside_one_candidate():
     noun = next(c for c in candidates if c.get("pos") == "substantiv")
     langs = [next(iter(i["definition"])) for i in noun["definitions"]]
     assert langs == sorted(langs, key=["nb", "en", "de"].index)
-    assert {"definition": {"nb": "stearinlys"}, "labels": ["synonym"]} in noun["definitions"]
-    assert {"definition": {"en": "candle"}, "labels": ["← lys"]} in noun["definitions"]
+    assert {"definition": {"nb": ["stearinlys"]}, "labels": ["synonym"]} in noun["definitions"]
+    assert {"definition": {"en": ["candle"]}, "labels": ["← lys"]} in noun["definitions"]
     # the synonym group arrives on both responses and is kept once
     assert langs.count("nb") == 1
     assert all("gender" not in c for c in candidates)

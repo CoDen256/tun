@@ -259,7 +259,7 @@ def test_an_entry_is_one_item_with_its_examples(serve):
         "entry": "avlyse",
         "pos": "verb",
         "definitions": [{
-            "definition": {"nb": "innstille, stanse, stoppe, skrinlegge"},
+            "definition": {"nb": ["innstille", "stanse", "stoppe", "skrinlegge"]},
             "examples": [{"nb": "konserten ble avlyst"}],
         }],
     }]
@@ -272,7 +272,7 @@ def test_entries_group_by_pos_and_grammar_notes_stay_labels(serve_raw):
     candidates = _definitions("stille")
     assert [(c["pos"], len(c["definitions"])) for c in candidates] == [("adjektiv", 2), ("verb", 3)]
     verb = candidates[1]["definitions"]
-    assert {"definition": {"nb": "framføre, rette"},
+    assert {"definition": {"nb": ["framføre", "rette"]},
             "examples": [{"nb": "stille et spørsmål"}, {"nb": "stille krav"}]} in verb
     assert candidates[0]["definitions"][0]["labels"] == ["brukes også som adverb"]
 
@@ -283,7 +283,7 @@ def test_a_parenthesised_complement_moves_to_the_item(serve_raw):
     candidates = _definitions("å stille opp")
     assert len(candidates) == 1 and candidates[0]["entry"] == "stille opp"
     assert candidates[0]["definitions"][1] == {
-        "definition": {"nb": "være til hjelp og støtte for noen"},
+        "definition": {"nb": ["være til hjelp og støtte for noen"]},
         "complement": "for",
         "examples": [{"nb": "stille opp for vennene sine"}],
     }
@@ -299,7 +299,7 @@ def test_a_leading_usage_note_becomes_a_label(monkeypatch):
     ]
     monkeypatch.setattr(_lexin.requests, "get", lambda *a, **k: _Resp({"result": [rows]}))
     assert _definitions("ta")[0]["definitions"] == [{
-        "definition": {"nb": "vare, pågå"},
+        "definition": {"nb": ["vare", "pågå"]},
         "labels": ["om tid"],
         "examples": [{"nb": "reisen tar 20 minutter"}],
     }]
@@ -332,9 +332,9 @@ def test_cross_reference_carets_are_stripped_and_the_word_kept(monkeypatch):
     ]
     monkeypatch.setattr(_lexin.requests, "get", lambda *a, **k: _Resp({"result": [rows]}))
     item = _definitions("glad")[0]["definitions"][0]
-    assert item["definition"]["nb"] == "tilfreds, lykkelig; motsatt av trist"
+    assert item["definition"]["nb"] == ["tilfreds", "lykkelig", "motsatt av trist"]
     assert item["examples"] == [{"nb": "en glad nyhet"}]
-    assert _expressions("glad") == [{"expression": "være glad i", "definitions": [{"definition": {"nb": "like"}}]}]
+    assert _expressions("glad") == [{"expression": "være glad i", "definitions": [{"definition": {"nb": ["like"]}}]}]
 
 
 def test_split_idiom_takes_the_final_balanced_group():
@@ -351,7 +351,7 @@ def test_expressions_related_entries_idioms_and_compounds(serve_raw):
     assert len(by_text["stille opp"]["definitions"]) == 2
     assert by_text["stille opp"]["definitions"][1]["complement"] == "for"
     assert by_text["framstille"]["pos"] == "verb"
-    assert by_text["ti stille!"] == {"expression": "ti stille!", "definitions": [{"definition": {"nb": "vær stille!"}}]}
+    assert by_text["ti stille!"] == {"expression": "ti stille!", "definitions": [{"definition": {"nb": ["vær stille!"]}}]}
     for bare in ("stillestående", "stilletiende", "stillbilde"):
         assert by_text[bare] == {"expression": bare}
     assert not any("~" in text for text in by_text)

@@ -13,9 +13,10 @@ per article; everything shared lives in `adapters/_ordbokene.py`.
   explanation of its own is an item; one with none is recursed into. That
   covers the wrapper form (`stille` the verb), the flat form (`fyr¹`) and the
   nested `sub_definition` form (`stille` the adjective).
-- **The item's `definition.nb`** is the node's explanations joined `; `
-  (OB2: a cross-reference resolves to the referenced lemma alone; OB3: a
-  cross-reference IS a definition). Its **`labels`** are the leading `… :`
+- **The item's `definition.nb`** is the node's explanations split into a list
+  on top-level `,`/`;` (OB2: a cross-reference resolves to the referenced
+  lemma alone; OB3: a cross-reference IS a definition; `sense-synonym-lists`
+  SY3: never a joined string). Its **`labels`** are the leading `… :`
   prefixes (OB4), and its **`examples`** are the `example` nodes directly
   under it, placeholders filled from the quote's own items.
 - **"Used as another PoS"** (`brukt som adverb:`, and since
@@ -55,7 +56,7 @@ import re
 from norwegian import parse_query, provider_headword
 from ordering import make_definition_blocks_contiguous
 from registry import registry
-from senses import Groups, make_item, require_nb
+from senses import Groups, make_item, require_nb, split_values
 
 from adapters._ordbokene import (
     PARADIGM_GENDER,
@@ -154,14 +155,14 @@ def walk(elements, out: list, *, enclosing=None) -> None:
         parts, labels, switch = _node_text(own)
         examples = _examples(own)
         if parts:
-            item = make_item({"nb": "; ".join(parts)}, labels=labels, examples=examples)
+            item = make_item({"nb": split_values(parts)}, labels=labels, examples=examples)
             if item is not None:
                 out.append((switch, item))
             walk(own, out, enclosing=(parts, labels))
         elif switch:
             if enclosing is not None and examples:
                 item = make_item(
-                    {"nb": "; ".join(enclosing[0])}, labels=enclosing[1], examples=examples
+                    {"nb": split_values(enclosing[0])}, labels=enclosing[1], examples=examples
                 )
                 if item is not None:
                     out.append((switch, item))

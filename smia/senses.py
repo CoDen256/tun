@@ -1,16 +1,24 @@
 """
 senses.py — the one shape `/definitions` and `/expressions` share
-(`senses-and-expressions` SE2, SE3, SE6).
+(`senses-and-expressions` SE2, SE3, SE6; lists since `sense-synonym-lists`
+SY1-SY3, D173).
 
     /definitions candidate:  {entry, pos?, gender?, definitions: [item]}
     /expressions candidate:  {expression, pos?, audio?, definitions?: [item]}
-    item:                    {definition?: {nb?, en?, de?}, complement?,
-                              labels?, examples?: [{nb, en?, de?}]}
+    item:                    {definition?: {nb?: [str], en?: [str], de?: [str]},
+                              complement?, labels?, examples?: [{nb, en?, de?}]}
 
 A `/definitions` candidate is one `(entry, pos, gender)` group — it has the
 shape of a stabbur note — and an item is one sense: its explanation in every
 language the source holds, the preposition it requires where the source marks
 one, its labels, and the examples that illustrate exactly that sense.
+
+Each `definition[lang]` is a non-empty list of strings, one per synonym or
+explanation, in source order, with no case-insensitive duplicates — never a
+joined string (SY1). Several synonyms sharing one item never collapse into
+one list entry by joining; a provider's own split rule (`split_values`, SY3)
+decides how a source value becomes several list entries, before the value
+ever reaches `make_item`.
 
 Absent fields are OMITTED, never `null`, `[]` or `{}`, and an item with
 neither a definition nor examples is never emitted. Text is the source's own:
@@ -40,6 +48,54 @@ def _ordered_langs(mapping: dict) -> dict:
     return out
 
 
+def _dedup_clean(values) -> list[str]:
+    """Cleaned, non-empty, in first-appearance order, no case-insensitive
+    duplicate (SY1)."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        value = clean(value)
+        if not value or value.casefold() in seen:
+            continue
+        seen.add(value.casefold())
+        out.append(value)
+    return out
+
+
+def split_values(text) -> list[str]:
+    """A provider's assembled definition text split into list entries on
+    top-level `,` and `;` — never inside `( )` or `[ ]` (`sense-synonym-lists`
+    SY3). `text` may be one string or several (each split and the results
+    flattened, in order); an empty part after trimming is dropped.
+
+    Used by ordbokene, lexin and kaikki, which print comma/semicolon lists;
+    dict.cc and google never call this — they already hold their values as a
+    list and must not split them."""
+    texts = text if isinstance(text, list) else [text]
+    out: list[str] = []
+    for one in texts:
+        out.extend(_split_one(str(one or "")))
+    return out
+
+
+def _split_one(text: str) -> list[str]:
+    depth = 0
+    current: list[str] = []
+    parts: list[str] = []
+    for char in text:
+        if char in "([":
+            depth += 1
+        elif char in ")]":
+            depth = max(0, depth - 1)
+        if char in ",;" and depth == 0:
+            parts.append("".join(current))
+            current = []
+            continue
+        current.append(char)
+    parts.append("".join(current))
+    return [clean(p) for p in parts if clean(p)]
+
+
 def make_example(nb, en=None, de=None) -> dict | None:
     """`{nb, en?, de?}` — `nb` always; a translation only where the source
     aligns one with this very example."""
@@ -56,11 +112,17 @@ def make_example(nb, en=None, de=None) -> dict | None:
 
 def make_item(definition: dict | None = None, *, complement=None, labels=None, examples=None) -> dict | None:
     """One sense, or None when it would carry neither a definition nor an
-    example (SE2: such an item is not emitted)."""
+    example (SE2: such an item is not emitted).
+
+    `definition[lang]` may be a single string or a list of strings; either
+    way the item's `definition[lang]` comes out as a non-empty, deduplicated
+    list in first-appearance order (SY1), never joined."""
     item: dict = {}
     definition = {
-        lang: clean(value) for lang, value in (definition or {}).items() if clean(value)
+        lang: _dedup_clean(value if isinstance(value, list) else [value])
+        for lang, value in (definition or {}).items()
     }
+    definition = {lang: values for lang, values in definition.items() if values}
     if definition:
         item["definition"] = _ordered_langs(definition)
     complement = clean(complement)
@@ -117,7 +179,7 @@ def _merged_complement(members: list[dict]):
     return f"{head} {MERGED_SLOT}" if head else MERGED_SLOT
 
 
-def merge_items(items: list[dict], *, joiner: str = "/") -> list[dict]:
+def merge_items(items: list[dict]) -> list[dict]:
     """Items of ONE candidate that share a definition value merge into one
     (operator, 2026-12-09): `{nb: mann, de: Kerl}` and `{nb: mann, de:
     Bursche}` are the same sense, and so is anything sharing a value with
@@ -130,10 +192,10 @@ def merge_items(items: list[dict], *, joiner: str = "/") -> list[dict]:
 
     A definition value may be a string or a LIST of strings (dict.cc hands
     over the target word plus its bracket glosses). Several values in one
-    language are joined by `joiner`, in first-appearance order. Labels and
-    examples are unioned in first-appearance order. Items without a
-    definition (examples only) are kept as they are. The merged item sits
-    where its first member was."""
+    language are the UNION in first-appearance order, as a list and never
+    joined (`sense-synonym-lists` SY2). Labels and examples are unioned in
+    first-appearance order. Items without a definition (examples only) are
+    kept as they are. The merged item sits where its first member was."""
     def values(item):
         out = []
         for lang, value in (item.get("definition") or {}).items():
@@ -175,7 +237,7 @@ def merge_items(items: list[dict], *, joiner: str = "/") -> list[dict]:
                 if v.casefold() not in (x.casefold() for x in bucket):
                     bucket.append(v)
         made = make_item(
-            {lang: joiner.join(vs) for lang, vs in definition.items()},
+            definition,
             complement=_merged_complement(members),
             labels=[l for m in members for l in (m.get("labels") or ())],
             examples=[e for m in members for e in (m.get("examples") or ())],

@@ -63,3 +63,46 @@ Verified against the live dev adapters; no browser testing (waived).
   label on `å stille seg i kø`.
 - [ ] **Long glosses:** `muggen`, dict.cc: the sense text reads
   `dekket av mugg eller som lukter mugg`, not a label.
+
+## smia synonym lists (`smia/openspec/changes/sense-synonym-lists`)
+
+Not agent-verified live (no browser session for this package); the acceptance
+scenarios were exercised through the adapters directly and the test suite,
+not through stabbur's UI. This is the smia half of the package the batch
+calls "stabbur senses & expressions editor rehaul"; the stabbur half (pills
+UI) is `stabbur/openspec/changes/senses-editor-rehaul` and deploys together.
+
+### Deploy
+
+1. Pull, then rebuild and restart `smia-backend`.
+2. **Cache invalidation is a version bump, not a migration this time**
+   (`DEFINITIONS_CACHE_VERSION` 4→5, `EXPRESSIONS_CACHE_VERSION` 2→3 in
+   `smia/app.py`): every provider of both kinds changed shape, so every
+   cached `/definitions` and `/expressions` row — any provider — is simply
+   unreachable under the old `v` and is never served again. Nothing to
+   confirm via `alembic current`; there is no new migration for this step.
+
+### Test live
+
+- [ ] **`rett`, ordbokene:** definitions sheet shows the adjective sense as
+  5 separate pills (`i samsvar med regler eller lover`, `riktig`, `korrekt`,
+  `høvelig`, `passende`), not one joined string.
+- [ ] **`rett`, lexin:** an entry's pills are `rank` / `rak` / `strak` /
+  `motsatt av lut` / `bøyd`.
+- [ ] **`rett`, kaikki:** the noun sense shows two pills, `dish` and
+  `course (part of a meal)` — the parenthesised part stays inside its own
+  pill.
+- [ ] **`fyr`, dict.cc (static and live):** `Kerl` / `Typ` / `Bursche` as
+  three separate pills, never one slash-joined string; `ta`, dict.cc static,
+  still has a pill reading exactly `to receive sb./sth.` (the internal `/`
+  is the term itself, not a joiner).
+- [ ] **`heim`, google:** the synonym group shows as several pills, no pill
+  containing ` / `.
+- [ ] **`falle`, kaikki expressions:** no suggestion reads `fall`, `fallen`,
+  `ramshackle`, `noen`, `be discontinued`, `break down`, `tumble down`,
+  `fall down`, `coincide with`, `settle down`, `cease to apply` or `turn out
+  well`. `forfalle`, `overfalle`, `falle bort` and `falle sammen` are still
+  offered, and `falleferdig` appears with no ` = tumbledown` tail.
+- [ ] **Pill editing round-trips:** on any of the above, delete one pill,
+  undo it, and re-save — the note stores the same list it showed (this
+  exercises stabbur's half, confirm together).

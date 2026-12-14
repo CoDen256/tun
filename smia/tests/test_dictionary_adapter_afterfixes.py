@@ -48,10 +48,10 @@ _TA_OPP_ROWS = [
 ]
 
 _OPP_ITEMS = [
-    {"definition": {"nb": "bringe frem noe til drøfting",
-                    "de": "etw. (jdm. gegenüber) ansprechen/thematisieren"},
+    {"definition": {"nb": ["bringe frem noe til drøfting"],
+                    "de": ["etw. (jdm. gegenüber) ansprechen", "thematisieren"]},
      "complement": "noe (med noen)"},
-    {"definition": {"de": "etw. aufnehmen"}, "complement": "noe"},
+    {"definition": {"de": ["etw. aufnehmen"]}, "complement": "noe"},
 ]
 
 
@@ -101,7 +101,7 @@ def test_ta_opp_definitions_from_the_real_dump():
     candidates = _static(DictccStaticAdapter(), "ta opp")
     items = _items(candidates)
     by_complement = {i.get("complement"): i for i in items}
-    assert by_complement["noe"]["definition"]["de"] == "etw. aufnehmen"
+    assert by_complement["noe"]["definition"]["de"] == ["etw. aufnehmen"]
     assert by_complement["noe (med noen)"]["definition"] == _OPP_ITEMS[0]["definition"]
 
 
@@ -132,8 +132,8 @@ def test_ta_expressions_from_dump_rows():
     assert "å ta opp noe" not in by_text and "å ta opp noe (med noen)" not in by_text
     assert by_text["å ta opp"]["definitions"] == _OPP_ITEMS
     assert by_text["å ta igjen"]["definitions"] == [
-        {"definition": {"de": "nachholen"}},
-        {"definition": {"de": "etw. aufholen"}, "complement": "noe"},
+        {"definition": {"de": ["nachholen"]}},
+        {"definition": {"de": ["etw. aufholen"]}, "complement": "noe"},
     ]
     seg = by_text["å ta seg"]["definitions"]
     assert {i.get("complement") for i in seg} == {"av noe", "av noen/noe"}
@@ -146,7 +146,7 @@ def test_ta_expressions_from_the_real_dump():
     by_text = {c["expression"]: c for c in _static(DictccStaticExpressionsAdapter(), "ta")}
     assert not any(e.startswith("å ta opp noe") for e in by_text)
     opp = {i.get("complement"): i for i in by_text["å ta opp"]["definitions"]}
-    assert opp["noe"]["definition"]["de"] == "etw. aufnehmen"
+    assert opp["noe"]["definition"]["de"] == ["etw. aufnehmen"]
     assert opp["noe (med noen)"]["definition"] == _OPP_ITEMS[0]["definition"]
     assert any(i.get("complement") == "av noe" for i in by_text["å ta seg"]["definitions"])
     # the dump writes `å ta igjen noen [nå igjen]`, the object as dict.cc wrote it
@@ -156,7 +156,7 @@ def test_ta_expressions_from_the_real_dump():
 def test_stille_api_expressions():
     by_text = {c["expression"]: c for c in _expressions("stille")}
     assert "å stille noe til rådighet" in by_text
-    assert {"definition": {"de": "etw. aufstellen"}, "complement": "noe"} in by_text["å stille opp"]["definitions"]
+    assert {"definition": {"de": ["etw. aufstellen"]}, "complement": "noe"} in by_text["å stille opp"]["definitions"]
 
 
 # --- AF1: German case labels ---------------------------------------------------
@@ -210,11 +210,11 @@ def test_a_long_explanation_is_a_gloss():
     rows = [("de", Row(f"hovmester [{text}]", "Hofmeister {m}", "substantiv", order=1))]
     (candidate,) = build_definition_candidates(rows, "hovmester")
     (item,) = candidate["definitions"]
-    assert item["definition"]["nb"] == text
+    assert item["definition"]["nb"] == [text]
     assert text not in item.get("labels", ())
 
 
 def test_muggen_long_gloss_from_the_real_dump():
     items = _items(_static(DictccStaticAdapter(), "muggen"))
-    assert any(i["definition"].get("nb") == "dekket av mugg eller som lukter mugg" for i in items)
+    assert any(i["definition"].get("nb") == ["dekket av mugg eller som lukter mugg"] for i in items)
     assert not any("dekket av mugg eller som lukter mugg" in i.get("labels", ()) for i in items)

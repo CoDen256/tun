@@ -14,7 +14,8 @@ coincides only when the English search happens to hit the same entry.
 
 Each LEXIN entry whose oppslagsord equals `headword` once every
 parenthesised group is removed (DF7/LX2 — no other partial match) is ONE
-item: `def` → `definition.nb`, `eks` → `examples`. Items are grouped into
+item: `def` → `definition.nb` (split into a list on top-level `,`/`;`,
+`sense-synonym-lists` SY3), `eks` → `examples`. Items are grouped into
 `(entry, pos, gender)` candidates, so `stille opp` and `stille opp (for)`
 are one `stille opp` candidate with two items, the second carrying
 `complement: "for"` (SE3 — the only structural complement mark any source
@@ -50,7 +51,7 @@ from norwegian import normalise_phrase, parse_query, provider_headword
 from ordering import make_definition_blocks_contiguous
 from pos import canonical_pos
 from registry import registry
-from senses import Groups, make_item, require_nb
+from senses import Groups, make_item, require_nb, split_values
 
 from ._lexin import entry_gender, find
 
@@ -124,7 +125,7 @@ def _entry_item(entry, complement: str | None) -> dict | None:
             texts.append(text)
     labels.extend(entry.grammar)
     return make_item(
-        {"nb": "; ".join(texts)} if texts else None,
+        {"nb": split_values(texts)} if texts else None,
         complement=complement,
         labels=labels,
         examples=entry.examples,
@@ -186,7 +187,7 @@ class LexinExpressionsAdapter:
                         continue
                     groups.add(
                         expression, None, None,
-                        make_item({"nb": meaning}) if meaning else None,
+                        make_item({"nb": split_values(meaning)}) if meaning else None,
                     )
                 for raw in entry.compounds:
                     compound = _compound(raw)

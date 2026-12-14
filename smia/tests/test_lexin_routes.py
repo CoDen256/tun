@@ -66,7 +66,7 @@ def test_definitions_nb(client, serve):
         "entry": "avlyse",
         "pos": "verb",
         "definitions": [{
-            "definition": {"nb": "innstille, stanse, stoppe, skrinlegge"},
+            "definition": {"nb": ["innstille", "stanse", "stoppe", "skrinlegge"]},
             "examples": [{"nb": "konserten ble avlyst"}],
         }],
     }]

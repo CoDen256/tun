@@ -378,8 +378,14 @@ register_lookup_routes(app, "translations", _extract_translations_input, order=N
 # amended); dict.cc rows cached under 2 would keep the split items.
 # 4 (2026-12-09): dict.cc glosses become definition values and items sharing
 # a value merge, on every provider (`senses.merge_items`).
-DEFINITIONS_CACHE_VERSION = 4
-EXPRESSIONS_CACHE_VERSION = 2  # 2: the same, on /expressions
+# 5 (`sense-synonym-lists` SY1-SY4): `definition[lang]` becomes a list on
+# every provider, never a joined string; the kaikki `/expressions` filter
+# changes what candidates are offered at all. Every cached `/definitions`
+# and `/expressions` row describes the old shape, on every provider this
+# time — a kind-wide bump rather than a migration scoped to a few providers
+# (unlike `a7d3c5e9f2b4`'s), because every provider of both kinds changed.
+DEFINITIONS_CACHE_VERSION = 5
+EXPRESSIONS_CACHE_VERSION = 3  # 3: the same, on /expressions
 
 
 def _read_limit(body: dict) -> None:

@@ -27,12 +27,12 @@ def test_senses_are_items_with_aligned_english_examples():
     # SX26.
     candidates = _defs("rett")
     adjektiv = next(c for c in candidates if c["pos"] == "adjektiv")
-    glosses = [i["definition"]["en"] for i in adjektiv["definitions"]]
+    glosses = [v for i in adjektiv["definitions"] for v in i["definition"]["en"]]
     assert "right" in glosses and "straight" in glosses
     noun = next(c for c in candidates if c["pos"] == "substantiv")
     assert noun["gender"] == "en"
     assert {
-        "definition": {"en": "dish, course (part of a meal)"},
+        "definition": {"en": ["dish", "course (part of a meal)"]},
         "examples": [{"nb": "tre retters middag", "en": "three-course meal"}],
     } in noun["definitions"]
 
@@ -59,7 +59,7 @@ def test_etymologies_merge_and_labels_are_kaikkis_own():
     verbs = [c for c in _defs("stille") if c["pos"] == "verb"]
     assert len(verbs) == 1
     assert {
-        "definition": {"en": "to calm; to still"},
+        "definition": {"en": ["to calm", "to still"]},
         "labels": ["transitive", "archaic", "medicine"],
         "examples": [{"nb": "han stillet det blødende såret", "en": "he stilled the bleeding wound"}],
     } in verbs[0]["definitions"]
@@ -88,7 +88,10 @@ def test_expressions_are_the_derived_terms():
     by_text = {c["expression"]: c for c in _exprs("rett")}
     rett_og_slett = by_text["rett og slett"]
     assert rett_og_slett["pos"] == "adverb"
-    assert any(i["definition"]["en"] == "plainly and simply, quite simply" for i in rett_og_slett["definitions"])
+    assert any(
+        i["definition"]["en"] == ["plainly and simply", "quite simply"]
+        for i in rett_og_slett["definitions"]
+    )
     assert by_text["loddrett"] == {"expression": "loddrett"}
     assert by_text["vannrett"] == {"expression": "vannrett"}
     assert "holde tunga rett i munnen" not in by_text
@@ -101,3 +104,20 @@ def test_expressions_of_ta():
     assert by_text["ta knekken på"]["definitions"]
     assert by_text["godta"] == {"expression": "godta"}
     assert "ta det rolig" not in by_text
+
+
+def test_english_glosses_leaking_into_derived_are_not_expressions():
+    # `sense-synonym-lists` SY4, design.md's `falle` example: kaikki's own
+    # `derived` list mixes genuine derived terms with stray English glosses
+    # and context words that contain no form of the headword at all.
+    by_text = {c["expression"]: c for c in _exprs("falle")}
+    for stray in (
+        "fall", "fallen", "ramshackle", "noen", "be discontinued",
+        "break down", "tumble down", "fall down", "coincide with",
+        "settle down", "cease to apply", "turn out well",
+    ):
+        assert stray not in by_text, stray
+    for kept in ("forfalle", "overfalle", "falle bort", "falle sammen"):
+        assert kept in by_text, kept
+    assert "falleferdig" in by_text
+    assert "falleferdig = tumbledown" not in by_text

@@ -519,9 +519,10 @@ def expression_split(phrase: str, query_base: str) -> tuple[str, str | None]:
 class _Senses:
     """The items of ONE dict.cc term (an expression, or a complement sense):
     its rows WITHOUT a Norwegian gloss form one item — targets per language
-    joined `/`, most-used first, then alphabetically, so the live API and
-    the dump write the same string (`umschalten/umstellen`) — and every row
-    WITH a Norwegian gloss names a sense of its own (`å gå bort [dø]`).
+    a list, most-used first, then alphabetically, so the live API and the
+    dump order the same values the same way (`umschalten`, `umstellen` as two
+    list entries, never `/`-joined, `sense-synonym-lists` SY3) — and every
+    row WITH a Norwegian gloss names a sense of its own (`å gå bort [dø]`).
     Items sharing a value merge afterwards (`merge_items`)."""
 
     def __init__(self, complement: str | None = None):
@@ -592,7 +593,7 @@ def build_definition_candidates(rows, query_base: str) -> list[dict]:
     (`dictionary-adapter-fixes` DA1, `complement_of`): `å banne over
     noen/noe` joins `å banne`'s candidate as an item carrying `complement:
     "over noen/noe"`. A complement's rows form its items the way an
-    expression's do (`_Senses`: one item, targets joined `/`, glossed rows
+    expression's do (`_Senses`: one item, targets a list, glossed rows
     apart), so `jdn./etw. verfluchen` and `über jdn./etw. fluchen` are one
     sense. Complement items follow the plain ones, in their best row's order.
 
@@ -749,8 +750,9 @@ def build_expression_candidates(rows, query_base: str, recorded: set | None = No
     `rows` is `[(lang, Row)]` as for `/definitions`. ONE item per
     expression: the NO-EN and NO-DE targets merge into one `definition`
     (the operator: the pair "is always the same for the same expression"),
-    several targets of one language joined `/`, labels from both sides
-    merged and deduplicated (`_Senses`).
+    several targets of one language as a list (never `/`-joined,
+    `sense-synonym-lists` SY3), labels from both sides merged and
+    deduplicated (`_Senses`).
 
     `pos` is dict.cc's word class, the first one seen; the "others" entries
     (sentences, proverbs) carry none. `recorded` is the set of `(lang, row

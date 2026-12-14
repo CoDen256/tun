@@ -18,12 +18,14 @@ def adapter():
 
 
 def _words(result, lang="en"):
-    """Every `definition.<lang>` across a /definitions result (SE2 shape)."""
+    """Every `definition.<lang>` entry across a /definitions result (SE2
+    shape; SY1: the field is a list, never a joined string)."""
     return [
-        item["definition"][lang]
+        value
         for c in result["candidates"]
         for item in c["definitions"]
         if lang in item.get("definition", {})
+        for value in item["definition"][lang]
     ]
 
 
@@ -95,9 +97,9 @@ def test_gender_is_a_candidate_field_and_labels_are_plain(adapter):
     assert en and en[0]["pos"] == "substantiv"
     # The `[mann]` bracket is a gloss now (SE17), so it is a definition
     # value, not a label; guy/Typ/Kerl/Bursche share it and merge.
-    guy = next(i for i in en[0]["definitions"] if i["definition"].get("en") == "guy")
+    guy = next(i for i in en[0]["definitions"] if i["definition"].get("en") == ["guy"])
     assert guy["labels"] == ["uform.", "coll.", "ugs."]
-    assert "mann" in guy["definition"]["nb"].split("/")
+    assert "mann" in guy["definition"]["nb"]
     for c in result["candidates"]:
         for item in c["definitions"]:
             for label in item.get("labels", []):
@@ -109,7 +111,7 @@ def test_expressions_are_multi_word_entries_written_as_dictcc_writes_them():
     result = DictccStaticExpressionsAdapter().lookup({"query": "stille", "lang": "nb"})
     by_text = {c["expression"]: c for c in result["candidates"]}
     assert by_text["Sitt stille!"]["definitions"] == [
-        {"definition": {"en": "Sit still!", "de": "Sitz still!"}}
+        {"definition": {"en": ["Sit still!"], "de": ["Sitz still!"]}}
     ]
     assert "Stille vann har dypest grunn." in by_text
     assert "stille" not in by_text and "å stille" not in by_text
@@ -134,8 +136,9 @@ def test_only_the_exact_headword_survives(adapter):
     # ST1 feeds the dump rows through the shared exact-headword filter:
     # compounds (`e-bok`, `grønt lys`) and sentences are dropped.
     result = adapter.lookup({"query": "lys", "lang": "nb"})
-    # `fair [pale]`: the gloss is a definition value of its own word (SE17).
-    assert sorted(_words(result)) == ["bright", "fair/pale", "light"]
+    # `fair [pale]`: the gloss is a definition value of its own word (SE17),
+    # a list entry beside `fair`, never joined (SY3).
+    assert sorted(_words(result)) == ["bright", "fair", "light", "pale"]
     assert all(c["entry"] == "lys" for c in result["candidates"])
 
 
