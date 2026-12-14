@@ -209,7 +209,6 @@ textarea.in{resize:none;line-height:1.45;overflow:hidden;min-height:34px}
 .vp-desktop .bari{max-width:1240px;margin:0 auto;padding:0 max(16px,min(48px,4vw));gap:8px}
 .ib{height:44px;min-width:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:7px;color:var(--ink-2);padding:0 10px;font-size:14px;white-space:nowrap}
 .ib:hover{background:var(--sunk);color:var(--ink)}
-.ib.del:hover{color:var(--danger);background:var(--danger-soft)}
 .pri{min-width:0;height:44px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:0 18px;flex:1;white-space:nowrap}
 .pri:hover{filter:brightness(1.07)}
 .pri.clean{background:var(--sunk);color:var(--mute);font-weight:500}
@@ -298,7 +297,7 @@ kbd{font:500 10.5px var(--f-mono);color:var(--faint);border:1px solid var(--line
 .pl:hover{border-color:var(--ink)}
 .pl svg.i{width:12px;height:12px;fill:currentColor;stroke:none}
 .mt{border-collapse:collapse;font-size:13.5px;margin:2px 0 4px}
-.mt th{font:400 11.5px var(--f-ui);color:var(--mute);text-align:left;padding:2px 14px 2px 0;white-space:nowrap;vertical-align:top}
+.mt th{font:400 11.5px var(--f-ui);color:var(--mute);text-align:left;padding:2px 14px 2px 0;white-space:nowrap;vertical-align:top;max-width:120px;overflow:hidden;text-overflow:ellipsis}
 .mt td{padding:2px 0;color:var(--ink);font-weight:500}
 .cd.inf{align-items:flex-start}
 .cd.inf .use{margin-top:4px}
@@ -446,7 +445,15 @@ kbd{font:500 10.5px var(--f-mono);color:var(--faint);border:1px solid var(--line
 /* ---------- app shell (replaces the mockup's device frame) ---------- */
 html,body{margin:0;overflow:hidden}
 body{background:var(--bg)}
-.device{position:relative;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;width:100%;height:100vh;height:100dvh}
+/* editor-panel-nav PN5: iOS Safari's on-screen keyboard overlays the layout
+   viewport instead of shrinking it, so `100dvh` keeps `.device` — and the
+   pinned bar at the bottom of its flex column — sized to the area the
+   keyboard now sits on top of. `--app-h`, kept in sync with
+   `visualViewport.height` by ui.js, shrinks `.device` along with the part
+   of the screen that is actually visible, so the bar stays above the
+   keyboard. `100dvh` is the fallback until the first sync runs (and for a
+   platform with no `visualViewport`). */
+.device{position:relative;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;width:100%;height:100vh;height:100dvh;height:var(--app-h,100dvh)}
 .scroll{flex:1;overflow-y:auto;overflow-x:hidden;min-height:0}
 .wrap{padding:0 20px}
 .vp-desktop .wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,min(48px,4vw))}

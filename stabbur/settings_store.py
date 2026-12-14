@@ -259,6 +259,10 @@ SECTION_DEFAULTS = {
         "on_open": {"triage": True, "editor": False},
         "inflection_gate": True,
         "auto_continue": {"triage": 0, "editor": 0},
+        # editor-panel-nav PN2: on a phone, the gate's Continue (pressed,
+        # Enter, or automatic) switches the editor from the Word tab to the
+        # Sound tab, per context. Default on; off keeps today's behaviour.
+        "next_tab_after_continue": {"triage": True, "editor": True},
         "stages": {kind: 2 for kind in PREFILL_STAGE_KINDS},
     },
     "definitions": {
@@ -351,10 +355,14 @@ def _check_dialects(value, known, where) -> str | None:
 def validate_section(section: str, value) -> str | None:
     """Validates one PATCH fragment of a section. Returns an error or None."""
     if section == "prefill":
-        error = _check_keys(value, ("on_open", "inflection_gate", "auto_continue", "stages"), "prefill")
+        error = _check_keys(
+            value,
+            ("on_open", "inflection_gate", "auto_continue", "next_tab_after_continue", "stages"),
+            "prefill",
+        )
         if error:
             return error
-        for key in ("on_open", "auto_continue"):
+        for key in ("on_open", "auto_continue", "next_tab_after_continue"):
             if key in value:
                 error = _check_keys(value[key], PREFILL_CONTEXTS, f"prefill.{key}")
                 if error:
@@ -362,6 +370,9 @@ def validate_section(section: str, value) -> str | None:
         for ctx, on in (value.get("on_open") or {}).items():
             if not isinstance(on, bool):
                 return f"prefill.on_open.{ctx} must be a boolean"
+        for ctx, on in (value.get("next_tab_after_continue") or {}).items():
+            if not isinstance(on, bool):
+                return f"prefill.next_tab_after_continue.{ctx} must be a boolean"
         if "inflection_gate" in value and not isinstance(value["inflection_gate"], bool):
             return "prefill.inflection_gate must be a boolean"
         lo, hi = AUTO_CONTINUE_RANGE

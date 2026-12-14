@@ -271,7 +271,7 @@
     youtube_clip_before_sec: 5, youtube_clip_after_sec: 5,
     // stabbur-senses-model: the Settings sections (settings_store.py
     // SECTION_DEFAULTS), used only until the first settings read lands.
-    prefill: { on_open: { triage: true, editor: false }, inflection_gate: true, auto_continue: { triage: 0, editor: 0 }, stages: { definitions: 2, ipa: 2, audio: 2, expressions: 2 } },
+    prefill: { on_open: { triage: true, editor: false }, inflection_gate: true, auto_continue: { triage: 0, editor: 0 }, next_tab_after_continue: { triage: true, editor: true }, stages: { definitions: 2, ipa: 2, audio: 2, expressions: 2 } },
     definitions: { languages: {}, grouping: 'provider', prefill_senses: 3, prefill_examples: 2 },
     ipa: { dialects: { order: ['standard', 'east', 'southwest', 'west', 'central', 'north'], disabled: [] } },
     audio: { dialects: { order: ['standard', 'east', 'southwest', 'west', 'central', 'north', 'unassigned'], disabled: [] } },
@@ -1119,7 +1119,10 @@
     const order = shapeKeys(c.pos);
     const rows = Object.entries(c.par || {}).filter(([, v]) => hasText(v))
       .sort((a, b) => { const ia = order.indexOf(a[0]); const ib = order.indexOf(b[0]); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); })
-      .map(([k, v]) => `<tr><th>${esc(shapeLabel(k))}</th><td>${esc(v)}</td></tr>`).join('');
+      // PN1: the label is never cut off the sheet — CSS truncates it with
+      // `…` and the full text stands in `title` for a hover (desktop) or a
+      // long-press (phone, see the `pointerdown` delegate below).
+      .map(([k, v]) => `<tr><th title="${esc(shapeLabel(k))}">${esc(shapeLabel(k))}</th><td>${esc(v)}</td></tr>`).join('');
     return `<div class="cd inf"><div class="v"><b>${esc(c.hw)}${c.pos ? `<span class="pm">${esc(POSAB[c.pos] || c.pos)}</span>` : ''}</b><table class="mt">${rows}</table></div><button class="use ${u ? 'done' : ''}" data-act="g-pick" data-v="${i}" aria-pressed="${u}">${u ? 'Used' : 'Use'}</button></div>`;
   }
   function gateHtml() {
@@ -1849,8 +1852,12 @@
   function bar(ctx) {
     const d = S.vp === 'desktop';
     if (ctx === 'triage') {
+      // editor-panel-nav PN6: Save & mark ready takes Delete's old place on
+      // the bar; Delete moves into the ⋯ tray (its `D` shortcut and confirm
+      // are unchanged — the keyboard map and `t-del` dispatch both still key
+      // off the action name, not where a button for it lives).
       return `<div class="bar"><div class="bari">
-      <button class="ib del" data-act="t-del" aria-label="Delete">${ic('trash')}${d ? 'Delete <kbd>D</kbd>' : ''}</button>
+      <button class="ib" data-act="t-ready-here" aria-label="Save and mark ready">${ic('check')}${d ? 'Save &amp; mark ready' : ''}</button>
       ${d ? `<button class="ib" data-act="t-skip" aria-label="Skip">${ic('skip')}Skip <kbd>S</kbd></button>` : ''}
       <button class="ib" data-act="t-prev" aria-label="Previous">${ic('prev')}${d ? 'Previous <kbd>T</kbd>' : ''}</button>
       ${d ? '<span class="sp"></span>' : ''}
@@ -1882,7 +1889,7 @@
       return `<div class="pop" role="dialog"><div class="q">Delete “${esc(G.rule.title)}”?<small>${G.rule.usage_count ? `${G.rule.usage_count} note${G.rule.usage_count === 1 ? '' : 's'} still use it — unlink them first.` : 'The rule is removed. This cannot be undone.'}</small></div><div class="two"><button data-act="cancel">Cancel</button><button class="danger" data-act="grdel-yes" ${G.rule.usage_count ? 'disabled' : ''}>Delete</button></div></div>`;
     }
     const forceItem = '<button data-act="prefill-force">Force prefill<small>re-asks and replaces what is already filled</small></button>';
-    if (S.menu === 'triage') return `<div class="pop" role="menu">${S.vp === 'phone' ? '<button data-act="t-skip">Skip<span class="sp"></span><kbd>S</kbd></button>' : ''}${forceItem}<button data-act="t-ready-here">Save &amp; mark ready<small>stays on this note</small></button><button data-act="tdup">Duplicate note</button><button data-act="t-back">Send to back<span class="sp"></span><kbd>E</kbd></button><button data-act="t-save">Save<span class="sp"></span><kbd>M</kbd></button></div>`;
+    if (S.menu === 'triage') return `<div class="pop" role="menu">${S.vp === 'phone' ? '<button data-act="t-skip">Skip<span class="sp"></span><kbd>S</kbd></button>' : ''}${forceItem}<button data-act="tdup">Duplicate note</button><button data-act="t-back">Send to back<span class="sp"></span><kbd>E</kbd></button><button data-act="t-save">Save<span class="sp"></span><kbd>M</kbd></button><button class="danger" data-act="t-del">Delete<span class="sp"></span><kbd>D</kbd></button></div>`;
     if (S.menu === 'note') return `<div class="pop" role="menu">${forceItem}<button data-act="n-ready">Save &amp; mark ready</button><button data-act="dup">Duplicate note</button><button class="danger" data-act="n-del">Delete note</button></div>`;
     return '';
   }
@@ -2005,7 +2012,7 @@
         const ia = order.indexOf(a[0]); const ib = order.indexOf(b[0]);
         return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
       });
-      return `<div class="cd inf"><div class="v"><table class="mt">${entries.map(([a, b]) => `<tr><th>${esc(shapeLabel(a))}</th><td>${esc(b)}</td></tr>`).join('')}</table>${c.ctx ? `<small>${esc(c.ctx)}</small>` : ''}</div>${btn}</div>`;
+      return `<div class="cd inf"><div class="v"><table class="mt">${entries.map(([a, b]) => `<tr><th title="${esc(shapeLabel(a))}">${esc(shapeLabel(a))}</th><td>${esc(b)}</td></tr>`).join('')}</table>${c.ctx ? `<small>${esc(c.ctx)}</small>` : ''}</div>${btn}</div>`;
     }
     const v = `<b>${esc(c.v || c.raw || '')}</b>`;
     const lead = k === 'translations' ? `<span class="lg">${esc(c.lang)}</span>` : '';
@@ -2121,13 +2128,21 @@
     return `<button class="dh" data-act="dh" data-v="${esc(k)}" aria-expanded="${o}">${ic('caret')}${esc(d)}<span class="c">${n}</span></button>`;
   }
   const dhOpen = (kind, d) => !(S.sheet.dh && S.sheet.dh[`${kind}:${d}`] === false);
+  // editor-panel-nav PN3: inside a dialect, rows sort biggest place first —
+  // Oslo, Fredrikstad, Elverum · Trondheim, Malm · Tromsø, Sandnessjøen — an
+  // unranked or empty place follows, in smia's order (a stable sort leaves
+  // those exactly where the provider-major build below already put them).
+  const PLACE_RANK = ['Oslo', 'Fredrikstad', 'Elverum', 'Trondheim', 'Malm', 'Tromsø', 'Sandnessjøen'];
+  const placeRank = (place) => { const i = PLACE_RANK.indexOf(place); return i < 0 ? PLACE_RANK.length : i; };
   // Rows per enabled dialect, in the section's dialect order; inside a
-  // dialect the enabled providers in their order (SM26/SM27). `i` is the
-  // row's index in its provider's own answer, which the Use button carries.
+  // dialect the enabled providers in their order (SM26/SM27), then PN3's
+  // place rank. `i` is the row's index in its provider's own answer, which
+  // the Use button carries.
   function dialectGroups(kind, section, st) {
     const provs = enabledFor(kind);
     return enabledDialects(section).map((d) => ({
-      d, rows: provs.flatMap((p) => (((st.P[p] && st.P[p].list) || []).map((c, i) => ({ c, p, i })).filter((x) => x.c.dialect === d))),
+      d, rows: provs.flatMap((p) => (((st.P[p] && st.P[p].list) || []).map((c, i) => ({ c, p, i })).filter((x) => x.c.dialect === d)))
+        .sort((a, b) => placeRank(a.c.place) - placeRank(b.c.place)),
     })).filter((g) => g.rows.length);
   }
   function soundShell(kind, title, st, body) {
@@ -3260,6 +3275,7 @@
   function prefillSection(s) {
     const pf = s.prefill || {};
     const on = pf.on_open || {}; const ac = pf.auto_continue || {}; const st = pf.stages || {};
+    const nt = pf.next_tab_after_continue || {};
     const gate = pf.inflection_gate !== false;
     const tg = (act, k, val, label) => `<button class="tg" data-act="${act}" ${k ? `data-k="${k}"` : ''} aria-pressed="${val}" aria-label="${esc(label)}"></button>`;
     const step = (c) => { const n = ac[c] || 0; return `<div class="stepper"><button data-act="pf-delay" data-k="${c}" data-v="-1" aria-label="Shorter" ${n <= 0 ? 'disabled' : ''}>−</button><span>${n ? `${n} s` : 'Off'}</span><button data-act="pf-delay" data-k="${c}" data-v="1" aria-label="Longer" ${n >= 30 ? 'disabled' : ''}>+</button></div>`; };
@@ -3270,6 +3286,7 @@
     return `<section class="sg2"><h2>Prefill ${saveStatusSpan('prefill')}</h2>
       <div class="si"><div class="t">Prefill on open</div><div class="ctl">${PF_CTX.map(([c, l]) => `<span class="tgl">${l}${tg('pf-open', c, on[c] === true || (c === 'triage' && on[c] !== false), `Prefill on open in ${l}`)}</span>`).join('')}</div></div>
       <div class="si"><div class="t">Continue automatically</div><div class="ctl">${PF_CTX.map(([c, l]) => `<span class="tgl">${l}${step(c)}</span>`).join('')}</div></div>
+      <div class="si"><div class="t">Next tab after Continue<small>phone only: Continue moves to the Sound tab</small></div><div class="ctl">${PF_CTX.map(([c, l]) => `<span class="tgl">${l}${tg('pf-tab', c, nt[c] !== false, `Next tab after Continue in ${l}`)}</span>`).join('')}</div></div>
       <div class="si"><div class="t">Inflection gate</div>${tg('pf-gate', '', gate, 'Inflection gate')}</div>
       ${stages}</section>`;
   }
@@ -3877,6 +3894,7 @@
     if (!G || !G.open) return;
     clearInterval(gateTick);
     const e0 = E;
+    const ctx = gateCtx();
     const c = G.mode === 'edit' ? G.edit : G.cands[G.sel];
     if (c && !c.note) {
       const pos = c.pos || '';
@@ -3892,6 +3910,11 @@
     E.gate = null;
     E.s1q = {};
     E.prefilling = true;
+    // PN2: on a phone, Continue (pressed, Enter, or automatic — this is the
+    // one place all three funnel through) moves the editor from the Word
+    // tab to the Sound tab, per context, unless the operator switched it off
+    // in Settings → Prefill.
+    if (S.vp === 'phone' && ((settings().prefill || {}).next_tab_after_continue || {})[ctx] !== false) S.tab = 'sound';
     render();
     afterEdit();
     const kinds = STAGE_KINDS.filter((k) => stageOf(k) === 2);
@@ -3996,6 +4019,10 @@
       T.queue[T.index] = r.body;
       T.history.push({ type: 'accept', index: T.index, noteId: E.id });
       T.index += 1;
+      // PN4: closes any open suggestion sheet before the next note renders
+      // (the Related drawer already closes — showTriageNote's newEditor()
+      // calls xClose() for every navigation).
+      S.sheet = null; S.menu = null;
       await showTriageNote();
       toast(`“${text}” is ready`);
     },
@@ -5054,6 +5081,7 @@
       // ---- Settings → Prefill / Definitions
       case 'pf-open': { const on = (settings().prefill || {}).on_open || {}; const cur = on[b.dataset.k] === true || (b.dataset.k === 'triage' && on.triage !== false); patchSection('prefill', { on_open: { [b.dataset.k]: !cur } }, 'prefill'); break; }
       case 'pf-delay': { const cur = ((settings().prefill || {}).auto_continue || {})[b.dataset.k] || 0; patchSection('prefill', { auto_continue: { [b.dataset.k]: Math.max(0, Math.min(30, cur + Number(v))) } }, 'prefill'); break; }
+      case 'pf-tab': { const nt = (settings().prefill || {}).next_tab_after_continue || {}; patchSection('prefill', { next_tab_after_continue: { [b.dataset.k]: nt[b.dataset.k] === false } }, 'prefill'); break; }
       case 'pf-gate': patchSection('prefill', { inflection_gate: (settings().prefill || {}).inflection_gate === false }, 'prefill'); break;
       case 'pf-stage': patchSection('prefill', { stages: { [b.dataset.k]: Number(v) } }, 'prefill'); break;
       case 'def-keep': {
@@ -5265,6 +5293,30 @@
     pointerDown = false;
     if (renderPending) { renderPending = false; setTimeout(render, 0); }
   }, true);
+
+  // PN1: a truncated paradigm label (`.mt th`) shows its full text as a
+  // native `title` tooltip on desktop hover; a phone has no hover, so a
+  // long-press on the same cell raises it as a toast instead.
+  let labelPressTimer = null;
+  app.addEventListener('pointerdown', (e) => {
+    const th = e.target.closest && e.target.closest('.mt th[title]');
+    if (th) labelPressTimer = setTimeout(() => toast(th.getAttribute('title')), 500);
+  });
+  document.addEventListener('pointerup', () => clearTimeout(labelPressTimer));
+  document.addEventListener('pointercancel', () => clearTimeout(labelPressTimer));
+
+  // PN5: keep `--app-h` (ui.css's `.device`) in sync with the viewport the
+  // on-screen keyboard leaves visible — see the CSS comment on `.device`.
+  function syncViewportHeight() {
+    const vv = window.visualViewport;
+    document.documentElement.style.setProperty('--app-h', `${Math.round(vv ? vv.height : window.innerHeight)}px`);
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncViewportHeight);
+    window.visualViewport.addEventListener('scroll', syncViewportHeight);
+  }
+  window.addEventListener('resize', syncViewportHeight);
+  syncViewportHeight();
 
   // A scroll that MOVES the page closes an open picker, as in the reference.
   //

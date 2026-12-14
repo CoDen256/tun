@@ -585,6 +585,7 @@ def test_section_defaults(client, monkeypatch):
         "on_open": {"triage": True, "editor": False},
         "inflection_gate": True,
         "auto_continue": {"triage": 0, "editor": 0},
+        "next_tab_after_continue": {"triage": True, "editor": True},
         "stages": {"definitions": 2, "ipa": 2, "audio": 2, "expressions": 2},
     }
     assert body["definitions"]["grouping"] == "provider"
