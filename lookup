@@ -170,13 +170,11 @@ lookup_one() {
 	if [[ "$IPA_ONLY" == true ]]; then
 		local ipa
 		ipa=$(get_ipa "$query" "$lang_from") || { echo '```' && echo "error" && echo '```'; return; }
-		echo '```'
 		if [[ -n "$ipa" ]]; then
 			echo "[$ipa]"
 		else
 			echo "no IPA found"
 		fi
-		echo '```'
 		return
 	fi
 
@@ -186,23 +184,18 @@ lookup_one() {
 	else
 		translation=$(get_translation "$query" "$lang_from" "nb") || { echo '```' && echo "error" && echo '```'; return; }
 		if [[ -z "$translation" ]]; then
-			echo '```'
 			echo "no translation found for: $query"
-			echo '```'
 			return
 		fi
 	fi
 
 	local ipa
 	ipa=$(get_ipa "$translation" "nb") || { echo '```' && echo "$translation" && echo "error" && echo '```'; return; }
-	echo '```'
-	echo "$translation"
 	if [[ -n "$ipa" ]]; then
-		echo "[$ipa]"
+		echo "\`$translation [$ipa]\`"
 	else
-		echo "no IPA found"
+		echo "\`$translation []\`"
 	fi
-	echo '```'
 }
 
 for i in "${!WORDS[@]}"; do

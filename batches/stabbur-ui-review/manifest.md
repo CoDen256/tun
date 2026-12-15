@@ -148,7 +148,7 @@ projects: smia, stabbur
 | smia dictionary adapter fixes | archived: `smia/openspec/changes/archive/2026-12-14-dictionary-adapter-fixes` (DA1-DA5) + `…/2026-12-14-dictionary-adapter-afterfixes` (AF1-AF4) |
 | stabbur senses & expressions editor rehaul | archived: `smia/openspec/changes/archive/2026-12-14-sense-synonym-lists`, `stabbur/openspec/changes/archive/2026-12-14-senses-editor-rehaul`, `stabbur/openspec/changes/archive/2026-12-14-editor-panel-nav`, `stabbur/openspec/changes/archive/2026-12-14-note-list-filters` |
 | additional features | archived: `smia/openspec/changes/archive/2026-12-15-query-forms-and-spellings` (QF1-QF4), `stabbur/openspec/changes/archive/2026-12-15-notes-additional-features` (NA1-NA6); D174, D175, D176 |
-| adjustment to new api | building: `mjolnir/openspec/changes/projector-senses-model` (PS1-PS6) |
+| adjustment to new api | archived: `mjolnir/openspec/changes/archive/2026-12-15-projector-senses-model` (PS1-PS6) |
 | adjustment to new api v2| pending |
 
 ## Dropped / deferred
@@ -230,6 +230,13 @@ projects: smia, stabbur
 - Live risk carried to the checklist rather than decided: on the phone, React
   Native may clip a 4-cell variant row instead of wrapping it. The operator
   chose the table knowing this; a clip comes back as a backlog item.
+- *(Build session, 2026-12-15.)* PS3's "stored language-key order" turned out
+  to be unexpressible — stabbur stores `definition` as JSONB, which returns
+  two-letter keys alphabetically, so every mixed-language E line came out
+  German-first instead of the English-first rendering the operator accepted
+  on the mockup. The order is now an explicit `nb, en, de, rest` list in the
+  projector, and the delta spec and design were corrected in place. See
+  `DECISIONS-MADE.md`.
 
 ## Build notes: stabbur senses & expressions editor rehaul (2026-12-14)
 
@@ -268,3 +275,28 @@ projects: smia, stabbur
   acceptance criterion was observed live; only 1 of 12 actually was. Corrected
   in place before archiving (commit `0e07f2bcf`) rather than archived as
   written — see CLAUDE.md's note on corrected findings.
+
+
+## Build notes: adjustment to new api (2026-12-15)
+
+- The dev stack's stabbur image was **pre-NA5** at the start of the session
+  and its `GET /api/notes` served no `variants` at all, silently. A rebuild
+  fixed it. Worth remembering: a stale dev image makes a dependency look
+  implemented when it is not.
+- Four **pre-existing** dev-environment defects had to be worked around before
+  any dev publish could complete (dangling `logic_bundles.file_path` rows, a
+  `card_slots` row with no `card_content`, fixture slots with fake
+  `audio_sha256`, and `TUN_PUBLIC_BASE` being http so `POST
+  /builder/api/publish` is rejected by D53 *after* committing content). None
+  is caused by this change and none was fixed here; all are in
+  `OPERATOR-CHECKLIST.md` for the Quick Log.
+- The claude-in-chrome operator-Basic-Auth block is unchanged from the
+  `senses-editor-rehaul` session. Live UI verification was therefore replaced
+  by reading the HTML a real publish stored in `card_content` and comparing it
+  to the accepted mockup byte for byte. Pixel-level checks went to the
+  checklist rather than being claimed as passed.
+- The reviewer caught that `projector.test.js` imported its reference
+  implementation from the change folder, which `opsx:archive` moves — the
+  suite would have broken permanently at archive time. The mockup's
+  `notes.js` and `projectorAfter.js` are now vendored into
+  `builder/test/fixtures/`.

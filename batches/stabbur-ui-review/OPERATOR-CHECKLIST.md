@@ -340,3 +340,85 @@ rows instead; those resolved to their own speakers).
   - The Draft toggle is disabled on a ready note.
   - No "refill" wording anywhere.
   - After a replace, the phone pulls the replaced card's new content.
+
+---
+
+## Package: adjustment to new api (`mjolnir/openspec/changes/projector-senses-model`)
+
+Card building has been **suspended since D172**. This change is what makes it
+safe to turn back on: the builder now projects stabbur's post-D172/D173/D175
+note shape (`senses`, `headword`, `variants`) instead of the fields stabbur
+stopped serving.
+
+### Deploy
+
+1. Standard pull / build / restart. **stabbur must be on the
+   `notes-additional-features` build** — the builder reads `variants` from
+   `GET /api/notes`, which NA5 added. (The dev stack was running a pre-NA5
+   stabbur image during this build; a stale image there silently drops every
+   alternative-spellings table.)
+2. No migration. No schema change, no config value added or moved.
+3. **Re-enable card building** (the scheduler / the Publish button), which has
+   been off since D172.
+
+### Expect, and do not panic
+
+- **The first publish rewrites nearly every word and expression card.** The
+  forecast will show almost all of them as changed. Card ids, decks and
+  occurrences are untouched — only the N/E/X content is regenerated. This is
+  the intended effect, not a regression.
+
+### Live flows to test
+
+- [ ] **The run itself:** the publish completes, and its run log carries
+  `senses: <k> of <n> eligible notes carry senses` and **no** `examples:`
+  line. (Agent-verified on the dev stack.)
+- [ ] **The card that used to crash the publish:** a verb note whose
+  inflections are empty (`å ta farvel`) mints instead of throwing. Its card
+  shows the headword alone on N.
+- [ ] **On the phone — the variant table is the one real unknown.** Open a
+  word card with alternative spellings (`å lyve`, which has three). Its X
+  face ends in rows of four columns. The browser preview squeezes and wraps
+  them; **React Native may clip the last cell instead**, because it does not
+  shrink fixed-width children. The operator chose the table knowing this
+  (design session 2026-12-15). If it clips on the real phone, that comes back
+  as a new backlog item — it is not a build defect.
+- [ ] **On the phone — the raised tone digits.** `[ ²lyːvə ]` must draw the
+  `2` as a small raised digit, not an inline `²` character (in Poppins a
+  literal `¹` reads as an apostrophe). Check a word card, a listening card
+  and a pronunciation card.
+- [ ] **Definition language order.** A sense with both English and German
+  reads English first (`big / large / great / groß`). If you want a different
+  order, say so — it is now an explicit list in the projector, not whatever
+  Postgres hands back. See `DECISIONS-MADE.md`.
+- [ ] **Numbering lines up.** On a card with several senses, each X example
+  paragraph's number matches the E line it illustrates — including when a
+  middle sense has no examples (the numbers skip, they do not shift).
+- [ ] **Nothing from the old shape leaks:** no example translations on X, and
+  no `unsorted_examples` anywhere on a card.
+
+### Not verified by an agent, deliberately
+
+- **Pixel-level rendering in the hub preview popup and on the device.** The
+  gateway's operator Basic Auth hangs claude-in-chrome's automated
+  navigation, so the visual checks above were deferred to you. What *was*
+  verified is stronger than a screenshot in one respect: the HTML actually
+  stored in `card_content` by a real dev publish is byte-identical to the
+  mockup you accepted on 2026-12-15, for every one of its ten notes.
+
+### Pre-existing dev-stack defects found while testing (NOT this change)
+
+These broke the dev publish and were worked around to get a run; none is
+caused by `projector-senses-model`, and none was fixed here. They belong in
+the Quick Log:
+
+- `POST /builder/api/publish` **cannot succeed in the dev stack at all**:
+  `TUN_PUBLIC_BASE=http://localhost:8080` is rejected by the OTA publisher
+  (`publicBase must be https`, D53) — and it fails *after* the content has
+  already been committed. Production is https, so this is dev-only.
+- Runs started via `bin/run-pipeline.js` write **no** `job_logs` rows (the
+  CLI never passes `makeDbLogger`), so a CLI-triggered publish has an empty
+  run log.
+- Every row in the dev `logic_bundles` table points at a deleted `/tmp`
+  directory, so a dev publish dies in the pull phase with ENOENT until one is
+  repointed.
