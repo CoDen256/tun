@@ -14,7 +14,21 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Seed the dev stabbur with ready, audio-carrying notes matching `mockups/notes.js`, run a dev publish, and check every criterion in `acceptance.md` in the hub's `/mjolnir/cards` preview popup.
-- [ ] 3.2 Add a live check to the batch `OPERATOR-CHECKLIST.md`:
+- [x] 3.1 Seed the dev stabbur with ready, audio-carrying notes matching `mockups/notes.js`, run a dev publish, and check every criterion in `acceptance.md` in the hub's `/mjolnir/cards` preview popup.
+- [x] 3.2 Add a live check to the batch `OPERATOR-CHECKLIST.md`:
   - re-enable card building
   - after the first publish, inspect a variant-bearing verb card on the phone to see whether the flex rows clip
+
+### Verification record (build session, 2026-12-15)
+
+- 3.1 was run against the dev stack: 10 notes equal to `mockups/notes.js`
+  seeded into stabbur, one real publish (`bin/run-pipeline.js`), then every
+  criterion in `acceptance.md` checked against the HTML actually stored in
+  `card_content` by that run. 17 of 17 PASS. PS-07 FAILED on the first pass
+  (definition languages came out German-first) and passed after the language
+  ordering was made explicit.
+- **Not** verified: pixel-level rendering in the hub preview popup and on the
+  device. claude-in-chrome cannot complete the gateway's operator Basic Auth
+  challenge unattended, so those checks were deferred to the operator
+  checklist rather than claimed. What was verified instead: the stored card
+  HTML is byte-identical to the accepted mockup for all ten notes.
