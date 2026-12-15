@@ -55,7 +55,10 @@ function transcriptionHtml(note) {
   return ipa ? `[&ensp;${ipa} ]` : "";
 }
 
-const senses = (note) => (Array.isArray(note.senses) ? note.senses : []);
+// `filter(Boolean)` is not defensive clutter: ONE malformed note must never
+// fail the whole publish (D-F1), which is exactly the class of bug the `{}`
+// inflections crash belonged to.
+const senses = (note) => (Array.isArray(note.senses) ? note.senses.filter(Boolean) : []);
 
 // stabbur stores a complement with its own parentheses; the projection adds
 // its own, so the stored ones come off first.
@@ -87,8 +90,12 @@ function examplesBlocks(note) {
   const paragraphs = [];
   senses(note).forEach((sense, i) => {
     const examples = Array.isArray(sense.examples) ? sense.examples : [];
-    if (!examples.length) return;
-    paragraphs.push(`<p>${i + 1}. ${examples.map((ex) => ex.nb).filter(Boolean).join("<br>")}</p>`);
+    // The sentences are collected BEFORE the paragraph is committed, so a
+    // sense whose examples all lack `nb` is skipped rather than rendered as a
+    // bare dangling number.
+    const sentences = examples.map((ex) => ex && ex.nb).filter(Boolean);
+    if (!sentences.length) return;
+    paragraphs.push(`<p>${i + 1}. ${sentences.join("<br>")}</p>`);
   });
   return paragraphs;
 }
@@ -128,7 +135,7 @@ function participleBlock(note) {
 // PS4.3. One row per alternative spelling: its headword, then its own forms
 // read with the NOTE's part of speech.
 function variantsBlock(note) {
-  const variants = Array.isArray(note.variants) ? note.variants : [];
+  const variants = Array.isArray(note.variants) ? note.variants.filter(Boolean) : [];
   if (!variants.length) return "";
   return `<p>${variants
     .map(

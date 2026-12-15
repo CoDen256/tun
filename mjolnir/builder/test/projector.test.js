@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { project, NOTE_TYPES } from "../src/projector.js";
 import { fixtureNote } from "./fixtures/stabburNotes.js";
-import { NOTES as MOCKUP_ENTRIES } from "../../openspec/changes/projector-senses-model/mockups/notes.js";
+import { NOTES as MOCKUP_ENTRIES } from "./fixtures/mockupNotes.js";
+import { projectAfter } from "./fixtures/mockupProjectorAfter.js";
 
 const MOCKUP_NOTES = MOCKUP_ENTRIES.map((entry) => entry.note);
-import { projectAfter } from "../../openspec/changes/projector-senses-model/mockups/projectorAfter.js";
 
 test("projects all five note types without throwing, each with occurrence set + A matching 03-data-model.md's table", () => {
   // D91: word/expression drop "N" from their occurrence set (never
@@ -310,6 +310,36 @@ test("PS5: listening, pronunciation and grammar keep their per-language translat
   assert.equal(project(note).E, '<div class="center">hurry / rush<br>eilen / hasten</div>');
 });
 
+// These four were written on `word` notes before this change; word E is now
+// built from senses, so they are retargeted onto the types that still use
+// `translationsHtml`. The last one is the byte-identical guarantee for every
+// already-minted listening/pronunciation/grammar card.
+test("PS5: two values in one language share a line", () => {
+  const note = fixtureNote({ type: "listening", translations: [{ lang: "en", text: "hurry" }, { lang: "en", text: "rush" }] });
+  assert.equal(project(note).E, '<div class="center">hurry / rush</div>');
+});
+
+test("PS5: two languages, one value each, get a line each", () => {
+  const note = fixtureNote({ type: "grammar", translations: [{ lang: "en", text: "hurry" }, { lang: "de", text: "eilen" }] });
+  assert.equal(project(note).E, '<div class="center">hurry<br>eilen</div>');
+});
+
+test("PS5: language order follows first appearance", () => {
+  const note = fixtureNote({
+    type: "listening",
+    translations: [{ lang: "de", text: "eilen" }, { lang: "en", text: "hurry" }, { lang: "de", text: "hasten" }],
+  });
+  assert.equal(project(note).E, '<div class="center">eilen / hasten<br>hurry</div>');
+});
+
+test("PS5: unchanged for one value per language — the already-minted cards do not move", () => {
+  const note = fixtureNote({
+    type: "listening",
+    translations: [{ lang: "en", text: "house" }, { lang: "de", text: "Haus" }, { lang: "fr", text: "maison" }],
+  });
+  assert.equal(project(note).E, '<div class="center">house<br>Haus<br>maison</div>');
+});
+
 test("PS5: a translation with no language is grouped, not dropped", () => {
   const note = fixtureNote({
     type: "grammar",
@@ -342,4 +372,27 @@ test("every mockup note projects byte-identically to the accepted reference rend
     }
     assert.deepEqual(actual.occurrences, reference.occurrences);
   }
+});
+
+// --------------------------------------------------- one bad note, one card --
+// D-F1: a single malformed note must never fail the whole publish. These are
+// the shapes a review fuzz found could still throw.
+
+test("a null entry in senses or variants does not throw", () => {
+  const note = fixtureNote({
+    type: "word",
+    senses: [null, { definition: { en: ["real"] }, examples: [null, { nb: "Ekte." }] }],
+    variants: [null],
+  });
+  const card = project(note);
+  assert.equal(card.E, '<div class="center">1. real</div>');
+  assert.equal(card.X, '<div class="left"><p>1. Ekte.</p></div>');
+});
+
+test("a sense whose examples all lack nb gets no dangling numbered paragraph", () => {
+  const note = fixtureNote({
+    type: "word",
+    senses: [{ definition: { en: ["a"] }, examples: [{ en: "only a translation" }] }],
+  });
+  assert.equal(project(note).X, "");
 });
