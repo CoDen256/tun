@@ -1752,13 +1752,32 @@
     const d = S.vp === 'desktop'; const open = !!E.sx.open[c._id];
     const fl = E.sx.flash && E.sx.flash.id === c._id ? E.sx.flash : null;
     const [hl, hp] = senseHead(c.definition);
-    const others = defLangs(c.definition).filter((l) => l !== hl && hasL(c.definition, l));
+    // A language is drawn when it HAS pills — or when it is the one being
+    // edited right now, which is the only state in which it has none yet.
+    //
+    // `+ de` on a language with no pills used to do nothing at all, on both
+    // viewports: it set `definition.de = []` and put the caret there, but
+    // `hasL` is false for an empty array, so the line was never rendered,
+    // `lineHtml` never ran, the editable span never existed and `focusPed`
+    // found nothing to focus. The `+ de` button stayed, since `miss` asks
+    // the same question. Adding a language to a sense that already had
+    // pills in it worked, which is what made this look like a phone quirk.
+    //
+    // The expressions popup (`xSenseRow`) never had the bug — it keys its
+    // lines on `s.def[l] != null`, presence rather than content. This keeps
+    // the editor's stricter test and adds the one state it was missing, so
+    // a language opened and then abandoned still leaves no empty line
+    // behind. Nothing is persisted either way: `cleanDefinition` drops a
+    // language with no pills on save.
+    const editingL = (E.sx.edit && E.sx.edit.c === c._id) ? E.sx.edit.l : null;
+    const shown = (l) => hasL(c.definition, l) || l === editingL;
+    const others = defLangs(c.definition).filter((l) => l !== hl && shown(l));
     const cpx = (open || hasText(c.complement)) ? `<span class="cpx" contenteditable="plaintext-only" spellcheck="false" data-ed="cpl:${c._id}" data-ph="+ complement" title="Complement">${esc(c.complement || '')}</span>` : '';
     const meta = `<span class="smt">${others.join(' ')}${c.examples.length ? `<b class="exn">+${c.examples.length}</b>` : ''}</span>`;
     let body = '';
     if (open) {
       const lines = others.map((l) => `<div class="tl ${fl && fl.langs.includes(l) ? 'hl' : ''}"><span class="lang">${l}</span>${lineHtml(c, l, c.definition[l], true)}</div>`).join('');
-      const miss = SENSE_LANGS.filter((l) => l !== hl && !hasL(c.definition, l));
+      const miss = SENSE_LANGS.filter((l) => l !== hl && !shown(l));
       body = `<div class="snb">${lines}${miss.length ? `<div class="addl">${miss.map((l) => `<button data-act="s-addlang" data-c="${c._id}" data-l="${l}">+ ${l}</button>`).join('')}</div>` : ''}
       <div class="exl">${c.examples.map((x, j) => exRow(x, c._id, j, fl && j >= fl.ex)).join('')}</div>
       <button class="add" data-act="s-exadd" data-c="${c._id}">+ Example</button></div>`;
