@@ -100,7 +100,7 @@ ALLOWED_SETTINGS_KEYS = {
 # loss. Only a real answer is stored.
 CATALOGUE_TTL = 60.0
 _catalogue_lock = threading.Lock()
-_catalogue_cache: dict = {"at": 0.0, "value": None}
+_catalogue_cache: dict = {"at": float("-inf"), "value": None}
 
 
 def _cached_catalogue() -> dict:
