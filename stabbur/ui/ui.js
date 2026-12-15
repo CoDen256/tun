@@ -155,11 +155,18 @@
   // Part of speech has no endpoint of its own: it reads the inflections
   // lookup's reported `pos` (smia-enrichment-panel design D5).
   const API_KIND = { pos: 'inflections', inflections: 'inflections', ipa: 'ipa', translations: 'translations', audio: 'tts', definitions: 'definitions', expressions: 'expressions' };
-  // forvo/filmot have no API, so they are links at the bottom of the audio
-  // sheet, never boxes (design D9). Since tts-afterfixes they come from
-  // smia's own `/links` kind (one call, no provider), ordered and switched
-  // by the `links` provider list — never from /tts (SM30).
-  const LINKP = ['forvo', 'filmot'];
+  // Providers that are LINKS at the bottom of the audio sheet, never boxes
+  // (design D9): they have no API, so they can only ever hand back a URL.
+  // They come from smia's own `/links` kind (one call, no provider), ordered
+  // and switched by the `links` provider list — never from /tts (SM30).
+  //
+  // CORRECTED 2026-12-15: this read `['forvo', 'filmot']`. forvo HAS an API
+  // now (smia's `link-providers`) and is a real `/tts` provider again, so
+  // listing it here hid it from the audio sheet's provider boxes and from
+  // Settings → Audio → Providers — one of the two places that made it look
+  // like a cache that would not refresh. It is still a link as well; the
+  // `links` list below is what draws that, and the two are independent.
+  const LINKP = ['filmot', 'filmot_channels'];
   // Settings lists, in the reference's order. `pos` is its own list (served
   // from the inflections lookup, ordered independently); `stt` is smia's.
   // The Settings lists, in the reference's order, with the translations
@@ -368,6 +375,26 @@
     try {
       localStorage.setItem('stabbur_look', JSON.stringify({ theme: s.theme, value_color: s.value_color, value_color_custom: s.value_color_custom }));
     } catch { /* private mode */ }
+  }
+  async function refreshProviders() {
+    setSaveStatus('providers', 'Asking smia…', '');
+    const r = await api('/api/settings/providers/refresh', { method: 'POST' });
+    if (r.status !== 200) {
+      setSaveStatus('providers', errMsg(r, 'Could not reach smia'), 'bad');
+      return;
+    }
+    const before = JSON.stringify((settings().providers) || {});
+    if (r.body && r.body.settings) { S.settings = r.body.settings; applyLook(S.settings); }
+    else await loadSettings();
+    const changed = JSON.stringify((settings().providers) || {}) !== before;
+    const dropped = Object.entries((r.body && r.body.excluded) || {})
+      .map(([kind, names]) => `${kind}: ${names.join(', ')}`);
+    // Three different outcomes, said apart — "nothing happened" and "smia
+    // offers it but stabbur will not list it" are not the same answer.
+    let note = changed ? 'Updated from smia' : 'Already up to date';
+    if (dropped.length) note += ` · not listed here: ${dropped.join('; ')}`;
+    setSaveStatus('providers', note, changed ? 'ok' : '');
+    render();
   }
   async function loadSettings() {
     const r = await api('/api/settings');
@@ -3877,7 +3904,7 @@
     };
     const custom = s.value_color_custom || '#c2185b';
     const providers = s.providers || {};
-    return `<div class="wrap"><div class="ph"><h1>Settings</h1></div><div class="sets">
+    return `<div class="wrap"><div class="ph"><h1>Settings</h1><span class="sp"></span>${saveStatusSpan('providers')}<button class="btn-s" data-act="prov-refresh">${ic('redo')} Refresh providers</button></div><div class="sets">
       <section class="sg2"><h2>Appearance ${saveStatusSpan('appearance')}</h2>
         <div class="si"><div class="t">Theme<small>Auto follows the device</small></div>${seg('theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']])}</div>
         <div class="si"><div class="t">Value colour<small>the colour of everything you type</small></div><div class="swr">${[['blue', '#0b5cff'], ['teal', '#00897b'], ['violet', '#7c3aed'], ['orange', '#d9480f']].map(([k, c]) => `<button class="sw" data-act="set" data-k="value_color" data-v="${k}" aria-pressed="${s.value_color === k}" aria-label="${k}" title="${k}" style="--c:${c}"></button>`).join('')}<label class="sw swc" title="Custom" aria-pressed="${s.value_color === 'custom'}" style="--c:${esc(custom)}"><input type="color" id="s_valc" data-f="valc" value="${esc(custom)}" aria-label="Custom value colour"></label></div></div>
@@ -5693,6 +5720,16 @@
         render(); focusPed(`${c._id}:nb:new`); break;
       }
       case 's-grp': patchSection('definitions', { grouping: v }, 'definitions'); break;
+      // ---- Settings → Refresh providers
+      //
+      // stabbur reuses smia's provider catalogue for up to a minute, and
+      // there was no handle on that timer: a provider smia had just gained
+      // simply did not appear, with nothing on the page to press. This
+      // re-asks smia now. It also REPORTS what stabbur dropped on its own
+      // account (settings_store.EXCLUDED_PROVIDERS), because a provider
+      // missing for that reason looks identical to a stale cache and no
+      // amount of refreshing will ever change it.
+      case 'prov-refresh': refreshProviders(); break;
       // ---- Settings → Prefill / Definitions
       case 'pf-open': { const on = (settings().prefill || {}).on_open || {}; const cur = on[b.dataset.k] === true || (b.dataset.k === 'triage' && on.triage !== false); patchSection('prefill', { on_open: { [b.dataset.k]: !cur } }, 'prefill'); break; }
       case 'pf-delay': { const cur = ((settings().prefill || {}).auto_continue || {})[b.dataset.k] || 0; patchSection('prefill', { auto_continue: { [b.dataset.k]: Math.max(0, Math.min(30, cur + Number(v))) } }, 'prefill'); break; }

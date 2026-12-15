@@ -481,12 +481,31 @@ DEFAULT_PROVIDER_ORDER = {
 # stored order) still names them: dict.cc left inflections (SM17); dict.cc
 # and lexin left /translations for /definitions (SM33); forvo and filmot left
 # /tts for /links (SM30).
+#
+# CORRECTED 2026-12-15. `tts` read `("forvo", "filmot")` and that is why
+# `forvo` would not appear under Audio however long you waited: this list is
+# applied to smia's catalogue on EVERY read, so no amount of cache expiry
+# could ever surface it. The TTL was never the problem.
+#
+# SM30's ground for excluding forvo is gone — smia's `link-providers`
+# change gave it a real API, and it is a `/tts` provider again (and still a
+# `links` one). The exclusion stands for the filmot providers, which still
+# have no API and can only ever hand back a URL.
+#
+# READ THIS BEFORE ADDING A NAME HERE: a hardcoded denylist is a claim about
+# another service that this file cannot verify, and it fails SILENTLY and
+# PERMANENTLY when the claim expires — there is no error, no log line, and
+# no operator-visible difference from "smia does not offer it". Exclude a
+# provider only when listing it would be WRONG for stabbur's own reasons
+# (the kind means something different here), never as a way of tracking
+# what smia happens to register today. smia's catalogue is the source of
+# truth for that, and it already answers the question.
 _DICTCC = ("dictcc", "dictcc_api", "dictcc_static")
 EXCLUDED_PROVIDERS = {
     "inflections": _DICTCC,
     "pos": _DICTCC,
     "translations": (*_DICTCC, "lexin"),
-    "tts": ("forvo", "filmot"),
+    "tts": ("filmot", "filmot_channels"),
 }
 
 

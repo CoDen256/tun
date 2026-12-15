@@ -317,8 +317,52 @@ def register_settings_routes(app):
 
     @app.route("/api/settings", methods=["GET"])
     def get_settings():
+        # `?refresh=1` drops the cached catalogue first, so the read that
+        # follows asks smia again. The operator had no way to force this:
+        # the TTL is a process-global timer with no handle on it, and a
+        # settings page left open simply kept rendering the last answer.
+        if request.args.get("refresh") in ("1", "true", "yes"):
+            reset_catalogue_cache()
         with session_scope() as db:
             return jsonify(_serialize(db)), 200
+
+    @app.route("/api/settings/providers/refresh", methods=["POST"])
+    def refresh_provider_catalogue():
+        """Re-ask smia for its provider catalogue NOW, and answer with what
+        came back.
+
+        Two failures hid behind the absence of this endpoint. One was real
+        staleness (a provider smia gained inside the TTL). The other was a
+        provider stabbur FILTERS OUT for its own reasons
+        (`settings_store.EXCLUDED_PROVIDERS`), which no refresh can fix and
+        which used to be indistinguishable from staleness. So the answer
+        reports both: what smia offers, and what this stabbur dropped and
+        why — otherwise "I refreshed and it is still missing" remains
+        unanswerable from the UI."""
+        reset_catalogue_cache()
+        catalogue = _cached_catalogue()
+        if not catalogue:
+            # A failed fetch is never cached, so nothing has been poisoned
+            # — but the operator must not read this as "smia has nothing".
+            return jsonify({
+                "error": "smia's provider catalogue could not be read — is smia up?",
+                "catalogue": {}, "excluded": {},
+            }), 502
+        excluded = {}
+        for kind in (*PROVIDER_KINDS, TRANSLATIONS_KIND):
+            source = CATALOGUE_SOURCE.get(kind, kind)
+            dropped = [
+                p for p in catalogue.get(source, [])
+                if p in set(settings_store.EXCLUDED_PROVIDERS.get(kind.split(":", 1)[0], ()))
+            ]
+            if dropped:
+                excluded[kind] = dropped
+        with session_scope() as db:
+            return jsonify({
+                "catalogue": catalogue,
+                "excluded": excluded,
+                "settings": _serialize(db),
+            }), 200
 
     @app.route("/api/settings", methods=["PATCH"])
     def patch_settings():

@@ -31,6 +31,7 @@ from adapters._dictcc_terms import (
     build_definition_candidates,
     build_expression_candidates,
     complement_of,
+    expression_split,
     split_complement_tail,
 )
 from adapters.manual_link import ManualLinkAdapter, _filmot_url, _forvo_url, bare_form
@@ -271,6 +272,33 @@ def test_every_registered_provider_of_the_audited_kinds_is_covered():
 
 
 # --- QF2: an optional complement in parentheses ------------------------------
+
+
+def test_a_two_slot_frame_is_one_complement_of_the_verb():
+    """`anklage noen for noe` is ONE complement frame of `anklage`, not a
+    complement `for noe` of an expression `anklage noen`.
+
+    Reported live 2026-12-15: `anklage` showed no complement sense at all
+    and an expression `å anklage noen` in its place, because the tail
+    stopped at the preposition. dict.cc writes exactly one term here,
+    `å anklage noen for noe`."""
+    assert split_complement_tail("å anklage noen for noe") == ("å anklage", "noen for noe")
+    assert complement_of("å anklage noen for noe", "anklage") == ("å anklage", "noen for noe")
+    # ... and it is therefore NOT an expression of `anklage`: expression_split
+    # returns the phrase unchanged with no complement, which is how a
+    # complement sense is recognised and dropped from /expressions.
+    assert expression_split("å anklage noen for noe", "anklage") == ("å anklage noen for noe", None)
+    # The same frame without a preposition between the two slots.
+    assert split_complement_tail("å gi noen noe") == ("å gi", "noen noe")
+
+
+def test_a_reflexive_does_not_extend_the_complement_tail():
+    # `seg` is not an object slot, so the two-slot rule must not reach over
+    # it — `å ta seg av noe` keeps splitting where it always did.
+    assert split_complement_tail("å ta seg av noe") == ("å ta seg", "av noe")
+    assert split_complement_tail("å forsone seg (med noen/noe)") == (
+        "å forsone seg", "(med noen/noe)"
+    )
 
 
 def test_split_complement_tail_reads_an_optional_complement():

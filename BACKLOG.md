@@ -2,6 +2,17 @@
 
 ## Quick Log (Manual Dump)
 
+[bug] smia's pytest suite DELETES rows from the database it is pointed at,
+and smia's conftest has no guard — `tests/conftest.py`'s `clean_db` wipes
+`lookup_cache`, `tts_audio`, `dictcc_recording` and `provider_health`, and
+`test_filmot_channels.py` wipes `filmot_channel`. Inside the smia container
+`DATABASE_URL` points at the REAL `smia` database, so running the suite the
+obvious way destroys dev state silently. stabbur already solved this: its
+conftest refuses any database whose name does not end in `_test` and says
+how to override. smia should refuse the same way (a `smia_test` database
+already exists in the cluster). Found 2026-12-15 by running the suite
+during a browser test session and corrupting its state.
+
 ## Triage & Planned Packages
 
 > Last triaged 2026-12-15. The "stabbur ui review" items went to batch

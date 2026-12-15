@@ -473,6 +473,8 @@ def split_complement_tail(phrase: str) -> tuple[str, str] | None:
     `"å ta seg av noe"` -> `("å ta seg", "av noe")`,
     `"å ta farvel (med noen/noe)"` -> `("å ta farvel", "(med noen/noe)")`
     (QF2: an optional complement right after the headword),
+    `"å anklage noen for noe"` -> `("å anklage", "noen for noe")`
+    (a TWO-SLOT frame — see below),
     `"å stille noe til rådighet"` -> None (the object is not at the end)."""
     words = " ".join((phrase or "").split()).split(" ")
     end = len(words)
@@ -498,6 +500,20 @@ def split_complement_tail(phrase: str) -> tuple[str, str] | None:
         return None
     begin = end - 1
     if begin >= 2 and words[begin - 1].casefold() in PREPOSITIONS:
+        begin -= 1
+    # A TWO-SLOT frame: `å anklage noen for noe`, `å gi noen noe`. The verb
+    # takes both objects, so the whole `noen for noe` is ONE complement of
+    # the entry `å anklage` — not a complement `for noe` of an expression
+    # `å anklage noen`, which is what stopping at the preposition produced
+    # and what the operator reported: `anklage` had no complement sense at
+    # all, and an expression appeared in its place.
+    #
+    # Only a real OBJECT SLOT extends the tail (`noe`, `noen`, `noen/noe`).
+    # A reflexive does NOT — `seg` is not a slot, which is what keeps
+    # `å ta seg av noe` splitting at `å ta seg` as it always has. And the
+    # rest must keep at least one word of its own, so a bare `noen for noe`
+    # cannot consume its whole phrase.
+    if begin >= 2 and words[begin - 1].casefold() in OBJECT_SLOTS:
         begin -= 1
     return " ".join(words[:begin]), " ".join(words[begin:])
 

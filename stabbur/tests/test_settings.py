@@ -590,10 +590,14 @@ SMIA_CATALOGUE = {
     "inflections": ["kaikki", "ordbank", "dictcc_api"],
     "ipa": ["kaikki", "nst"],
     "tts": ["dictcc_api", "kaikki", "pygmalion", "forvo", "filmot"],
+    # ^ `forvo` is a real /tts provider since smia's `link-providers`, and
+    # `filmot` is still link-only. Both are left in this fixture on purpose:
+    # the exclusion test below has to see a catalogue that names the one
+    # stabbur drops AND the one it must now keep.
     "translations": ["bing", "dictcc", "google", "lexin"],
     "definitions": ["dictcc_api", "dictcc_static", "google", "kaikki", "lexin", "ordbokene"],
     "expressions": ["dictcc_api", "dictcc_static", "kaikki", "lexin", "ordbokene"],
-    "links": ["filmot", "forvo"],
+    "links": ["filmot", "forvo", "filmot_channels"],
 }
 
 
@@ -647,15 +651,21 @@ def test_new_kinds_and_default_provider_orders(client, monkeypatch):
     # SM-C setup order; dictcc_static (catalogue-only) appended.
     assert providers["definitions"]["order"] == ["ordbokene", "lexin", "dictcc_api", "kaikki", "google", "dictcc_static"]
     assert providers["expressions"]["order"][:4] == ["ordbokene", "lexin", "dictcc_api", "kaikki"]
-    assert providers["links"]["order"] == ["forvo", "filmot"]
+    assert providers["links"]["order"] == ["forvo", "filmot", "filmot_channels"]
     assert providers["translations:en"]["order"] == ["google", "bing"]
     assert "examples" not in providers
 
 
 def test_excluded_providers_are_never_listed(client, monkeypatch):
     """SM17 (dict.cc out of inflections), SM33 (dict.cc and lexin out of
-    translations), SM30 (forvo/filmot out of /tts) — even when the catalogue
-    or a stored order still names them."""
+    translations), SM30 (the filmot providers out of /tts) — even when the
+    catalogue or a stored order still names them.
+
+    SM30 USED TO COVER `forvo` TOO, and that is exactly how it went wrong:
+    smia gave forvo a real API (`link-providers`) and this list kept it out
+    of Audio with no error and nothing to press, which read as a provider
+    cache that would not refresh. The exclusion is now what it claims to be
+    — providers that can only ever hand back a URL."""
     _mock_catalogue(monkeypatch, SMIA_CATALOGUE)
     client.patch(
         "/api/settings",
@@ -666,7 +676,8 @@ def test_excluded_providers_are_never_listed(client, monkeypatch):
     assert providers["inflections"]["order"] == ["kaikki", "ordbank"]
     assert providers["pos"]["order"] == ["kaikki", "ordbank"]
     assert providers["translations:en"]["order"] == ["bing", "google"]
-    assert providers["tts"]["order"] == ["dictcc_api", "kaikki", "pygmalion"]
+    # filmot dropped, forvo kept: the catalogue names both.
+    assert providers["tts"]["order"] == ["dictcc_api", "kaikki", "pygmalion", "forvo"]
 
 
 def test_a_section_patch_is_partial_and_merges(client, monkeypatch):
@@ -730,3 +741,76 @@ def test_ipa_and_audio_dialect_lists_are_independent(client, monkeypatch):
 def test_invalid_section_values_are_refused(client, monkeypatch, body):
     _mock_catalogue(monkeypatch, SMIA_CATALOGUE)
     assert client.patch("/api/settings", json=body, headers=AUTH).status_code == 400
+
+
+# ------------------------------------------- refreshing the catalogue ------
+#
+# The catalogue is reused for CATALOGUE_TTL seconds and there was no handle
+# on that timer: a provider smia had just gained did not appear, and the
+# page had nothing to press. These cover the handle, and — just as
+# important — that the answer distinguishes "stale" from "stabbur will not
+# list this one, refresh as often as you like".
+
+def test_refresh_re_asks_smia_within_the_ttl(client, monkeypatch):
+    calls = []
+
+    def fake_get(path, timeout=20.0):
+        calls.append(path)
+        # The second answer is what a provider appearing in smia looks like.
+        if len(calls) == 1:
+            return 200, {"tts": ["dictcc_api"], "ipa": ["nst"]}
+        return 200, {"tts": ["dictcc_api", "forvo"], "ipa": ["nst"]}
+
+    settings_routes.reset_catalogue_cache()
+    monkeypatch.setattr(smia_client, "get", fake_get)
+
+    assert client.get("/api/settings", headers=AUTH).get_json()["providers"]["tts"]["order"] == ["dictcc_api"]
+    # A second read inside the TTL is served from the cache — that is the
+    # behaviour being worked around, not a bug.
+    client.get("/api/settings", headers=AUTH)
+    assert len(calls) == 1
+
+    body = client.post("/api/settings/providers/refresh", headers=AUTH).get_json()
+    assert len(calls) == 2
+    assert body["catalogue"]["tts"] == ["dictcc_api", "forvo"]
+    assert body["settings"]["providers"]["tts"]["order"] == ["dictcc_api", "forvo"]
+
+
+def test_refresh_reports_what_stabbur_itself_drops(client, monkeypatch):
+    # The failure this closes: `filmot` is in smia's tts list and will NEVER
+    # appear under Audio, for stabbur's own reasons. Without this, that is
+    # indistinguishable from a cache that has not caught up.
+    _mock_catalogue(monkeypatch, {"tts": ["dictcc_api", "forvo", "filmot"], "ipa": ["nst"]})
+    body = client.post("/api/settings/providers/refresh", headers=AUTH).get_json()
+    assert body["excluded"]["tts"] == ["filmot"]
+    assert "forvo" not in body["excluded"].get("tts", [])
+    assert body["settings"]["providers"]["tts"]["order"] == ["dictcc_api", "forvo"]
+
+
+def test_refresh_says_so_when_smia_cannot_be_read(client, monkeypatch):
+    settings_routes.reset_catalogue_cache()
+    monkeypatch.setattr(
+        smia_client, "get",
+        lambda path, timeout=20.0: (_ for _ in ()).throw(smia_client.SmiaUnavailableError("down")),
+    )
+    resp = client.post("/api/settings/providers/refresh", headers=AUTH)
+    assert resp.status_code == 502
+    # Never "smia has no providers" — an empty catalogue read as an answer
+    # is how a blip becomes a settings page that quietly lists nothing.
+    assert "smia" in resp.get_json()["error"]
+
+
+def test_refresh_query_param_on_the_plain_read(client, monkeypatch):
+    calls = []
+
+    def fake_get(path, timeout=20.0):
+        calls.append(path)
+        return 200, {"tts": ["dictcc_api"], "ipa": ["nst"]}
+
+    settings_routes.reset_catalogue_cache()
+    monkeypatch.setattr(smia_client, "get", fake_get)
+    client.get("/api/settings", headers=AUTH)
+    client.get("/api/settings", headers=AUTH)
+    assert len(calls) == 1
+    client.get("/api/settings?refresh=1", headers=AUTH)
+    assert len(calls) == 2
