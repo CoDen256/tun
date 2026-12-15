@@ -4,7 +4,9 @@
 
 ## Triage & Planned Packages
 
-> Last triaged 2026-12-14. The "stabbur ui review" items went to batch `stabbur-ui-review`.
+> Last triaged 2026-12-15. The "stabbur ui review" items went to batch
+> `stabbur-ui-review`; the smia /links providers package went to batch
+> `smia-link-providers`.
 
 [idea] multiple senses as separate occurances
 [idea] alternate the audios when minting cards if available more audios, this should allow to support more audios per note.
@@ -37,14 +39,6 @@ a) tonelag notes: i put two identically sounding words, difference only in the t
   [content] y/i listening pairs, use calst for generating pronounciation/listening exercises notes, using existing pygmalion/calst data
   [idea] prepositions and other types of PoS should be done in expressions/sentences, expressions as well, everything except adj/noun/verbs, maybe redone in adifferent fasion
 
-
-### smia /links providers (forvo, filmot)
-projects: smia
-
-- forvo not includes "overraske" when searching for "å overraske" and vice verca, same goes with "en/ei", and it also sometimes provides examplse, where it has no pronounciation for "vilje", but there is one for "med vilje" (or similar)
-- forvo add implement as seprate provider, crawl the website, or use the api, try to crawl first
-- filmot include channels: https://filmot.com/search/%22straks%22/1?channelID=UCYM3pKj9tFQOXc2XcJmj8Vg%2CUCbrUYR892qBNQyY3DEqfTBg%2CUC-kvsbMKDTLfbdzmgGQ7rNQ%2CUCztnwIx2n5Emrz8czAE7IpQ%2CUCqXBQZy_jJ-o8-xTaYiB12g%2CUC581Mv3nv_E2bzHpKI-1Svw%2CUCYtPCrC03j9txRKY1Kw3EFw%2CUC9ji5i742uSV6hR4Cb7P5rQ%2CUCfkUVxHfwtQE4yN9nDsJhAQ%2CUCqWoJZtKdR5j5gC8xrQV1lQ&lang=no&hideDeleted=1&gridView=1&, let it be easily configurable in smia
-- filmot and forvo should ignore the en/et/ei and complements or
 
 ### /tts and /links nrk.tv 
 separate service that indexes and let's search through nrk.tv corpus
