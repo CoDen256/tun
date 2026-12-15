@@ -139,6 +139,19 @@ projects: smia, stabbur
   should read the final API shape.
 - `notes-additional-features` adds one Alembic migration (`notes.variants`,
   NA5). NA2 is a command, not a migration.
+- *(Added 2026-12-15, `adjustment to new api v2` design.)* The package's three
+  changes are independent of each other and may build in any order:
+  `builder-audio-and-publish-fixes` (mjolnir builder), `ota-pull-ingest-robustness`
+  (mjolnir hub, root spec) and `smia-api-realignment` (hover-translate). They
+  share no file. `builder-audio-and-publish-fixes` and
+  `ota-pull-ingest-robustness` both land in mjolnir, so run their test suites
+  one at a time.
+- `smia-api-realignment` is the first change in this workflow to live in the
+  **`hover-translate` submodule**, which is its own repository (D154). The
+  operator authorised building it there (2026-12-15): commit inside the
+  submodule, push to its own remote, then commit the moved submodule pointer
+  in `tun`. This does not reverse D154 — hover-translate stays an external
+  client and is never deployed by this stack.
 - Design sessions can all run in parallel. Only builds follow the order above.
 
 ## Status
@@ -149,7 +162,7 @@ projects: smia, stabbur
 | stabbur senses & expressions editor rehaul | archived: `smia/openspec/changes/archive/2026-12-14-sense-synonym-lists`, `stabbur/openspec/changes/archive/2026-12-14-senses-editor-rehaul`, `stabbur/openspec/changes/archive/2026-12-14-editor-panel-nav`, `stabbur/openspec/changes/archive/2026-12-14-note-list-filters` |
 | additional features | archived: `smia/openspec/changes/archive/2026-12-15-query-forms-and-spellings` (QF1-QF4), `stabbur/openspec/changes/archive/2026-12-15-notes-additional-features` (NA1-NA6); D174, D175, D176 |
 | adjustment to new api | archived: `mjolnir/openspec/changes/archive/2026-12-15-projector-senses-model` (PS1-PS6) |
-| adjustment to new api v2| pending |
+| adjustment to new api v2 | designed: `mjolnir/openspec/changes/builder-audio-and-publish-fixes` (AP1-AP6), `openspec/changes/ota-pull-ingest-robustness` (OP1-OP2), `hover-translate/openspec/changes/smia-api-realignment` (SA1-SA6) |
 
 ## Dropped / deferred
 
@@ -162,6 +175,18 @@ projects: smia, stabbur
   It files `banne på` as an `EXPR` sub-article with no preposition mark, so it
   stays an `/expressions` candidate (operator, 2026-12-14). The dict.cc half
   is DA1.
+
+- *(adjustment to new api v2)* "[bug] projector throws on a verb note whose
+  `inflections` is an empty object `{}`": **already fixed**, verified in the
+  design session 2026-12-15. `projector.js` `formLines` now reads
+  `const inf = inflections || {}` and `ensurePrefix` is gone — fixed by
+  `projector-senses-model` (PS-02) in the previous package. Not re-implemented;
+  `builder-audio-and-publish-fixes` AP-33 re-checks it so the item is not
+  silently lost.
+- *(adjustment to new api v2)* "[idea] additional help with hover-translate ...
+  copy the links from forvo": kept, as `smia-api-realignment` SA6. smia's
+  `/links` gives only the Forvo *page* URL, so the audio address is read from
+  the page by a site adapter instead.
 
 ## Builder's judgment (tier 2): smia dictionary adapter fixes
 
@@ -237,6 +262,34 @@ projects: smia, stabbur
   on the mockup. The order is now an explicit `nb, en, de, rest` list in the
   projector, and the delta spec and design were corrected in place. See
   `DECISIONS-MADE.md`.
+
+## Builder's judgment (tier 2): adjustment to new api v2
+
+- `builder-audio-and-publish-fixes` 2.1: which ffmpeg loudness filter and what
+  gating to use for sub-second clips. The one hard constraint is that the
+  measurement must be **stable across repeated runs of the same file** — an
+  unstable one would flap a card's audio hash and trigger a publish every
+  night, defeating AP1.
+- How the per-card published loudness/hash record (task 3.2) is stored.
+- `ota-pull-ingest-robustness` 2.1: the mechanism for ingesting off the request
+  path. `maybeIngest`'s existing cooldown already implies a cadence.
+- `smia-api-realignment` 2.3: the exact shape of the migrated two-kind setting,
+  and 5.2's method of resolving a Forvo recording's audio address from the
+  page.
+- The operator decided everything visual against the mockups (2026-12-15): the
+  four rule defaults (−24 / −19 / +12 / −40), quiet-only lifting with the floor
+  as a widenable setting, a separate `Audio` rail entry rather than extending
+  Schedule, measure-then-apply with before/after playback, two distinct strip
+  markers rather than reusing the one, and in the tooltip a bare coloured dot
+  with no letters and no legend.
+- **Explicitly constrained, not deferred:** the hover-translate tooltip must
+  NOT be rebuilt from its mockup. Only the kind dot and pos/gender in the
+  existing gloss are in scope; a word header and tooltip buttons appeared in an
+  early mockup draft and contradict recorded `tooltip-surface` requirements.
+  See `smia-api-realignment` design SA4.
+- Live risk carried to the checklist rather than decided: whether to run the
+  loudness retrospective pass on the live system at all. Applying it causes a
+  one-off re-download of exactly the lifted clips.
 
 ## Build notes: stabbur senses & expressions editor rehaul (2026-12-14)
 
