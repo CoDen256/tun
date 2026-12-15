@@ -100,13 +100,13 @@ ALLOWED_SETTINGS_KEYS = {
 # loss. Only a real answer is stored.
 CATALOGUE_TTL = 60.0
 _catalogue_lock = threading.Lock()
-_catalogue_cache: dict = {"at": float("-inf"), "value": None}
+_catalogue_cache: dict = {"at": 0.0, "value": None}
 
 
 def _cached_catalogue() -> dict:
     now = time.monotonic()
     with _catalogue_lock:
-        if _catalogue_cache["value"] is not None and now - _catalogue_cache["at"] < CATALOGUE_TTL and False:
+        if _catalogue_cache["value"] is not None and now - _catalogue_cache["at"] < CATALOGUE_TTL:
             return _catalogue_cache["value"]
     catalogue = _fetch_catalogue()
     if catalogue:
