@@ -1512,12 +1512,19 @@
   // is `<sugId>:<exIndex>`; `rl`/`rex` are `<rowKey>:<lineIndex>[:<exIndex>]`
   // where `rowKey` resolves through `xUnion` (xRow's own grouping key, SM36
   // for Provider rows, SR10's variant groups for Expression rows).
+  // A candidate example carries internal bookkeeping (`id`, from xSense's
+  // `xe${++xSeq}` tagging) that must never reach a stored note — pulling
+  // one into a sense or Unsorted keeps only the saved shape.
+  function stripPullId(ex) {
+    const { id, ...rest } = ex;
+    return rest;
+  }
   function pullOneItem(kind, key) {
     if (kind === 'sugex') {
       const [sid, ji] = key.split(':');
       const raw = sugById(sid); if (!raw) return null;
       const it = keptSug(raw); const ex = (it.examples || [])[+ji];
-      return ex ? { ...ex } : null;
+      return ex ? stripPullId(ex) : null;
     }
     const parts = key.split(':'); const lineIdx = +parts[parts.length - (kind === 'rex' ? 2 : 1)];
     const rowKey = parts.slice(0, parts.length - (kind === 'rex' ? 2 : 1)).join(':');
@@ -1525,7 +1532,7 @@
     if (!line) return null;
     if (kind === 'rex') {
       const ex = line.examples[+parts[parts.length - 1]];
-      return ex ? { ...ex } : null;
+      return ex ? stripPullId(ex) : null;
     }
     // SR6: a pulled SENSE LINE becomes an example. nb is the expression
     // (+ its complement); a Norwegian-only line appends its pills in
