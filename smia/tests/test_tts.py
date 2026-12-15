@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from adapters.manual_link import ManualLinkAdapter, _filmot_url, _forvo_url
 from app import app as real_app
 from audio_cache import fetch, store
@@ -135,13 +137,17 @@ def test_links_rejects_a_provider_field(monkeypatch):
     assert "provider" in resp.get_json()["error"]
 
 
-def test_tts_refuses_a_link_provider(monkeypatch):
+@pytest.mark.parametrize("provider", ["filmot", "filmot_channels"])
+def test_tts_refuses_a_link_provider(monkeypatch, provider):
+    # `forvo` used to be the case here; it is a /tts provider now
+    # (`link-providers` D1), so the rule is shown with the providers it
+    # still holds for — the ones that can only ever hand back a URL.
     monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
     resp = real_app.test_client().post(
-        "/tts", json={"query": "hygge", "lang": "nb", "provider": "forvo"},
+        "/tts", json={"query": "hygge", "lang": "nb", "provider": provider},
         headers={"Authorization": "Bearer test-token"},
     )
     assert resp.status_code == 400
     # TT04: the refusal NAMES the provider — "unknown provider" alone makes
     # the caller guess which field was wrong.
-    assert "forvo" in resp.get_json()["error"]
+    assert provider in resp.get_json()["error"]

@@ -23,7 +23,7 @@ import pathlib
 import pytest
 
 from adapters import _ordbokene
-from adapters import dictcc_api, dictcc_static, google_translate, kaikki, kaikki_definitions
+from adapters import dictcc_api, dictcc_static, forvo, google_translate, kaikki, kaikki_definitions
 from adapters import kaikki_ipa, kaikki_tts, lexin_definitions, nst, ordbank, pygmalion_tts
 from adapters import ordbokene_definitions as od
 from adapters._dictcc_terms import (
@@ -199,6 +199,10 @@ def sent(monkeypatch):
         monkeypatch.setattr(module, "session_scope", fake_scope)
 
     monkeypatch.setattr(dictcc_api, "_get_json", lambda params: out.append(params) or {})
+    # forvo's one discovery call is the seam: what it SEARCHES for is what
+    # must never carry the article.
+    monkeypatch.setattr(forvo, "_search", lambda term, code: out.append(term) or [])
+    monkeypatch.setattr(forvo, "_pronunciations", lambda text, code: [])
     monkeypatch.setattr(dictcc_api, "_fetch_recordings", lambda lp, ids: {})
     monkeypatch.setattr(dictcc_static, "_rows", lambda sql, params: out.append(params) or [])
     monkeypatch.setattr(google_translate, "_get", lambda params: out.append(params) or {})
@@ -229,6 +233,7 @@ _AUDIT = [
     ("expressions", "lexin", lexin_definitions.LexinExpressionsAdapter),
     ("expressions", "ordbokene", od.OrdbokeneExpressionsAdapter),
     ("tts", "dictcc_api", dictcc_api.DictccApiTtsAdapter),
+    ("tts", "forvo", forvo.ForvoTtsAdapter),
     ("tts", "kaikki", kaikki_tts.KaikkiTtsAdapter),
     ("tts", "pygmalion", pygmalion_tts.PygmalionTtsAdapter),
     ("inflections", "kaikki", kaikki.KaikkiAdapter),
@@ -258,6 +263,8 @@ def test_every_registered_provider_of_the_audited_kinds_is_covered():
     from registry import registry
 
     covered = {(k, p) for k, p, _ in _AUDIT} | {("ipa", "nst"), ("ipa", "kaikki")}
+    # `links` is deliberately NOT audited here: its providers are covered
+    # by `bare_form` directly (see the QF1.5 cases above and test_tts.py).
     for kind in ("definitions", "expressions", "tts", "ipa", "inflections"):
         for provider in registry.providers_for(kind):
             assert (kind, provider) in covered, (kind, provider)
