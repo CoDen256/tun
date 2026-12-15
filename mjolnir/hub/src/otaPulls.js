@@ -128,8 +128,17 @@ function readNewText(fullPath, stat) {
     return { text, cursor: { size: stat.size, mtimeMs: stat.mtimeMs, offset: stat.size } };
   }
 
+  // THE CURSOR IDENTIFIES THE FILE, NOT JUST ITS PATH (OP1). `offset <= size`
+  // alone cannot tell a rolled-and-regrown file from the one the offset was
+  // recorded against: Caddy renames the old log aside and opens a fresh one
+  // at the same path, and that fresh file can grow past the stale offset
+  // before the next tick. The inode is the direct expression of "this is a
+  // different file" on Linux, and `stat` already holds it — so a changed
+  // inode resets to zero exactly like a shrunk size does, for a different
+  // reason.
   const prev = fileCursors.get(fullPath);
-  let start = prev && prev.offset <= stat.size ? prev.offset : 0;
+  const sameFile = !!prev && prev.ino === stat.ino;
+  let start = sameFile && prev.offset <= stat.size ? prev.offset : 0;
   if (start === stat.size) return null;
 
   const fd = fs.openSync(fullPath, "r");
@@ -146,7 +155,12 @@ function readNewText(fullPath, stat) {
     text = text.slice(0, lastNl + 1);
     return {
       text,
-      cursor: { size: stat.size, mtimeMs: stat.mtimeMs, offset: start + Buffer.byteLength(text, "utf8") },
+      cursor: {
+        ino: stat.ino,
+        size: stat.size,
+        mtimeMs: stat.mtimeMs,
+        offset: start + Buffer.byteLength(text, "utf8"),
+      },
     };
   } finally {
     fs.closeSync(fd);

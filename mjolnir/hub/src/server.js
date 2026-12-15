@@ -84,7 +84,6 @@ import { checkOccurrenceIntegrity } from "../../builder/src/integrity.js";
 import { buildInsights } from "./insights.js";
 import { renderInsightsPage } from "./insightsPage.js";
 import {
-  maybeIngest,
   pullStats,
   listPullEvents,
   countPullEvents,
@@ -1367,12 +1366,11 @@ export function createServer(pool, config, boot) {
         req.method === "GET" &&
         (url.pathname === "/mjolnir" || url.pathname === "/mjolnir/" || url.pathname === "/mjolnir/ui")
       ) {
-        // ota-pull-tracking 5.1: the pull columns need the same ingest the
-        // Pulls page triggers, so a build downloaded a minute ago is already
-        // counted here. Same contract: this never rejects and never blocks
-        // the page — a pull summary that could not be read renders as the
-        // columns' empty state, not as an error.
-        const ingest = await maybeIngest();
+        // ota-pull-tracking 5.1 / ota-pull-ingest-robustness OP2: the pull
+        // columns read whatever `ingestPulls` has already recorded — ingestion
+        // itself runs on its own cadence (bin/server.js's `startIngestLoop`),
+        // off this request path, so this render never waits on the log being
+        // read, decompressed or parsed.
         const [publications, current] = [await listPublications(), readCurrent(config.dataDir)];
         let pullSummary = new Map();
         try {
@@ -1384,7 +1382,7 @@ export function createServer(pool, config, boot) {
           console.error(`[ota-pulls] pull summary unavailable: ${err.message}`);
         }
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-        return res.end(renderHistoryPage(publications, current, config, { pullSummary, ingest }));
+        return res.end(renderHistoryPage(publications, current, config, { pullSummary }));
       }
 
       if (req.method === "GET" && url.pathname === "/mjolnir/catalogue") {
@@ -1738,14 +1736,12 @@ export function createServer(pool, config, boot) {
       // device-insights-page: a separate, additional tab, not a
       // replacement for Sync (D126/proposal's own Non-Goals). Same
       // uid-restricted posture as every other account-scoped route here.
-      // ota-pull-tracking 4.1. Ingest runs HERE, before the read, so opening
-      // the page is what makes it current — plus a background loop in
-      // bin/server.js for the long stretches when nobody has it open. It is
-      // awaited but cannot fail the render: `maybeIngest` resolves to a
-      // report with an `error` field and never rejects, and the page says so
-      // in a note instead of 500ing because a log directory is missing.
+      // ota-pull-tracking 4.1 / ota-pull-ingest-robustness OP2: ingestion no
+      // longer runs on this request — it is driven entirely by the
+      // background loop in bin/server.js (`startIngestLoop`), so opening the
+      // page never waits on a log being read, decompressed or parsed, and the
+      // record is current whether or not anyone ever looks.
       if (req.method === "GET" && url.pathname === "/mjolnir/device/pulls") {
-        const ingest = await maybeIngest();
         const filters = readPullFilters(url);
         const [stats, events, activity, builds, counts, publications] = await Promise.all([
           pullStats({ window: filters.window }),
@@ -1768,7 +1764,6 @@ export function createServer(pool, config, boot) {
               filters,
               counts,
               publishedCount: publications.length,
-              ingest,
             }),
           })
         );
