@@ -28,7 +28,7 @@ turning out to be necessary is a tier-3 finding, not a fix.
 
 | package | status |
 |---|---|
-| smia /links providers (forvo, filmot) | designed: `smia/openspec/changes/link-providers` (L1–L4, acceptance.md, mockups/) |
+| smia /links providers (forvo, filmot) | building |
 
 ## Design record (2026-12-15)
 
