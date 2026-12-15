@@ -162,7 +162,7 @@ projects: smia, stabbur
 | stabbur senses & expressions editor rehaul | archived: `smia/openspec/changes/archive/2026-12-14-sense-synonym-lists`, `stabbur/openspec/changes/archive/2026-12-14-senses-editor-rehaul`, `stabbur/openspec/changes/archive/2026-12-14-editor-panel-nav`, `stabbur/openspec/changes/archive/2026-12-14-note-list-filters` |
 | additional features | archived: `smia/openspec/changes/archive/2026-12-15-query-forms-and-spellings` (QF1-QF4), `stabbur/openspec/changes/archive/2026-12-15-notes-additional-features` (NA1-NA6); D174, D175, D176 |
 | adjustment to new api | archived: `mjolnir/openspec/changes/archive/2026-12-15-projector-senses-model` (PS1-PS6) |
-| adjustment to new api v2 | designed: `mjolnir/openspec/changes/builder-audio-and-publish-fixes` (AP1-AP6), `openspec/changes/ota-pull-ingest-robustness` (OP1-OP2), `hover-translate/openspec/changes/smia-api-realignment` (SA1-SA6) |
+| adjustment to new api v2 | building: `mjolnir/openspec/changes/builder-audio-and-publish-fixes` (AP1-AP6), `openspec/changes/ota-pull-ingest-robustness` (OP1-OP2), `hover-translate/openspec/changes/smia-api-realignment` (SA1-SA6) |
 
 ## Dropped / deferred
 
