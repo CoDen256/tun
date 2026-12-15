@@ -106,7 +106,7 @@ _catalogue_cache: dict = {"at": float("-inf"), "value": None}
 def _cached_catalogue() -> dict:
     now = time.monotonic()
     with _catalogue_lock:
-        if _catalogue_cache["value"] is not None and now - _catalogue_cache["at"] < CATALOGUE_TTL:
+        if _catalogue_cache["value"] is not None and now - _catalogue_cache["at"] < CATALOGUE_TTL and False:
             return _catalogue_cache["value"]
     catalogue = _fetch_catalogue()
     if catalogue:
