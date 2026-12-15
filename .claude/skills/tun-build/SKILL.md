@@ -45,6 +45,10 @@ and verifies each criterion by **observing the running system**:
   attempt.
 - The tester reports per criterion: PASS (with what was observed) or FAIL
   (with what was observed instead).
+- Use 20/80 principle if requested. 20% of effort should contribute to 80% of result. 
+  If this is too difficult or taking to long, skip it and add to operator checklist. 
+  By default, disabled. Do so only if operator says "review by 20/80". 
+  Do not waste a lot of tokens in this mode, do it nice and fast.
 
 ### 3. Review — a separate reviewer agent
 Spawn a reviewer (e.g. /code-review) on the diff. Reviewer ≠ implementer,
@@ -52,6 +56,11 @@ always. It checks against the design record and the standards: no config
 value in two files, service naming, no CI, no `container_name`, zones not
 blurred. Device-plane files are out of bounds entirely — if the diff touches
 them, that is an automatic tier-3 block.
+- Use 20/80 principle if requested. 20% of effort should contribute to 80% of result.
+  If this is too difficult or taking to long, skip it and add to operator checklist.
+  By default, disabled. Do so only if operator says "review by 20/80".
+  Do not waste a lot of tokens in this mode, do it nice and fast.
+
 
 ### 4. Fix loop — bounded
 Feed FAILs and review findings back to an implementer. **At most 3 fix
@@ -66,7 +75,7 @@ operator mid-build; blocked items are surfaced once, at the end.
   choice): decide autonomously and append exactly one line to
   `batches/<slug>/DECISIONS-MADE.md`:
   `- [<package>] chose X over Y — because Z`
-  One line. If it needs a paragraph, it is not tier 2.
+  One very tity small line. If it needs a multiple sentences or paragraph, it is not tier 2.
 - **Tier 3** — contradicts a design decision or ADR, touches the device
   plane (`docs/11-ota-contract.md`), or destroys data: mark the item
   `BLOCKED`, finish everything else, surface it at the end.

@@ -62,7 +62,6 @@ Batch opened 2026-11-24 from three triaged packages.
 | smia afterfixes /tts | **built, agent-verified (36/36 criteria), NOT archived (spec-sync hazard)** (2026-12-08) — `smia/openspec/changes/tts-afterfixes`, smia only (api + ui). 3 commits: implementation, a fix round for 1 tester + 4 reviewer findings, and the batch files. 610 pytest pass; `pygmalion_audio` restored to 33 350. Adds the **new `/links` kind** (forvo + filmot leave `/tts`), reverses DT1 to containment **for every provider** (pygmalion offers supersets too), and brings `/tts` onto `/ipa`'s dialect vocabulary with a `speaker_dialect` table and a `/smia/` Speakers page. **Deliberately not archived**, same reason as `/ipa`: this change MODIFIES `/tts` requirements that the unarchived `provider-contract-unify` ADDs (DT1 among them), which are absent from `smia/openspec/specs/tts-api/` — a delta sync would leave the superseded requirements standing. Archive only after the smia pair is archived. Builds **before** `stabbur-tts-audio`, whose amendment is **owed, not done** (operator: smia only) — see OPERATOR-CHECKLIST.md |
 | smia afterfixes /ipa | **built, agent-verified (37/37 criteria), NOT archived (operator direction + blocked)** (2026-12-08) — `smia/openspec/changes/ipa-afterfixes`, smia only. 4 commits: implementation, a fix round for 2 tester + 6 reviewer findings, and 2 criterion corrections. 591 pytest pass. **Deliberately not archived:** archiving syncs delta specs, and this change MODIFIES requirements that the unarchived `smia-provider-unification` ADDs — they are absent from `smia/openspec/specs/ipa-api/`, so a sync would corrupt them. Archive only after the smia pair is archived. Builds before `stabbur-ipa-dialects`, whose amendment is **owed, not done** (see OPERATOR-CHECKLIST.md) |
 | smia afterfixes /inflections | **built, agent-verified (20/20 criteria; AF18 reworded by the operator 2026-12-07), NOT archived (operator direction)** — review findings fixed (720761360, 0d97eedbc); see OPERATOR-CHECKLIST.md. Was: designed the same day — `smia/openspec/changes/inflections-afterfixes`. smia only, by operator choice; it amends the unarchived `smia-provider-unification` /inflections contract (IF2/IF3/IF5/IF6) and must build **before** `stabbur-inflections` |
-| Pronunciation, tonelag & minimal-pair exercise notes | pending |
 | stabbur small fixes | archived — `stabbur/openspec/changes/archive/2026-12-01-stabbur-small-fixes` (pytest-verified only, no browser check by operator direction; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | stabbur ui | archived — `stabbur/openspec/changes/archive/2026-11-30-stabbur-duplicates` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md) |
 | CALST clone  | archived — `openspec/changes/archive/2026-12-01-ore-calst-clone` + `smia/openspec/changes/archive/2026-12-01-calst-intonation-trials` (agent-verified; operator acceptance pending, see OPERATOR-CHECKLIST.md — root `up`, backup run and zone switcher unverifiable in dev) |
@@ -240,24 +239,6 @@ TRANSLATION/AUDIO
 [bug] maybe we should move the PoS picking logic to smia, since each providers know how to pick their PoS, at least order them in the result .
 [ux] multiple en/de from same provider feks. å rense
 
-
-### Pronunciation, tonelag & minimal-pair exercise notes
-projects: stabbur, mjolnir
-
-[idea/rehaul] create pronounciatikn/audio for context of words (builder, but also kinda stabbur should allow attaching more audio per note)
-[idea] stabbur tonelag exercises and pronounciation/hear exercises(i/y, li/ly) type (that will produce special cards in mjolnir)
-a) tonelag notes: i put two identically sounding words, difference only in the tone (visible in IPA) (e.g. lyse/lyset). This is one note / might be separate entity. We might also use tone sketch, like calst does (--/) or (\\/) but make it pretty
-- i can provide as many audio as i want for each of the word, selecting primary one for pronounciation cards
-- produces pronounciation cards(N=read out:text, E=ipa+contour, X=translation, A=E) x 2 (N occ.) for each (use primary audio)
-- produces "listening" cards (N=identify word that you hear, E=text+ipa+contour, X=translation, A=N) x 2 (N occ.) x Num of Audios for each (important to have some kind of spacing between two N's of this type) 
-- separate deck C21?
-b) sound traning notes: i put two contrasting sounds/words, that are easy to mix up (e.g. li/ly or sky/ski)
-- the same concept as (a) actually, same mjolnir pronounciation and listening cards with the same stuff, just no contour, the concept is the same
-so a type of tricky phonetic words, minimal pair which are hard to distinguish (either by toneme, or vowel/consonant), create cards for pronounciation of those and create cards for identifying those,
--> actually ignore the pair, let's do any tuple of hard to distinguish sounds, so listening cards are created for each distinct sound x for each audio, pronounciation cards are created for each distinct sound.
--> For example ultimate disambiguation tuple(toneme(1/2),vowel(i/y),length(v,v:)): sinet/sine/sinnet/sinne/synet/syne/syndet/sydne
-[content] y/i listening pairs, use calst for generating pronounciation/listening exercises notes, using existing pygmalion/calst data
-[idea] prepositions and other types of PoS should be done in expressions/sentences, expressions as well, everything except adj/noun/verbs, maybe redone in adifferent fasion
 
 ### Shadow playback, splitting & chapter reading
 projects: shadow

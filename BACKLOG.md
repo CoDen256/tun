@@ -19,6 +19,25 @@ But is it worth it? is it just trying to make everything perfect?
 [idea] hover-translate help to record audio, i say what part i need to record, it will automatically start recording run the video, wait and stop recording
 [idea] add different type of notes for usage (prepositions/adverbs/expressions in context)
 
+### Pronunciation, tonelag & minimal-pair exercise notes
+projects: stabbur, mjolnir
+
+[idea/rehaul] create pronounciatikn/audio for context of words (builder, but also kinda stabbur should allow attaching more audio per note)
+[idea] stabbur tonelag exercises and pronounciation/hear exercises(i/y, li/ly) type (that will produce special cards in mjolnir)
+a) tonelag notes: i put two identically sounding words, difference only in the tone (visible in IPA) (e.g. lyse/lyset). This is one note / might be separate entity. We might also use tone sketch, like calst does (--/) or (\\/) but make it pretty
+- i can provide as many audio as i want for each of the word, selecting primary one for pronounciation cards
+- produces pronounciation cards(N=read out:text, E=ipa+contour, X=translation, A=E) x 2 (N occ.) for each (use primary audio)
+- produces "listening" cards (N=identify word that you hear, E=text+ipa+contour, X=translation, A=N) x 2 (N occ.) x Num of Audios for each (important to have some kind of spacing between two N's of this type)
+- separate deck C21?
+  b) sound traning notes: i put two contrasting sounds/words, that are easy to mix up (e.g. li/ly or sky/ski)
+- the same concept as (a) actually, same mjolnir pronounciation and listening cards with the same stuff, just no contour, the concept is the same
+  so a type of tricky phonetic words, minimal pair which are hard to distinguish (either by toneme, or vowel/consonant), create cards for pronounciation of those and create cards for identifying those,
+  -> actually ignore the pair, let's do any tuple of hard to distinguish sounds, so listening cards are created for each distinct sound x for each audio, pronounciation cards are created for each distinct sound.
+  -> For example ultimate disambiguation tuple(toneme(1/2),vowel(i/y),length(v,v:)): sinet/sine/sinnet/sinne/synet/syne/syndet/sydne
+  [content] y/i listening pairs, use calst for generating pronounciation/listening exercises notes, using existing pygmalion/calst data
+  [idea] prepositions and other types of PoS should be done in expressions/sentences, expressions as well, everything except adj/noun/verbs, maybe redone in adifferent fasion
+
+
 ### smia /links providers (forvo, filmot)
 projects: smia
 
@@ -55,10 +74,6 @@ Run a nightly job that picks up new programmes and flags expired ones.
 Build a simple UI: search box → list of hits with context → link to tv.nrk.no at that time.
 
 
-### Builder bugs, not manually added
-projects: mjolnir
-
-
 ### Assembly tab
 projects: mjolnir
 
@@ -66,7 +81,3 @@ projects: mjolnir
 [ux] assembly when picking bundle from catalogue its not obvious if its loading or anything, there is no progress marker
 [ux] assembly compare doesn't work at all, when loading two files it just thinks a lot and then not displaying anything
 [ux] assembly also include our custom companions in the explore tab, so that i can actually inspect all the contents of the bundle
-
-### Card audio loudness normalization
-projects: mjolnir, stabbur
-
