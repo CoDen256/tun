@@ -148,7 +148,7 @@ projects: smia, stabbur
 | smia dictionary adapter fixes | archived: `smia/openspec/changes/archive/2026-12-14-dictionary-adapter-fixes` (DA1-DA5) + `…/2026-12-14-dictionary-adapter-afterfixes` (AF1-AF4) |
 | stabbur senses & expressions editor rehaul | archived: `smia/openspec/changes/archive/2026-12-14-sense-synonym-lists`, `stabbur/openspec/changes/archive/2026-12-14-senses-editor-rehaul`, `stabbur/openspec/changes/archive/2026-12-14-editor-panel-nav`, `stabbur/openspec/changes/archive/2026-12-14-note-list-filters` |
 | additional features | archived: `smia/openspec/changes/archive/2026-12-15-query-forms-and-spellings` (QF1-QF4), `stabbur/openspec/changes/archive/2026-12-15-notes-additional-features` (NA1-NA6); D174, D175, D176 |
-| adjustment to new api | pending |
+| adjustment to new api | designed: `mjolnir/openspec/changes/projector-senses-model` (PS1-PS6) |
 | adjustment to new api v2| pending |
 
 ## Dropped / deferred
@@ -214,6 +214,22 @@ projects: smia, stabbur
   `å` prefix is normalised.
 - NA6: the HTTP status for a rejected ready `DELETE`, and endpoint shapes for
   replace and move.
+
+## Builder's judgment (tier 2): adjustment to new api
+
+- `projector-senses-model`: the test seed for the dev stabbur (task 3.1). It
+  can reuse `mockups/notes.js` verbatim or an extended
+  `stabbur/scripts/seed_*`, but it must stay out of stabbur's own code paths.
+- How the pipeline fixtures are migrated (task 2.2). No behaviour change is
+  allowed beyond the spec.
+- Nothing else was deferred. The operator decided every visual detail against
+  the mockup (2026-12-15): old superscript tones, complements as gray italic
+  before their definition on E (never on N), always numbered even with one
+  sense, Norwegian-only examples, `unsorted_examples` dropped, flex-row tables
+  for participles and variants, and notes with no senses minted anyway.
+- Live risk carried to the checklist rather than decided: on the phone, React
+  Native may clip a 4-cell variant row instead of wrapping it. The operator
+  chose the table knowing this; a clip comes back as a backlog item.
 
 ## Build notes: stabbur senses & expressions editor rehaul (2026-12-14)
 
