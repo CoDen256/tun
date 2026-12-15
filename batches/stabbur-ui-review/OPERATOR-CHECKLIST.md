@@ -422,3 +422,23 @@ the Quick Log:
 - Every row in the dev `logic_bundles` table points at a deleted `/tmp`
   directory, so a dev publish dies in the pull phase with ENOENT until one is
   repointed.
+
+## Package: adjustment to new api v2 (`hover-translate/openspec/changes/smia-api-realignment`)
+
+- [ ] **Open Settings once after updating.** The stored provider selection is
+  re-shaped into two independent per-kind selections (Translation and
+  Dictionary), and any provider the service no longer offers (e.g. `deepl`)
+  is dropped the first time you save — it is not silently requested forever.
+  Dictionary starts **off** after the migration, exactly preserving today's
+  tooltip until you turn it on.
+- [ ] **Forvo click-to-copy.** On a Forvo word page with several recordings,
+  click one — it should play as always and the audio file's own address
+  should land on the clipboard (paste it into the address bar to confirm it's
+  that recording, not the first one). A brief toast confirms the copy and
+  fades on its own; nothing is added to the page's layout.
+- [ ] **The tooltip's kind dot.** With both Translation and Dictionary
+  enabled and a provider common to both (e.g. `google`) selected in each,
+  hovering a word should show two separate `google` rows — one with a small
+  blue dot (machine translation), one with a small yellow dot (dictionary,
+  carrying part of speech/gender in its gloss line) — never one overwriting
+  the other.
