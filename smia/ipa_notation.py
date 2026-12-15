@@ -11,7 +11,8 @@ After this module there are exactly three primary marks:
 - `²`  toneme 2, before the stressed syllable
 - `ˈ`  **stressed, tone unknown** — a provider that marks stress without
        tone keeps it; the notation never asserts a tone the source did not
-       give (P4, operator's option (a))
+       give (P4, operator's option (a)) — EXCEPT on a one-word, one-nucleus
+       transcription, where a missing tone is toneme 1 (QF3, D174)
 
 plus `ˌ` for secondary stress. No `/…/` or `[…]` delimiters, and no
 syllable dots.
@@ -25,7 +26,11 @@ a mark the source already put on the right syllable does not move.
 A ONE-SYLLABLE transcription keeps whatever tone the source gives it (PA2).
 Toneme 1 on a monosyllable is the correct neutralised realisation, and
 toneme 2 on a monosyllable is the apocope dialects' circumflex (`å sôl seg`,
-`å vís`) — 6 499 real rows in `nst_dialect`. Nothing here counts syllables.
+`å vís`) — 6 499 real rows in `nst_dialect`. Since QF3 (D174) a one-word
+transcription with ONE nucleus and no tone at all gains `¹` (`ˈkɑːlv` ->
+`¹kɑːlv`): the circumflex is always marked by the sources, so an unmarked
+monosyllable is toneme 1, not unknown. `nucleus_count` is the one place
+syllables are counted.
 
 `POST /ipa/normalize` exposes exactly this function, so a caller holding
 old stored IPA can migrate it without re-deriving the rules.
@@ -120,6 +125,10 @@ def normalise(ipa: str) -> str:
 
     text = unicodedata.normalize("NFC", text)
 
+    # Counted BEFORE the dots go: a dot is a syllable boundary the source
+    # wrote, and it splits two vowels that would otherwise read as one run.
+    one_nucleus = nucleus_count(text) == 1
+
     # No syllable dots (P4). A dot between two symbols is a syllable
     # boundary in every source this service reads.
     text = text.replace(".", "")
@@ -131,14 +140,66 @@ def normalise(ipa: str) -> str:
         text = text.replace(legacy, mark)
 
     if tone is not None:
-        if _STRESS in text:
+        # Only a `ˈ` in the FIRST word takes the lifted tone: a multi-word
+        # transcription keeps each word's marks as given (QF3, D174), so
+        # `¹hus ˈbiːl` must not hand hus's tone to bil.
+        first_word = text.split()[0] if text.split() else ""
+        if _STRESS in first_word:
             text = text.replace(_STRESS, tone, 1)
         elif text.startswith(TONE_1) or text.startswith(TONE_2):
             text = tone + text[1:]
         else:
             text = tone + text
 
-    return " ".join(text.split())
+    text = " ".join(text.split())
+
+    # QF3 (D174): a one-word, one-nucleus transcription with no toneme is
+    # toneme 1 — on a single syllable outside the circumflex, which every
+    # source marks, `¹` is the only realisation. `ˈ` becomes `¹` in place;
+    # an unmarked one gains `¹` at its start. An explicit `¹`/`²`, a
+    # polysyllable and a multi-word transcription are never touched.
+    if one_nucleus and text and " " not in text and TONE_1 not in text and TONE_2 not in text:
+        if _STRESS in text:
+            text = text.replace(_STRESS, TONE_1, 1)
+        else:
+            text = TONE_1 + text
+
+    return text
+
+
+# QF3: the vowel symbols the providers actually emit (NST, `nst_dialect`,
+# kaikki — collected from the imported data on 2026-12-15), compared on the
+# NFD base letter so `à`, `ǿ`, `ÿ` count as their vowel. `ɥ`/`ɰ`/`j`/`w`
+# are approximants, not nuclei.
+_VOWELS = frozenset("aeiouyæøœɑɒɔəɛɪʉʊʏɐɘɚɜɞɤɯɵɨɶʌ")
+# A combining mark or a length mark continues the current symbol (`ɑː`,
+# `ɪ̯`, the tie bar in `æ͡ɪ`); the syllabic marks make a consonant a nucleus.
+_LENGTH = frozenset("ːˑ")
+_SYLLABIC = frozenset("\u0329\u030d")
+
+
+def nucleus_count(ipa: str) -> int:
+    """Syllable nuclei in a transcription (QF3). A run of vowel symbols,
+    with their length marks, diacritics and non-syllabic marks, is ONE
+    nucleus, so a diphthong (`æɪ`, `œʏ`, `ɑʉ`) counts once. A consonant
+    carrying the syllabic mark (U+0329/U+030D) is a nucleus of its own.
+    Anything else — a consonant, a stress or tone mark, a syllable dot —
+    ends the run."""
+    count = 0
+    in_run = False
+    for ch in unicodedata.normalize("NFD", ipa or ""):
+        if ch.casefold() in _VOWELS:
+            if not in_run:
+                count += 1
+                in_run = True
+        elif ch in _SYLLABIC:
+            if not in_run:
+                count += 1
+        elif unicodedata.combining(ch) or ch in _LENGTH:
+            continue
+        else:
+            in_run = False
+    return count
 
 
 def unstress(ipa: str) -> str:

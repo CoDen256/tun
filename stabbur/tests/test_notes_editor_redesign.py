@@ -10,7 +10,7 @@ from sqlalchemy import update
 
 from db.models import Note
 from db.session import get_sessionmaker
-from tests.conftest import AUTH, make_capture
+from tests.conftest import AUTH, make_capture, tombstone
 
 VERB_PARADIGM = {"infinitiv": "gå", "presens": "går", "preteritum": "gikk", "perfektum": "gått"}
 
@@ -200,7 +200,7 @@ def test_duplicating_an_unknown_note_is_404(client):
 
 def test_duplicating_a_tombstoned_note_is_404(client):
     note = _create(client, status="ready")
-    assert client.delete(f"/api/notes/{note['id']}", headers=AUTH).status_code == 200  # ready -> tombstone
+    tombstone(note["id"])  # an existing tombstone (no API path creates one, D176)
     assert client.post(f"/api/notes/{note['id']}/duplicate", headers=AUTH).status_code == 404
 
 

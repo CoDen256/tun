@@ -14,20 +14,35 @@ from __future__ import annotations
 
 import re
 
-_PREFIXES = {"en", "ei", "et", "å"}
+_ARTICLES = frozenset({"en", "ei", "et"})
+
+
+def is_article(token: str) -> bool:
+    """The ONE article set (`query-forms-and-spellings` QF1): `en`, `ei`,
+    `et`, or any `/`-joined combination of them in any order and count
+    (`en/ei`, `ei/en`, `en/et`, `en/ei/et`), compared case-insensitively.
+    An article is a gender hint only — never part of a lookup."""
+    parts = (token or "").lower().split("/")
+    return all(p in _ARTICLES for p in parts)
+
+
+def is_prefix(token: str) -> bool:
+    """An article (bare or slash-joined) or the infinitive marker `å`."""
+    return (token or "").lower() == "å" or is_article(token)
 
 
 def strip_article_prefix(text: str) -> str | None:
     """Strips the leading Norwegian indefinite article or infinitive
     marker, returning the remainder, when the input has 2+ whitespace
     tokens and the first token case-insensitively matches one of
-    `en`/`ei`/`et`/`å` (design D2). Returns `None` otherwise — in
+    `en`/`ei`/`et`/`å` or a slash-joined article (`en/ei`, QF1)
+    (design D2). Returns `None` otherwise — in
     particular, never strips a bare one-token input, since both `å` and
     `en` are themselves standalone Norwegian nouns."""
     tokens = text.split()
     if len(tokens) < 2:
         return None
-    if tokens[0].lower() not in _PREFIXES:
+    if not is_prefix(tokens[0]):
         return None
     return text.split(maxsplit=1)[1]
 
@@ -56,6 +71,25 @@ def query_variants(text: str) -> list[str]:
             seen.add(variant)
             result.append(variant)
     return result
+
+
+def without_article(text: str) -> str:
+    """The query with a leading article (bare or slash-joined) removed,
+    when another token follows it; otherwise unchanged (QF1). `å` is kept —
+    it is not an article."""
+    tokens = text.split()
+    if len(tokens) > 1 and is_article(tokens[0]):
+        return text.split(maxsplit=1)[1]
+    return text
+
+
+def lookup_variants(text: str) -> list[str]:
+    """`query_variants` for a provider lookup (QF1): an article — bare or
+    slash-joined — is a gender hint only and is never sent to a provider,
+    so a query that starts with one yields the variants of what follows it
+    (`en/ei utfordring` -> `["utfordring"]`). Any other query, including an
+    `å` infinitive, is `query_variants` unchanged."""
+    return query_variants(without_article(text))
 
 
 _TOKEN_PUNCT_RE = re.compile(r'^[.,!?:;\'"“”‘’()\[\]{}]+|[.,!?:;\'"“”‘’()\[\]{}]+$')
@@ -142,7 +176,7 @@ def normalize_match_key(text: str) -> str:
     s = " ".join(s.split())
     s = _EDGE_PUNCT_RE.sub("", s)
     tokens = s.split(" ")
-    if len(tokens) > 1 and tokens[0] in _MATCH_PREFIXES:
+    if len(tokens) > 1 and (tokens[0] in _MATCH_PREFIXES or is_article(tokens[0])):
         s = _EDGE_PUNCT_RE.sub("", " ".join(tokens[1:]))
     return s
 
@@ -181,7 +215,8 @@ class ParsedQuery(NamedTuple):
     `head`   — the first word, without its particle (`stille`).
     `particle` — everything after the head outside parentheses
                  (`opp`, `seg ned`), or None.
-    `article` — `en`/`ei`/`et`/`en/ei` read off the front of the query, as
+    `article` — `en`/`ei`/`et` or a slash-joined article (`en/ei`,
+                 `ei/en`, `en/et`, QF1) read off the front of the query, as
                  typed: the gender hint, display-only everywhere else.
     `pos`    — the part of speech the *text* asserts (`verb` for `å …` or a
                  particle, `substantiv` for an article), else None. An
@@ -206,7 +241,7 @@ def parse_query(query: str) -> ParsedQuery:
     pos: str | None = None
 
     tokens = cleaned.split()
-    if len(tokens) > 1 and tokens[0].lower() in _PREFIXES | {"en/ei"}:
+    if len(tokens) > 1 and is_prefix(tokens[0]):
         first = tokens[0]
         tokens = tokens[1:]
         if first.lower() == "å":
@@ -258,7 +293,7 @@ def normalise_phrase(phrase: str) -> str:
     recording of `stille`. Applied to BOTH sides of a match, so `å stille`
     (dict.cc) and `stille` (the query) are the same phrase."""
     tokens = " ".join((phrase or "").split()).casefold().split(" ")
-    if len(tokens) > 1 and tokens[0] in ("å", "en", "ei", "et"):
+    if len(tokens) > 1 and is_prefix(tokens[0]):
         tokens = tokens[1:]
     return " ".join(tokens).strip(" .!?")
 

@@ -262,3 +262,81 @@ in the checklists above is therefore unverified by an agent and is squarely
 on you to walk through live — which is also just D161's normal division of
 labor (archived = agent-verified against what a backend can confirm, not
 operator-accepted).
+
+## additional features (`smia/openspec/changes/archive/2026-12-15-query-forms-and-spellings` + `stabbur/openspec/changes/archive/2026-12-15-notes-additional-features`)
+
+Agent-verified in dev: smia 15/15 by curl, stabbur 37/37 in **headless**
+Chromium (Playwright) + API, then re-checked after the review fixes. Not
+agent-verified: the native date-picker calendar (simulated), the real phone,
+and the `et gull` two-speaker case (live dict.cc returned two plain `gull`
+rows instead; those resolved to their own speakers).
+
+### Deploy — order matters
+
+1. Pull. Rebuild and restart **`smia-backend` first**:
+   `docker compose up -d --build smia-backend`.
+2. **One-time migration `e8a1c3f5b7d2`** (smia) runs after boot (D157). It
+   deletes every `lookup_cache` row of kind `definitions`, `expressions`,
+   `tts`, `ipa`, `inflections`, `links` (`translations` and audio blobs are
+   kept). This is also the `/ipa` cache purge NA2 needs. Confirm:
+   `docker compose exec smia-backend alembic current` → `e8a1c3f5b7d2 (head)`, and
+   `POST /smia/ipa/normalize {"ipa":"/ˈkɑːlv/"}` → `¹kɑːlv`.
+3. Rebuild and restart `stabbur-backend`. **One-time migration
+   `e4b8d2f6a913`** (stabbur) runs after boot: adds `notes.variants` JSONB,
+   default `[]`. Confirm:
+   `docker compose exec stabbur-backend alembic current` → `e4b8d2f6a913 (head)`.
+4. **One-time stored-data cleanup (NA2), only after steps 1–3:**
+   1. `docker compose exec stabbur-backend python -m scripts.normalize_stored --dry-run`
+      — writes nothing; prints each affected note with `field: before -> after`
+      and a total. Read it (it is the survey of live data). Exit status 2 = smia
+      unreachable.
+   2. `docker compose exec stabbur-backend python -m scripts.normalize_stored --apply`
+      — strips `{m}/{f}/{n}` and case-only `[Akk.]`-style labels from every
+      sense pill (hidden values too), merges pills that became identical,
+      normalizes every transcription through smia, bumps `updated_at` so
+      Mjølnir pulls the notes.
+   3. Run `--apply` once more → `0 note(s) affected`.
+5. Behaviour changes to know: `DELETE /api/notes/<ready id>` now returns
+   **409**, and `PATCH` on a ready note returns **409** for `status: draft` or a
+   type change (operator, during build: a ready note never goes back to
+   draft). `GET /api/notes` gains `variants` on word notes; Mjølnir ignores
+   it until `adjustment to new api`.
+6. `scripts.seed_additional_features` is dev-only. It refuses unless
+   `STABBUR_DEV_SEED=1`, which only `stabbur/compose.override.yaml` sets.
+   Never run it on the VPS.
+
+### Test live
+
+- [ ] **Slash articles (QF1):** stabbur definitions sheet on `en/ei utfordring`
+  (dict.cc) shows the `utfordring` senses. The Forvo link opens
+  `forvo.com/word/utfordring`, and Filmot searches `utfordring`, not `en/ei`.
+- [ ] **Optional complement (QF2):** `å ta farvel`, dict.cc: one sense with
+  complement `(med noen/noe)` (verabschieden), a separate one with
+  `med noen/noe` (Abschied nehmen).
+- [ ] **Toneme 1 (QF3/NA3):** paste `/ˈkɑːlv/` into a note's Transcription
+  and save. It shows `¹kɑːlv` after a reload.
+- [ ] **Stored cleanup (NA2):** after step 4, a note that had `Typ {m}` shows
+  the pill `Typ`. Spot-check a few transcriptions from the dry-run.
+- [ ] **Date range (NA1):** notes list → Created → click `mm` of From, type a
+  full date. The popover stays open, the list narrows, and the chip reads
+  `from …`. Also pick a date from the **calendar** (not agent-tested), and do
+  the same in the triage queue sheet and on the phone Filters sheet.
+- [ ] **Own speaker (NA4):** a word whose dict.cc Audio sheet lists the same
+  phrase by two voices. ▶ on each plays a different recording, and Use + Save
+  keeps the one you picked.
+- [ ] **Alternative spellings (NA5):** `å lyve` (after the Senses sheet or
+  prefill) shows chips `juge ljuge lyge` under the paradigm. Tap `lyge` →
+  block `å lyge` with `lyger / løy / har løyet`. Save + reload keeps it.
+  Make primary swaps headword and paradigm, and keeps IPA/audio. × then
+  Undo. Searching `lyge` finds `å lyve` with `å lyge` muted beside it. On
+  the **phone**: the row and the block buttons are tappable.
+- [ ] **Replace, never delete (NA6):**
+  - Similar notes → **Merge with…** finds a note that isn't similar.
+  - Two ready notes: the merge requires picking a same-type draft to
+    replace the loser.
+  - A ready note's type menu opens **Move to …**: a new draft of the new
+    type, and the ready note is replaced by a picked draft.
+  - Tray → Delete on a ready note opens **Replace**.
+  - The Draft toggle is disabled on a ready note.
+  - No "refill" wording anywhere.
+  - After a replace, the phone pulls the replaced card's new content.

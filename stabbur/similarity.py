@@ -151,12 +151,86 @@ def semantic_matches(db, note: Note) -> set[str]:
     return {row[0] for row in rows}
 
 
+# notes-additional-features NA5 / D175: a fourth related-notes signal.
+# Two word notes are related when the headword (or, lacking one, the text)
+# or a variant of one equals the headword or a variant of the other, with at
+# least one VARIANT involved — compared as the spelling signal compares
+# texts (`normalized_text_expr`: leading `å` and article stripped,
+# lowercased). It only ever relates; `find_identical` never reads variants,
+# so a shared variant cannot make two notes identical.
+_SPELLING_INFINITIVE = re.compile(r"^å\s+")
+_SPELLING_ARTICLE = re.compile(r"^(en|et|ei)\s+")
+
+
+def spelling_form(value) -> str:
+    """The Python twin of `normalized_text_expr` (plus whitespace trim)."""
+    if not isinstance(value, str):
+        return ""
+    s = " ".join(value.split())
+    s = _SPELLING_INFINITIVE.sub("", s)
+    s = _SPELLING_ARTICLE.sub("", s)
+    return s.lower().strip()
+
+
+def _variant_forms(note: Note) -> set[str]:
+    return {
+        f
+        for f in (spelling_form((v or {}).get("headword")) for v in (note.variants or []) if isinstance(v, dict))
+        if f
+    }
+
+
+def variant_matches(db, note: Note) -> set[str]:
+    """note ids sharing a spelling with `note` through a variant (either
+    side's). Word notes only — `variants` is a word-type field, hidden (and
+    so ignored here) on every other type."""
+    if note.type != "word":
+        return set()
+    own = spelling_form(note.headword or note.text)
+    mine_variants = _variant_forms(note)
+    mine_all = mine_variants | ({own} if own else set())
+    if not mine_all:
+        return set()
+    stmt = text(
+        """
+        SELECT n.id FROM notes n
+        WHERE n.id != :note_id
+          AND n.source_lang = :source_lang
+          AND n.deleted_at IS NULL
+          AND n.type = 'word'
+          AND (
+            lower(btrim(regexp_replace(regexp_replace(btrim(COALESCE(NULLIF(n.headword, ''), n.text)),
+                  '^å\\s+', ''), '^(en|et|ei)\\s+', ''))) = ANY(:mine_variants)
+            OR EXISTS (
+              SELECT 1 FROM jsonb_array_elements(n.variants) v
+              WHERE jsonb_typeof(v) = 'object'
+                AND lower(btrim(regexp_replace(regexp_replace(btrim(COALESCE(v->>'headword', '')),
+                      '^å\\s+', ''), '^(en|et|ei)\\s+', ''))) = ANY(:mine_all)
+            )
+          )
+        """
+    )
+    rows = db.execute(
+        stmt,
+        {
+            "note_id": note.id,
+            "source_lang": note.source_lang,
+            # never an empty array (its element type would be unknown);
+            # "" matches nothing, as a normalised spelling is never empty.
+            "mine_variants": list(mine_variants) or [""],
+            "mine_all": list(mine_all),
+        },
+    )
+    return {row[0] for row in rows}
+
+
 def find_similar(db, note: Note) -> list[dict]:
     """Every note related to `note` by at least one signal, each appearing
     once with every signal that matched it (tasks.md 3.5/3.6)."""
     spelling = spelling_matches(db, note)
     morphology = morphology_matches(db, note)
     semantic = semantic_matches(db, note)
+    variant = variant_matches(db, note)
 
     signals_by_id: dict[str, dict] = {}
     for note_id, score in spelling.items():
@@ -165,6 +239,8 @@ def find_similar(db, note: Note) -> list[dict]:
         signals_by_id.setdefault(note_id, {})["morphology"] = True
     for note_id in semantic:
         signals_by_id.setdefault(note_id, {})["semantic"] = True
+    for note_id in variant:
+        signals_by_id.setdefault(note_id, {})["variant"] = True
 
     if not signals_by_id:
         return []

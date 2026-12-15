@@ -11,6 +11,11 @@ enrichment, or bulk-review workflow.
 ### Requirement: Notes can be created, read, updated, and conditionally deleted
 The system SHALL provide create, read, and update operations on notes, and
 SHALL restrict hard deletion to notes that have never reached `status=ready`.
+A deletion requested for a `ready` note SHALL be rejected and SHALL change
+nothing. A ready note leaves only by being replaced from a draft
+(`similar-notes`: "A ready note is merged away by replacing it", and
+`note-editor`: "Deleting a ready note replaces it"). No new tombstone is ever
+created. Tombstones that already exist stay as they are (D176).
 
 #### Scenario: Creating a note
 - **WHEN** a new note is submitted with required fields (`type`,
@@ -19,13 +24,46 @@ SHALL restrict hard deletion to notes that have never reached `status=ready`.
 
 #### Scenario: Editing a note after it reached ready
 - **WHEN** a note with `status=ready` is edited
-- **THEN** the edit succeeds and the note's `status` remains unaffected
-  unless explicitly changed
+- **THEN** the edit succeeds and the note's `status` stays `ready` (see "A
+  ready note never goes back to draft and never changes type in place")
 
 #### Scenario: Attempting to hard-delete a ready note
 - **WHEN** a deletion is requested for a note with `status=ready`
-- **THEN** the system does not remove the row outright (see `notes-schema`'s
-  tombstone requirement)
+- **THEN** the request is rejected, the note is unchanged, and no deletion timestamp is set
+
+### Requirement: A ready note never goes back to draft and never changes type in place
+Once a note is `ready`, the system SHALL keep it `ready` and SHALL keep its
+type (D176; operator, 2026-12-15). An update that would set a `ready` note's
+`status` to anything other than `ready`, or change its `type` in place, SHALL
+be rejected with `409` and SHALL change nothing. This SHALL hold for every
+write path, including the survivor values of a merge. A ready note's content
+leaves only by being replaced from a same-type draft, and its type changes
+only by moving its content into a new draft (`note-editor`: "Changing a ready
+note's type moves its content"). No interface SHALL un-ready a note: triage's
+"Back to previous" over an accepted note reopens it still `ready`.
+
+#### Scenario: Setting a ready note back to draft
+- **GIVEN** note `å ta farvel` with `status=ready`
+- **WHEN** `PATCH /api/notes/<id>` is sent with `status: "draft"`
+- **THEN** the response is `409`, and `GET /api/notes/<id>` still returns `status: "ready"` with the content unchanged
+
+#### Scenario: Changing a ready note's type in place
+- **GIVEN** ready word note `å ta farvel`
+- **WHEN** `PATCH /api/notes/<id>` is sent with `type: "expression"`
+- **THEN** the response is `409` and the note is still a ready word
+
+#### Scenario: Through a merge's survivor values
+- **WHEN** a merge whose survivor is a `ready` note sends survivor values with `status: "draft"` or another `type`
+- **THEN** the merge is rejected with `409` and nothing changes
+
+#### Scenario: Editing other fields of a ready note
+- **WHEN** a ready note is saved with a changed translation and `status: "ready"`
+- **THEN** the save succeeds and the note stays `ready`
+
+#### Scenario: Triage Back over an accepted note
+- **GIVEN** the operator accepted a draft in triage, making it `ready`
+- **WHEN** the operator uses "Back to previous"
+- **THEN** that note reopens and is still `ready`
 
 ### Requirement: Authoring is a minimal surface, not a triage workflow
 The system SHALL expose authoring as direct create/read/update operations on

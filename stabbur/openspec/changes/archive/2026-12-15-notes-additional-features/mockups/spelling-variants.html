@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spelling variants</title>
+<style>
+/* ===== stabbur/ui/ui.css, the rules this mockup uses, copied verbatim ===== */
+:root{
+  --bg:#fbfbfc; --surface:#ffffff; --sunk:#f2f3f5; --ink:#101318; --ink-2:#3a3f47; --mute:#6c727d; --faint:#a3a8b0;
+  --line:#e6e8ec; --line-2:#d4d7dd; --accent:#2747d0; --accent-ink:#ffffff; --accent-soft:#e9edfb; --val:#1f3a8f;
+  --ok:#1d7f55; --warn:#a66a12; --danger:#bf3434; --danger-soft:#fbecec; --wave:#cdd1d8;
+  --chrome:#eceef1; --scrim:rgba(16,19,24,.28); --shadow:0 18px 50px rgba(16,19,24,.16);
+  --f-hw:"Schibsted Grotesk","Inter",system-ui,sans-serif;
+  --f-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-ipa:"Charis SIL","Noto Sans","Doulos SIL","Gentium Plus","Lucida Grande","Segoe UI",serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1013; --surface:#14171b; --sunk:#1b1e23; --ink:#eceef1; --ink-2:#c2c6cd; --mute:#8f95a0; --faint:#5b616a;
+  --line:#24282e; --line-2:#333841; --accent:#8aa2ff; --accent-ink:#0a0e1c; --accent-soft:#1b2342; --val:#b9c8ff;
+  --ok:#4cc38a; --warn:#e0a84a; --danger:#f07a7a; --danger-soft:#3a1b1d; --wave:#3a3f47;
+  --chrome:#08090b; --scrim:rgba(0,0,0,.55); --shadow:0 18px 50px rgba(0,0,0,.5); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1013; --surface:#14171b; --sunk:#1b1e23; --ink:#eceef1; --ink-2:#c2c6cd; --mute:#8f95a0; --faint:#5b616a;
+  --line:#24282e; --line-2:#333841; --accent:#8aa2ff; --accent-ink:#0a0e1c; --accent-soft:#1b2342; --val:#b9c8ff;
+  --ok:#4cc38a; --warn:#e0a84a; --danger:#f07a7a; --danger-soft:#3a1b1d; --wave:#3a3f47;
+  --chrome:#08090b; --scrim:rgba(0,0,0,.55); --shadow:0 18px 50px rgba(0,0,0,.5); color-scheme:dark}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;background:var(--chrome);color:var(--ink);font:15px/1.45 var(--f-ui);-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.hw{flex:1;min-width:0;border:0;background:transparent;resize:none;overflow:hidden;color:var(--ink);font:600 32px/1.1 var(--f-hw);letter-spacing:-.025em;padding:4px 0 6px;outline:none;border-bottom:1px solid transparent}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);margin-top:12px;padding:0 6px!important}
+.tabs button{display:flex;align-items:center;justify-content:center;gap:5px;height:44px;color:var(--mute);font-size:13.5px;white-space:nowrap;font-weight:500;position:relative}
+.tabs button[aria-selected="true"]{color:var(--ink)}
+.tabs button[aria-selected="true"]::after{content:"";position:absolute;left:14%;right:14%;bottom:-1px;height:2px;background:var(--ink)}
+.pane{padding:22px 0 28px;display:flex;flex-direction:column;gap:26px}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl{display:flex;align-items:center;gap:7px;min-height:28px}
+.fl label,.fl .lb{font:600 10.5px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.fl .grow{flex:1}
+.sg{position:relative;width:30px;height:28px;display:inline-grid;place-items:center;color:var(--mute);border-radius:6px;flex:none}
+.sg:hover{color:var(--accent);background:var(--accent-soft)}
+.in{width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;padding:6px 0 7px;font-size:16px;color:var(--val);outline:none;border-radius:0}
+.in:focus{border-bottom-color:var(--accent)}
+.in::placeholder{color:var(--faint)}
+.para{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+.para .f{gap:0}
+.para .k{font-size:11px;color:var(--faint);letter-spacing:.02em}
+.para .in{font-size:15px}
+.selbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:6px 0 7px;font-size:16px}
+.selbtn span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--val)}
+.selbtn svg.i{color:var(--mute);width:14px;height:14px}
+.zone{padding:22px 0 30px;display:flex;flex-direction:column;gap:22px;min-width:0}
+.zh{display:flex;align-items:center;gap:10px;font:600 16px var(--f-hw);letter-spacing:-.01em;color:var(--ink)}
+.srch{display:flex;align-items:center;gap:10px}
+.srch .box{flex:1;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line-2);color:var(--mute);min-width:0}
+.srch .box:focus-within{border-color:var(--accent)}
+.srch .in{border:0}
+.nlist{margin-top:10px;border-top:1px solid var(--line)}
+.nrow{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
+.nrow:hover .nhw{color:var(--accent)}
+.ntop{display:flex;align-items:center;gap:10px}
+.nhw{font:600 17.5px var(--f-hw);letter-spacing:-.01em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ngl{display:flex;align-items:center;gap:9px;color:var(--faint)}
+.ngl svg.i{width:14px;height:14px}
+.ngl .off{opacity:.35}
+.nsub{font-size:13px;color:var(--mute);padding-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sdot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--faint);display:inline-block}
+.sdot.ready{background:var(--ok);border-color:var(--ok)}
+.nores{padding:28px 0;color:var(--mute);font-size:14px}
+/* pills (senses-editor-rehaul) */
+.pls{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0;border-radius:999px}
+.pi{position:relative;display:inline-flex;align-items:center;height:24px;padding:0 9px;border:1px solid var(--line-2);border-radius:999px;background:var(--surface);color:var(--val);font-size:14px;line-height:1;white-space:nowrap;outline:none}
+.pi.ed{cursor:text;min-width:44px;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);color:var(--ink)}
+.px{position:absolute;top:-7px;right:-7px;width:16px;height:16px;border-radius:50%;background:var(--surface);border:1px solid var(--line-2);display:grid;place-items:center;color:var(--mute);opacity:0;transition:opacity .1s}
+.pi:hover .px{opacity:1}
+.px:hover{color:var(--danger);border-color:var(--danger)}
+.px svg.i{width:9px;height:9px;stroke-width:2.4}
+.pa{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;color:var(--faint)}
+.pa svg.i{width:13px;height:13px}
+.pa:hover{color:var(--accent);background:var(--accent-soft)}
+
+.sg b{position:absolute;top:0;right:-2px;min-width:15px;height:15px;border-radius:8px;background:var(--accent);color:var(--accent-ink);font:500 9.5px/15px var(--f-mono);padding:0 3px;text-align:center}
+.ch{font-size:13.5px;border:1px solid var(--line-2);border-radius:999px;padding:3px 11px;color:var(--ink-2);white-space:nowrap}
+.ch:hover{border-color:var(--ink-2)}
+.ch.dash{border-style:dashed;color:var(--mute)}
+
+/* ===== alternative spellings: new app CSS proposed by this mockup ===== */
+.alt{display:flex;flex-direction:column;gap:10px;padding-left:14px;border-left:1px solid var(--line-2);margin-top:-6px}
+.alt .ha{width:28px;height:28px;display:inline-grid;place-items:center;color:var(--faint);border-radius:6px;flex:none}
+.alt .ha:hover{color:var(--accent);background:var(--accent-soft)}
+.alt .ha.del:hover{color:var(--danger);background:var(--danger-soft)}
+.alt .ha svg.i{width:15px;height:15px}
+.dk .alt .ha{opacity:0;transition:opacity .1s}
+.dk .alt:hover .ha,.dk .alt .ha:focus-visible{opacity:1}
+.alt.new{animation:pop .4s ease-out}
+@keyframes pop{from{background:var(--accent-soft)}}
+.flash{animation:pop .6s ease-out}
+.addrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:-10px;min-height:28px}
+.addb{display:inline-flex;align-items:center;gap:6px;font:600 10.5px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:6px 0;margin-right:4px}
+.addb svg.i{width:13px;height:13px}
+.addb:hover{color:var(--accent)}
+.addrow .ch{font-size:13px;padding:2px 10px}
+.addrow .ch.dash:hover{border-color:var(--accent);color:var(--accent)}
+.dk .addrow.quiet{opacity:0;transition:opacity .1s}
+.dk .zone:hover .addrow.quiet,.dk .addrow.quiet:focus-within{opacity:1}
+.nvar{font:400 13.5px var(--f-ui);color:var(--mute);letter-spacing:0;margin-left:8px}
+.nvar mark{background:none;color:var(--ink-2);font-weight:500}
+
+/* ===== mockup chrome (NOT part of the app) ===== */
+.mkt{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1000;display:flex;border:1.5px dashed #ffcc33;border-radius:999px;background:#1a1a1a;overflow:hidden;font:500 12px "IBM Plex Mono",ui-monospace,monospace}
+.mkt button{padding:5px 14px;color:#bbb;font:inherit}
+.mkt button:hover{color:#fff}
+.frames{display:flex;flex-wrap:wrap;gap:32px 28px;align-items:flex-start;justify-content:center;padding:64px 16px 48px;max-width:1400px;margin:0 auto}
+.fr h2{margin:0 0 8px 4px;font:500 12px var(--f-mono);color:var(--mute);letter-spacing:.02em}
+.card{background:var(--bg);border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--shadow);padding:0 28px;width:400px;max-width:calc(100vw - 32px)}
+.card.ph{width:380px;border-radius:28px;padding:20px 16px 0;overflow:hidden}
+.card.ph .hw{display:block;width:100%}
+.card.ls{padding:22px 28px 18px}
+</style>
+</head>
+<body>
+<div class="mkt"><button id="reset">Reset</button><button id="theme">Theme</button></div>
+<div class="frames" id="frames"></div>
+
+<script>
+const IC = {
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  caret: '<path d="M7 10l5 5 5-5"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.6-4.6"/>',
+  snd: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
+  spark: '<path d="M12 3.5l1.6 4.9 4.9 1.6-4.9 1.6L12 16.5l-1.6-4.9L5.5 10l4.9-1.6z"/><path d="M18.5 15.5l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6z"/>',
+  swap: '<path d="M8 20V5l-3 3M16 4v15l3-3"/>',
+};
+const ic = (n) => `<svg class="i" viewBox="0 0 24 24">${IC[n]}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const bare = (s) => s.trim().replace(/^å\s+/, '');
+
+// what smia's /inflections returns for each spelling
+const PARA = {
+  lyve: ['lyver', 'løy', 'har løyet'],
+  lyge: ['lyger', 'løy', 'har løyet'],
+  ljuge: ['ljuger', 'løy', 'har løyet'],
+  juge: ['juger', 'løy', 'har løyet'],
+  'skåre': ['skårer', 'skåret', 'har skåret'],
+  score: ['scorer', 'scoret', 'har scoret'],
+  vedlegge: ['vedlegger', 'vedla', 'har vedlagt'],
+  'legge ved': ['legger ved', 'la ved', 'har lagt ved'],
+};
+const W = (hw, empty) => ({ hw, infl: empty ? ['', '', ''] : PARA[bare(hw)].slice() });
+const LYVE_SUGG = ['juge', 'ljuge', 'lyge'];
+
+const INIT = () => ({
+  before: { title: 'Before', kind: 'dk', main: W('å lyve'), alts: null, sugg: [] },
+  avail:  { title: 'Available', kind: 'dk', main: W('å lyve'), alts: [], sugg: LYVE_SUGG.slice() },
+  filled: { title: 'Filled', kind: 'dk', main: W('å lyve'), alts: [W('å lyge')], sugg: LYVE_SUGG.slice() },
+  swap:   { title: 'Swap', kind: 'dk', main: W('å lyge'), alts: [W('å lyve')], sugg: LYVE_SUGG.slice() },
+  second: { title: 'Second', kind: 'dk', main: W('å lyve'), alts: [W('å lyge'), W('å ljuge')], sugg: LYVE_SUGG.slice() },
+  typed:  { title: 'Typed', kind: 'dk', main: W('å vedlegge'), alts: [W('å legge ved')], sugg: [] },
+  search: { title: 'Search', kind: 'ls', q: 'lyge' },
+  phone:  { title: 'Filled · phone', kind: 'ph', text: 'lyver', main: W('å lyve'), alts: [W('å lyge')], sugg: LYVE_SUGG.slice() },
+});
+let S = INIT();
+
+const NOTES = [
+  { text: 'å lyve', alts: ['å lyge', 'å ljuge'], sub: 'word · verb · lie · 2d', st: 'ready', a: 1 },
+  { text: 'å vedlegge', alts: ['å legge ved'], sub: 'word · verb · attach · 5d', st: 'ready', a: 1 },
+  { text: 'å skåre', alts: ['å score'], sub: 'word · verb · score · 1w', st: '', a: 0 },
+  { text: 'lyset', alts: [], sub: 'word · noun · the light · 3w', st: 'ready', a: 1 },
+];
+
+const SLOTS = ['presens', 'preteritum', 'perfektum'];
+const para = (w, ix) => `<div class="para"><div class="f"><span class="k">infinitiv</span><input class="in" value="${esc(w.hw)}" tabindex="-1"></div>${SLOTS.map((k, j) => `<div class="f"><span class="k">${k}</span><input class="in" data-act="inf" data-a="${ix}" data-j="${j}" value="${esc(w.infl[j])}"></div>`).join('')}</div>`;
+
+function altBlock(st, w, i) {
+  const empty = !w.infl.some(Boolean);
+  return `<div class="alt${st.fresh === i ? ' new' : ''}">
+    <div class="f"><div class="fl"><label>Alternative spelling</label><span class="grow"></span>
+      <button class="ha" data-act="swap" data-a="${i}" aria-label="Make primary" title="Make primary">${ic('swap')}</button>
+      <button class="ha del" data-act="rm" data-a="${i}" aria-label="Remove" title="Remove">${ic('x')}</button>
+      <button class="sg" data-act="fill" data-a="${i}" aria-label="Suggest inflections">${ic('spark')}${empty && PARA[bare(w.hw)] ? '<b>1</b>' : ''}</button></div>
+      <input class="in" data-act="ahw" data-a="${i}" value="${esc(w.hw)}" placeholder="dictionary form" spellcheck="false"></div>
+    ${para(w, i)}</div>`;
+}
+
+function addRow(st) {
+  const used = new Set([bare(st.main.hw), ...st.alts.map((a) => bare(a.hw))]);
+  const chips = st.sugg.filter((v) => !used.has(v));
+  // quiet (desktop: hover-revealed) unless smia's chips are the only hint and nothing is filled yet
+  const quiet = st.alts.length || !chips.length;
+  return `<div class="addrow${quiet ? ' quiet' : ''}"><button class="addb" data-act="add">${ic('plus')}Alternative spelling</button>${chips.map((v) => `<button class="ch dash" data-act="pick" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
+}
+
+function wordFields(st) {
+  return `<div class="f"><div class="fl"><label>Headword</label><span class="grow"></span></div><input class="in${st.flash ? ' flash' : ''}" data-act="hw" value="${esc(st.main.hw)}" spellcheck="false"></div>
+  <div class="f"><div class="fl"><label>Part of speech</label><span class="grow"></span><button class="sg">${ic('spark')}</button></div><button class="selbtn"><span>verb</span>${ic('caret')}</button></div>
+  <div class="f"><div class="fl"><label>Paradigm</label><span class="grow"></span><button class="sg">${ic('spark')}</button></div>${para(st.main, -1)}</div>
+  ${st.alts ? st.alts.map((w, i) => altBlock(st, w, i)).join('') + addRow(st) : ''}`;
+}
+
+function cardHtml(key) {
+  const st = S[key];
+  if (st.kind === 'dk') return `<div class="card dk"><section class="zone"><div class="zh">Word</div>${wordFields(st)}</section></div>`;
+  if (st.kind === 'ph') return `<div class="card ph"><input class="hw" value="${esc(st.text)}"><div class="tabs"><button aria-selected="true">Word</button><button>Sound</button><button>Meaning</button><button>Grammar</button></div><div class="pane zone">${wordFields(st)}</div></div>`;
+  const q = st.q.trim().toLowerCase();
+  const rows = NOTES.map((n) => {
+    if (!q || n.text.toLowerCase().includes(q)) return { n, m: null };
+    const m = n.alts.find((v) => v.toLowerCase().includes(q));
+    return m ? { n, m } : null;
+  }).filter(Boolean);
+  const hl = (v) => { const i = v.toLowerCase().indexOf(q); return esc(v.slice(0, i)) + '<mark>' + esc(v.slice(i, i + q.length)) + '</mark>' + esc(v.slice(i + q.length)); };
+  return `<div class="card ls"><div class="srch"><div class="box">${ic('search')}<input class="in" data-act="q" value="${esc(st.q)}" spellcheck="false"></div></div>
+  ${rows.length ? `<div class="nlist">${rows.map(({ n, m }) => `<button class="nrow"><div class="ntop"><span class="nhw">${esc(n.text)}${m ? `<span class="nvar">${hl(m)}</span>` : ''}</span><span class="ngl"><span class="${n.a ? '' : 'off'}">${ic('snd')}</span><span class="sdot ${n.st}"></span></span></div><div class="nsub">${esc(n.sub)}</div></button>`).join('')}</div>` : '<div class="nores">No notes match.</div>'}</div>`;
+}
+
+const ORDER = ['before', 'avail', 'filled', 'swap', 'second', 'typed', 'search', 'phone'];
+function renderAll() {
+  document.getElementById('frames').innerHTML = ORDER.map((k) => `<div class="fr" data-k="${k}"><h2>${esc(S[k].title)}</h2><div class="slot">${cardHtml(k)}</div></div>`).join('');
+}
+function render(key, focusSel) {
+  const slot = document.querySelector(`.fr[data-k="${key}"] .slot`);
+  slot.innerHTML = cardHtml(key);
+  S[key].fresh = null; S[key].flash = false;
+  if (focusSel) { const el = slot.querySelector(focusSel); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+}
+
+document.addEventListener('click', (e) => {
+  const fr = e.target.closest('.fr'); if (!fr) return;
+  const key = fr.dataset.k; const st = S[key]; if (!st.alts) return;
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const a = +t.dataset.a;
+  switch (t.dataset.act) {
+    case 'pick': st.alts.push(W('å ' + t.dataset.v)); st.fresh = st.alts.length - 1; break;
+    case 'add': st.alts.push(W('', true)); st.fresh = st.alts.length - 1; render(key); { const els = fr.querySelectorAll('[data-act="ahw"]'); const el = els[els.length - 1]; el.focus(); } return;
+    case 'rm': st.alts.splice(a, 1); break;
+    case 'swap': { const m = st.main; st.main = st.alts[a]; st.alts[a] = m; st.flash = true; st.fresh = a; break; }
+    case 'fill': { const p = PARA[bare(st.alts[a].hw)]; if (!p) return; st.alts[a].infl = p.slice(); st.fresh = a; break; }
+    default: return;
+  }
+  render(key);
+});
+document.addEventListener('input', (e) => {
+  const fr = e.target.closest('.fr'); if (!fr) return; const st = S[fr.dataset.k];
+  const d = e.target.dataset;
+  if (d.act === 'hw') st.main.hw = e.target.value;
+  else if (d.act === 'ahw') st.alts[+d.a].hw = e.target.value;
+  else if (d.act === 'inf') { const w = +d.a < 0 ? st.main : st.alts[+d.a]; w.infl[+d.j] = e.target.value; }
+  else if (d.act === 'q') { st.q = e.target.value; render(fr.dataset.k, '[data-act="q"]'); }
+});
+document.addEventListener('change', (e) => {
+  // a typed spelling: redraw so the sparkle shows it has a suggestion, and the infinitiv slot follows
+  const fr = e.target.closest('.fr'); if (!fr) return;
+  if (['hw', 'ahw'].includes(e.target.dataset.act)) render(fr.dataset.k);
+});
+document.getElementById('reset').onclick = () => { S = INIT(); renderAll(); };
+document.getElementById('theme').onclick = () => {
+  const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark';
+};
+renderAll();
+</script>
+</body>
+</html>

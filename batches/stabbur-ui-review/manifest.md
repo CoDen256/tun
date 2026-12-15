@@ -43,14 +43,20 @@ projects: stabbur, smia
 - expressions should be also queriable with prompt and editable promt per provider as before for other providers. Definitions also missing per provider prompt editing as before
 - also reload/edit prompt for expression suggestions
 
-### alternative spellings
+### additional features
 projects: smia, stabbur
 
-- smia should support alternative written form, vedlegge/legge ved, lyve ljuge lyge juge, and stabbur should support alternative spellings of the same word (skåre, score, lyve, lyge)
-
-### stabbur superset audio resolution
-projects: stabbur
-
+- smia should support alternative written form, vedlegge/legge ved, lyve ljuge lyge juge, and stabbur should support alternative spellings of the same word (skåre, score, lyve, lyge). Update smia if smia can differentiate between alternative spelling, if not, then only stabbur should have option to use different spelling/headword of smia as a second option 
+- smia dict_cc "ta farvel (med noen/noe)" doesn't get complement "med noen/noe"
+- smia "en/ei utfordring" still doesn't get proccessed by dict.cc, since it does not ignore the articles, which it should like the other providers do. the same for links forvo and filmot, where it should ignore those articles, jut like "aa" in front of verbs, check other providers they have to properlyhandle "en/ei" "ei/en", its only for gender prioritization, but not for actual query
+- stabbur ui list can't pick date in updated/created from-to, when pressed on mm/dd to write it closes
+- *(Split out of `smia dictionary adapter fixes` during its design session,
+  2026-12-14, on operator direction. It is the stabbur half of "german remove
+  gender in {}".)* smia stops emitting `{m}`/`{f}`/`{n}` gender marks (its
+  DA5). Notes already stored on the live system may still hold them in
+  sense definitions (`Typ {m}`), for example from translations folded in by
+  the D172 migration `5b8e2c7d1f43`. This has to be removed {}
+- and also normalize all ipas retrospectively (since we have a standard now)
 - *(Split out of `smia dictionary adapter fixes` during its design session,
   2026-12-14, on operator direction. Not a Quick Log item. It is the stabbur
   half of "et gull dict cc two identical audios even though two different
@@ -58,21 +64,42 @@ projects: stabbur
   no `sha256`) by asking `/tts` for its transcript and taking the first hit
   (`stabbur/ui/ui.js` ~1983, also ~2335). Two speakers recording the same
   phrase therefore both play the first speaker's audio. smia's DA4 fixes the
-  `gull <Au>` case that exposed it. This package fixes the resolution itself
+  `gull <Au>` case that exposed it. This fixes the resolution itself
   (for example, matching the speaker as well as the transcript).
+[idea] let me merge from any note even not similar in stabbur + option to migrate note to different type, which automatically requires a new note being merged to its stead to replace its slot.
 
-### stabbur stored gender-mark cleanup
-projects: stabbur
+#### adjustment to new api
+- revise builder minting under the new stabbur api/model and adjust
+1. headword + inflections + alternative spelling + complement(is in definitions)
+   - headword as the first line + "[" enumerated complements.i.e 1. for 3. noen, skipping empty complements"]"
+   - inflections as is, ignoring partisipp, partisipp goes as an aftersection in the X side as a table
+   - alternative spelling spellings go as the table in the X
+2. audio and ipa
+   - audio stays the same
+   - ipa stays the same, no need to map '", it already has correct tones as superscript, just put "[" and "]" (as before) and atop of the card
+3. definitions and examples
+   - a hard one
+   - enumerate each defintion and example
+   - try to join everything with "/", do not differentiate between different langs
+   - each line is one defintion starts with a number
+   - X side, each paragraph, starts with a number and has multiple examples
 
-- *(Split out of `smia dictionary adapter fixes` during its design session,
-  2026-12-14, on operator direction. It is the stabbur half of "german remove
-  gender in {}".)* smia stops emitting `{m}`/`{f}`/`{n}` gender marks (its
-  DA5). Notes already stored on the live system may still hold them in
-  sense definitions (`Typ {m}`), for example from translations folded in by
-  the D172 migration `5b8e2c7d1f43`. This package does a one-time cleanup of
-  stored senses. It changes stored data, so its scope and dry-run need the
-  operator's design sign-off. None were found in the dev database on
-  2026-12-14, so the live data must be surveyed first.
+4. expressions translations vs defintions, use all, as in words (by senses), additionally in the end the pure translations withot numbers 
+5. pronounciation/listening/grammar stays as is using translations
+6. anything else that i forgot that was changed? Propose a mockup using our mjolnir preview editor (in the builder card browser) that displays the cards as they will appear in the phone so i can check how the proposed projections will look like after those changes for different edge cases and different types etc.
+
+#### adjustment to new api v2
+- check older builder bugs:
+  [bug] builder should not build anything, unless there is new cards/occurences anything, it actually builds every day despite any need for that
+  [bug] projector throws on a verb note whose `inflections` is an empty object `{}` — it enters the verb branch and `ensurePrefix` throws on undefined. `inflections: null` is the projector's own "none" input and works. Found 2026-11-16 while building flush-record-atomicity (four rollover pipeline test fixtures were failing at HEAD on any database because of it); the fixtures were corrected, the latent projector bug deliberately NOT fixed as out of that change's scope.
+  [bug] builder `probeDurationMs` (`mjolnir/builder/src/audioSnapshot.js`) runs `ffprobe` with no try/catch, so ONE note with `audio_sel_ms` whose blob ffprobe cannot read fails the WHOLE publish — which contradicts D-F1 ("one bad note must not fail the whole publish"). Found 2026-11-18 by the flush-record-atomicity verification; confirmed byte-identical at pre-change commit 9ab7a814, so it is pre-existing and NOT caused by that change. Since flush-record-atomicity landed, such a failure at least consumes no occurrences.
+  [bug] hub's OTA pull ingest keys its file cursor on PATH ONLY (`mjolnir/hub/src/otaPulls.js` ~131), with no inode/mtime check for the uncompressed log. `start = prev.offset <= stat.size ? prev.offset : 0`, so if Caddy rolls `ota-pulls.log` and the replacement grows PAST the previous offset before the next 60s tick, those first bytes are skipped and never re-read. The content-derived dedup key protects against double-counting, not against skipping. Found by review 2026-11-21; negligible at 8 MiB roll_size and the observed OTA volume, so deliberately NOT fixed in the `ota-pull-tracking` change. Fix would be keying the cursor on (inode, size) or re-reading from 0 when the inode changes.
+  [ux] hub awaits `maybeIngest()` INSIDE the Publish-history and Pulls page renders, and `ingestPulls` uses readFileSync/gunzipSync plus up to n/500 sequential INSERT round trips. On the first render after a hub restart the cursor map is empty, so every rolled `.gz` is decompressed and re-parsed synchronously on the request path. Bounded by real OTA traffic (~16 requests/day) so currently invisible; found by review 2026-11-21 and left alone deliberately. Fix would be ingesting off the request path entirely and letting the page read whatever is already in the table.
+  [bug] some of the mjolnir cards are too loud, some are too quite in relation to the stock volume. we hae to standartize it, but where and how?
+  
+- adjust hover-translate to use new stabbur api
+[idea] additional help with hover-translate extension to provide some easy buttons to copy the links from forvo, so i don't have to open the network tab everytime. Maybe just when clicked on the audio it automatically saves it in the clipboard (+ shows popup)
+
 
 ## Dependencies
 
@@ -101,6 +128,17 @@ projects: stabbur
   a time with `stabbur senses & expressions editor rehaul` and `alternative
   spellings`, which may also touch the note model, so the Alembic chain stays
   linear.
+- *(Added 2026-12-15, `additional features` design.)* Inside `additional
+  features`, build smia `query-forms-and-spellings` before stabbur
+  `notes-additional-features`. stabbur's NA2 cleanup runs IPA through smia's
+  `/ipa/normalize` with D174's rule, NA3 does the same on save, and NA5's
+  chips read QF4's `variants`. They can deploy together, but on deploy smia
+  goes first and the `/ipa` cache is purged before `normalize-stored`.
+- `additional features` before `adjustment to new api`: NA5 adds `variants`
+  to `GET /api/notes`, and NA6 stops new tombstones. The builder revision
+  should read the final API shape.
+- `notes-additional-features` adds one Alembic migration (`notes.variants`,
+  NA5). NA2 is a command, not a migration.
 - Design sessions can all run in parallel. Only builds follow the order above.
 
 ## Status
@@ -109,9 +147,9 @@ projects: stabbur
 |---|---|
 | smia dictionary adapter fixes | archived: `smia/openspec/changes/archive/2026-12-14-dictionary-adapter-fixes` (DA1-DA5) + `…/2026-12-14-dictionary-adapter-afterfixes` (AF1-AF4) |
 | stabbur senses & expressions editor rehaul | archived: `smia/openspec/changes/archive/2026-12-14-sense-synonym-lists`, `stabbur/openspec/changes/archive/2026-12-14-senses-editor-rehaul`, `stabbur/openspec/changes/archive/2026-12-14-editor-panel-nav`, `stabbur/openspec/changes/archive/2026-12-14-note-list-filters` |
-| alternative spellings | pending |
-| stabbur superset audio resolution | pending |
-| stabbur stored gender-mark cleanup | pending |
+| additional features | archived: `smia/openspec/changes/archive/2026-12-15-query-forms-and-spellings` (QF1-QF4), `stabbur/openspec/changes/archive/2026-12-15-notes-additional-features` (NA1-NA6); D174, D175, D176 |
+| adjustment to new api | pending |
+| adjustment to new api v2| pending |
 
 ## Dropped / deferred
 
@@ -159,6 +197,23 @@ projects: stabbur
   notes table. It was folded into `note-list-filters` NL6, so it is not a new
   backlog item.
 
+
+## Builder's judgment (tier 2): additional features
+
+- `query-forms-and-spellings` QF1: cache purge scope for slash-article
+  queries, QF2/QF4 answers folded in. The step must land in
+  `OPERATOR-CHECKLIST.md`.
+- QF3: the exact vowel and nucleus symbol set used to count syllables, from
+  what the `/ipa` providers emit.
+- QF4.3: whether Ordbank links spelling variants (add `variants` to
+  `/inflections` or record why not).
+- NA1: the root cause of the date popover closing.
+- NA2: dry-run output format and the dev seed contents.
+- NA3: timeout for the save-time `/ipa/normalize` call.
+- NA5: chip placement details beyond the mockup, and how a typed variant's
+  `å` prefix is normalised.
+- NA6: the HTTP status for a rejected ready `DELETE`, and endpoint shapes for
+  replace and move.
 
 ## Build notes: stabbur senses & expressions editor rehaul (2026-12-14)
 

@@ -172,6 +172,20 @@ is the correct neutralised realisation, and a monosyllabic toneme 2 is the
 **circumflex** of the apocope dialects (central, north) and is contrastive
 data (`ei sol` vs `å sôl seg`).
 
+A transcription that is **one word** (no whitespace) with **exactly one
+syllable nucleus**, and that carries no `¹`/`²`, SHALL carry `¹` before it:
+an existing `ˈ` becomes `¹`, and an unmarked one gains `¹` at its start. A
+diphthong is one nucleus, and so is a syllabic consonant. A multi-word
+transcription is never changed by this rule. This amends the rule that `ˈ`
+always means "tone unknown" (`query-forms-and-spellings` QF3, D174): on a
+single syllable outside the circumflex, which a source always marks, toneme 1
+is the only realisation.
+
+A **multi-word** transcription SHALL keep each word's tone and stress marks
+exactly as given (D174). A leading tone mark lifted from the start of the
+transcription SHALL go only to a `ˈ` in the **first** word, and SHALL never be
+moved onto, or overwrite the `ˈ` of, any other word.
+
 `POST /ipa/normalize` SHALL emit this notation.
 
 #### Scenario: Tone marks are superscript digits
@@ -200,6 +214,26 @@ data (`ei sol` vs `å sôl seg`).
 #### Scenario: No delimiters or dots
 - **WHEN** any provider answers any word
 - **THEN** no candidate's `ipa` contains `/`, `[`, `]` or `.`
+
+#### Scenario: A stressed monosyllable without tone gains toneme 1
+- **WHEN** `/ipa/normalize` is called with `/ˈkɑːlv/`, then with `kɑːlv`, then with `ˈhæɪ`
+- **THEN** it returns `¹kɑːlv`, `¹kɑːlv`, `¹hæɪ`
+
+#### Scenario: A polysyllable without tone is unchanged
+- **WHEN** `/ipa/normalize` is called with `aˈbrɔdːənə`
+- **THEN** it returns `aˈbrɔdːənə`
+
+#### Scenario: A phrase is unchanged by the monosyllable rule
+- **WHEN** `/ipa/normalize` is called with `ˈtɑː ˈfɑrʋəl`
+- **THEN** neither word gains `¹` from this rule
+
+#### Scenario: A multi-word transcription keeps each word's tone marks
+- **WHEN** `/ipa/normalize` is called with `¹hus ˈbiːl`
+- **THEN** it returns `¹hus ˈbiːl` — the leading `¹` is not moved to `biːl`
+
+#### Scenario: A single word's leading tone still lands on its stress
+- **WHEN** `/ipa/normalize` is called with `/¹ʋatˈnə/`
+- **THEN** it returns `ʋat¹nə`
 
 ### Requirement: nst serves PoS, new words, alternatives, dialects and consonant length
 The nst provider SHALL serve:

@@ -62,7 +62,7 @@ from adapters._dictcc_terms import (
     parse_term,
 )
 from senses import require_nb
-from norwegian import contains_headword, normalise_phrase, parse_query, query_variants
+from norwegian import contains_headword, normalise_phrase, lookup_variants, parse_query, query_variants
 from registry import registry
 
 _APP_VERSION_CODE = "260804"
@@ -266,7 +266,7 @@ class DictccApiDefinitionsAdapter:
     def lookup(self, input_dict: dict) -> dict:
         require_nb("dictcc_api", input_dict)
         query = input_dict["query"]
-        rows, _ids = _nb_rows(parse_query(query).base, query_variants(query))
+        rows, _ids = _nb_rows(parse_query(query).base, lookup_variants(query))
         return {"candidates": build_definition_candidates(rows, parse_query(query).base)}
 
 

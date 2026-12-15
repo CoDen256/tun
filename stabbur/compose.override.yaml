@@ -28,3 +28,7 @@ services:
   stabbur-backend:
     ports:
       - "127.0.0.1:5056:5056"
+    # The dev-only marker scripts/seed_additional_features.py requires: this
+    # file is never loaded by the root (live) stack, so live cannot set it.
+    environment:
+      STABBUR_DEV_SEED: "1"

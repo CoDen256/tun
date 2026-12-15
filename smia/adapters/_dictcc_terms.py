@@ -453,6 +453,17 @@ PREPOSITIONS = frozenset({
 })
 
 
+def _is_prep_slot(inner: str) -> bool:
+    """`med noen/noe` -> True: exactly a preposition from the allowlist
+    followed by an object slot (AF4's complement tail, QF2)."""
+    words = inner.split()
+    return (
+        len(words) == 2
+        and words[0].casefold() in PREPOSITIONS
+        and words[1].casefold() in OBJECT_SLOTS
+    )
+
+
 def split_complement_tail(phrase: str) -> tuple[str, str] | None:
     """`(rest, tail)` when the cleaned dict.cc term `phrase` ends in a
     complement tail, else None. The tail is kept exactly as dict.cc writes
@@ -460,6 +471,8 @@ def split_complement_tail(phrase: str) -> tuple[str, str] | None:
 
     `"å ta opp noe (med noen)"` -> `("å ta opp", "noe (med noen)")`,
     `"å ta seg av noe"` -> `("å ta seg", "av noe")`,
+    `"å ta farvel (med noen/noe)"` -> `("å ta farvel", "(med noen/noe)")`
+    (QF2: an optional complement right after the headword),
     `"å stille noe til rådighet"` -> None (the object is not at the end)."""
     words = " ".join((phrase or "").split()).split(" ")
     end = len(words)
@@ -472,6 +485,14 @@ def split_complement_tail(phrase: str) -> tuple[str, str] | None:
         group = " ".join(words[start:end])
         if group.count("(") != 1 or group.count(")") != 1:
             return None
+        if start >= 1 and _is_prep_slot(group[1:-1]) and (
+            words[start - 1].casefold() not in OBJECT_SLOTS
+        ):
+            # QF2: an OPTIONAL complement written in parentheses straight
+            # after the headword (`å ta farvel (med noen/noe)`) is the
+            # tail, parentheses kept — they mark it optional and keep it
+            # apart from the obligatory `med noen/noe` row.
+            return " ".join(words[:start]), group
         end = start
     if end < 2 or words[end - 1].casefold() not in OBJECT_SLOTS:
         return None

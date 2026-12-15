@@ -39,8 +39,11 @@ all.
 
 from __future__ import annotations
 
+import re
+
 from urllib.parse import quote, quote_plus
 
+from norwegian import parse_query
 from registry import registry
 
 # Both sites' language code predates the Bokmål/Nynorsk split; everything
@@ -70,12 +73,29 @@ def _filmot_query(text: str) -> str:
     return text
 
 
+_PARENS_RE = re.compile(r"\([^)]*\)")
+
+
+def bare_form(text: str, lang: str) -> str:
+    """What a link searches for (`query-forms-and-spellings` QF1.5): every
+    parenthesised group removed and whitespace collapsed; for Norwegian
+    also a leading article (bare or slash-joined, `en/ei`) and a leading
+    `å`, through the shared `parse_query`. A lone `en`/`å` is still itself
+    (the two-token minimum). Falls back to the text as given when nothing
+    would remain."""
+    cleaned = " ".join(_PARENS_RE.sub(" ", text or "").split())
+    if lang == "nb":
+        cleaned = parse_query(cleaned).base or cleaned
+    return cleaned or text
+
+
 class ManualLinkAdapter:
     def __init__(self, url_fn):
         self._url_fn = url_fn
 
     def lookup(self, input_dict: dict) -> dict:
-        url = self._url_fn(input_dict["query"], input_dict["lang"])
+        lang = input_dict["lang"]
+        url = self._url_fn(bare_form(input_dict["query"], lang), lang)
         return {"url": url}
 
 

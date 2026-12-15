@@ -91,15 +91,18 @@ def test_kaikki_place_tags_become_a_dialect_and_a_place():
 @pytest.mark.parametrize(
     "raw,expected",
     [
-        ("/hʉːs/", "hʉːs"),
-        ("[hʉʷːs]", "hʉʷːs"),
+        # a toneless monosyllable is toneme 1 (QF3, D174)
+        ("/hʉːs/", "¹hʉːs"),
+        ("[hʉʷːs]", "¹hʉʷːs"),
         ("/¹ʋatnə/", "¹ʋatnə"),
         ("/²ʋatnə/", "²ʋatnə"),
         ("'ɑː.bəl", "¹ɑːbəl"),   # a retired ASCII mark is translated in place (PA1)
         ("[ˈʋàtnə]", "¹ʋatnə"),
         ("[ˈʋâtnə]", "²ʋatnə"),
         ("ɑˈbɔʈ", "ɑˈbɔʈ"),          # stress without tone keeps `ˈ` (P4)
-        ("/sɔ(l)/", "sɔ(l)"),         # optional segments are kept (P6.4)
+        ("/sɔ(l)/", "¹sɔ(l)"),        # optional segments are kept (P6.4); one nucleus (QF3)
+        ("¹hus ˈbiːl", "¹hus ˈbiːl"),  # multi-word: each word keeps its marks (QF3, D174)
+        ("/¹ʋatˈnə/", "ʋat¹nə"),      # one word: the leading tone still lands on its `ˈ`
         ("", ""),
     ],
 )
@@ -117,7 +120,8 @@ def test_unstress_drops_only_the_stress_and_tone_marks():
 def test_a_monosyllable_keeps_its_toneme():
     """PA2: toneme 1 on a one-syllable word is the correct neutralised
     realisation, and toneme 2 on one is the apocope dialects' circumflex —
-    6 499 real rows. Nothing counts syllables."""
+    6 499 real rows. (QF3/D174 counts nuclei only to give a TONELESS
+    monosyllable `¹`; a source's own toneme is never changed.)"""
     from adapters.nst import NstAdapter
     standard = {
         c["ipa"]

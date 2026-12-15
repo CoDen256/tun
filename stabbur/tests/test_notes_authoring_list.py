@@ -4,7 +4,7 @@ together, per design.md D-S1)."""
 
 from __future__ import annotations
 
-from tests.conftest import AUTH, make_capture
+from tests.conftest import AUTH, make_capture, tombstone
 
 
 def _create(client, **overrides):
@@ -78,7 +78,7 @@ def test_filters_by_grammar_rule_id(client):
 
 def test_tombstoned_notes_excluded_from_authoring_list(client):
     note = _create(client, status="ready")
-    client.delete(f"/api/notes/{note['id']}", headers=AUTH)
+    tombstone(note["id"])
 
     resp = client.get("/api/notes/authoring", headers=AUTH)
     assert note["id"] not in [n["id"] for n in _rows(resp)]

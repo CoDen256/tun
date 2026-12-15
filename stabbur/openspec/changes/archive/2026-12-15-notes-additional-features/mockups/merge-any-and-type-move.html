@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Merge, move, replace</title>
+<style>
+/* ===== stabbur/ui/ui.css, the rules this mockup uses, copied verbatim ===== */
+:root{
+  --bg:#fbfbfc; --surface:#ffffff; --sunk:#f2f3f5; --ink:#101318; --ink-2:#3a3f47; --mute:#6c727d; --faint:#a3a8b0;
+  --line:#e6e8ec; --line-2:#d4d7dd; --accent:#2747d0; --accent-ink:#ffffff; --accent-soft:#e9edfb; --val:#1f3a8f;
+  --ok:#1d7f55; --warn:#a66a12; --danger:#bf3434; --danger-soft:#fbecec; --wave:#cdd1d8;
+  --chrome:#eceef1; --scrim:rgba(16,19,24,.28); --shadow:0 18px 50px rgba(16,19,24,.16);
+  --f-hw:"Schibsted Grotesk","Inter",system-ui,sans-serif;
+  --f-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-ipa:"Charis SIL","Noto Sans","Doulos SIL","Gentium Plus","Lucida Grande","Segoe UI",serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1013; --surface:#14171b; --sunk:#1b1e23; --ink:#eceef1; --ink-2:#c2c6cd; --mute:#8f95a0; --faint:#5b616a;
+  --line:#24282e; --line-2:#333841; --accent:#8aa2ff; --accent-ink:#0a0e1c; --accent-soft:#1b2342; --val:#b9c8ff;
+  --ok:#4cc38a; --warn:#e0a84a; --danger:#f07a7a; --danger-soft:#3a1b1d; --wave:#3a3f47;
+  --chrome:#08090b; --scrim:rgba(0,0,0,.55); --shadow:0 18px 50px rgba(0,0,0,.5); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1013; --surface:#14171b; --sunk:#1b1e23; --ink:#eceef1; --ink-2:#c2c6cd; --mute:#8f95a0; --faint:#5b616a;
+  --line:#24282e; --line-2:#333841; --accent:#8aa2ff; --accent-ink:#0a0e1c; --accent-soft:#1b2342; --val:#b9c8ff;
+  --ok:#4cc38a; --warn:#e0a84a; --danger:#f07a7a; --danger-soft:#3a1b1d; --wave:#3a3f47;
+  --chrome:#08090b; --scrim:rgba(0,0,0,.55); --shadow:0 18px 50px rgba(0,0,0,.5); color-scheme:dark}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;background:var(--chrome);color:var(--ink);font:15px/1.45 var(--f-ui);-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i.s{width:13px;height:13px}
+
+.wrap{padding:0 20px}
+.eh{padding-top:16px}
+.meta{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);min-height:28px;flex-wrap:wrap}
+.meta .dot,.dotsep{width:3px;height:3px;border-radius:50%;background:var(--faint);display:inline-block}
+.st{display:inline-flex;align-items:center;gap:5px}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid var(--faint)}
+.st.ready{color:var(--ok)}.st.ready::before{background:var(--ok);border-color:var(--ok)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);border-radius:999px;padding:2px 10px;font-size:12.5px;color:var(--ink-2);background:var(--surface)}
+.chip:hover{border-color:var(--ink-2)}
+.meta .chip{margin-left:auto}
+.tpill{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 11px;border-radius:999px;background:var(--ink);color:var(--bg);font:500 12.5px var(--f-ui);white-space:nowrap;flex:none}
+.tpill svg.i{width:12px;height:12px}
+.hwrow{display:flex;align-items:center;gap:6px;min-width:0}
+.hw{flex:1;min-width:0;border:0;background:transparent;resize:none;overflow:hidden;color:var(--ink);font:600 32px/1.1 var(--f-hw);letter-spacing:-.025em;padding:4px 0 6px;outline:none;border-bottom:1px solid transparent}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);margin-top:12px;padding:0 6px!important}
+.tabs button{display:flex;align-items:center;justify-content:center;gap:5px;height:44px;color:var(--mute);font-size:13.5px;white-space:nowrap;font-weight:500;position:relative}
+.tabs button[aria-selected="true"]{color:var(--ink)}
+.tabs button[aria-selected="true"]::after{content:"";position:absolute;left:14%;right:14%;bottom:-1px;height:2px;background:var(--ink)}
+.pane{padding:22px 0 28px;display:flex;flex-direction:column;gap:26px}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl{display:flex;align-items:center;gap:7px;min-height:28px}
+.fl label,.fl .lb{font:600 10.5px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.in{width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;padding:6px 0 7px;font-size:16px;color:var(--val);outline:none;border-radius:0}
+.in:focus{border-bottom-color:var(--accent)}
+.in::placeholder{color:var(--faint)}
+.selbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:6px 0 7px;font-size:16px}
+.selbtn span{flex:1;min-width:0;color:var(--val)}
+.selbtn svg.i{color:var(--mute);width:14px;height:14px}
+.lnk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ink-2);padding:4px 0}
+.lnk:hover{color:var(--accent)}
+.lnk svg.i{width:15px;height:15px}
+.simbadge{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:600;background:var(--accent);color:var(--accent-ink);white-space:nowrap}
+.simbadge svg.i{color:var(--accent-ink);width:14px;height:14px}
+.meta .chip.simbadge{margin-left:auto}
+
+.bar{flex:none;border-top:1px solid var(--line);background:var(--surface);padding:10px 12px;position:relative;z-index:8}
+.bari{display:flex;align-items:center;gap:6px}
+.ib{height:44px;min-width:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:7px;color:var(--ink-2);padding:0 10px;font-size:14px;white-space:nowrap}
+.ib:hover{background:var(--sunk);color:var(--ink)}
+.bari .ib{min-width:40px;padding:0 6px}
+.pri{min-width:0;height:44px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:0 18px;flex:1;white-space:nowrap}
+.pri:hover{filter:brightness(1.07)}
+.pri.clean{background:var(--sunk);color:var(--mute);font-weight:500}
+.bari .pri{font-size:14px;padding:0 12px}
+.pri:disabled{background:var(--sunk);color:var(--faint);filter:none}
+.stseg{display:flex;border:1px solid var(--line-2);border-radius:10px;height:44px;overflow:hidden;flex:none}
+.stseg button{padding:0 9px;font-size:13.5px;color:var(--mute)}
+.stseg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+
+.menu{position:absolute;z-index:36;min-width:170px;max-width:min(300px,calc(100% - 24px));max-height:320px;overflow-y:auto;background:var(--surface);border:1px solid var(--line-2);border-radius:11px;box-shadow:var(--shadow);padding:5px}
+.menu .mh{font:600 10px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:8px 10px 4px}
+.mi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;border-radius:7px;font-size:14px;color:var(--ink-2)}
+.mi:hover,.mi.hv{background:var(--sunk);color:var(--ink)}
+.mi .ck{width:14px;display:grid;place-items:center;color:var(--accent);flex:none}
+.mi[aria-checked="true"]{color:var(--ink);font-weight:500}
+.toast{position:absolute;left:50%;bottom:84px;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);font-size:13.5px;padding:9px 14px;border-radius:9px;opacity:0;transition:.2s;z-index:40;white-space:nowrap;pointer-events:none;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+.sheetwrap{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.sheet{position:relative;background:var(--surface);border-radius:16px 16px 0 0;max-height:86%;display:flex;flex-direction:column}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line-2);margin:8px auto 0}
+.sh{display:flex;align-items:center;gap:10px;padding:12px 20px 6px}
+.sh h3{margin:0;font:600 17px var(--f-hw);letter-spacing:-.01em}
+.sh .sp{flex:1}
+.sh .ib{height:34px;min-width:34px}
+.shq{display:flex;align-items:center;gap:8px;padding:6px 20px 12px;border-bottom:1px solid var(--line)}
+.shq .in{font-size:15px;flex:1}
+.shq>svg.i{color:var(--mute)}
+.shb{overflow-y:auto;padding:4px 20px 24px;flex:1;min-height:0}
+.shfoot{display:flex;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--line)}
+.shfoot .why{font-size:12px;color:var(--mute);padding-bottom:8px}
+.shfoot.col{flex-direction:column;gap:0}
+.shfoot .pri{flex:none;width:100%}
+.shf{font-size:12px;color:var(--faint);padding-top:18px}
+.srch{display:flex;align-items:center;gap:10px}
+.srch .box{flex:1;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line-2);color:var(--mute);min-width:0}
+.srch .box:focus-within{border-color:var(--accent)}
+.srch .in{border:0}
+.cd{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.cd .v{flex:1;min-width:0}
+.cd .v b{font-weight:500;font-size:15px;overflow-wrap:anywhere}
+.cd .v small{display:block;font:11.5px var(--f-mono);color:var(--mute);overflow-wrap:anywhere}
+.use{height:30px;padding:0 12px;border-radius:7px;border:1px solid var(--line-2);font-size:13px;font-weight:500;flex:none;display:inline-flex;align-items:center;gap:5px}
+.use:hover{border-color:var(--accent);color:var(--accent)}
+.use.done{border-color:transparent;color:var(--ok)}
+.none{font-size:13px;color:var(--faint);padding:6px 0 8px;border-bottom:1px solid var(--line)}
+
+.sim{padding:14px 0;border-bottom:1px solid var(--line)}
+.simt{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.simt b{font:600 19px var(--f-hw);letter-spacing:-.01em}
+.simt small{color:var(--mute);font-size:12.5px}
+.sima{display:flex;gap:14px;padding-top:6px}
+.dir{display:flex;border:1px solid var(--line-2);border-radius:9px;overflow:hidden;margin-top:12px}
+.dir button{flex:1;padding:8px 8px;font-size:13px;color:var(--mute);line-height:1.25}
+.dir button+button{border-left:1px solid var(--line-2)}
+.dir button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.dirnote{font-size:12.5px;color:var(--mute);padding:8px 0 4px}
+.dirnote b{color:var(--ink);font-weight:600}
+.takes{display:flex;flex-direction:column;padding-top:4px}
+.take{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line);min-height:44px}
+.take .k{width:96px;flex:none;font:600 10px var(--f-ui);letter-spacing:.09em;text-transform:uppercase;color:var(--mute)}
+.take .v{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.take .v.ipa{font-family:var(--f-ipa);font-size:16px}
+.take.dis{opacity:.45}
+.take.dis .v{cursor:default}
+.tg{width:34px;height:20px;border-radius:10px;background:var(--line-2);position:relative;flex:none;transition:background .15s}
+.tg::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);transition:left .15s}
+.tg[aria-pressed="true"]{background:var(--accent)}
+.tg[aria-pressed="true"]::after{left:16px}
+.mstep{display:flex;align-items:center;gap:8px;padding:20px 0 4px;font:600 10.5px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.mstep .n{width:18px;height:18px;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;font:500 10px var(--f-mono);letter-spacing:0;color:var(--ink-2)}
+.mstep.warn .n{background:var(--warn);border-color:var(--warn);color:var(--surface)}
+.rfwhy{font-size:13.5px;color:var(--ink-2);line-height:1.5;padding:4px 0 10px}
+.rfwhy b{color:var(--ink);font-weight:600}
+.rfhint{font-size:12px;color:var(--faint);padding:6px 0 2px}
+.rfl{max-height:260px;overflow-y:auto;margin-top:6px}
+.cd.rf{cursor:pointer}
+.cd.rf.sel{background:var(--accent-soft);margin:0 -10px;padding:9px 10px;border-radius:8px;border-bottom-color:transparent}
+.cd.rf .ad{color:var(--faint)}
+.cd.rf .ad.off{opacity:.35}
+.cd.rf .ad svg.i{width:15px;height:15px}
+.rfsum{margin-top:12px;border:1px solid var(--line-2);border-radius:10px;padding:4px 12px}
+.rfsum div{display:flex;gap:9px;align-items:flex-start;padding:8px 0;font-size:13.5px;color:var(--ink-2);line-height:1.45}
+.rfsum div+div{border-top:1px solid var(--line)}
+.rfsum svg.i{width:15px;height:15px;margin-top:2px;color:var(--mute)}
+.rfsum b{color:var(--ink);font-weight:600}
+.rfempty{padding:14px 0 6px;border-bottom:1px dashed var(--line-2)}
+.rfempty b{display:block;font-size:14px;font-weight:500;color:var(--ink-2)}
+.rfempty small{display:block;font-size:12.5px;color:var(--mute);padding-top:3px;line-height:1.45}
+.cfw{position:absolute;inset:0;z-index:6;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px}
+.cf{background:var(--surface);border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--shadow);width:100%;max-width:400px;padding:16px 16px 12px}
+.cf h4{margin:0 0 4px;font:600 17px var(--f-hw);letter-spacing:-.01em}
+.cf ol{margin:8px 0 12px;padding-left:20px;font-size:13.5px;color:var(--ink-2);line-height:1.5}
+.cf ol li{padding:4px 0}
+.cf ol b{color:var(--ink);font-weight:600}
+.cf .two{display:flex;gap:8px}
+.cf .two button{flex:1;height:40px;border-radius:9px;border:1px solid var(--line-2);font-size:14px;font-weight:500}
+.cf .two .go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+/* notes list rows */
+.nrow{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
+.nrow:hover .nhw{color:var(--accent)}
+.ntop{display:flex;align-items:center;gap:10px}
+.nhw{font:600 17.5px var(--f-hw);letter-spacing:-.01em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nsub{font-size:13px;color:var(--mute);padding-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sdot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--faint);display:inline-block}
+.sdot.ready{background:var(--ok);border-color:var(--ok)}
+/* tray + delete confirm */
+.pop{position:absolute;z-index:30;right:12px;bottom:70px;min-width:230px;background:var(--surface);border:1px solid var(--line-2);border-radius:12px;box-shadow:var(--shadow);padding:6px}
+.pop button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border-radius:8px;font-size:14px;text-align:left;color:var(--ink);flex-wrap:wrap}
+.pop button:hover{background:var(--sunk)}
+.pop button .sp{flex:1}
+.pop button.danger{color:var(--danger)}
+.pop button small{display:block;font-size:11.5px;color:var(--mute);font-weight:400;padding-top:2px}
+.pop .q{padding:10px 10px 4px;font-size:14px}
+.pop .q small{display:block;color:var(--mute);font-size:12.5px;padding-top:2px}
+.pop .two{display:flex;gap:6px;padding:8px 4px 4px}
+.pop .two button{justify-content:center;border:1px solid var(--line-2)}
+.pop .two button.danger{background:var(--danger);color:var(--surface);border-color:var(--danger)}
+/* senses (read-only look) */
+.sn{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.sn .nn{font:500 11px var(--f-mono);color:var(--faint);margin-top:4px;width:12px}
+.pls{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px}
+.pi{display:inline-flex;align-items:center;height:24px;padding:0 9px;border:1px solid transparent;border-radius:999px;background:var(--sunk);color:var(--val);font-size:14px;white-space:nowrap}
+.cmp{font-size:13.5px;color:var(--mute);padding-top:4px}
+
+/* ===== proposed by this mockup ===== */
+/* A: the quiet last row of the Similar notes sheet */
+.mwith{display:flex;align-items:center;gap:6px;width:100%;padding:14px 0 4px;font-size:13.5px;color:var(--mute)}
+.mwith:hover{color:var(--accent)}
+.mwith svg.i{width:15px;height:15px}
+
+/* ===== mockup chrome (NOT part of the app) ===== */
+.mkt{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1000;display:flex;border:1.5px dashed #ffcc33;border-radius:999px;background:#1a1a1a;overflow:hidden;font:500 12px "IBM Plex Mono",ui-monospace,monospace}
+.mkt button{padding:5px 14px;color:#bbb;font:inherit}
+.mkt button:hover{color:#fff}
+.frames{display:flex;flex-wrap:wrap;gap:32px 28px;align-items:flex-start;justify-content:center;padding:64px 16px 48px;max-width:1400px;margin:0 auto}
+.grp{width:100%;font:600 13px var(--f-mono);color:var(--ink-2);margin:12px 0 -14px 4px}
+.fr h2{margin:0 0 8px 4px;font:500 12px var(--f-mono);color:var(--mute);letter-spacing:.02em}
+.scr{position:relative;background:var(--bg);border:1px solid var(--line-2);border-radius:22px;box-shadow:var(--shadow);width:400px;height:720px;max-width:calc(100vw - 32px);overflow:hidden;display:flex;flex-direction:column}
+.scr.ph{width:380px;border-radius:28px}
+.scr.short{height:360px}
+.scr .body{flex:1;min-height:0;overflow:hidden}
+</style>
+</head>
+<body>
+<div class="mkt"><button id="reset">Reset</button><button id="theme">Theme</button></div>
+<div class="frames" id="frames"></div>
+
+<script>
+const IC = {
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  caret: '<path d="M7 10l5 5 5-5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.6-4.6"/>',
+  snd: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
+  merge: '<path d="M6 4.5v4.5a4 4 0 004 4h8"/><path d="M14.5 9.5L18 13l-3.5 3.5"/><path d="M6 19.5v-6"/>',
+  ext: '<path d="M10 5H5.5v13.5H19V14"/><path d="M13.5 4.5h6v6M19.5 4.5l-8 8"/>',
+  rerun: '<path d="M19.5 12a7.5 7.5 0 11-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12.2h9.4L17.5 7"/>',
+  phone: '<rect x="7" y="3.5" width="10" height="17" rx="2"/><path d="M11 17.5h2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
+  more: '<circle cx="5.5" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="18.5" cy="12" r="1.1"/>',
+  spark: '<path d="M12 3.5l1.6 4.9 4.9 1.6-4.9 1.6L12 16.5l-1.6-4.9L5.5 10l4.9-1.6z"/><path d="M18.5 15.5l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6z"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+};
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24">${IC[n]}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const qt = (s) => `“${esc(s)}”`;
+const TYPES = ['word', 'expression', 'listening', 'pronunciation', 'grammar'];
+
+/* ---------------------------------------------------------------- data -- */
+const N = {
+  vaske:    { id: 'vaske', text: 'å vaske', type: 'word', pos: 'verb', status: 'draft', headword: 'å vaske', infl: 'vasker · vasket/vaska · har vasket', audio: '', ipa: 'ˈvɑ̂skə', sn: ['waschen · to wash'], ux: ['Jeg må vaske bilen.'] },
+  vask:     { id: 'vask', text: 'vask', type: 'word', pos: 'noun', status: 'draft' },
+  vmask:    { id: 'vmask', text: 'vaskemaskin', type: 'word', pos: 'noun', status: 'ready' },
+  rengjore: { id: 'rengjore', text: 'å rengjøre', type: 'word', pos: 'verb', status: 'ready', headword: 'å rengjøre', infl: 'rengjør · rengjorde · har rengjort', audio: 'recording · 0.94 s', ipa: 'ˈreːnjøːrə', sn: ['reinigen · to clean (+2)'], ux: [] },
+  rengj:    { id: 'rengj', text: 'rengjøring', type: 'word', pos: 'noun', status: 'draft' },
+  skylle:   { id: 'skylle', text: 'å skylle', type: 'word', pos: 'verb', status: 'draft', gl: 'spülen', a: 1 },
+  torke:    { id: 'torke', text: 'å tørke', type: 'word', pos: 'verb', status: 'draft', gl: 'trocknen', a: 0 },
+  kalv:     { id: 'kalv', text: 'kalv', type: 'word', pos: 'noun', status: 'draft', gl: 'Kalb', a: 1 },
+  farvel:   { id: 'farvel', text: 'å ta farvel', type: 'word', pos: 'verb', status: 'ready' },
+  hus:      { id: 'hus', text: 'hus', type: 'word', pos: 'noun', status: 'ready' },
+  ihjel:    { id: 'ihjel', text: 'ta noen av dage', type: 'expression', pos: 'verb', status: 'draft' },
+};
+const ALL = ['vask', 'vmask', 'rengjore', 'rengj', 'skylle', 'torke', 'kalv', 'farvel', 'hus', 'ihjel'];
+const WORD_DRAFTS = ['skylle', 'torke', 'kalv'];
+
+/* -------------------------------------------------------------- state -- */
+// Each frame is its own little app: `v` is what it shows.
+const INIT = () => ({
+  a1: { g: 'A', title: 'A1 · Before', note: 'vaske', v: 'sim', withRow: false },
+  a2: { g: 'A', title: 'A2 · After', note: 'vaske', v: 'sim', withRow: true, flow: true },
+  a3: { g: 'A', title: 'A3 · Picker', note: 'vaske', v: 'pick', q: 'rengjør', withRow: true, flow: true },
+  a4: { g: 'A', title: 'A4 · Merge sheet', note: 'vaske', v: 'merge', other: 'rengjore', keep: 'rengjore', take: null, withRow: true, flow: true },
+  b1: { g: 'B', title: 'B1 · Type menu', note: 'farvel', v: 'menu', flow: true },
+  b2: { g: 'B', title: 'B2 · Move sheet', note: 'farvel', v: 'move', to: 'expression', draft: null, q: '', flow: true },
+  b3: { g: 'B', title: 'B3 · Picked', note: 'farvel', v: 'move', to: 'expression', draft: 'skylle', q: '', flow: true },
+  b4: { g: 'B', title: 'B4 · Confirm', note: 'farvel', v: 'move', to: 'expression', draft: 'skylle', q: '', confirm: true, flow: true },
+  b5: { g: 'B', title: 'B5 · After', note: 'farvel', v: 'after', toast: true, flow: true },
+  b6: { g: 'B', title: 'B6 · No word drafts', note: 'farvel', v: 'move', to: 'expression', draft: null, q: '', empty: true },
+  b7: { g: 'B', title: 'B7 · Draft: in place', note: 'torke', v: 'menu', short: true, type: 'word' },
+  b8: { g: 'B', title: 'B8 · Picked · 380px', note: 'farvel', v: 'move', to: 'expression', draft: 'skylle', q: '', ph: true, flow: true },
+  c1: { g: 'C', title: 'C1 · Tray', note: 'farvel', v: 'tray', flow: true },
+  c2: { g: 'C', title: 'C2 · Replace sheet', note: 'farvel', v: 'repl', draft: null, q: '', flow: true },
+  c3: { g: 'C', title: 'C3 · Picked', note: 'farvel', v: 'repl', draft: 'skylle', q: '', flow: true },
+  c4: { g: 'C', title: 'C4 · Confirm', note: 'farvel', v: 'repl', draft: 'skylle', q: '', confirm: true, flow: true },
+  c5: { g: 'C', title: 'C5 · After', note: 'skylle', status: 'ready', v: 'edit', toastMsg: '“å ta farvel” replaced with “å skylle”', flow: true },
+  c6: { g: 'C', title: 'C6 · No word drafts', note: 'farvel', v: 'repl', draft: null, q: '', empty: true },
+  c7: { g: 'C', title: 'C7 · Draft: delete as today', note: 'torke', v: 'delpop', flow: true },
+});
+let S = INIT();
+
+/* ------------------------------------------------------------- editor -- */
+function editorHead(st) {
+  const n = N[st.note];
+  if (st.v === 'after') {
+    return `<div class="wrap"><div class="eh"><div class="meta"><button class="tpill">expression ${ic('caret')}</button><span class="st draft">draft</span><span class="dot"></span>verb<button class="chip">Related</button></div>
+      <div class="hwrow"><textarea class="hw" rows="1">å ta farvel</textarea></div></div></div>
+      <div class="tabs wrap" style="grid-template-columns:repeat(2,1fr)"><button>Sound</button><button aria-selected="true">Meaning</button></div>
+      <div class="wrap"><div class="pane"><div class="f"><div class="fl"><label>Senses</label></div>
+        <div class="sn"><span class="nn">1</span><div><div class="pls"><span class="pi">sich verabschieden</span></div><div class="cmp">(med noen/noe)</div></div></div></div></div></div>`;
+  }
+  const type = st.type || n.type;
+  const status = st.status || n.status;
+  const sim = st.note === 'vaske' ? `<button class="chip simbadge" data-act="simopen">${ic('merge', 's')} 2 similar</button>` : '<button class="chip">Related</button>';
+  const tabs = type === 'word' ? [['Word', 1], ['Sound'], ['Meaning']] : [['Sound'], ['Meaning', 1]];
+  const pane = type === 'word'
+    ? `<div class="f"><div class="fl"><label>Headword</label></div><input class="in" value="${esc(n.text)}" tabindex="-1"></div>
+       <div class="f"><div class="fl"><label>Part of speech</label></div><button class="selbtn"><span>${esc(n.pos)}</span>${ic('caret')}</button></div>`
+    : `<div class="f"><div class="fl"><label>Senses</label></div><div class="sn"><span class="nn">1</span><div><div class="pls"><span class="pi">trocknen</span></div></div></div></div>`;
+  return `<div class="wrap"><div class="eh"><div class="meta"><button class="tpill" data-act="tpill">${esc(type)} ${ic('caret')}</button><span class="st ${status}">${status}</span><span class="dot"></span>${esc(n.pos)}${sim}</div>
+    <div class="hwrow"><textarea class="hw" rows="1">${esc(n.text)}</textarea></div></div></div>
+    <div class="tabs wrap" style="grid-template-columns:repeat(${tabs.length},1fr)">${tabs.map(([l, on]) => `<button aria-selected="${!!on}">${l}</button>`).join('')}</div>
+    <div class="wrap"><div class="pane">${pane}</div></div>`;
+}
+function bar(st) {
+  const n = N[st.note];
+  const status = st.v === 'after' ? 'draft' : st.status || n.status;
+  return `<div class="bar"><div class="bari"><button class="ib">${ic('back')}</button>
+    <div class="stseg"><button aria-pressed="${status === 'draft'}">Draft</button><button aria-pressed="${status === 'ready'}">Ready</button></div>
+    <button class="ib" data-act="tray">${ic('more')}</button><button class="ib">${ic('spark')}</button><button class="pri clean">Saved</button></div></div>`;
+}
+function typeMenu(st) {
+  const cur = st.type || N[st.note].type;
+  return `<div class="menu" style="left:20px;top:50px" role="listbox"><div class="mh">Type</div>${TYPES.map((t) => `<button class="mi ${t === 'expression' && t !== cur ? 'hv' : ''}" data-act="pickt" data-v="${t}" aria-checked="${t === cur}"><span class="ck">${t === cur ? ic('check', 's') : ''}</span>${t}</button>`).join('')}</div>`;
+}
+function shell(title, inner, foot = '', extra = '', back = '') {
+  return `<div class="sheetwrap"><div class="scrim" data-act="close"></div><div class="sheet">
+    <div class="grab"></div><div class="sh">${back ? `<button class="ib" data-act="${back}" aria-label="Back">${ic('back')}</button>` : ''}<h3>${title}</h3><span class="sp"></span><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>${inner}${foot}${extra}</div></div>`;
+}
+
+/* ------------------------------------------------------ A: similar ----- */
+function simSheet(st) {
+  const rows = ['vask', 'vmask'].map((id) => { const o = N[id]; return `<div class="sim"><div class="simt"><b>${esc(o.text)}</b><small><span class="st ${o.status}">${o.status}</span> · ${o.type} · ${o.pos}</small></div>
+    <div class="sima"><button class="lnk">${ic('ext')} Open</button><button class="lnk">${ic('merge')} Merge…</button></div></div>`; }).join('');
+  const withRow = st.withRow ? `<button class="mwith" data-act="mwith">${ic('search')} Merge with…</button>` : '';
+  return shell('Similar notes', `<div class="shb">${rows}${withRow}<div class="shf">Text and inflections are joined with “ / ” (inflections slot by slot). Translations, senses and unsorted examples are added. IPA, audio, headword and part of speech replace the survivor's value.</div></div>`);
+}
+function pickSheet(st) {
+  const q = (st.q || '').trim().toLowerCase();
+  const list = ALL.filter((id) => !q || N[id].text.toLowerCase().includes(q));
+  const rows = list.map((id) => { const o = N[id]; return `<button class="nrow" data-act="pickany" data-v="${id}"><div class="ntop"><span class="nhw">${esc(o.text)}</span><span class="sdot ${o.status}"></span></div><div class="nsub">${o.type} · ${o.pos}</div></button>`; }).join('');
+  return shell('Merge with', `<label class="shq">${ic('search')}<input class="in" data-act="q" value="${esc(st.q || '')}" placeholder="Search notes" spellcheck="false"></label>
+    <div class="shb">${rows || '<div class="none">No notes match.</div>'}</div>`, '', '', 'tosim');
+}
+
+/* ------------------------------------------------- merge (unchanged) -- */
+const TAKES = [['text', 'Text'], ['headword', 'Headword'], ['pos', 'Part of speech'], ['infl', 'Inflections'], ['audio', 'Audio'], ['ipa', 'IPA'], ['tr', 'Translations'], ['sn', 'Senses'], ['ux', 'Unsorted examples']];
+const vals = (o) => ({ text: o.text, headword: o.headword, pos: o.pos, infl: o.infl, audio: o.audio, ipa: o.ipa ? `/${o.ipa}/` : '', tr: '', sn: o.sn.map((s, i) => `${i + 1}. ${s}`).join('  '), ux: o.ux.join(' · ') });
+const joinTake = (a, b) => (!a ? b : !b ? a : a === b ? a : `${a} / ${b}`);
+function takeDefaults(keep, from) {
+  const t = {}; TAKES.forEach(([k]) => { t[k] = !!from[k] && (!keep[k] || ['tr', 'sn', 'ux'].includes(k)) && keep[k] !== from[k]; }); return t;
+}
+function refillStep(st, away) {
+  const list = WORD_DRAFTS.filter((id) => !st.rq || N[id].text.includes(st.rq));
+  const rows = list.map((id) => { const o = N[id]; const on = st.rdraft === id; return `<div class="cd rf ${on ? 'sel' : ''}" data-act="rpick" data-v="${id}"><div class="v"><b>${esc(o.text)}</b><small>${o.pos} · ${o.gl}</small></div><span class="ad ${o.a ? '' : 'off'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`; }).join('');
+  const C = st.rdraft && N[st.rdraft];
+  return `<div class="mstep warn"><span class="n">3</span>Replace ${qt(away.text)}</div>
+    <div class="rfwhy"><b>${qt(away.text)}</b> can't be deleted — it may already be a card on your phone. Replace it with a draft instead:</div>
+    <div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" placeholder="Search word drafts" value=""></label></div>
+    <div class="rfhint">Only word drafts are shown — ${qt(away.text)} is a word. 4 drafts of other types hidden.</div>
+    <div class="rfl">${rows}</div>
+    ${C ? `<div class="rfsum"><div>${ic('rerun')}<span><b>${qt(away.text)}</b> (ready) will be rewritten with everything from draft <b>${qt(C.text)}</b></span></div>
+      <div>${ic('trash')}<span>draft <b>${qt(C.text)}</b> is deleted</span></div>
+      <div>${ic('phone')}<span>card progress on the phone is kept but shows the new content</span></div></div>` : ''}`;
+}
+function mergeSheet(st) {
+  const me = N[st.note]; const other = N[st.other];
+  const keep = N[st.keep]; const away = st.keep === me.id ? other : me;
+  const kv = vals(keep); const fv = vals(away);
+  if (!st.take) st.take = takeDefaults(kv, fv);
+  const awayReady = away.status === 'ready';
+  const takes = TAKES.map(([k, l]) => {
+    let v = fv[k] || '';
+    if (v && k === 'text') v = joinTake(kv.text, fv.text);
+    if (v && k === 'infl') v = kv.infl.split(' · ').map((x, i) => joinTake(x, fv.infl.split(' · ')[i])).join(' · ');
+    const on = !!st.take[k] && !!v;
+    return `<div class="take ${v ? '' : 'dis'}"><span class="k">${l}</span>${k === 'audio' && v ? `<button class="pl">${ic('play', 's')}</button>` : ''}<span class="v ${k === 'ipa' ? 'ipa' : ''}" ${v ? `data-act="take" data-v="${k}"` : ''}>${v ? esc(v) : '<span style="color:var(--faint)">empty</span>'}</span><button class="tg" ${v ? `data-act="take" data-v="${k}"` : 'disabled'} aria-pressed="${on}"></button></div>`;
+  }).join('');
+  const cnt = TAKES.filter(([k]) => st.take[k] && fv[k]).length;
+  const C = awayReady && st.rdraft ? N[st.rdraft] : null;
+  const label = awayReady ? `Merge “${esc(away.text)}” into “${esc(keep.text)}”` : `Merge ${cnt} field${cnt === 1 ? '' : 's'} · keep “${esc(keep.text)}”`;
+  const disabled = awayReady && !C;
+  const why = disabled ? `Pick a draft to replace ${qt(away.text)} first.` : '';
+  const inner = `<div class="shb"><div class="sim" style="border:0;padding-bottom:0"><div class="simt"><b>${esc(other.text)}</b><small><span class="st ${other.status}">${other.status}</span> · ${other.type} · ${other.pos}</small></div></div>
+    <div class="mstep"><span class="n">1</span>Direction</div>
+    <div class="dir"><button data-act="mkeep" data-v="${me.id}" aria-pressed="${st.keep === me.id}">Into this note</button><button data-act="mkeep" data-v="${other.id}" aria-pressed="${st.keep === other.id}">This note into “${esc(other.text)}”</button></div>
+    <div class="dirnote"><b>${esc(keep.text)}</b> survives. Take from <b>${esc(away.text)}</b>, which is then ${awayReady ? 'replaced' : 'deleted'}.</div>
+    <div class="mstep"><span class="n">2</span>Take from ${qt(away.text)}</div><div class="takes">${takes}</div>
+    <div class="shf" style="padding-top:8px">Text and inflections are joined with “ / ” (inflections slot by slot). Translations, senses and unsorted examples are added. IPA, audio, headword and part of speech replace the survivor's value.</div>
+    ${awayReady ? refillStep(st, away) : ''}</div>`;
+  const foot = `<div class="shfoot col">${why ? `<div class="why">${why}</div>` : ''}<button class="pri" ${disabled ? 'disabled' : ''}>${label}</button></div>`;
+  return shell('Similar notes · merge', inner, foot, '', 'topick');
+}
+
+/* ------------------------------------------------------- B: move ------ */
+function moveSheet(st) {
+  const n = N[st.note]; const C = st.draft && N[st.draft];
+  let rows;
+  if (st.empty) {
+    rows = `<div class="rfempty"><b>No word drafts to replace it with.</b><small>Capture or create one first.</small></div>`;
+  } else {
+    const q = st.q.trim().toLowerCase();
+    const list = WORD_DRAFTS.filter((id) => !q || N[id].text.toLowerCase().includes(q));
+    rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-act="mq" placeholder="Search word drafts" value="${esc(st.q)}" spellcheck="false"></label></div>
+      <div class="rfhint">Only word drafts are shown — ${qt(n.text)} is a word. 4 drafts of other types hidden.</div>
+      <div class="rfl">${list.map((id) => { const o = N[id]; const on = st.draft === id; return `<div class="cd rf ${on ? 'sel' : ''}" data-act="mpick" data-v="${id}"><div class="v"><b>${esc(o.text)}</b><small>${o.pos} · ${o.gl}</small></div><span class="ad ${o.a ? '' : 'off'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`; }).join('') || `<div class="none">No word draft matches “${esc(st.q)}”</div>`}</div>`;
+  }
+  const inner = `<div class="shb"><div class="sim" style="border:0;padding-bottom:0"><div class="simt"><b>${esc(n.text)}</b><small><span class="st ready">ready</span> · word → ${esc(st.to)}</small></div></div>
+    <div class="mstep"><span class="n">1</span>New ${esc(st.to)} draft</div>
+    <div class="cd"><div class="v"><b>${esc(n.text)}</b><small>${esc(st.to)} · draft · sich verabschieden (med noen/noe)</small></div></div>
+    <div class="mstep warn"><span class="n">2</span>Replace ${qt(n.text)}</div>
+    <div class="rfwhy"><b>${qt(n.text)}</b> can't be deleted — it may already be a card on your phone. Replace it with a draft instead:</div>
+    ${rows}
+    ${C ? `<div class="rfsum"><div>${ic('plus')}<span>new ${esc(st.to)} draft <b>${qt(n.text)}</b> gets everything you see now</span></div>
+      <div>${ic('rerun')}<span><b>${qt(n.text)}</b> (ready word) will be rewritten with everything from draft <b>${qt(C.text)}</b></span></div>
+      <div>${ic('trash')}<span>draft <b>${qt(C.text)}</b> is deleted</span></div>
+      <div>${ic('phone')}<span>card progress on the phone is kept but shows the new content</span></div></div>` : ''}</div>`;
+  const why = C ? '' : st.empty ? `Nothing to replace ${qt(n.text)} with — the move can't run.` : `Pick a draft to replace ${qt(n.text)} first.`;
+  const label = C ? `Move to ${esc(st.to)} · replace with “${esc(C.text)}”` : `Move to ${esc(st.to)}`;
+  const foot = `<div class="shfoot col">${why ? `<div class="why">${why}</div>` : ''}<button class="pri" data-act="mcommit" ${C ? '' : 'disabled'}>${label}</button></div>`;
+  const cf = st.confirm && C ? `<div class="cfw"><div class="cf" role="alertdialog"><h4>Move and replace?</h4><ol>
+    <li>A new ${esc(st.to)} draft <b>${qt(n.text)}</b> is created with everything from this note, unsaved edits included.</li>
+    <li><b>${qt(n.text)}</b> (ready word) is rewritten with everything from draft <b>${qt(C.text)}</b>. It keeps its id, so card progress on the phone is kept but shows the new content.</li>
+    <li>Draft <b>${qt(C.text)}</b> is deleted. This cannot be undone.</li></ol>
+    <div class="two"><button data-act="cfno">Cancel</button><button class="go" data-act="cfyes">Move &amp; replace</button></div></div></div>` : '';
+  return shell(`Move to ${esc(st.to)}`, inner, foot, cf);
+}
+
+/* ---------------------------------------------------- C: replace ---- */
+const forceItem = '<button>Force prefill<small>re-asks and replaces what is already filled</small></button>';
+const trayPop = () => `<div class="pop" role="menu">${forceItem}<button>Save &amp; mark ready</button><button>Duplicate note</button><button class="danger" data-act="n-del">Delete note</button></div>`;
+const delPop = (n) => `<div class="pop" role="dialog"><div class="q">Delete “${esc(n.text)}”?<small>The note and its audio are removed. This cannot be undone.</small></div><div class="two"><button data-act="cancel">Cancel</button><button class="danger" data-act="cancel">Delete</button></div></div>`;
+function replSheet(st) {
+  const n = N[st.note]; const C = st.draft && N[st.draft];
+  let rows;
+  if (st.empty) rows = `<div class="rfempty"><b>No word drafts to replace it with.</b><small>Capture or create one first.</small></div>`;
+  else {
+    const q = st.q.trim().toLowerCase();
+    const list = WORD_DRAFTS.filter((id) => !q || N[id].text.toLowerCase().includes(q));
+    rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-act="mq" placeholder="Search word drafts" value="${esc(st.q)}" spellcheck="false"></label></div>
+      <div class="rfhint">Only word drafts are shown — ${qt(n.text)} is a word. 4 drafts of other types hidden.</div>
+      <div class="rfl">${list.map((id) => { const o = N[id]; const on = st.draft === id; return `<div class="cd rf ${on ? 'sel' : ''}" data-act="mpick" data-v="${id}"><div class="v"><b>${esc(o.text)}</b><small>${o.pos} · ${o.gl}</small></div><span class="ad ${o.a ? '' : 'off'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`; }).join('') || `<div class="none">No word draft matches “${esc(st.q)}”</div>`}</div>`;
+  }
+  const inner = `<div class="shb"><div class="sim" style="border:0;padding-bottom:0"><div class="simt"><b>${esc(n.text)}</b><small><span class="st ready">ready</span> · ${n.type} · ${n.pos}</small></div></div>
+    <div class="rfwhy" style="padding-top:12px"><b>${qt(n.text)}</b> can't be deleted — it may already be a card on your phone. Replace it with a draft instead:</div>
+    ${rows}
+    ${C ? `<div class="rfsum"><div>${ic('trash')}<span>content of <b>${qt(n.text)}</b> is discarded</span></div>
+      <div>${ic('rerun')}<span><b>${qt(n.text)}</b> (ready) will be rewritten with everything from draft <b>${qt(C.text)}</b></span></div>
+      <div>${ic('trash')}<span>draft <b>${qt(C.text)}</b> is deleted</span></div>
+      <div>${ic('phone')}<span>card progress on the phone is kept but shows the new content</span></div></div>` : ''}</div>`;
+  const why = C ? '' : st.empty ? `Nothing to replace ${qt(n.text)} with — it can't be deleted.` : `Pick a draft to replace ${qt(n.text)} first.`;
+  const label = C ? `Replace with “${esc(C.text)}”` : 'Replace';
+  const foot = `<div class="shfoot col">${why ? `<div class="why">${why}</div>` : ''}<button class="pri" data-act="mcommit" ${C ? '' : 'disabled'}>${label}</button></div>`;
+  const cf = st.confirm && C ? `<div class="cfw"><div class="cf" role="alertdialog"><h4>Replace?</h4><ol>
+    <li>The content of <b>${qt(n.text)}</b> is discarded.</li>
+    <li><b>${qt(n.text)}</b> (ready) is rewritten with everything from draft <b>${qt(C.text)}</b>. It keeps its id, so card progress on the phone is kept but shows the new content.</li>
+    <li>Draft <b>${qt(C.text)}</b> is deleted. This cannot be undone.</li></ol>
+    <div class="two"><button data-act="cfno">Cancel</button><button class="go" data-act="cfyes">Replace</button></div></div></div>` : '';
+  return shell('Replace', inner, foot, cf);
+}
+
+/* ------------------------------------------------------------- frame -- */
+function screen(k) {
+  const st = S[k];
+  let over = '';
+  if (st.v === 'sim') over = simSheet(st);
+  else if (st.v === 'pick') over = pickSheet(st);
+  else if (st.v === 'merge') over = mergeSheet(st);
+  else if (st.v === 'menu') over = typeMenu(st);
+  else if (st.v === 'move') over = moveSheet(st);
+  else if (st.v === 'repl') over = replSheet(st);
+  else if (st.v === 'tray') over = trayPop();
+  else if (st.v === 'delpop') over = delPop(N[st.note]);
+  const toast = st.v === 'after' ? `<div class="toast ${st.toast ? 'on' : ''}">Moved to expression · word replaced with “å skylle”</div>`
+    : st.toastMsg ? `<div class="toast on">${esc(st.toastMsg)}</div>` : '';
+  return `<div class="scr ${st.ph ? 'ph' : ''} ${st.short ? 'short' : ''}"><div class="body">${editorHead(st)}</div>${st.short ? '' : bar(st)}${over}${toast}</div>`;
+}
+function renderAll() {
+  let html = ''; let g = '';
+  Object.keys(S).forEach((k) => {
+    if (S[k].g !== g) { g = S[k].g; html += `<div class="grp">${({ A: 'A — merge with any note', B: 'B — a ready note changes type = move', C: 'C — deleting a ready note = replace' })[g]}</div>`; }
+    html += `<div class="fr" data-k="${k}"><h2>${esc(S[k].title)}</h2><div class="slot">${screen(k)}</div></div>`;
+  });
+  document.getElementById('frames').innerHTML = html;
+}
+function render(k, focusSel) {
+  const slot = document.querySelector(`.fr[data-k="${k}"] .slot`);
+  slot.innerHTML = screen(k);
+  if (focusSel) { const el = slot.querySelector(focusSel); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+}
+
+document.addEventListener('click', (e) => {
+  const fr = e.target.closest('.fr'); if (!fr) return;
+  const k = fr.dataset.k; const st = S[k];
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const v = t.dataset.v;
+  switch (t.dataset.act) {
+    // A
+    case 'mwith': if (!st.flow) return; st.v = 'pick'; st.q = ''; render(k, '[data-act="q"]'); return;
+    case 'tosim': case 'simopen': st.v = 'sim'; break;
+    case 'topick': st.v = 'pick'; st.q = st.q || ''; break;
+    case 'pickany': st.v = 'merge'; st.other = v; st.keep = N[v].status === 'ready' ? v : st.note; st.take = null; st.rdraft = null;
+      if (!N[v].headword) Object.assign(N[v], { headword: N[v].text, infl: '', audio: '', ipa: '', sn: [], ux: [] });
+      break;
+    case 'mkeep': st.keep = v; st.take = null; st.rdraft = null; break;
+    case 'take': st.take[v] = !st.take[v]; break;
+    case 'rpick': st.rdraft = v; break;
+    // B
+    case 'tpill': if (st.v === 'menu' || st.v === 'after') return; st.v = 'menu'; break;
+    case 'pickt': {
+      const n = N[st.note]; const cur = st.type || n.type;
+      if (v === cur) { st.v = 'edit'; break; }
+      if (n.status === 'ready') { if (!st.flow) return; Object.assign(st, { v: 'move', to: v, draft: null, q: '', confirm: false }); }
+      else { st.type = v; st.v = 'edit'; }
+      break;
+    }
+    case 'mpick': st.draft = v; break;
+    case 'mcommit': st.confirm = true; break;
+    case 'cfno': st.confirm = false; break;
+    case 'cfyes':
+      if (st.v === 'repl') { Object.assign(st, { v: 'edit', note: st.draft, status: 'ready', confirm: false, toastMsg: `“${N[st.note].text}” replaced with “${N[st.draft].text}”` }); break; }
+      st.v = 'after'; st.toast = true; break;
+    case 'tray': if (!st.g || st.g !== 'C' || st.toastMsg) return; st.v = st.v === 'tray' ? 'edit' : 'tray'; break;
+    case 'n-del': if (N[st.note].status === 'ready') { if (!st.flow) return; Object.assign(st, { v: 'repl', draft: null, q: '', confirm: false }); } else st.v = 'delpop'; break;
+    case 'cancel': st.v = 'edit'; break;
+    case 'close': st.v = 'edit'; break;
+    default: return;
+  }
+  render(k);
+});
+document.addEventListener('input', (e) => {
+  const fr = e.target.closest('.fr'); if (!fr) return; const k = fr.dataset.k; const st = S[k];
+  if (e.target.dataset.act === 'q') { st.q = e.target.value; render(k, '[data-act="q"]'); }
+  if (e.target.dataset.act === 'mq') { st.q = e.target.value; render(k, '[data-act="mq"]'); }
+});
+document.getElementById('reset').onclick = () => { S = INIT(); renderAll(); };
+document.getElementById('theme').onclick = () => {
+  const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark';
+};
+renderAll();
+</script>
+</body>
+</html>

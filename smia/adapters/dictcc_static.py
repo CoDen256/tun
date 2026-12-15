@@ -25,7 +25,7 @@ from adapters._dictcc_terms import (
     build_expression_candidates,
 )
 from db.session import session_scope
-from norwegian import parse_query, query_variants
+from norwegian import lookup_variants, parse_query
 from registry import registry
 from senses import require_nb
 
@@ -59,7 +59,7 @@ class DictccStaticAdapter:
     def lookup(self, input_dict: dict) -> dict:
         require_nb("dictcc_static", input_dict)
         query = input_dict["query"]
-        variants = query_variants(query)
+        variants = lookup_variants(query)
         # DA1: a complement entry (`å banne over noen/noe`) is a sense of
         # the headword, so terms that START with the headword are read too;
         # `complement_of` decides in Python which of them qualify.

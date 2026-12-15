@@ -45,7 +45,9 @@ NOTE_ORIGINS = ("manual", "capture", "import")
 # server-side consequence is the public read API: a word note's meaning is
 # its senses, so it returns `translations: []` (SM11).
 NOTE_TYPE_FIELDS = {
-    "word": ("headword", "pos", "inflections", "transcription", "audio", "senses", "unsorted_examples"),
+    # notes-additional-features NA5 / D175: `variants` (alternative
+    # spellings, each {headword, inflections}) is a word-type field.
+    "word": ("headword", "pos", "inflections", "variants", "transcription", "audio", "senses", "unsorted_examples"),
     "expression": ("transcription", "audio", "senses", "unsorted_examples", "translations"),
     "listening": ("transcription", "audio", "translations"),
     "pronunciation": ("transcription", "audio", "translations"),
@@ -53,6 +55,7 @@ NOTE_TYPE_FIELDS = {
 }
 SENSE_NOTE_TYPES = tuple(t for t, fields in NOTE_TYPE_FIELDS.items() if "senses" in fields)
 TRANSLATION_NOTE_TYPES = tuple(t for t, fields in NOTE_TYPE_FIELDS.items() if "translations" in fields)
+VARIANT_NOTE_TYPES = tuple(t for t, fields in NOTE_TYPE_FIELDS.items() if "variants" in fields)
 
 
 class Base(DeclarativeBase):
@@ -180,6 +183,11 @@ class Note(Base):
     # pills (one synonym/explanation each), not one joined string — migrated
     # once, in place, by a3f9c2d7e1b4 (split on " / ").
     senses: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    # notes-additional-features NA5 / D175: alternative spellings of a word
+    # note, [{headword, inflections}] — `inflections` has the main field's
+    # flat, Norwegian-shaped form. Pronunciation, pos and senses stay
+    # note-level and describe the primary spelling (`headword`).
+    variants: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
     # SM3: examples no sense owns yet, [{nb, en?, de?}].
     unsorted_examples: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
 

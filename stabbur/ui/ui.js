@@ -35,7 +35,14 @@
   mainEl.style.display = 'contents';
   const xLayer = document.createElement('div');
   xLayer.id = 'xlayer';
-  app.append(mainEl, xLayer);
+  // notes-additional-features NA1: the picker popover (`S.pick`) lives in its
+  // own layer, so a render that refreshes the list behind it (the Created /
+  // Updated range re-filtering) never rebuilds the date input being typed
+  // into — a rebuilt <input type="date"> loses its focused segment.
+  const menuEl = document.createElement('div');
+  menuEl.id = 'menulayer';
+  menuEl.style.display = 'contents';
+  app.append(mainEl, menuEl, xLayer);
 
   /* ------------------------------------------------------------- icons -- */
   const P = {
@@ -58,6 +65,7 @@
     filter: '<path d="M4 6.5h16M7 12h10M10 17.5h4"/>',
     snd: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    swap: '<path d="M8 20V5l-3 3M16 4v15l3-3"/>',
     merge: '<path d="M6 4.5v4.5a4 4 0 004 4h8"/><path d="M14.5 9.5L18 13l-3.5 3.5"/><path d="M6 19.5v-6"/>',
     caret: '<path d="M7 10l5 5 5-5"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -92,7 +100,7 @@
   // keeps every value and a save sends every value, so changing the type
   // back shows them again.
   const TYPE_FIELDS = {
-    word: ['headword', 'pos', 'inflections', 'transcription', 'audio', 'senses', 'unsorted_examples'],
+    word: ['headword', 'pos', 'inflections', 'variants', 'transcription', 'audio', 'senses', 'unsorted_examples'],
     expression: ['transcription', 'audio', 'senses', 'unsorted_examples', 'translations'],
     listening: ['transcription', 'audio', 'translations'],
     pronunciation: ['transcription', 'audio', 'translations'],
@@ -637,6 +645,8 @@
     return {
       text: n.text || '', type: n.type || 'word', pos: n.pos || '', headword: n.headword || '',
       inflections: normInfl(n.inflections), audio_blob: n.audio_blob || null, audio_sel_ms: n.audio_sel_ms || null,
+      // NA5 / D175: alternative spellings, each its own headword + paradigm.
+      variants: (n.variants || []).map((v) => ({ headword: (v && v.headword) || '', inflections: normInfl(v && v.inflections) })),
       transcription: n.transcription || '',
       translations: (n.translations || []).map((t) => ({ lang: t.lang || '', text: t.text || '' })),
       senses: (n.senses || []).map(copySense),
@@ -699,6 +709,11 @@
       text: f.text.trim(), type: f.type, pos: f.pos.trim() || null, headword: f.headword.trim() || null, inflections,
       audio_blob: f.audio_blob || null, audio_sel_ms: f.audio_blob ? (f.audio_sel_ms || null) : null,
       transcription: f.transcription.trim() || null,
+      // NA5: a block left blank is not a value; empty slots are dropped.
+      variants: (f.variants || []).map((v) => ({
+        headword: v.headword.trim(),
+        inflections: Object.fromEntries(Object.entries(v.inflections || {}).map(([k, x]) => [k, String(x ?? '').trim()]).filter(([, x]) => x)),
+      })).filter((v) => v.headword || Object.keys(v.inflections).length),
       translations: f.translations.filter((t) => t.text.trim()).map((t) => ({ lang: (t.lang || '').trim(), text: t.text.trim() })),
       // Every field travels whatever the type (SM7: hidden, never deleted).
       senses: f.senses.map(cleanSense).filter((x) => !senseIsBlank(x)),
@@ -931,6 +946,7 @@
   // `{query, lang_from, lang_to}` with NO pos (smia refuses it, SM33).
   async function providerLookup(kind, p, q, force) {
     const lang = smiaLang(E.f.source_lang);
+    const eL = E;
     // A Stage-1 lookup runs before any part of speech is agreed (SM13).
     const posHint = E.f.pos && POS.includes(E.f.pos) && !atStage1(kind) ? { pos: E.f.pos } : {};
     if (kind === 'stt') {
@@ -975,6 +991,8 @@
     if (r.status !== 200 || !r.body) return { list: [], error: errMsg(r, 'Lookup failed') };
     const b = r.body;
     const cs = Array.isArray(b.candidates) ? b.candidates : [];
+    // NA5: smia's spelling variants (QF4) become the editor's chips.
+    if ((kind === 'definitions' || kind === 'inflections') && E === eL) addSvar(cs);
     // SM19/SM24: smia's `/definitions` answer — candidates
     // `{entry, pos, gender?, definitions: [sense]}`, the leading (pos,
     // gender) group first. Each sense gets a stable id (provider, candidate,
@@ -1037,13 +1055,21 @@
     // for by its own transcript (SM28). A speaker without a dialect is
     // `unassigned`.
     if (kind === 'audio') {
+      // NA4: a superset row also knows which of ITS speaker's takes of that
+      // transcript it is (`occ`), so two takes from one place resolve to two
+      // recordings, in smia's order — never to another speaker's.
+      const seenSup = {};
       return {
-        list: cs.filter((c) => c.sha256 || c.audio === true).map((c) => ({
-          sha: c.sha256 || null, sup: !c.sha256, provider: p,
-          v: String(c.transcript || q),
-          pos: Array.isArray(c.pos) ? c.pos : [], senses: Array.isArray(c.senses) ? c.senses : [],
-          dialect: c.dialect || UNASSIGNED, place: c.place || '', voice: c.voice || '',
-        })),
+        list: cs.filter((c) => c.sha256 || c.audio === true).map((c) => {
+          const row = {
+            sha: c.sha256 || null, sup: !c.sha256, provider: p,
+            v: String(c.transcript || q),
+            pos: Array.isArray(c.pos) ? c.pos : [], senses: Array.isArray(c.senses) ? c.senses : [],
+            dialect: c.dialect || UNASSIGNED, place: c.place || '', voice: c.voice || '',
+          };
+          if (row.sup) { const k = `${row.v.trim().toLowerCase()}|${audSpeaker(row)}`; row.occ = seenSup[k] || 0; seenSup[k] = row.occ + 1; }
+          return row;
+        }),
       };
     }
     return { list: [] };
@@ -1248,13 +1274,112 @@
     // speech and the paradigm keep their own suggestion sheets.
     const sp = !gateOn();
     return `${S.vp === 'desktop' || !gateOn() ? '' : `<div style="display:flex;justify-content:flex-end;margin-bottom:-20px">${reopenBtn()}</div>`}
-    <div class="f">${lab('Headword', null, 'f_headword')}<input class="in" id="f_headword" data-f="headword" value="${esc(f.headword)}" placeholder="dictionary form" spellcheck="false"></div>
+    <div class="f">${lab('Headword', null, 'f_headword')}<input class="in${E.hwFlash ? ' flash' : ''}" id="f_headword" data-f="headword" value="${esc(f.headword)}" placeholder="dictionary form" spellcheck="false"></div>
     <div class="f">${lab('Part of speech', sp ? 'pos' : null)}
       ${custom ? `<input class="in" id="f_posc" data-f="posc" value="${esc(f.pos)}" placeholder="custom part of speech" aria-label="Custom part of speech">`
     : pickBtn('pos', `<span>${f.pos ? esc(f.pos) : '—'}</span>${ic('caret')}`, `selbtn${f.pos ? '' : ' none'}`)}</div>
     <div class="f">${lab('Paradigm', sp && shape ? 'inflections' : null)}
       ${shape ? `<div class="para">${shape.map(([k, l], i) => `<div class="f"><span class="k">${esc(l)}</span><input class="in" id="f_inf${i}" aria-label="${esc(l)}" data-f="infl" data-k="${esc(k)}" value="${esc(f.inflections[k] || '')}"></div>`).join('')}</div>`
-    : `<div class="nopara">${f.pos ? `No paradigm for ${esc(f.pos)}` : 'Choose a part of speech to see its paradigm'}</div>`}</div>`;
+    : `<div class="nopara">${f.pos ? `No paradigm for ${esc(f.pos)}` : 'Choose a part of speech to see its paradigm'}</div>`}</div>
+    ${variantsHtml()}`;
+  }
+  /* ------------------------------------ alternative spellings (NA5) -- */
+  // notes-additional-features NA5 / D175, mockups/spelling-variants.html v2:
+  // optional Alternative spelling blocks under the main paradigm, each a
+  // headword, its own ✨ (/inflections for that spelling) and its own
+  // paradigm in the main one's slots. Part of speech, senses, IPA and audio
+  // stay note-level and describe the primary spelling.
+  const bareSp = (x) => String(x || '').trim().replace(/^å\s+/i, '').toLowerCase();
+  // smia's spellings (QF4: ordbokene /definitions `variants`, and Ordbank
+  // /inflections' if it carries them) not yet used as the headword or a
+  // variant — no extra lookup is ever made only for chips.
+  function variantChips() {
+    const f = E.f;
+    const used = new Set([bareSp(f.headword || f.text), ...f.variants.map((v) => bareSp(v.headword))]);
+    return (E.svar || []).filter((v) => !used.has(bareSp(v)));
+  }
+  function variantsHtml() {
+    const f = E.f; const shape = SHAPES[f.pos];
+    const blocks = f.variants.map((v, i) => {
+      const empty = !Object.values(v.inflections || {}).some(hasText);
+      return `<div class="alt${E.vFresh === i ? ' new' : ''}">
+      <div class="f"><div class="fl"><label for="f_vhw${i}">Alternative spelling</label><span class="grow"></span>
+        <button class="ha" data-act="v-swap" data-v="${i}" aria-label="Make primary" title="Make primary">${ic('swap')}</button>
+        <button class="ha del" data-act="v-rm" data-v="${i}" aria-label="Remove alternative spelling" title="Remove">${ic('x')}</button>
+        <button class="sg ${E.vSpin === i ? 'spin' : ''}" data-act="v-fill" data-v="${i}" aria-label="Suggest inflections for this spelling" title="Suggest inflections">${ic('spark')}${empty && v.headword.trim() ? '<b>1</b>' : ''}</button></div>
+        <input class="in" id="f_vhw${i}" data-f="vhw" data-i="${i}" value="${esc(v.headword)}" placeholder="dictionary form" spellcheck="false"></div>
+      ${shape ? `<div class="para">${shape.map(([k, l]) => `<div class="f"><span class="k">${esc(l)}</span><input class="in" data-f="vinf" data-i="${i}" data-k="${esc(k)}" aria-label="${esc(l)}" value="${esc(v.inflections[k] || '')}"></div>`).join('')}</div>` : ''}
+    </div>`;
+    }).join('');
+    const chips = variantChips();
+    // Desktop: the row is quiet (hover-revealed) unless no block exists yet
+    // and smia offered chips. The phone always shows it (ui.css).
+    const quiet = f.variants.length || !chips.length;
+    E.vFresh = null;
+    return `${blocks}<div class="addrow${quiet ? ' quiet' : ''}"><button class="addb" data-act="v-add">${ic('plus')}Alternative spelling</button>${chips.map((c) => `<button class="ch dash" data-act="v-chip" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+  }
+  // The verb's own prefix shape: `å <chip>` when the headword has `å`.
+  const spPrefix = () => (/^å\s/i.test((E.f.headword || E.f.text).trim()) ? 'å ' : '');
+  function addSvar(cs) {
+    const list = E.svar || (E.svar = []);
+    let added = false;
+    cs.forEach((c) => (Array.isArray(c && c.variants) ? c.variants : []).forEach((v) => {
+      const t = String(v || '').trim();
+      if (t && !list.some((x) => bareSp(x) === bareSp(t))) { list.push(t); added = true; }
+    }));
+    if (added) scheduleRender();
+  }
+  // A block's ✨: /inflections for that spelling, the inflection providers
+  // in the operator's order, the first answer whose part of speech is the
+  // note's (else the first with a paradigm). Fills the block's paradigm.
+  async function fillVariant(i) {
+    const v = E.f.variants[i];
+    if (!v || !v.headword.trim()) { toast('Type the spelling first'); return; }
+    const e0 = E; const hw = v.headword.trim();
+    E.vSpin = i; render();
+    const lang = smiaLang(E.f.source_lang);
+    const posHint = E.f.pos && POS.includes(E.f.pos) ? { pos: E.f.pos } : {};
+    // A provider may answer a spelling with its main lemma's paradigm
+    // (`lyge` -> `lyve`): an answer for THIS spelling wins, from whichever
+    // provider in order has one; only then the first usable answer.
+    let hit = null; let fallback = null;
+    for (const p of enabledFor('inflections')) {
+      const r = await enrich('inflections', p, { query: hw, lang, ...posHint }, false);
+      if (E !== e0) return;
+      const cs = r.status === 200 && r.body && Array.isArray(r.body.candidates) ? r.body.candidates.filter((c) => c && c.paradigm && Object.keys(c.paradigm).length) : [];
+      addSvar(cs);
+      const posOk = cs.filter((c) => !E.f.pos || canonicalPos(c.pos) === E.f.pos);
+      const own = posOk.find((c) => bareSp(c.headword) === bareSp(hw) || bareSp(c.paradigm.infinitiv) === bareSp(hw));
+      if (own) { hit = { ...own, prov: p }; break; }
+      if (!fallback && (posOk[0] || cs[0])) fallback = { ...(posOk[0] || cs[0]), prov: p };
+    }
+    hit = hit || fallback;
+    E.vSpin = null;
+    const cur = E.f.variants.indexOf(v);
+    if (!hit || cur < 0) { render(); toast(`No paradigm found for “${hw}”`); return; }
+    const keys = shapeKeys(E.f.pos);
+    const out = {};
+    Object.entries(hit.paradigm).forEach(([k, x]) => { if (!keys.length || keys.includes(k)) out[k] = String(x); });
+    v.inflections = out;
+    E.vFresh = cur;
+    render(); afterEdit();
+    toast(`${Object.keys(out).length} form${Object.keys(out).length === 1 ? '' : 's'} filled from ${hit.prov}`);
+  }
+  // Make primary: headword + paradigm change places with the block's, and
+  // nothing else. The headword-keyed sheets that were already asked re-ask
+  // for the new primary, so their ✨ counts follow it.
+  function swapVariant(i) {
+    const v = E.f.variants[i];
+    if (!v) return;
+    sSnap(true);
+    const hw = E.f.headword; const infl = E.f.inflections;
+    E.f.headword = v.headword; E.f.inflections = { ...normInfl(v.inflections) };
+    E.f.variants[i] = { headword: hw, inflections: { ...infl } };
+    E.shapeSeen = E.f.pos;
+    E.vFresh = i; E.hwFlash = true;
+    ['inflections', 'pos', ...HEADWORD_KINDS].forEach((k) => { if (E.cands[k] && E.cands[k].fetched) kindState(k); });
+    render(); afterEdit();
+    E.hwFlash = false;
   }
   function selection() {
     const f = E.f;
@@ -1405,27 +1530,37 @@
   // state BEFORE a change; a gesture that turns out to be a no-op pops its
   // own snapshot back off (`E.sx.undo.pop()`) rather than leaving a dead step.
   const SX_CAP = 50;
-  function sSnapshotNow() { return JSON.stringify({ senses: E.f.senses, ux: E.f.unsorted_examples, used: E.sx.used }); }
-  function sSnap() {
-    E.sx.undo.push(sSnapshotNow());
+  // NA5: the alternative spelling blocks ride on the same stack (× is an
+  // ordinary edit undo covers); a Make primary step also carries the main
+  // headword and paradigm it exchanged (`word`).
+  function sSnapshotNow(word) {
+    return JSON.stringify({ senses: E.f.senses, ux: E.f.unsorted_examples, used: E.sx.used, variants: E.f.variants, ...(word ? { word: { headword: E.f.headword, inflections: E.f.inflections } } : {}) });
+  }
+  function sRestore(u) {
+    E.f.senses = u.senses; E.f.unsorted_examples = u.ux; E.sx.used = u.used;
+    if (u.variants) E.f.variants = u.variants;
+    if (u.word) { E.f.headword = u.word.headword; E.f.inflections = u.word.inflections; E.shapeSeen = E.f.pos; }
+  }
+  function sSnap(word) {
+    E.sx.undo.push(sSnapshotNow(word));
     if (E.sx.undo.length > SX_CAP) E.sx.undo.shift();
     E.sx.redo = [];
   }
   function sUndo() {
     if (!E || !E.sx.undo.length) return;
-    E.sx.redo.push(sSnapshotNow());
-    if (E.sx.redo.length > SX_CAP) E.sx.redo.shift();
     const u = JSON.parse(E.sx.undo.pop());
-    E.f.senses = u.senses; E.f.unsorted_examples = u.ux; E.sx.used = u.used;
+    E.sx.redo.push(sSnapshotNow(!!u.word));
+    if (E.sx.redo.length > SX_CAP) E.sx.redo.shift();
+    sRestore(u);
     E.sx.flash = null; E.sx.edit = null;
     toast('Undone');
   }
   function sRedo() {
     if (!E || !E.sx.redo.length) return;
-    E.sx.undo.push(sSnapshotNow());
-    if (E.sx.undo.length > SX_CAP) E.sx.undo.shift();
     const u = JSON.parse(E.sx.redo.pop());
-    E.f.senses = u.senses; E.f.unsorted_examples = u.ux; E.sx.used = u.used;
+    E.sx.undo.push(sSnapshotNow(!!u.word));
+    if (E.sx.undo.length > SX_CAP) E.sx.undo.shift();
+    sRestore(u);
     E.sx.flash = null; E.sx.edit = null;
     toast('Redone');
   }
@@ -1880,7 +2015,9 @@
     if (!desk) {
       // design D6: a filled accent badge, not a quiet outline chip — the
       // operator was missing these. Rendered only when there is a match.
-      const chip = (sim.length ? `<button class="chip simbadge" data-act="similar">${ic('merge', 's')} ${sim.length} similar</button>` : '') + relPill();
+      // NA6: with no similar note the sheet still opens (quiet chip) — its
+      // last row, Merge with…, reaches any note.
+      const chip = (sim.length ? `<button class="chip simbadge" data-act="similar">${ic('merge', 's')} ${sim.length} similar</button>` : (E.id && E.simLoaded ? `<button class="chip" data-act="similar">${ic('merge', 's')} 0 similar</button>` : '')) + relPill();
       const showG = showGrammarTab();
       // SM5: the Word tab only on a word note, Grammar only on a grammar note.
       const tabs = [...(typeHas('headword') ? [['word', 'Word']] : []), ['sound', 'Sound'], ['meaning', 'Meaning'], ...(showG ? [['grammar', 'Grammar']] : [])];
@@ -1896,7 +2033,7 @@
     const r = ruleById(E.f.grammar_rule_id);
     const simline = sim.length
       ? `<button class="simbadge" data-act="similar">${ic('merge', 's')} ${sim.length} similar</button> ${sim.map((s) => `<button class="nm" data-act="similar" data-v="${esc(s.id)}">${esc(s.text)}</button>`).join('<span class="dotsep"></span>')} <button class="lnk" data-act="similar" style="margin-left:6px">${ic('merge')} Review &amp; merge</button>`
-      : '<span style="color:var(--faint)">No similar notes</span>';
+      : (E.id ? '<button class="lnk nosim" data-act="similar" style="color:var(--faint)" title="Open Similar notes — Merge with any note">No similar notes</button>' : '<span style="color:var(--faint)">No similar notes</span>');
     const ban = dupBanner();
     return `<div class="wrap">${belt}${ban}
       <div class="dmeta" style="${ban ? 'padding-top:18px' : ''}"><div class="meta">${metaBits()}</div><div class="simline">${simline}${relPill()}</div></div>
@@ -1945,7 +2082,7 @@
       const dirty = isDirty();
       return `<div class="bar"><div class="bari">
       <button class="ib" data-act="go" data-v="notes" aria-label="Back to notes">${ic('back')}${d ? 'Notes' : ''}</button>
-      <div class="stseg" role="group" aria-label="Status"><button data-act="status" data-v="draft" aria-pressed="${E.f.status === 'draft'}">Draft</button><button data-act="status" data-v="ready" aria-pressed="${E.f.status === 'ready'}">Ready</button></div>
+      <div class="stseg" role="group" aria-label="Status"><button data-act="status" data-v="draft" aria-pressed="${E.f.status === 'draft'}"${E.stored && E.stored.status === 'ready' ? ' disabled title="A ready note is never un-marked — replace it instead"' : ''}>Draft</button><button data-act="status" data-v="ready" aria-pressed="${E.f.status === 'ready'}">Ready</button></div>
       ${d ? `<button class="ib" data-act="dup" aria-label="Duplicate note">${ic('dup')}Duplicate</button>` : ''}
       ${d ? '<span class="sp"></span>' : ''}
       <button class="ib" data-act="menu" aria-label="More actions">${ic('more')}</button>
@@ -1990,7 +2127,10 @@
   }
   function pickDef(k) {
     if (k === 'pos') return { h: 'Part of speech', o: [['', '—'], ...POS.map((t) => [t, t]), ['__c', 'custom…']], get: () => E.f.pos, set: (v) => { if (v === '__c') { E.customPos = true; return; } setPos(v); } };
-    if (k === 'type') return { h: 'Type', o: TYPES.map((t) => [t, t]), get: () => E.f.type, set: (v) => { E.f.type = v; } };
+    // NA6 / D176: a READY note's type change is a move (its content into a
+    // new draft of that type, the ready note replaced); a draft switches in
+    // place as before.
+    if (k === 'type') return { h: 'Type', o: TYPES.map((t) => [t, t]), get: () => E.f.type, set: (v) => { if (v === E.f.type) return; if (E.id && E.stored && E.stored.status === 'ready' && !E.stored.deleted_at) { openRp('move', v); return; } E.f.type = v; } };
     if (k.startsWith('trl:')) {
       const i = +k.slice(4);
       return { h: 'Language', o: langOptions(E.f.translations[i] && E.f.translations[i].lang), get: () => E.f.translations[i].lang, set: (v) => { E.f.translations[i].lang = v; } };
@@ -2073,10 +2213,10 @@
   }
 
   /* ------------------------------------------------------------ sheets -- */
-  function sheetShell(label, title, inner, foot = '', extra = '') {
+  function sheetShell(label, title, inner, foot = '', extra = '', back = '') {
     const a = S.sheet.anim ? 'anim' : '';
     return `<div class="sheetwrap ${a}"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-label="${esc(label)}">
-      <div class="grab"></div><div class="sh"><h3>${title}</h3><span class="sp"></span><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>${inner}${foot}${extra}</div></div>`;
+      <div class="grab"></div><div class="sh">${back ? `<button class="ib" data-act="${back}" aria-label="Back">${ic('back')}</button>` : ''}<h3>${title}</h3><span class="sp"></span><button class="ib" data-act="close" aria-label="Close">${ic('x')}</button></div>${inner}${foot}${extra}</div></div>`;
   }
   function sheet() {
     if (!S.sheet) return '';
@@ -2087,6 +2227,8 @@
     if (!E) return '';
     if (k === 'similar') return simSheet();
     if (k === 'merge') return mergeSheet();
+    if (k === 'mwith') return mwithSheet();
+    if (k === 'move' || k === 'replace') return rpSheet();
     if (k === 'dups') return E.dup.length ? dupsSheet() : '';
     if (k === 'definitions') return sensesSheet();
     if (k === 'ipa') return ipaSheet();
@@ -2293,7 +2435,17 @@
   // (▶ or Use); the Prefill pick's is fetched when the sheet loads. A
   // superset first asks `/tts` for its own transcript, then fetches bytes.
   // `E.au[key]` = { st: 'ld' | 'ok' | 'err', sha, url (object URL), dur }.
-  const audKey = (c) => (c.sha ? `sha:${c.sha}` : `sup:${c.provider}:${c.v}`);
+  // notes-additional-features NA4: a superset row is identified by provider
+  // + transcript + SPEAKER — `voice` where the provider names one (dict.cc),
+  // otherwise dialect + place (pygmalion) — so two speakers of one phrase
+  // never share a cache entry, and resolve only to their own recording.
+  const audSpeaker = (c) => (c.voice ? `v:${c.voice}` : `d:${c.dialect || UNASSIGNED}|${c.place || ''}`);
+  const audKey = (c) => (c.sha ? `sha:${c.sha}` : `sup:${c.provider}:${c.v}:${audSpeaker(c)}:${c.occ || 0}`);
+  const sameTranscript = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  // A raw /tts candidate (smia's shape) against a superset row: the same
+  // transcript (compared as before) AND the same speaker. No fallback.
+  const supMatch = (x, c) => sameTranscript(x.transcript, c.v)
+    && audSpeaker({ voice: x.voice || '', dialect: x.dialect || UNASSIGNED, place: x.place || '' }) === audSpeaker(c);
   function audLoad(c) {
     const k = audKey(c);
     const A = E.au[k];
@@ -2306,7 +2458,7 @@
       if (!sha) {
         const r = await enrich('tts', c.provider, { query: c.v, lang: smiaLang(E.f.source_lang) }, false);
         const cs = (r.status === 200 && r.body && Array.isArray(r.body.candidates)) ? r.body.candidates.filter((x) => x.sha256) : [];
-        const hit = cs.find((x) => String(x.transcript || '').trim().toLowerCase() === c.v.trim().toLowerCase()) || cs[0];
+        const hit = cs.filter((x) => supMatch(x, c))[c.occ || 0];
         if (!hit) throw new Error('no recording');
         sha = hit.sha256;
       }
@@ -3176,7 +3328,7 @@
     let rows;
     if (!rf || rf.rows === null) rows = '<div class="rfhint">Loading drafts…</div>';
     else if (!refillAny(sh, md)) {
-      rows = `<div class="rfempty"><b>No ${esc(away.type)} drafts to refill with.</b><small>${qt(away.text)} is ready, so it can only leave by being refilled — and there is no ${esc(away.type)} draft to refill it from. Capture or create one first, or keep both notes as they are.</small></div>`;
+      rows = `<div class="rfempty"><b>No ${esc(away.type)} drafts to replace it with.</b><small>${qt(away.text)} is ready, so it can only leave by being replaced — and there is no ${esc(away.type)} draft to replace it with. Capture or create one first, or keep both notes as they are.</small></div>`;
     } else {
       const list = rf.rows.filter((o) => !md.participants.includes(o.id));
       rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-f="rq" placeholder="Search ${esc(away.type)} drafts" aria-label="Search ${esc(away.type)} drafts" value="${esc(rf.q)}"></label></div>
@@ -3188,8 +3340,8 @@
   }).join('') || `<div class="none">No ${esc(away.type)} draft matches “${esc(rf.q)}”</div>`}</div>`;
     }
     const C = rf && rf.draft;
-    return `<div class="mstep warn"><span class="n">3</span>Refill ${qt(away.text)}</div>
-      <div class="rfwhy"><b>${qt(away.text)}</b> can't be deleted — it may already be a card on your phone. Refill it with a draft instead:</div>
+    return `<div class="mstep warn"><span class="n">3</span>Replace ${qt(away.text)}</div>
+      <div class="rfwhy"><b>${qt(away.text)}</b> can't be deleted — it may already be a card on your phone. Replace it with a draft instead:</div>
       ${rows}
       ${C ? `<div class="rfsum">
         <div>${ic('rerun')}<span><b>${qt(away.text)}</b> (ready) will be rewritten with everything from draft <b>${qt(C.text)}</b></span></div>
@@ -3202,22 +3354,23 @@
     const cnt = chosen.length;
     const fields = `${cnt} field${cnt === 1 ? '' : 's'}`;
     const C = md.awayReady && sh.rf ? sh.rf.draft : null;
+    // NA6 / D176: one verb — a ready note merged away is REPLACED.
     const label = md.awayReady
-      ? `Merge “${esc(md.away.text)}” into “${esc(md.keep.text)}”`
+      ? `Merge ${fields} into “${esc(md.keep.text)}”${C ? ` · replace “${esc(md.away.text)}” with “${esc(C.text)}”` : ''}`
       : `Merge ${fields} · keep “${esc(md.keep.text)}”`;
     const disabled = md.awayReady && !C;
     let why = '';
-    if (disabled) why = refillAny(sh, md) ? `Pick a draft to refill ${qt(md.away.text)} first.` : `Nothing to refill ${qt(md.away.text)} with — the merge can't run.`;
+    if (disabled) why = refillAny(sh, md) ? `Pick a draft to replace ${qt(md.away.text)} first.` : `Nothing to replace ${qt(md.away.text)} with — the merge can't run.`;
     return { cnt, chosen, label, disabled, why, C };
   }
   function confirmHtml(sh, md) {
     const ci = commitInfo(sh, md);
     if (!sh.confirm || !ci.C) return '';
-    return `<div class="cfw"><div class="cf" role="alertdialog" aria-label="Merge and refill?"><h4>Merge and refill?</h4><ol>
+    return `<div class="cfw"><div class="cf" role="alertdialog" aria-label="Merge and replace?"><h4>Merge and replace?</h4><ol>
       <li><b>${qt(md.keep.text)}</b> takes ${ci.cnt} field${ci.cnt === 1 ? '' : 's'} from ${qt(md.away.text)} — ${esc(ci.chosen.map(([, l]) => l.toLowerCase()).join(', ') || 'nothing')}.</li>
       <li><b>${qt(md.away.text)}</b> (ready) is rewritten with everything from draft <b>${qt(ci.C.text)}</b>. It keeps its id, so card progress on the phone is kept but shows the new content.</li>
       <li>Draft <b>${qt(ci.C.text)}</b> is deleted. This cannot be undone.</li></ol>
-      <div class="two"><button data-act="cfno">Cancel</button><button class="go" data-act="cfyes">Merge &amp; refill</button></div></div></div>`;
+      <div class="two"><button data-act="cfno">Cancel</button><button class="go" data-act="cfyes">Merge &amp; replace</button></div></div></div>`;
   }
   function takesHtml(sh, md, key) {
     const tk = sh.take || {}; const from = md.fromVals;
@@ -3232,7 +3385,8 @@
     let extra = '';
     const body = E.sim.map((o) => {
       const open = sh.open === o.id;
-      let html = `<div class="sim"><div class="simt"><b>${esc(o.text)}</b><small><span class="st ${o.status}">${o.status}</span> · ${esc(o.type)}${o.pos ? ` · ${esc(o.pos)}` : ''}</small></div>
+      const why = (o.reasons || []).map((x) => x.label).filter(Boolean);
+      let html = `<div class="sim"><div class="simt"><b>${esc(o.text)}</b><small><span class="st ${o.status}">${o.status}</span> · ${esc(o.type)}${o.pos ? ` · ${esc(o.pos)}` : ''}${why.length ? ` · <span class="rsn">${esc(why.join(', '))}</span>` : ''}</small></div>
         <div class="sima">${E.ctx === 'triage' ? `<a class="lnk" href="#/notes/${esc(o.id)}" target="_blank" rel="noopener">${ic('ext')} Open</a>` : `<button class="lnk" data-act="simopen" data-v="${esc(o.id)}">${ic('ext')} Open</button>`}<button class="lnk" data-act="mergeopen" data-v="${esc(o.id)}" aria-expanded="${open}">${ic('merge')} ${open ? 'Hide merge' : 'Merge…'}</button></div>`;
       if (open) {
         const md = mergeModel(sh);
@@ -3244,7 +3398,7 @@
         const ci = commitInfo(sh, md);
         html += `<div class="dir" role="group" aria-label="Merge direction"><button data-act="mdir" data-v="in" aria-pressed="${into}">Into this note</button><button data-act="mdir" data-v="out" aria-pressed="${!into}" ${outBlocked ? 'disabled title="Only a draft can be merged away — this note is ready"' : ''}>This note into “${esc(o.text)}”</button></div>
           ${outBlocked ? '<div class="dirwhy">Only a draft can be merged away — this note is ready, so it can only absorb.</div>' : ''}
-          <div class="dirnote"><b>${esc(md.keep.text)}</b> survives. Take from <b>${esc(md.away.text)}</b>${into ? '' : ' (this note)'}, which is then ${md.awayReady ? 'refilled' : 'deleted'}.</div>
+          <div class="dirnote"><b>${esc(md.keep.text)}</b> survives. Take from <b>${esc(md.away.text)}</b>${into ? '' : ' (this note)'}, which is then ${md.awayReady ? 'replaced' : 'deleted'}.</div>
           ${takesHtml(sh, md, `take:${o.id}`)}
           ${md.awayReady ? refillStep(sh, md) : ''}
           ${ci.why && !blocked ? `<div class="mwhy">${ci.why}</div>` : ''}
@@ -3253,7 +3407,9 @@
       }
       return `${html}</div>`;
     }).join('');
-    return sheetShell('Similar notes', 'Similar notes', `<div class="shb">${body || '<div class="none">No similar notes</div>'}<div class="shf">Text and inflections are joined with “ / ” (inflections slot by slot). Translations, senses and unsorted examples are added. IPA, audio, headword and part of speech replace the survivor's value.</div></div>`, '', extra);
+    // NA6 / D176: any note can be a merge partner, not only a related one.
+    const mwith = E.id ? `<button class="mwith" data-act="mwith">${ic('search')} Merge with…</button>` : '';
+    return sheetShell('Similar notes', 'Similar notes', `<div class="shb">${body || '<div class="none">No similar notes</div>'}${mwith}<div class="shf">Text and inflections are joined with “ / ” (inflections slot by slot). Translations, senses and unsorted examples are added. IPA, audio, headword and part of speech replace the survivor's value.</div></div>`, '', extra);
   }
 
   // The merge sheet the identical-note banner (src 'editor') and a
@@ -3279,14 +3435,157 @@
     const ci = commitInfo(sh, md);
     const inner = `<div class="shb">${head}
       <div class="mstep"><span class="n">1</span>${editorSrc ? 'Direction' : 'Keep — the survivor'}</div>${dir}
-      <div class="dirnote"><b>${esc(md.keep.text)}</b> survives. Take from <b>${esc(md.away.text)}</b>, which is then ${md.awayReady ? 'refilled' : 'deleted'}.</div>
+      <div class="dirnote"><b>${esc(md.keep.text)}</b> survives. Take from <b>${esc(md.away.text)}</b>, which is then ${md.awayReady ? 'replaced' : 'deleted'}.</div>
       <div class="mstep"><span class="n">2</span>Take from ${qt(md.away.text)}</div>${takesHtml(sh, md, `take:${md.awayId}`)}
       <div class="shf" style="padding-top:8px">Text and inflections are joined with “ / ” (inflections slot by slot). Translations, senses and unsorted examples are added. IPA, audio, headword and part of speech replace the survivor's value.</div>
       ${md.awayReady ? refillStep(sh, md) : ''}</div>`;
     const foot = `<div class="shfoot col">${ci.why ? `<div class="why">${ci.why}</div>` : ''}<button class="pri" data-act="mcommit" ${ci.disabled || sh.busy ? 'disabled' : ''}>${sh.busy ? 'Merging…' : ci.label}</button></div>`;
-    return sheetShell('Merge', editorSrc ? 'Similar notes · merge' : 'Merge duplicates', inner, foot, confirmHtml(sh, md));
+    return sheetShell('Merge', editorSrc ? 'Similar notes · merge' : 'Merge duplicates', inner, foot, confirmHtml(sh, md), sh.from === 'mwith' ? 'mwback' : '');
   }
   const pickAway = (sh, keep) => sh.ids.find((id) => id !== keep && sh.notes[id] && sh.notes[id].status === 'draft') || sh.ids.find((id) => id !== keep);
+
+  /* ---------------------------------- NA6: merge with any note (D176) -- */
+  // mockups/merge-any-and-type-move.html A2-A4: the Similar notes sheet's
+  // last row opens a search over ALL notes; a pick opens the same merge
+  // sheet the identical-note banner opens, for that pair. Every merge rule
+  // (direction, takes, replacing a ready note merged away) is unchanged.
+  let mwTimer;
+  function openMwith(q) {
+    S.sheet = { kind: 'mwith', anim: true, q: q || '', rows: null, seq: 0 };
+    fetchMwith(S.sheet);
+    render();
+    app.querySelector('[data-f="mwq"]')?.focus();
+  }
+  async function fetchMwith(sh) {
+    const seq = ++sh.seq;
+    const q = sh.q.trim();
+    const r = await api(`/api/notes/authoring${qs({ q, sort: q ? 'best' : 'updated_desc', limit: 50 })}`);
+    if (S.sheet !== sh || seq !== sh.seq) return;
+    sh.rows = r.status === 200 ? (r.body.notes || []).filter((n) => !E || n.id !== E.id) : [];
+    scheduleRender();
+  }
+  function mwithSheet() {
+    const sh = S.sheet;
+    const rows = sh.rows === null ? '<div class="rfhint">Searching…</div>'
+      : sh.rows.map((o) => `<button class="nrow" data-act="mwpick" data-v="${esc(o.id)}"><div class="ntop"><span class="nhw">${esc(o.text)}</span><span class="sdot ${o.status}" title="${o.status}"></span></div><div class="nsub">${esc([o.type, o.pos].filter(Boolean).join(' · '))}</div></button>`).join('')
+        || '<div class="none">No notes match.</div>';
+    return sheetShell('Merge with', 'Merge with', `<label class="shq">${ic('search')}<input class="in" data-f="mwq" value="${esc(sh.q)}" placeholder="Search notes" aria-label="Search notes" spellcheck="false"></label>
+      <div class="shb"><div class="nlist">${rows}</div></div>`, '', '', 'mwback');
+  }
+  function openMergeWith(o) {
+    const openReady = E.stored && E.stored.status === 'ready';
+    // The mockup's default (A4): a ready partner survives a draft open note;
+    // otherwise the open note survives (a ready one is never merged away by
+    // default, and a stored draft marked Ready unsaved cannot be).
+    const keep = o.status === 'ready' && !openReady && !mergeOutBlocked() ? o.id : E.id;
+    const away = keep === E.id ? o.id : E.id;
+    S.sheet = { kind: 'merge', src: 'editor', from: 'mwith', mq: (S.sheet && S.sheet.q) || '', anim: true, notes: { [o.id]: o }, other: o.id, ids: [E.id, o.id], keep, away, take: {}, rf: null, confirm: false, busy: false };
+    retake(S.sheet);
+    render();
+  }
+
+  /* ------------------------- NA6: Move / Replace a ready note (D176) -- */
+  // mockups/merge-any-and-type-move.html B2-B6 (a ready note's type change
+  // MOVES its content into a new draft of the new type) and C2-C6 (Delete
+  // on a ready note REPLACES it). Both pick a same-type, same-language draft
+  // with the merge's replace picker data (`rf`, fetchRefill) and ask once.
+  const storedOf = () => E.stored || {};
+  function openRp(kind, to) {
+    const st = storedOf();
+    S.menu = null; S.confirm = null; S.pick = null;
+    const rf = { awayId: E.id, type: st.type, lang: st.source_lang || 'no', q: '', rows: null, baseRows: [], sameTotal: 0, other: 0, draft: null, seq: 0 };
+    S.sheet = { kind, to: to || null, anim: true, rf, confirm: false, busy: false };
+    fetchRefill(rf, true);
+    render();
+  }
+  function rpSheet() {
+    const sh = S.sheet; const rf = sh.rf; const st = storedOf();
+    const name = st.text || E.f.text; const type = st.type;
+    const move = sh.kind === 'move';
+    const C = rf.draft;
+    const list = rf.rows === null ? null : rf.rows.filter((o) => o.id !== E.id);
+    const empty = rf.rows !== null && !rf.baseRows.some((o) => o.id !== E.id) && rf.sameTotal <= rf.baseRows.length;
+    let rows;
+    if (rf.rows === null) rows = '<div class="rfhint">Loading drafts…</div>';
+    else if (empty) rows = `<div class="rfempty"><b>No ${esc(type)} drafts to replace it with.</b><small>Capture or create one first.</small></div>`;
+    else {
+      rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-f="rq" placeholder="Search ${esc(type)} drafts" aria-label="Search ${esc(type)} drafts" value="${esc(rf.q)}" spellcheck="false"></label></div>
+        <div class="rfhint">Only ${esc(type)} drafts are shown — ${qt(name)} is a ${esc(type)}.${rf.other ? ` ${rf.other} draft${rf.other === 1 ? '' : 's'} of other types hidden.` : ''}</div>
+        <div class="rfl">${list.map((o) => {
+    const on = !!C && C.id === o.id;
+    return `<div class="cd rf ${on ? 'sel' : ''}" data-act="pickdraft" data-v="${esc(o.id)}"><div class="v"><b>${esc(o.text)}</b><small>${esc([o.pos || '—', glossOf(o) || 'no translation'].join(' · '))}</small></div><span class="ad ${o.audio_blob ? '' : 'off'}" title="${o.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}" data-act="pickdraft" data-v="${esc(o.id)}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`;
+  }).join('') || `<div class="none">No ${esc(type)} draft matches “${esc(rf.q)}”</div>`}</div>`;
+    }
+    const sense = (E.f.senses || [])[0];
+    const senseTxt = sense ? [Object.values(cleanDefinition(sense.definition)).map((v) => v.join(', ')).join(' · '), sense.complement || ''].filter(Boolean).join(' ') : '';
+    const head = `<div class="sim" style="border:0;padding-bottom:0"><div class="simt"><b>${esc(name)}</b><small><span class="st ready">ready</span> · ${move ? `${esc(type)} → ${esc(sh.to)}` : `${esc(type)}${st.pos ? ` · ${esc(st.pos)}` : ''}`}</small></div></div>`;
+    const why = `<div class="rfwhy" ${move ? '' : 'style="padding-top:12px"'}><b>${qt(name)}</b> can't be deleted — it may already be a card on your phone. Replace it with a draft instead:</div>`;
+    let inner; let label; let cf = '';
+    const sum = (first) => (C ? `<div class="rfsum">${first}
+        <div>${ic('rerun')}<span><b>${qt(name)}</b> (ready${move ? ` ${esc(type)}` : ''}) will be rewritten with everything from draft <b>${qt(C.text)}</b></span></div>
+        <div>${ic('trash')}<span>draft <b>${qt(C.text)}</b> is deleted</span></div>
+        <div>${ic('phone')}<span>card progress on the phone is kept but shows the new content</span></div></div>` : '');
+    if (move) {
+      inner = `<div class="shb">${head}
+        <div class="mstep"><span class="n">1</span>New ${esc(sh.to)} draft</div>
+        <div class="cd"><div class="v"><b>${esc(E.f.text)}</b><small>${esc([sh.to, 'draft', senseTxt].filter(Boolean).join(' · '))}</small></div></div>
+        <div class="mstep warn"><span class="n">2</span>Replace ${qt(name)}</div>${why}${rows}
+        ${sum(`<div>${ic('plus')}<span>new ${esc(sh.to)} draft <b>${qt(E.f.text)}</b> gets everything you see now</span></div>`)}</div>`;
+      label = C ? `Move to ${esc(sh.to)} · replace with “${esc(C.text)}”` : `Move to ${esc(sh.to)}`;
+      if (sh.confirm && C) {
+        cf = `<div class="cfw"><div class="cf" role="alertdialog" aria-label="Move and replace?"><h4>Move and replace?</h4><ol>
+          <li>A new ${esc(sh.to)} draft <b>${qt(E.f.text)}</b> is created with everything from this note, unsaved edits included.</li>
+          <li><b>${qt(name)}</b> (ready ${esc(type)}) is rewritten with everything from draft <b>${qt(C.text)}</b>. It keeps its id, so card progress on the phone is kept but shows the new content.</li>
+          <li>Draft <b>${qt(C.text)}</b> is deleted. This cannot be undone.</li></ol>
+          <div class="two"><button data-act="cfno">Cancel</button><button class="go" data-act="rpyes">Move &amp; replace</button></div></div></div>`;
+      }
+    } else {
+      inner = `<div class="shb">${head}${why}${rows}
+        ${sum(`<div>${ic('trash')}<span>content of <b>${qt(name)}</b> is discarded</span></div>`)}</div>`;
+      label = C ? `Replace with “${esc(C.text)}”` : 'Replace';
+      if (sh.confirm && C) {
+        cf = `<div class="cfw"><div class="cf" role="alertdialog" aria-label="Replace?"><h4>Replace?</h4><ol>
+          <li>The content of <b>${qt(name)}</b> is discarded.</li>
+          <li><b>${qt(name)}</b> (ready) is rewritten with everything from draft <b>${qt(C.text)}</b>. It keeps its id, so card progress on the phone is kept but shows the new content.</li>
+          <li>Draft <b>${qt(C.text)}</b> is deleted. This cannot be undone.</li></ol>
+          <div class="two"><button data-act="cfno">Cancel</button><button class="go" data-act="rpyes">Replace</button></div></div></div>`;
+      }
+    }
+    const whyFoot = C ? '' : empty ? (move ? `Nothing to replace ${qt(name)} with — the move can't run.` : `Nothing to replace ${qt(name)} with — it can't be deleted.`) : `Pick a draft to replace ${qt(name)} first.`;
+    const foot = `<div class="shfoot col">${whyFoot ? `<div class="why">${whyFoot}</div>` : ''}<button class="pri" data-act="rpcommit" ${C && !sh.busy ? '' : 'disabled'}>${sh.busy ? (move ? 'Moving…' : 'Replacing…') : label}</button></div>`;
+    return sheetShell(move ? 'Move' : 'Replace', move ? `Move to ${esc(sh.to)}` : 'Replace', inner, foot, cf);
+  }
+  async function runRp() {
+    const sh = S.sheet;
+    if (!sh || sh.busy || !sh.rf.draft) return;
+    const C = sh.rf.draft; const st = storedOf(); const name = st.text || E.f.text;
+    const e0 = E;
+    sh.busy = true; sh.confirm = false; render();
+    const r = sh.kind === 'move'
+      ? await api(`/api/notes/${E.id}/move`, jsonReq('POST', { type: sh.to, draft_id: C.id, values: payload(E.f, false) }))
+      : await api(`/api/notes/${E.id}/replace`, jsonReq('POST', { draft_id: C.id }));
+    if (E !== e0) return;
+    sh.busy = false;
+    if (r.status !== 200) { render(); toast(errMsg(r, sh.kind === 'move' ? 'Move failed' : 'Replace failed')); return; }
+    const replaced = sh.kind === 'move' ? r.body.replaced : r.body;
+    S.sheet = null;
+    if (E.ctx === 'triage') {
+      T.queue[T.index] = replaced;
+      dropFromQueue([C.id]);
+    }
+    if (sh.kind === 'move') {
+      // B5: the new draft opens; the toast names the type and the replacement.
+      S.pendingToast = `Moved to ${sh.to} · ${st.type} replaced with “${C.text}”`;
+      location.hash = `#/notes/${r.body.moved.id}`;
+      return;
+    }
+    // C5: the same id, now holding the draft's content, still ready.
+    rebase(replaced);
+    E.sim = []; E.simLoaded = false;
+    render();
+    loadSimilar();
+    toast(`“${name}” replaced with “${C.text}”`);
+  }
 
   /* ----------------------------------------------- notes list + filters -- */
   // note-list-filters NL1: everything below renders the SAME filter set for
@@ -3377,6 +3676,19 @@
   // design's fixed order, read/written through `ctx` ('n' or 'q').
   const fcBtn = (ctx, act, k, v, on, label, cls) => `<button class="${cls || 'fc'}" data-act="${act}" data-ctx="${ctx}" data-k="${esc(k)}" data-v="${esc(v)}" aria-pressed="${on}">${label}</button>`;
   const filterSec = (label, html) => `<div class="fsec"><span class="lb">${label}</span>${html}</div>`;
+  // NA5: a row the search found only through an alternative spelling shows
+  // that spelling muted beside its text (mockups/spelling-variants.html
+  // "Search"), the matched part marked.
+  function varHit(n) {
+    const q = (N.F.q || '').trim().toLowerCase();
+    if (!q || n.type !== 'word' || !activeScopes(N.F).includes('text') || !(n.variants || []).length) return '';
+    if ([n.text, n.headword].some((x) => String(x || '').toLowerCase().includes(q))) return '';
+    const v = n.variants.find((x) => [x.headword, ...Object.values(x.inflections || {})].some((y) => String(y || '').toLowerCase().includes(q)));
+    if (!v) return '';
+    const hw = String(v.headword || ''); const i = hw.toLowerCase().indexOf(q);
+    const shown = i < 0 ? esc(hw) : `${esc(hw.slice(0, i))}<mark>${esc(hw.slice(i, i + q.length))}</mark>${esc(hw.slice(i + q.length))}`;
+    return `<span class="nvar">${shown}</span>`;
+  }
   function singleChipsHtml(ctx, F, key, opts) {
     const cur = F[key] || 'any';
     return `<div class="chips">${opts.map(([v, l]) => fcBtn(ctx, 'fst', key, v, cur === v, esc(l))).join('')}</div>`;
@@ -3450,9 +3762,9 @@
         const on = !isBest && curCol === k;
         return `<th class="srt${on ? ' on' : ''}" data-act="hs" data-v="${k}">${l}${on ? arrow(curDir) : ''}</th>`;
       }).join('')}</tr></thead><tbody>
-      ${L.map((n) => { const gl = glossOf(n); return `<tr data-act="open" data-v="${esc(n.id)}" tabindex="0"><td class="trc" title="${esc(n.text)}">${esc(n.text)}</td><td>${esc(n.type)}</td><td>${n.pos ? esc(n.pos) : '<span style="color:var(--faint)">—</span>'}</td><td class="trc" title="${esc(gl)}">${esc(gl)}</td><td>${esc(n.origin)}</td><td><span class="st ${n.status}">${n.status}</span></td><td style="color:var(--faint)">${n.audio_blob ? ic('snd', 's') : '—'}</td><td class="num">${esc(rel(n.created_at))}</td><td class="num">${esc(rel(n.updated_at))}</td></tr>`; }).join('')}</tbody></table></div>`;
+      ${L.map((n) => { const gl = glossOf(n); return `<tr data-act="open" data-v="${esc(n.id)}" tabindex="0"><td class="trc" title="${esc(n.text)}">${esc(n.text)}${varHit(n)}</td><td>${esc(n.type)}</td><td>${n.pos ? esc(n.pos) : '<span style="color:var(--faint)">—</span>'}</td><td class="trc" title="${esc(gl)}">${esc(gl)}</td><td>${esc(n.origin)}</td><td><span class="st ${n.status}">${n.status}</span></td><td style="color:var(--faint)">${n.audio_blob ? ic('snd', 's') : '—'}</td><td class="num">${esc(rel(n.created_at))}</td><td class="num">${esc(rel(n.updated_at))}</td></tr>`; }).join('')}</tbody></table></div>`;
     } else {
-      rows = `<div class="nlist">${L.map((n) => `<button class="nrow" data-act="open" data-v="${esc(n.id)}"><div class="ntop"><span class="nhw">${esc(n.text)}</span><span class="ngl"><span class="${n.audio_blob ? '' : 'off'}" title="${n.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><span class="sdot ${n.status}" title="${n.status}"></span></span></div><div class="nsub">${sub(n)}</div></button>`).join('')}</div>`;
+      rows = `<div class="nlist">${L.map((n) => `<button class="nrow" data-act="open" data-v="${esc(n.id)}"><div class="ntop"><span class="nhw">${esc(n.text)}${varHit(n)}</span><span class="ngl"><span class="${n.audio_blob ? '' : 'off'}" title="${n.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><span class="sdot ${n.status}" title="${n.status}"></span></span></div><div class="nsub">${sub(n)}</div></button>`).join('')}</div>`;
     }
     const presCount = PRES_FIELDS.filter(([k]) => N.F[`${k}_presence`]).length;
     const fb = d ? `<div class="fbar">${[
@@ -3732,7 +4044,20 @@
     const top = `<div class="wrap"><div class="top"><a class="wm" href="#/notes">stabbur<i>.</i></a><nav class="nav">${NAV.map(([k, l]) => `<a href="#/${k}" ${navAt === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav></div></div>`;
     const main = ctx ? editorPage(ctx) : S.page === 'notes' ? notesPage() : S.page === 'dups' ? dupPage() : S.page === 'settings' ? settingsPage() : grammarPage();
     app.classList.toggle('docked', S.vp === 'desktop' && !!ctx && !!E && !!S.sheet && ['definitions', 'ipa', 'audio'].includes(S.sheet.kind));
-    mainEl.innerHTML = `<div class="scroll" id="scroll">${top}${main}</div>${ctx && E ? bar(ctx) : ''}${pop()}${sheet()}${sOverlay()}${menuHtml()}`;
+    // NA1: a date-range bound being typed into inside a sheet (the phone
+    // Filters sheet, the queue editor) must not be rebuilt either: the page
+    // render waits until it loses focus (see the focusout handler), and the
+    // sheet's own live bits are synced in place meanwhile.
+    const dateEl = typingDate();
+    if (dateEl && mainEl.contains(dateEl) && S.sheet) { dateHold = true; syncDateBits(); return; }
+    mainEl.innerHTML = `<div class="scroll" id="scroll">${top}${main}</div>${ctx && E ? bar(ctx) : ''}${pop()}${sheet()}${sOverlay()}`;
+    // The Created/Updated popover is never rebuilt while it stays open:
+    // Chrome reports no focused element for an instant while a date field
+    // auto-advances between its segments, so "is it focused" alone cannot
+    // protect it. Its live bits are synced in place instead.
+    const keepDates = S.pick && menuEl.dataset.k === S.pick.k && ['f:created', 'f:updated'].includes(S.pick.k) && menuEl.querySelector('input[type="date"]');
+    if (keepDates || (dateEl && menuEl.contains(dateEl) && S.pick && menuEl.dataset.k === S.pick.k)) syncDateBits();
+    else { menuEl.innerHTML = menuHtml(); menuEl.dataset.k = S.pick ? S.pick.k : ''; }
     if (toastEl.parentNode !== app) app.appendChild(toastEl);
     mainEl.querySelector('.scroll').scrollTop = st;
     const nb = mainEl.querySelector('.shb');
@@ -3742,6 +4067,30 @@
     if (ctx && E) checkIdentical();
     ensureRefill();
     document.title = ctx && E ? `${E.f.text || 'New note'} — stabbur` : `${({ notes: 'Notes', dups: 'Duplicates', settings: 'Settings', grammar: 'Grammar', triage: 'Triage', note: 'Note', new: 'New note' })[S.page] || 'stabbur'} — stabbur`;
+  }
+  // NA1: the date input the operator is typing into, if any.
+  let dateHold = false;
+  function typingDate() {
+    const el = document.activeElement;
+    return el && el.tagName === 'INPUT' && el.type === 'date' && el.dataset && el.dataset.in ? el : null;
+  }
+  // What a skipped render would have changed around a focused date input:
+  // the quick chips' pressed state, the Filters sheet's count button.
+  function syncDateBits() {
+    const ctxFilters = (ctx) => (ctx === 'q' ? (S.sheet && S.sheet.qe && S.sheet.qe.filters) : N.F);
+    app.querySelectorAll('[data-act="dq"]').forEach((b) => {
+      const F = ctxFilters(b.dataset.ctx);
+      if (F) b.setAttribute('aria-pressed', String(F[`${b.dataset.k}_quick`] === b.dataset.v));
+    });
+    // A quick chip clears the typed bounds: an input not being typed into
+    // shows what the filter holds.
+    app.querySelectorAll('input[type="date"][data-in]').forEach((i) => {
+      const F = ctxFilters(i.dataset.ctx);
+      const v = (F && F[`${i.dataset.k}_${i.dataset.in}`]) || '';
+      if (i !== document.activeElement && i.value !== v) i.value = v;
+    });
+    const cnt = mainEl.querySelector('.sheet [data-act="close"].pri');
+    if (cnt && S.sheet && S.sheet.kind === 'filters') { const n = N.total; cnt.textContent = N.loading ? 'Counting…' : `Show ${n} note${n === 1 ? '' : 's'}`; }
   }
   function autosize() {
     app.querySelectorAll('textarea.in,textarea.ttl').forEach((t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; });
@@ -4288,8 +4637,9 @@
       toast('Duplicated — the copy is next in the queue');
     },
   };
-  // Reverses the most recent accept / skip / send-to-back (delete is not
-  // undoable). The card being left is autosaved first when the setting says so.
+  // Steps back over the most recent accept / skip / send-to-back (an accept
+  // stays ready, a delete is not undoable).
+  // The card being left is autosaved first when the setting says so.
   async function goPrevious() {
     const entry = T.history.pop();
     if (!entry) { toast('Nothing to go back to'); return; }
@@ -4297,11 +4647,9 @@
     if (entry.type === 'sendback') {
       const idx = T.queue.findIndex((n) => n.id === entry.noteId);
       if (idx !== -1) { const [n] = T.queue.splice(idx, 1); T.queue.splice(entry.index, 0, n); }
-    } else if (entry.type === 'accept') {
-      const r = await api(`/api/notes/${entry.noteId}`, jsonReq('PATCH', { status: 'draft' }));
-      if (r.status === 200) { const idx = T.queue.findIndex((n) => n.id === entry.noteId); if (idx !== -1) T.queue[idx] = r.body; }
-      T.index = entry.index;
     } else {
+      // An accept is NOT un-done (NA6 / D176): a ready note never goes back
+      // to draft — going back just reopens it, still ready.
       T.index = entry.index;
     }
     T.index = Math.min(T.index, Math.max(0, T.queue.length - 1));
@@ -4388,7 +4736,7 @@
     const editorSide = sh.src !== 'group' && !!E;
     if (editorSide && md.keepId === E.id) body.survivor_values = payload(E.f, E.ctx === 'note');
     if (editorSide && md.awayId === E.id) body.absorbed_values = { [E.id]: payload(E.f, E.ctx === 'note') };
-    if (md.awayReady) body.refill = { [md.awayId]: ci.C.id };
+    if (md.awayReady) body.replace = { [md.awayId]: ci.C.id };
     sh.busy = true; sh.confirm = false; render();
     const r = await api('/api/notes/merge', jsonReq('POST', body));
     if (S.sheet !== sh) return;
@@ -4396,7 +4744,7 @@
     if (r.status !== 200) { render(); toast(errMsg(r, 'Merge failed')); return; }
     const deleted = r.body.deleted_ids || body.absorbed_ids;
     const n = ci.cnt;
-    const refillMsg = md.awayReady ? `Merged into “${md.keep.text}” · “${md.away.text}” refilled from “${ci.C.text}”` : '';
+    const refillMsg = md.awayReady ? `Merged ${n} field${n === 1 ? '' : 's'} into “${md.keep.text}” · replaced “${md.away.text}” with “${ci.C.text}”` : '';
     if (sh.src === 'group') {
       afterGroupMerge(sh, md, r.body, refillMsg || `Merged — “${md.keep.text}” kept, “${md.away.text}” deleted`);
       return;
@@ -5008,6 +5356,9 @@
       if (!e.target.closest('a[href]')) { S.menu = S.confirm = S.pick = null; render(); return; }
     }
     if (!b) {
+      // NA1: a click inside the open picker popover — a date field's
+      // segment or its calendar icon — is using it, not leaving it.
+      if (S.pick && menuEl.contains(e.target)) return;
       if (e.target.closest('a[href]')) { S.menu = S.confirm = S.pick = null; return; }
       if (S.sact || S.spop) { if (!e.target.closest('.menu')) { S.sact = S.spop = null; render(); } return; }
       if (S.menu || S.confirm || S.pick) { S.menu = S.confirm = S.pick = null; render(); }
@@ -5154,10 +5505,48 @@
         break;
       }
       case 'maway': S.sheet.away = v; retake(S.sheet); render(); break;
+      // NA5: the Alternative spelling blocks.
+      case 'v-add': {
+        E.f.variants.push({ headword: '', inflections: {} });
+        E.vFresh = E.f.variants.length - 1;
+        render(); afterEdit();
+        app.querySelector(`#f_vhw${E.f.variants.length - 1}`)?.focus();
+        break;
+      }
+      case 'v-chip': {
+        E.f.variants.push({ headword: spPrefix() + v, inflections: {} });
+        E.vFresh = E.f.variants.length - 1;
+        render(); afterEdit();
+        fillVariant(E.f.variants.length - 1);
+        break;
+      }
+      case 'v-rm': {
+        const i = +v;
+        if (!E.f.variants[i]) break;
+        sSnap();
+        E.f.variants.splice(i, 1);
+        render(); afterEdit();
+        toastUndo('Alternative spelling removed');
+        break;
+      }
+      case 'v-swap': swapVariant(+v); break;
+      case 'v-fill': fillVariant(+v); break;
       case 'unlinkrule': E.f.grammar_rule_id = null; S.tab = 'meaning'; render(); afterEdit(); break;
       case 'simopen': go(`notes/${v}`); break;
       case 'menu': S.menu = S.menu ? null : (S.page === 'triage' ? 'triage' : 'note'); S.confirm = null; render(); break;
-      case 't-del': case 'n-del': S.menu = null; S.confirm = 'delete'; render(); break;
+      // NA6 / D176: Delete on a READY note opens Replace — never a delete.
+      case 't-del': case 'n-del':
+        S.menu = null;
+        if (E && E.id && E.stored && E.stored.status === 'ready' && !E.stored.deleted_at) { openRp('replace'); break; }
+        S.confirm = 'delete'; render(); break;
+      case 'rpcommit': if (S.sheet && S.sheet.rf && S.sheet.rf.draft) { S.sheet.confirm = true; render(); } break;
+      case 'rpyes': runRp(); break;
+      case 'mwith': openMwith(''); break;
+      case 'mwpick': { const o = S.sheet && S.sheet.rows && S.sheet.rows.find((x) => x.id === v); if (o) openMergeWith(o); break; }
+      case 'mwback':
+        if (S.sheet && S.sheet.kind === 'merge') openMwith(S.sheet.mq);
+        else { S.sheet = { kind: 'similar', anim: false, open: null, take: {}, dir: 'in' }; render(); }
+        break;
       case 'grdel': S.confirm = 'rule'; render(); break;
       case 'cancel': S.confirm = null; render(); break;
       case 'del-yes': S.confirm = null; render(); if (S.page === 'triage') triageAction(tActions.del); else deleteNote(); break;
@@ -5172,7 +5561,7 @@
       case 'tdup': S.menu = null; render(); triageAction(tActions.dup); break;
       case 'prefill': prefill(); break;
       case 'prefill-force': S.menu = null; render(); prefill(true); break;
-      case 'status': E.f.status = v; render(); break;
+      case 'status': if (v !== 'ready' && E.stored && E.stored.status === 'ready') break; E.f.status = v; render(); break;
       case 'save': saveNote(); break;
       case 'dup': S.menu = null; render(); duplicateNote(); break;
       case 'new-save': createNote(v); break;
@@ -5345,6 +5734,10 @@
   // first — see the keydown handler below).
   app.addEventListener('focusout', (e) => {
     const el = e.target;
+    // NA1: the render held back while a date bound was typed into runs once
+    // focus leaves it (unless it moves to the other bound of the same block,
+    // which the next tick's check sees as still typing).
+    if (dateHold && el && el.dataset && el.dataset.in) { setTimeout(() => { if (dateHold && !typingDate()) { dateHold = false; render(); } }, 0); return; }
     if (!el || !el.dataset || el.dataset.ped == null || !E) return;
     if (pedCancel) { pedCancel = false; E.sx.edit = null; render(); return; }
     commitPed(el);
@@ -5370,6 +5763,11 @@
     const f = el.dataset && el.dataset.f;
     if (!f) return;
     if (f === 'search') { N.F.q = el.value; N.offset = 0; fetchNotesSoon(); return; }
+    if (f === 'mwq') {
+      const sh = S.sheet;
+      if (sh && sh.kind === 'mwith') { sh.q = el.value; clearTimeout(mwTimer); mwTimer = setTimeout(() => fetchMwith(sh), 200); }
+      return;
+    }
     if (f === 'rq') {
       const rf = S.sheet && S.sheet.rf;
       if (rf) { rf.q = el.value; clearTimeout(rfTimer); rfTimer = setTimeout(() => fetchRefill(rf, false), 250); }
@@ -5403,6 +5801,8 @@
       if (np && !SHAPES[F.pos]) np.textContent = F.pos ? `No paradigm for ${F.pos}` : 'Choose a part of speech to see its paradigm';
     }
     else if (f === 'infl') { F.inflections[el.dataset.k] = el.value; }
+    else if (f === 'vhw') { const x = F.variants[+el.dataset.i]; if (x) x.headword = el.value; }
+    else if (f === 'vinf') { const x = F.variants[+el.dataset.i]; if (x) x.inflections[el.dataset.k] = el.value; }
     else if (f === 'trt') { F.translations[+el.dataset.i].text = el.value; }
     afterEdit();
   });
@@ -5420,8 +5820,15 @@
     if (el.dataset && el.dataset.in && el.dataset.k) {
       const F = el.dataset.ctx === 'q' ? (S.sheet && S.sheet.qe && S.sheet.qe.filters) : N.F;
       if (F) {
+        // NA1: the focused input is never rebuilt (render() keeps the picker
+        // layer, or holds a sheet's render until blur) — the list re-filters
+        // behind it and the typed bound stays exactly as typed.
         setDateBound(F, el.dataset.k, el.dataset.in, el.value);
-        if (el.dataset.ctx === 'q') { render(); } else { N.offset = 0; fetchNotes(); render(); }
+        // A tick later: during this event Chrome may report no focused
+        // element (a segment auto-advancing), which must not read as
+        // "typing has stopped".
+        if (el.dataset.ctx !== 'q') { N.offset = 0; fetchNotes(); }
+        setTimeout(render, 0);
       }
       return;
     }
@@ -5434,6 +5841,14 @@
       const typed = shapeKeys(E.f.pos).some((k) => hasText(E.f.inflections[k]));
       if (!typed && E.stored && E.stored.pos === E.f.pos) E.f.inflections = { ...E.f.inflections, ...normInfl(E.stored.inflections) };
       renderAfterClick();
+    }
+    // NA5: a typed spelling takes the headword's own prefix shape (`å` on a
+    // verb whose headword has it), as smia writes it and as a chip adds it;
+    // a redraw shows its ✨ has a suggestion.
+    if (f === 'vhw' && E) {
+      const x = E.f.variants[+el.dataset.i];
+      if (x && x.headword.trim() && spPrefix() && !/^å\s/i.test(x.headword.trim())) x.headword = spPrefix() + x.headword.trim();
+      renderAfterClick(); afterEdit();
     }
     if (f === 'valc') patchSettings({ value_color: 'custom', value_color_custom: el.value });
     if (f === 'langs') {

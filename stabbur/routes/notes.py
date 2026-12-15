@@ -11,17 +11,19 @@ import datetime
 import json
 
 from flask import jsonify, request
-from sqlalchemy import Text, case, cast, func, literal, or_, select
+from sqlalchemy import Text, and_, case, cast, func, literal, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.types import UserDefinedType
 
 import similarity
+import smia_client
 from db.models import (
     NOTE_ORIGINS,
     NOTE_STATUSES,
     NOTE_TYPES,
     SENSE_NOTE_TYPES,
     TRANSLATION_NOTE_TYPES,
+    VARIANT_NOTE_TYPES,
     GrammarRule,
     Note,
 )
@@ -77,6 +79,7 @@ MERGE_SURVIVOR_VALUE_FIELDS = (
     "pos",
     "headword",
     "inflections",
+    "variants",
     "senses",
     "unsorted_examples",
     "audio_blob",
@@ -100,6 +103,7 @@ DUPLICATED_FIELDS = (
     "pos",
     "headword",
     "inflections",
+    "variants",
     "senses",
     "unsorted_examples",
     "audio_blob",
@@ -118,6 +122,8 @@ SIMILAR_NOTES_SIGNAL_LABELS = {
     "spelling": "spelled alike",
     "morphology": "same word family",
     "semantic": "related",
+    # notes-additional-features NA5 / D175: a shared spelling via a variant.
+    "variant": "spelling variant",
 }
 
 # stabbur-triage-queues task 1.2: the fields a saved queue can filter on by
@@ -257,7 +263,22 @@ SEARCH_SCOPES = ("text", "senses", "examples", "translations")
 
 def _search_scope_predicate(scope: str, pattern: str, like: str):
     if scope == "text":
-        return or_(Note.text.ilike(like, escape="\\"), Note.headword.ilike(like, escape="\\"))
+        # notes-additional-features NA5: a word note's alternative spellings
+        # (headword and paradigm forms) are matched like its own headword.
+        variant_match = and_(
+            Note.type.in_(VARIANT_NOTE_TYPES),
+            _jsonb_value_match(
+                Note.variants,
+                '$[*].headword ? (@.type() == "string" && @ like_regex {pattern} flag "i")',
+                pattern,
+            )
+            | _jsonb_value_match(
+                Note.variants,
+                '$[*].inflections.* ? (@.type() == "string" && @ like_regex {pattern} flag "i")',
+                pattern,
+            ),
+        )
+        return or_(Note.text.ilike(like, escape="\\"), Note.headword.ilike(like, escape="\\"), variant_match)
     if scope == "senses":
         # senses[].definition is {lang: [pill, ...]} — every pill string,
         # never a language key.
@@ -363,6 +384,7 @@ READ_API_FIELDS = (
     "pos",
     "headword",
     "inflections",
+    "variants",
     "senses",
     "unsorted_examples",
     "audio_blob",
@@ -395,6 +417,9 @@ def _serialize_public(note: Note) -> dict:
         "pos": note.pos,
         "headword": note.headword,
         "inflections": note.inflections,
+        # notes-additional-features NA5 / D175: a word note's alternative
+        # spellings; `[]` on every other type (stored values stay, hidden).
+        "variants": (note.variants or []) if note.type in VARIANT_NOTE_TYPES else [],
         "senses": note.senses or [],
         "unsorted_examples": note.unsorted_examples or [],
         "audio_blob": note.audio_blob,
@@ -412,6 +437,7 @@ def _serialize_authoring(note: Note) -> dict:
     # The editor needs the STORED translations of every type, so a type
     # change back to one that uses them shows them again (SM7).
     data["translations"] = note.translations or []
+    data["variants"] = note.variants or []
     data["seq"] = note.seq
     data["updated_at"] = _iso(note.updated_at)
     data["deleted_at"] = _iso(note.deleted_at)
@@ -674,9 +700,54 @@ def _clean_unsorted(value):
     return out, None
 
 
+def _clean_variants(value):
+    """notes-additional-features NA5 / D175: `variants` is a list of
+    {headword, inflections}. `inflections` is the main field's flat
+    {slot: form} object; empty slots are dropped. A block left completely
+    blank (no headword, no form) is dropped — an `+ Alternative spelling`
+    opened and never filled. A paradigm without a headword is refused,
+    since the block would have nothing to name it. The headword is kept as
+    written (smia writes `å` on verbs). Returns (cleaned, error)."""
+    if not isinstance(value, list):
+        return None, "variants must be a list of {headword, inflections}"
+    out = []
+    for i, item in enumerate(value):
+        where = f"variants[{i}]"
+        if not isinstance(item, dict):
+            return None, f"{where} must be an object {{headword, inflections}}"
+        unknown = sorted(set(item) - {"headword", "inflections"})
+        if unknown:
+            return None, f"{where}: unknown key(s) {unknown}"
+        headword = item.get("headword") or ""
+        if not isinstance(headword, str):
+            return None, f"{where}.headword must be a string"
+        inflections = item.get("inflections") or {}
+        if not isinstance(inflections, dict):
+            return None, f"{where}.inflections must be an object"
+        forms = {}
+        for slot, form in inflections.items():
+            if not isinstance(slot, str) or not isinstance(form, str):
+                return None, f"{where}.inflections: every slot and form must be a string"
+            if form.strip():
+                forms[slot] = form.strip()
+        headword = " ".join(headword.split())
+        if not headword:
+            if forms:
+                return None, f"{where} has a paradigm but no headword"
+            continue
+        out.append({"headword": headword, "inflections": forms})
+    return out, None
+
+
 def _clean_meaning_fields(values: dict) -> str | None:
-    """Validates and normalises `senses` / `unsorted_examples` IN PLACE in
-    `values` (a request body or merge form state). Returns an error or None."""
+    """Validates and normalises `senses` / `unsorted_examples` (and, since
+    NA5, `variants`) IN PLACE in `values` (a request body or merge form
+    state). Returns an error or None."""
+    if "variants" in values:
+        cleaned, error = _clean_variants(values["variants"])
+        if error:
+            return error
+        values["variants"] = cleaned
     if "senses" in values:
         cleaned, error = _clean_senses(values["senses"])
         if error:
@@ -744,6 +815,8 @@ def _serialize_similar_match(note: Note, signals: dict) -> dict:
         reasons.append({"signal": "morphology", "label": SIMILAR_NOTES_SIGNAL_LABELS["morphology"]})
     if "semantic" in signals:
         reasons.append({"signal": "semantic", "label": SIMILAR_NOTES_SIGNAL_LABELS["semantic"]})
+    if "variant" in signals:
+        reasons.append({"signal": "variant", "label": SIMILAR_NOTES_SIGNAL_LABELS["variant"]})
 
     return {
         "id": note.id,
@@ -776,6 +849,7 @@ def _serialize_similar_match(note: Note, signals: dict) -> dict:
         "audio_blob": note.audio_blob,
         "pos": note.pos,
         "headword": note.headword,
+        "variants": note.variants or [],
         # stabbur-duplicates: the refill picker filters by the merged-away
         # note's language, which may be this match.
         "source_lang": note.source_lang,
@@ -792,6 +866,7 @@ REFILL_FIELDS = (
     "headword",
     "pos",
     "inflections",
+    "variants",
     "transcription",
     "audio_blob",
     "audio_sel_ms",
@@ -847,6 +922,26 @@ def _validate_type_and_status(body: dict, existing_type: str | None, existing_st
     return None
 
 
+def _ready_lock_error(values: dict, note: Note) -> str | None:
+    """NA6 / D176: a ready note never leaves `ready` and never changes type in
+    place — un-marking it would let a DELETE hard-delete it, and a type change
+    belongs to /move. Only /replace, /move and a merge `replace` change a
+    ready note's identity. Returns an error (the caller answers 409) or None."""
+    if note.status != "ready":
+        return None
+    if "status" in values and values["status"] != "ready":
+        return (
+            f"note {note.id} is ready; a ready note never goes back to draft — "
+            "replace it from a draft instead (POST /api/notes/<id>/replace)"
+        )
+    if "type" in values and values["type"] != note.type:
+        return (
+            f"note {note.id} is ready; its type changes only by a move "
+            "(POST /api/notes/<id>/move), never in place"
+        )
+    return None
+
+
 def _derive_origin(body: dict) -> tuple[str | None, str | None]:
     """design.md D6: explicit `origin` wins; omitted derives `capture` if
     `capture_id` is present, else `manual`. `import` is never derived — an
@@ -865,6 +960,75 @@ def _derive_origin(body: dict) -> tuple[str | None, str | None]:
         return None, "origin=import requires import_ref"
 
     return origin, None
+
+
+# notes-additional-features NA3: a saved transcription goes through smia's
+# `/ipa/normalize` (the one IPA rule, D151/D174). smia unreachable, slow or
+# answering oddly -> the value is saved exactly as typed, and the save still
+# succeeds; `scripts/normalize_stored.py --apply` catches it later.
+IPA_NORMALIZE_TIMEOUT_SEC = 5.0
+
+
+def normalize_ipa(value):
+    """smia's normalised form of `value`, or `value` itself when smia cannot
+    answer. Empty/None values are returned untouched (nothing to normalise)."""
+    if not isinstance(value, str) or not value.strip():
+        return value
+    try:
+        status, body = smia_client.post("/ipa/normalize", {"ipa": value}, timeout=IPA_NORMALIZE_TIMEOUT_SEC)
+    except smia_client.SmiaUnavailableError:
+        return value
+    if status == 200 and isinstance(body, dict) and isinstance(body.get("ipa"), str) and body["ipa"].strip():
+        return body["ipa"]
+    return value
+
+
+def _normalize_changed_transcription(values: dict, stored: str | None) -> None:
+    """IN PLACE: a `transcription` in `values` that differs from the stored
+    one is replaced by its normalised form. An unchanged value is left alone
+    (and costs no smia call)."""
+    if "transcription" in values and values["transcription"] != stored:
+        values["transcription"] = normalize_ipa(values["transcription"])
+
+
+def _replace_from_draft(ready: Note, draft: Note, db, now) -> None:
+    """stabbur-duplicates D2, generalised by notes-additional-features NA6 /
+    D176 — THE one way a ready note leaves: its content is overwritten with
+    the draft's whole content (REFILL_FIELDS, provenance included), it keeps
+    its id, seq, type, source_lang and `ready`, and the draft is hard-deleted
+    (a draft is never pulled, D44). No tombstone."""
+    kept_type, kept_lang = ready.type, ready.source_lang
+    values = {field: copy_value(getattr(draft, field)) for field in REFILL_FIELDS}
+    db.delete(draft)
+    for field, value in values.items():
+        setattr(ready, field, value)
+    ready.type, ready.source_lang = kept_type, kept_lang
+    ready.status = "ready"
+    ready.updated_at = now
+
+
+def _replacement_draft_error(ready: Note, draft: Note | None, draft_id: str):
+    """Same-type, same-language, live draft — or (message, status)."""
+    if draft is None:
+        return f"replacement draft {draft_id} not found", 404
+    if draft.id == ready.id:
+        return "a note cannot replace itself", 400
+    if draft.status != "draft" or draft.deleted_at is not None:
+        state = "deleted (a tombstone)" if draft.deleted_at is not None else f"status={draft.status!r}"
+        return f"replacement note {draft_id} is {state}; only a draft can replace a ready note", 400
+    if draft.type != ready.type:
+        return (
+            f"replacement draft {draft_id} is a {draft.type!r} note but {ready.id} is a {ready.type!r} note; "
+            "a replacement must be the same type",
+            400,
+        )
+    if draft.source_lang != ready.source_lang:
+        return (
+            f"replacement draft {draft_id} has source_lang={draft.source_lang!r} but {ready.id} has "
+            f"{ready.source_lang!r}; a replacement must be the same language",
+            400,
+        )
+    return None
 
 
 def register_notes_routes(app):
@@ -889,6 +1053,7 @@ def register_notes_routes(app):
         error = _retired_field_error(body) or _clean_meaning_fields(body)
         if error:
             return jsonify({"error": error}), 400
+        _normalize_changed_transcription(body, None)
 
         note = Note(
             type=body["type"],
@@ -903,6 +1068,7 @@ def register_notes_routes(app):
             pos=body.get("pos"),
             headword=body.get("headword"),
             inflections=body.get("inflections", {}),
+            variants=body.get("variants", []),
             senses=body.get("senses", []),
             unsorted_examples=body.get("unsorted_examples", []),
             audio_blob=body.get("audio_blob"),
@@ -941,6 +1107,9 @@ def register_notes_routes(app):
             error = _validate_type_and_status(body, note.type, note.status)
             if error:
                 return jsonify({"error": error}), 400
+            error = _ready_lock_error(body, note)
+            if error:
+                return jsonify({"error": error}), 409
 
             # design.md D5: origin/import_ref are immutable — rewriting
             # provenance falsifies a record, it doesn't correct one. The
@@ -954,6 +1123,7 @@ def register_notes_routes(app):
             error = _retired_field_error(body) or _clean_meaning_fields(body)
             if error:
                 return jsonify({"error": error}), 400
+            _normalize_changed_transcription(body, note.transcription)
 
             for field in PATCHABLE_FIELDS:
                 if field in body:
@@ -974,16 +1144,26 @@ def register_notes_routes(app):
                 return jsonify({"error": "not found"}), 404
 
             # A draft has never been eligible for the read API to have
-            # pulled it — safe to free the id entirely. Anything that has
-            # ever reached `ready` could plausibly already be minted
-            # (notes-schema spec), so it becomes a tombstone instead.
+            # pulled it — safe to free the id entirely.
             if note.status == "draft":
                 db.delete(note)
                 return "", 204
 
-            if note.deleted_at is None:
-                note.deleted_at = datetime.datetime.now(datetime.timezone.utc)
-            return jsonify(_serialize_authoring(note)), 200
+            # notes-additional-features NA6 / D176: a ready note may already
+            # be a card on the phone, so it is NEVER deleted and no new
+            # tombstone is ever created — it leaves only by being replaced
+            # from a same-type draft (POST /api/notes/<id>/replace). 409: the
+            # request conflicts with the note's state; nothing changes.
+            return (
+                jsonify(
+                    {
+                        "error": "a ready note cannot be deleted — replace it with a draft of the same type "
+                        f"(POST /api/notes/{note.id}/replace)",
+                        "status": note.status,
+                    }
+                ),
+                409,
+            )
 
     @app.route("/api/notes", methods=["GET"])
     def list_notes():
@@ -1506,7 +1686,9 @@ def register_notes_routes(app):
         if not isinstance(absorbed_values, dict) or not all(isinstance(v, dict) for v in absorbed_values.values()):
             return jsonify({"error": "absorbed_values must be an object of objects keyed by absorbed id"}), 400
 
-        refill = body.get("refill") or {}
+        # NA6 / D176: "refill" is now called "replace"; both keys are read
+        # (`replace` wins), so an older client keeps working.
+        refill = body.get("replace") or body.get("refill") or {}
         if not isinstance(refill, dict) or not all(isinstance(v, str) and v for v in refill.values()):
             return jsonify({"error": "refill must be an object mapping a ready absorbed id to a draft id"}), 400
 
@@ -1632,6 +1814,10 @@ def register_notes_routes(app):
                 error = _validate_form_values(survivor_values, survivor)
                 if error:
                     return jsonify({"error": error}), 400
+                error = _ready_lock_error(survivor_values, survivor)
+                if error:
+                    return jsonify({"error": error}), 409
+                _normalize_changed_transcription(survivor_values, survivor.transcription)
             for absorbed_id, values in absorbed_values.items():
                 error = _validate_form_values(values, absorbed_by_id[absorbed_id], role="absorbed note")
                 if error:
@@ -1730,7 +1916,123 @@ def register_notes_routes(app):
             result["absorbed_ids"] = list(absorbed_ids)
             result["deleted_ids"] = deleted_ids
             result["refilled"] = {ready_id: draft.id for ready_id, draft in refill_drafts.items()}
+            result["replaced"] = result["refilled"]
             return jsonify(result), 200
+
+    # ----------------------------------------------------------- replace --
+    # notes-additional-features NA6 / D176: Delete on a ready note. The ready
+    # note's content is overwritten from a same-type, same-language draft
+    # (keeping id, seq, type, `ready`), and the draft is hard-deleted — one
+    # transaction. Body: {draft_id}. Response: the replaced note (authoring
+    # shape) plus `deleted_ids: [draft_id]`.
+    @app.route("/api/notes/<note_id>/replace", methods=["POST"])
+    def replace_note(note_id):
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or not isinstance(body.get("draft_id"), str) or not body["draft_id"]:
+            return jsonify({"error": "draft_id is required"}), 400
+        draft_id = body["draft_id"]
+        with session_scope() as db:
+            ready = db.get(Note, note_id, with_for_update=True)
+            if ready is None:
+                return jsonify({"error": "not found"}), 404
+            if ready.status != "ready" or ready.deleted_at is not None:
+                state = "deleted (a tombstone)" if ready.deleted_at is not None else f"status={ready.status!r}"
+                return jsonify({"error": f"note {note_id} is {state}; only a live ready note is replaced — delete a draft instead"}), 400
+            draft = db.get(Note, draft_id, with_for_update=True)
+            problem = _replacement_draft_error(ready, draft, draft_id)
+            if problem:
+                return jsonify({"error": problem[0]}), problem[1]
+            _replace_from_draft(ready, draft, db, datetime.datetime.now(datetime.timezone.utc))
+            try:
+                db.flush()
+            except IntegrityError as exc:
+                db.rollback()
+                return jsonify({"error": _integrity_error_message(exc)}), 400
+            result = _serialize_authoring(ready)
+            result["deleted_ids"] = [draft_id]
+            return jsonify(result), 200
+
+    # -------------------------------------------------------------- move --
+    # notes-additional-features NA6 / D176: a ready note's type change. One
+    # transaction: a new DRAFT of `type` gets the ready note's current
+    # content — its stored row with `values` (the open form, unsaved edits
+    # included) on top, provenance moving with the content — then the ready
+    # note is replaced from `draft_id` (same rules as /replace) and that
+    # draft is deleted. Body: {type, draft_id, values?}. Response: {moved:
+    # <new draft>, replaced: <the ready note>, deleted_ids: [draft_id]}.
+    @app.route("/api/notes/<note_id>/move", methods=["POST"])
+    def move_note(note_id):
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            return jsonify({"error": "JSON body required"}), 400
+        new_type = body.get("type")
+        draft_id = body.get("draft_id")
+        values = body.get("values") or {}
+        if new_type not in NOTE_TYPES:
+            return jsonify({"error": f"type must be one of {NOTE_TYPES}"}), 400
+        if not isinstance(draft_id, str) or not draft_id:
+            return jsonify({"error": "draft_id is required"}), 400
+        if not isinstance(values, dict):
+            return jsonify({"error": "values must be an object"}), 400
+        values = {k: v for k, v in values.items() if k not in ("type", "status")}
+        with session_scope() as db:
+            ready = db.get(Note, note_id, with_for_update=True)
+            if ready is None:
+                return jsonify({"error": "not found"}), 404
+            if ready.status != "ready" or ready.deleted_at is not None:
+                state = "deleted (a tombstone)" if ready.deleted_at is not None else f"status={ready.status!r}"
+                return jsonify({"error": f"note {note_id} is {state}; only a live ready note is moved — a draft changes type in place"}), 400
+            if new_type == ready.type:
+                return jsonify({"error": f"note {note_id} is already a {new_type!r} note"}), 400
+            draft = db.get(Note, draft_id, with_for_update=True)
+            problem = _replacement_draft_error(ready, draft, draft_id)
+            if problem:
+                return jsonify({"error": problem[0]}), problem[1]
+            if values.get("source_lang", ready.source_lang) != ready.source_lang:
+                return (
+                    jsonify(
+                        {
+                            "error": f"values have source_lang={values['source_lang']!r} but {note_id} has "
+                            f"{ready.source_lang!r}; a move keeps the language"
+                        }
+                    ),
+                    400,
+                )
+            # Validated as the note it becomes: a draft of `new_type`.
+            values = dict(values, type=new_type, status="draft")
+            error = _validate_form_values(values, ready)
+            if error:
+                return jsonify({"error": error}), 400
+            values = {k: v for k, v in values.items() if k not in ("type", "status")}
+            _normalize_changed_transcription(values, ready.transcription)
+
+            content = {field: copy_value(getattr(ready, field)) for field in DUPLICATED_FIELDS}
+            content.update({k: copy_value(v) for k, v in values.items() if k in DUPLICATED_FIELDS})
+            content["type"] = new_type
+            moved = Note(
+                status="draft",
+                origin=ready.origin,
+                capture_id=ready.capture_id,
+                import_ref=copy_value(ready.import_ref),
+                **content,
+            )
+            _replace_from_draft(ready, draft, db, datetime.datetime.now(datetime.timezone.utc))
+            db.add(moved)
+            try:
+                db.flush()
+            except IntegrityError as exc:
+                db.rollback()
+                return jsonify({"error": _integrity_error_message(exc)}), 400
+            return (
+                jsonify(
+                    {
+                        "moved": _serialize_authoring(moved),
+                        "replaced": _serialize_authoring(ready),
+                        "deleted_ids": [draft_id],
+                    }
+                ),
+                200,
+            )
 
     # --------------------------------------------------------- duplicate --
     # stabbur-editor-redesign D11. A new draft with every authored field

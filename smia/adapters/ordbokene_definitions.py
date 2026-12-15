@@ -240,6 +240,32 @@ def expression_text(lemma: str) -> str:
     return collapse(_SLOT_RE.sub(lambda m: m.group(1).replace("|", "/"), lemma or ""))
 
 
+def article_variants(body: dict, matched: dict) -> list[str]:
+    """QF4: the article's OTHER lemmas — its spelling variants (`lyve`,
+    `juge`, `ljuge`, `lyge` are one article; so are `skåre`, `score`), in
+    ordbokene's order, without a leading `å`, deduplicated. Only the same
+    article counts: `vedlegge` merely links to the separate `legge ved`."""
+    own = provider_headword(matched.get("lemma") or "")
+    out: list[str] = []
+    for lemma in body.get("lemmas") or ():
+        text = lemma.get("lemma") if isinstance(lemma, dict) else lemma
+        text = " ".join((text or "").split())
+        if text.casefold().startswith("å "):
+            text = text[2:].strip()
+        if not text or provider_headword(text) == own or text in out:
+            continue
+        out.append(text)
+    return out
+
+
+def _with_variants(candidate: dict, variants: list[str]) -> dict:
+    """`variants` on the candidate, omitted entirely when there are none
+    (QF4.1). Key order is re-imposed by `canonical_definition_candidate`."""
+    if variants:
+        candidate["variants"] = variants
+    return candidate
+
+
 class OrdbokeneDefinitionsAdapter:
     def lookup(self, input_dict: dict) -> dict:
         require_nb("ordbokene", input_dict)
@@ -253,22 +279,38 @@ class OrdbokeneDefinitionsAdapter:
         # (`hun er godt stilt`) would lead the adjektiv candidate, because
         # the verb article comes first.
         rehomed: list = []
+        # QF4: `(entry, pos, gender)` -> the spelling variants of the
+        # article(s) that candidate came from. Data only: never changes
+        # matching, ordering or which candidates are returned (QF4.4).
+        variants: dict[tuple, list[str]] = {}
+
+        def note_variants(key: tuple, found: list[str]) -> None:
+            bucket = variants.setdefault(key, [])
+            bucket.extend(v for v in found if v not in bucket)
+
         for body, lemma in articles:
             pos = article_pos(body)
             entry = lemma.get("lemma") or base
             gender = _article_of(lemma) if pos == "substantiv" else None
+            own_variants = article_variants(body, lemma)
+            note_variants((entry, pos, gender), own_variants)
             collected: list = []
             walk((body.get("body") or {}).get("definitions") or [], collected)
             for switch, item in collected:
                 if switch and switch != pos:
-                    rehomed.append((entry, switch, item))
+                    rehomed.append((entry, switch, item, own_variants))
                 else:
                     groups.add(entry, pos, gender, item)
-        for entry, switch, item in rehomed:
+        for entry, switch, item, own_variants in rehomed:
             groups.add(entry, switch, None, item)
+            note_variants((entry, switch, None), own_variants)
 
+        candidates = [
+            _with_variants(c, variants.get((c["entry"], c.get("pos"), c.get("gender"))) or [])
+            for c in groups.candidates()
+        ]
         # DF9 — `pos` blocks contiguous, article and definition order kept.
-        return {"candidates": make_definition_blocks_contiguous(groups.candidates())}
+        return {"candidates": make_definition_blocks_contiguous(candidates)}
 
 
 class OrdbokeneExpressionsAdapter:

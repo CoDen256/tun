@@ -69,7 +69,8 @@ def merge_articles(articles) -> str | None:
 
 def gender_matches(hint: str | None, candidate: object) -> bool:
     """`en` matches `en` and `en/ei`; `ei` matches `ei` and `en/ei`; `et`
-    matches `et` only (T2). No hint matches nothing — the caller treats the
+    matches `et` only (T2). Any slash article matches the values sharing
+    one of its parts (`ei/en` ~ `en`, `en/et` ~ `et`, QF1). No hint matches nothing — the caller treats the
     dimension as neutral instead."""
     if not hint:
         return False
@@ -79,8 +80,9 @@ def gender_matches(hint: str | None, candidate: object) -> bool:
             continue
         if value == hint:
             return True
-        if value == "en/ei" and hint in ("en", "ei"):
-            return True
-        if hint == "en/ei" and value in ("en", "ei"):
+        # A slash article on either side is the set of its parts (QF1:
+        # `ei/en`, `en/et`, `en/ei/et` are articles as `en/ei` is), and
+        # any shared part matches — exactly T2 for `en/ei`.
+        if set(value.lower().split("/")) & set(hint.lower().split("/")):
             return True
     return False

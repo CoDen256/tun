@@ -33,7 +33,7 @@ from __future__ import annotations
 
 LANG_ORDER = ("nb", "en", "de")
 ITEM_ORDER = ("definition", "complement", "labels", "examples")
-DEFINITION_CANDIDATE_ORDER = ("entry", "pos", "gender", "definitions")
+DEFINITION_CANDIDATE_ORDER = ("entry", "pos", "gender", "variants", "definitions")
 EXPRESSION_CANDIDATE_ORDER = ("expression", "pos", "audio", "definitions")
 
 

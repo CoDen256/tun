@@ -1118,3 +1118,34 @@ a.cd.lk:hover b{color:var(--accent)}
 .acts .mi{padding:11px 10px}
 .asum{padding:12px 20px 10px}
 .asum small{font:11px var(--f-mono);text-transform:uppercase}
+
+/* ===== notes-additional-features NA5: alternative spellings
+   (mockups/spelling-variants.html v2) ===== */
+.alt{display:flex;flex-direction:column;gap:10px;padding-left:14px;border-left:1px solid var(--line-2);margin-top:-6px}
+.alt .ha{width:28px;height:28px;display:inline-grid;place-items:center;color:var(--faint);border-radius:6px;flex:none}
+.alt .ha:hover{color:var(--accent);background:var(--accent-soft)}
+.alt .ha.del:hover{color:var(--danger);background:var(--danger-soft)}
+.alt .ha svg.i{width:15px;height:15px}
+.vp-desktop .alt .ha{opacity:0;transition:opacity .1s}
+.vp-desktop .alt:hover .ha,.vp-desktop .alt .ha:focus-visible,.vp-desktop .alt:focus-within .ha{opacity:1}
+.alt.new{animation:altpop .4s ease-out}
+@keyframes altpop{from{background:var(--accent-soft)}}
+.in.flash{animation:altpop .6s ease-out}
+.addrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:-10px;min-height:28px}
+.addb{display:inline-flex;align-items:center;gap:6px;font:600 10.5px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:6px 0;margin-right:4px}
+.addb svg.i{width:13px;height:13px}
+.addb:hover{color:var(--accent)}
+.addrow .ch{font-size:13px;padding:2px 10px}
+.addrow .ch.dash:hover{border-color:var(--accent);color:var(--accent)}
+.vp-desktop .addrow.quiet{opacity:0;transition:opacity .1s}
+.vp-desktop .zone:hover .addrow.quiet,.vp-desktop .addrow.quiet:focus-within{opacity:1}
+/* the notes list: a row found through a variant shows it muted */
+.nvar{font:400 13.5px var(--f-ui);color:var(--mute);letter-spacing:0;margin-left:8px}
+.nvar mark{background:none;color:var(--ink-2);font-weight:500}
+
+/* ===== NA6: the quiet last row of the Similar notes sheet (merge-any mockup) ===== */
+.mwith{display:flex;align-items:center;gap:6px;width:100%;padding:14px 0 4px;font-size:13.5px;color:var(--mute)}
+.mwith:hover{color:var(--accent)}
+.mwith svg.i{width:15px;height:15px}
+.simt .rsn{color:var(--ink-2)}
+.shq > svg.i{color:var(--mute)}

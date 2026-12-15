@@ -40,20 +40,25 @@ def test_editing_ready_note_keeps_status_unless_changed(client):
     assert patch.get_json()["text"] == "huset"
 
 
-def test_deleting_ready_note_is_not_hard_deleted(client):
+def test_deleting_ready_note_is_rejected_and_changes_nothing(client):
+    """notes-additional-features NA6 / D176: a ready note is never deleted
+    and no tombstone is created — it leaves only by being replaced."""
     create = client.post(
         "/api/notes",
         json={"type": "word", "source_lang": "no", "text": "hus", "status": "ready"},
         headers=AUTH,
     )
-    note_id = create.get_json()["id"]
+    before = create.get_json()
+    note_id = before["id"]
 
     delete = client.delete(f"/api/notes/{note_id}", headers=AUTH)
-    assert delete.status_code == 200
-    assert delete.get_json()["deleted_at"] is not None
+    assert delete.status_code == 409
+    assert "replace" in delete.get_json()["error"]
 
-    get_after = client.get(f"/api/notes/{note_id}", headers=AUTH)
-    assert get_after.status_code == 200
+    after = client.get(f"/api/notes/{note_id}", headers=AUTH).get_json()
+    assert after["deleted_at"] is None
+    assert after["status"] == "ready"
+    assert after["updated_at"] == before["updated_at"]
 
 
 def test_deleting_draft_note_hard_deletes(client):

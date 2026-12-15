@@ -95,6 +95,10 @@ def _ensure_test_database():
     # optimization, not needed for correctness, so it's not recreated here).
     with get_engine().connect() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+        # notes-additional-features NA5: `create_all` never alters an
+        # existing table, so a `_test` database created before the variants
+        # column (migration e4b8d2f6a913) gets it here.
+        conn.execute(text("ALTER TABLE notes ADD COLUMN IF NOT EXISTS variants JSONB NOT NULL DEFAULT '[]'"))
         conn.commit()
 
 
@@ -123,6 +127,21 @@ def make_capture(capture_id="cap-1", **overrides):
         db.add(Capture(**defaults))
         db.commit()
     return capture_id
+
+
+def tombstone(note_id):
+    """Test helper: mark a note deleted the way ready notes used to be.
+    notes-additional-features NA6 / D176: no API path creates a tombstone
+    any more (DELETE on a ready note is refused), but tombstones that
+    already exist are still served as before — so tests of that behaviour
+    set `deleted_at` directly."""
+    import datetime
+
+    Session = get_sessionmaker()
+    with Session() as db:
+        note = db.get(Note, note_id)
+        note.deleted_at = datetime.datetime.now(datetime.timezone.utc)
+        db.commit()
 
 
 @pytest.fixture

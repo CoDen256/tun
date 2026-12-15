@@ -81,6 +81,7 @@ import requests
 from cache import ProviderLookupError
 from ordering import make_definition_blocks_contiguous
 from pos import canonical_pos
+from norwegian import without_article
 from registry import registry
 from senses import make_item, require_nb
 
@@ -156,10 +157,12 @@ class GoogleDefinitionsAdapter:
 
     def lookup(self, input_dict: dict) -> dict:
         require_nb("google", input_dict)
+        # QF1: an article is a gender hint, never part of the lookup.
+        query = without_article(input_dict["query"])
         responses = {
             target: _get([
                 ("client", "gtx"),
-                ("q", input_dict["query"]),
+                ("q", query),
                 ("sl", "nb"),
                 ("tl", target),
                 # `hl` is the SOURCE language: it is what makes the

@@ -6,7 +6,7 @@ from __future__ import annotations
 import similarity
 from db.models import Note
 from db.session import get_sessionmaker
-from tests.conftest import AUTH
+from tests.conftest import AUTH, tombstone
 
 HUS_INFL = {"article": "et", "sg_indef": "hus", "sg_def": "huset", "pl_indef": "hus", "pl_def": "husa"}
 
@@ -84,7 +84,7 @@ def test_deleted_and_other_language_notes_excluded(client):
     a = _create(client, text="hus", status="ready")
     _create(client, text="hus", source_lang="sv")
     b = _create(client, text="et hus", status="ready")
-    assert client.delete(f"/api/notes/{b['id']}", headers=AUTH).status_code == 200  # tombstone
+    tombstone(b["id"])  # an existing tombstone (no API path creates one, D176)
     assert _identical(client, a["id"]) == []
 
 
@@ -439,7 +439,7 @@ def test_refill_of_another_language_rejected(client):
 def test_refill_naming_a_tombstoned_note_says_so(client):
     hus = _create(client, text="hus", status="ready")
     gone = _create(client, text="huset", status="ready")
-    assert client.delete(f"/api/notes/{gone['id']}", headers=AUTH).status_code == 200  # tombstone
+    tombstone(gone["id"])  # an existing tombstone (no API path creates one, D176)
     c = _create(client, text="en stol")
     resp = client.post(
         "/api/notes/merge",

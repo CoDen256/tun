@@ -6,7 +6,7 @@ from __future__ import annotations
 import datetime
 import urllib.parse
 
-from tests.conftest import AUTH
+from tests.conftest import AUTH, tombstone
 
 READ_API_FIELDS = {
     "id",
@@ -20,6 +20,8 @@ READ_API_FIELDS = {
     "pos",
     "headword",
     "inflections",
+    # notes-additional-features NA5 / D175: a word note's spellings.
+    "variants",
     "senses",
     "unsorted_examples",
     "audio_blob",
@@ -77,7 +79,7 @@ def test_since_filter_catches_edits_to_already_ready_notes(client):
 def test_tombstoned_notes_are_excluded(client):
     note = _create(client)
     note_id = note["id"]
-    client.delete(f"/api/notes/{note_id}", headers=AUTH)
+    tombstone(note_id)
 
     resp = client.get("/api/notes", headers=AUTH)
     assert note_id not in [n["id"] for n in resp.get_json()]
