@@ -763,3 +763,296 @@ document.addEventListener("DOMContentLoaded", () => {
   refreshAll();
   loadSpeakers();
 });
+
+// ── Tabs (link-providers D9) ───────────────────────────────────────────────
+//
+// Overview holds what the page already showed (catalog, try-it, health);
+// Settings holds configuration (filmot channels, speakers). The convention
+// is the ecosystem's existing one: buttons carrying aria-selected, with
+// Left/Right arrows moving between them.
+function initTabs() {
+  const tabs = Array.from(document.querySelectorAll(".tabs button"));
+  if (!tabs.length) return;
+  function select(button) {
+    for (const tab of tabs) {
+      const on = tab === button;
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+      const pane = document.getElementById(tab.getAttribute("aria-controls"));
+      if (pane) pane.hidden = !on;
+    }
+  }
+  for (const tab of tabs) {
+    tab.addEventListener("click", () => select(tab));
+    tab.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      event.preventDefault();
+      const step = event.key === "ArrowRight" ? 1 : -1;
+      const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
+      next.focus();
+      select(next);
+    });
+  }
+  select(tabs[0]);  // Overview on load
+}
+
+// ── Filmot channels (link-providers L2/L3) ────────────────────────────────
+//
+// The operator's YouTube allowlist. Every edit writes through immediately
+// and then re-reads BOTH the list and the URLs `/links` actually produces —
+// the URL box is not computed here from the local array, it is the server's
+// own answer, so "the page says it is on" can never diverge from what a
+// caller gets.
+let channelRows = [];
+
+function channelNote(text, bad) {
+  const note = document.getElementById("channelNote");
+  if (!note) return;
+  note.className = bad ? "addnote bad" : "addnote";
+  note.textContent = text || "";
+}
+
+async function channelRequest(path, options) {
+  const resp = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: { ...authHeaders(), "Content-Type": "application/json", ...(options || {}).headers },
+  });
+  let body = null;
+  try { body = await resp.json(); } catch (e) { body = null; }
+  if (!resp.ok) {
+    throw new Error((body && body.error) || `HTTP ${resp.status}`);
+  }
+  return body;
+}
+
+async function loadChannels() {
+  const tbody = document.getElementById("channels");
+  if (!tbody) return;
+  try {
+    const data = await channelRequest("/filmot-channels", { method: "GET" });
+    channelRows = (data && data.channels) || [];
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="5" class="muted">Could not load channels: ${e.message}</td></tr>`;
+    return;
+  }
+  renderChannels();
+  refreshChannelUrls();
+}
+
+function renderChannels() {
+  const tbody = document.getElementById("channels");
+  tbody.textContent = "";
+  if (!channelRows.length) {
+    tbody.innerHTML =
+      `<tr><td colspan="5" class="muted">No channels yet — paste a YouTube or filmot URL below. ` +
+      `With an empty list, <code>filmot_channels</code> is not offered at all.</td></tr>`;
+    paintChannelCount();
+    return;
+  }
+  channelRows.forEach((row, index) => {
+    const tr = document.createElement("tr");
+    if (!row.enabled) tr.className = "off";
+
+    const onCell = document.createElement("td");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = !!row.enabled;
+    box.setAttribute("aria-label", `search ${row.name || row.id}`);
+    box.addEventListener("change", () => saveChannel(row, { enabled: box.checked }, box));
+    onCell.appendChild(box);
+
+    const nameCell = document.createElement("td");
+    nameCell.className = "lbl";
+    const input = document.createElement("input");
+    input.value = row.name || "";
+    input.placeholder = "unnamed";
+    input.setAttribute("aria-label", `name for ${row.id}`);
+    // Written on blur, not per keystroke: a typed name is the operator's
+    // own and must never be overwritten, so there is no reason to race it.
+    input.addEventListener("change", () => saveChannel(row, { name: input.value }, input));
+    nameCell.appendChild(input);
+
+    const idCell = document.createElement("td");
+    idCell.className = "chid";
+    idCell.textContent = row.id;
+
+    // Up/down rather than drag: the spec asks only that the order is stable
+    // and stored, and buttons are reachable from the keyboard.
+    const moveCell = document.createElement("td");
+    for (const [label, delta, disabled] of [
+      ["↑", -1, index === 0],
+      ["↓", 1, index === channelRows.length - 1],
+    ]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "mv";
+      button.textContent = label;
+      button.disabled = disabled;
+      button.setAttribute("aria-label", `move ${row.name || row.id} ${delta < 0 ? "up" : "down"}`);
+      button.addEventListener("click", () => moveChannel(index, delta));
+      moveCell.appendChild(button);
+    }
+
+    const removeCell = document.createElement("td");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "rm";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => removeChannel(row));
+    removeCell.appendChild(remove);
+
+    tr.append(onCell, nameCell, idCell, moveCell, removeCell);
+    tbody.appendChild(tr);
+  });
+  paintChannelCount();
+}
+
+function paintChannelCount() {
+  const element = document.getElementById("channelCount");
+  if (!element) return;
+  const on = channelRows.filter((row) => row.enabled).length;
+  element.textContent = `${on} of ${channelRows.length} channels searched`;
+}
+
+async function saveChannel(row, patch, control) {
+  try {
+    const saved = await channelRequest(`/filmot-channels/${encodeURIComponent(row.id)}`, {
+      method: "PUT",
+      body: JSON.stringify(patch),
+    });
+    Object.assign(row, saved);
+    channelNote("");
+  } catch (e) {
+    // The failure-reports-success shape this ecosystem keeps producing: a
+    // checkbox that stays ticked while the server never stored it. Put the
+    // control back where the server left it and say why.
+    if (control) {
+      if (control.type === "checkbox") control.checked = !!row.enabled;
+      else control.value = row.name || "";
+    }
+    channelNote(`Not saved: ${e.message}`, true);
+  }
+  renderChannels();
+  refreshChannelUrls();
+}
+
+async function moveChannel(index, delta) {
+  const target = index + delta;
+  if (target < 0 || target >= channelRows.length) return;
+  const reordered = channelRows.slice();
+  const [moved] = reordered.splice(index, 1);
+  reordered.splice(target, 0, moved);
+  try {
+    const data = await channelRequest("/filmot-channels/order", {
+      method: "POST",
+      body: JSON.stringify({ ids: reordered.map((row) => row.id) }),
+    });
+    channelRows = (data && data.channels) || reordered;
+    channelNote("");
+  } catch (e) {
+    channelNote(`Not reordered: ${e.message}`, true);
+  }
+  renderChannels();
+  refreshChannelUrls();
+}
+
+async function removeChannel(row) {
+  try {
+    await channelRequest(`/filmot-channels/${encodeURIComponent(row.id)}`, { method: "DELETE" });
+    channelNote(`Removed ${row.name || row.id}.`);
+  } catch (e) {
+    channelNote(`Not removed: ${e.message}`, true);
+  }
+  await loadChannels();
+}
+
+async function addChannel() {
+  const input = document.getElementById("newChannel");
+  const value = (input.value || "").trim();
+  if (!value) {
+    channelNote("Paste something first.", true);
+    input.focus();
+    return;
+  }
+  channelNote("Adding, and looking up the channel name…");
+  let data;
+  try {
+    data = await channelRequest("/filmot-channels", {
+      method: "POST",
+      body: JSON.stringify({ input: value }),
+    });
+  } catch (e) {
+    channelNote(e.message, true);
+    input.select();
+    return;
+  }
+  input.value = "";
+  channelRows = (data && data.channels) || channelRows;
+  renderChannels();
+  refreshChannelUrls();
+
+  const added = (data && data.added) || [];
+  const skipped = (data && data.skipped) || [];
+  const unresolved = (data && data.unresolved) || [];
+  const parts = [];
+  if (added.length) {
+    const named = added.filter((row) => row.name).map((row) => row.name);
+    parts.push(
+      added.length === 1
+        ? `Added ${named[0] || added[0].id}.`
+        : `Added ${added.length} channels${named.length ? `: ${named.join(", ")}` : ""}.`,
+    );
+  }
+  if (unresolved.length) {
+    // D8: this is NOT a failed add. Say both halves in one breath.
+    parts.push(
+      `Channel name could not be read for ${unresolved.join(", ")} — type one in. ` +
+      `The channel is added either way.`,
+    );
+  }
+  if (skipped.length) parts.push(`Already listed: ${skipped.join(", ")}.`);
+  channelNote(parts.join(" "));
+}
+
+// The URL box shows what `/links` ACTUALLY answers — the server's own
+// output for a sample query, not a string this page builds. When no channel
+// is enabled the provider is withheld from the answer entirely, and the box
+// says so instead of showing a URL (D6).
+async function refreshChannelUrls() {
+  const scoped = document.getElementById("urlChannels");
+  const plain = document.getElementById("urlPlain");
+  if (!scoped || !plain) return;
+  let links = [];
+  try {
+    const resp = await fetch(`${API_BASE}/links`, {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ query: "straks", lang: "nb", forceRefresh: true }),
+    });
+    const data = await resp.json();
+    links = (data && data.links) || [];
+  } catch (e) {
+    scoped.textContent = `filmot_channels\ncould not be read: ${e.message}`;
+    plain.textContent = "";
+    return;
+  }
+  const byProvider = Object.fromEntries(links.map((link) => [link.provider, link.url]));
+  scoped.textContent = byProvider.filmot_channels
+    ? `filmot_channels\n${byProvider.filmot_channels}`
+    : "filmot_channels\nnot offered — no channel is switched on";
+  plain.textContent = `filmot\n${byProvider.filmot || "—"}`;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initTabs();
+  const addButton = document.getElementById("addChannelBtn");
+  if (addButton) addButton.addEventListener("click", addChannel);
+  const newChannel = document.getElementById("newChannel");
+  if (newChannel) {
+    newChannel.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      addChannel();
+    });
+  }
+  loadChannels();
+});

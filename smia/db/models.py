@@ -24,7 +24,10 @@ from __future__ import annotations
 
 import datetime
 
-from sqlalchemy import DateTime, Float, Index, Integer, LargeBinary, Text, UniqueConstraint, func
+from sqlalchemy import (
+    Boolean, DateTime, Float, Index, Integer, LargeBinary, Text, UniqueConstraint, func,
+)
+from sqlalchemy import true as sa_true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -319,3 +322,27 @@ class SpeakerDialect(Base):
     provider: Mapped[str] = mapped_column(Text, primary_key=True)
     speaker: Mapped[str] = mapped_column(Text, primary_key=True)
     dialect: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class FilmotChannel(Base):
+    """One YouTube channel in the operator's filmot allowlist
+    (`link-providers` L2).
+
+    `filmot_channels` searches exactly the ENABLED rows, in `position`
+    order; a disabled row keeps its id without being searched, which is why
+    removal and disabling are different acts. `name` is a free-text label,
+    resolved best-effort from the channel page's `og:title` on add and
+    always editable — it may legitimately be empty, so it is `''`, never
+    NULL-as-unknown.
+
+    No `providers`-style import backs this: the table starts empty, and an
+    empty allowlist is a defined state (`filmot_channels` is simply not
+    offered until the operator adds a channel).
+    """
+
+    __tablename__ = "filmot_channel"
+
+    channel_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=sa_true())
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")

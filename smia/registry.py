@@ -15,6 +15,15 @@ from __future__ import annotations
 # for a human to open rather than data: forvo and filmot have no accessible
 # API and never will (D-T3), so they do not belong under `/tts`, which means
 # "audio bytes exist".
+#   CORRECTED 2026-12-15 (`link-providers` D1): that claim is HALF WRONG and
+#   is kept above only so the original reasoning is readable. The operator
+#   holds a Forvo API key, and `apifree.forvo.com` returns named
+#   contributors and downloadable audio (measured), so `forvo` IS now a
+#   `/tts` provider (`adapters/forvo.py`) as well as a `links` one — a name
+#   serving two kinds costs nothing here, since adapters are keyed on
+#   `(kind, name)`. For filmot the claim still holds: `filmot` and
+#   `filmot_channels` are link-only, and `/tts` still means "audio bytes
+#   exist".
 # `definitions` (definitions-split DF1) is dictionary lookup, split off
 # `/translations` because the two do unrelated jobs: one takes arbitrary
 # text and returns a rendering, the other takes a citation form and returns

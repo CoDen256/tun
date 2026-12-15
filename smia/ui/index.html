@@ -24,23 +24,20 @@
 
 <div class="page">
 
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-overview" aria-controls="pane-overview" aria-selected="true">Overview</button>
+    <button type="button" role="tab" id="tab-settings" aria-controls="pane-settings" aria-selected="false">Settings</button>
+  </div>
+
+  <!-- Overview — the sections the page already had, in the order they had
+       (smia-ui "Section order", as modified by link-providers). -->
+  <div class="pane" id="pane-overview" role="tabpanel" aria-labelledby="tab-overview">
   <section>
     <h2>Provider catalog</h2>
     <div class="table-scroll">
     <table>
       <thead><tr><th>Kind</th><th>Providers</th></tr></thead>
       <tbody id="catalog"></tbody>
-    </table>
-    </div>
-  </section>
-
-  <section>
-    <h2>Speakers</h2>
-    <p class="muted">Which dialect a named speaker speaks. dict.cc names its contributor but says nothing about dialect, so this is yours to assign — pick one and <code>/tts</code> carries it from the next request, no restart. Unassigned speakers simply carry no <code>dialect</code>. Every speaker smia has heard is listed, derived from the <code>/tts</code> cache.</p>
-    <div class="table-scroll">
-    <table>
-      <thead><tr><th>Provider</th><th>Speaker</th><th>Dialect</th></tr></thead>
-      <tbody id="speakers"></tbody>
     </table>
     </div>
   </section>
@@ -101,7 +98,50 @@
     </div>
     <button id="refreshBtn" type="button">Refresh</button>
   </section>
+  </div>
 
+  <!-- Settings — configuration, not status: the channel allowlist and the
+       speaker dialect assignments. -->
+  <div class="pane" id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+  <section>
+    <h2>Filmot channels</h2>
+    <p class="muted">The YouTube channels <code>filmot_channels</code> searches. A channel you switch off stays in the list but drops out of the URL, so you can park one without losing its id. Changes apply to the next <code>/links</code> call — no restart. With every channel off, <code>filmot_channels</code> is not offered at all; the unfiltered <code>filmot</code> link is always there.</p>
+
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th style="width:34px"></th><th>Name</th><th>Channel ID</th><th style="width:96px"></th><th style="width:60px"></th></tr></thead>
+      <tbody id="channels"></tbody>
+    </table>
+    </div>
+
+    <div class="addrow">
+      <div style="flex:3 1 340px">
+        <label for="newChannel">Add channel — paste a YouTube or filmot URL, or a bare id</label>
+        <input id="newChannel" placeholder="youtube.com/channel/UC… · youtube.com/@handle · filmot.com/search/…?channelID=… · UC…">
+      </div>
+      <button id="addChannelBtn" type="button">Add channel</button>
+    </div>
+    <div class="addnote" id="channelNote"></div>
+    <div class="count" id="channelCount"></div>
+
+    <div class="urlbox">
+      <h3>Generated links for <code>straks</code></h3>
+      <pre id="urlChannels"></pre>
+      <pre id="urlPlain"></pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>Speakers</h2>
+    <p class="muted">Which dialect a named speaker speaks. dict.cc and Forvo both name their contributor but say nothing about dialect (Forvo gives a country and no city or region), so this is yours to assign: pick one and <code>/tts</code> carries it from the next request, no restart. Unassigned speakers simply carry no <code>dialect</code>. Every speaker smia has heard is listed, derived from the <code>/tts</code> cache — so a non-Norwegian Forvo contributor, who never becomes a candidate, never reaches this list either.</p>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th>Provider</th><th>Speaker</th><th>Dialect</th></tr></thead>
+      <tbody id="speakers"></tbody>
+    </table>
+    </div>
+  </section>
+  </div>
 </div>
 
 <div class="tip" id="tip"></div>

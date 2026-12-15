@@ -123,3 +123,45 @@ input[type=checkbox] { width:auto; }
 .field-note.warn { color:var(--muted); font-style:italic; }
 select:disabled { opacity:.5; cursor:not-allowed; }
 @media (max-width:600px) { .try-row { flex-direction:column; gap:0; } .try-row > div { width:100%; } }
+
+/* ── tabs + the filmot channel editor (link-providers, mockups/
+   smia-link-providers.html) ─────────────────────────────────────────────
+   The tab control is the ecosystem's existing convention (stabbur/ui/ui.css,
+   ore/ui/app.css): a row of buttons keyed on aria-selected, underline-
+   marked — set in smia's palette rather than copying either service's
+   metrics. */
+.tabs { display:flex; gap:4px; margin-bottom:-8px; border-bottom:1px solid var(--border); }
+.tabs button {
+  margin:0; background:transparent; border:none; border-bottom:2px solid transparent;
+  color:var(--muted); font-size:.82rem; font-weight:500;
+  padding:8px 14px; border-radius:6px 6px 0 0; cursor:pointer;
+}
+.tabs button:hover { color:#d8e8f4; opacity:1; }
+.tabs button[aria-selected="true"] { color:var(--accent); border-bottom-color:var(--accent); }
+.pane { display:flex; flex-direction:column; gap:20px; }
+.pane[hidden] { display:none; }
+
+.chid { font-family:ui-monospace,Menlo,monospace; font-size:.72rem; color:var(--muted); white-space:nowrap; }
+td.lbl input { padding:4px 7px; font-size:.78rem; }
+tr.off { opacity:.5; }
+.rm, .mv {
+  margin:0; background:transparent; border:1px solid var(--border); color:var(--muted);
+  padding:3px 9px; font-size:.75rem; font-weight:500; border-radius:5px; line-height:1.3;
+}
+.mv { padding:3px 7px; }
+.rm:hover { border-color:var(--bad); color:var(--bad); opacity:1; }
+.mv:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); opacity:1; }
+.mv:disabled { opacity:.3; cursor:not-allowed; }
+.addrow { display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; margin-top:12px; }
+.addrow > div { flex:1 1 300px; min-width:0; }
+.addrow label { margin-top:0; }
+.addrow button { margin-top:0; white-space:nowrap; }
+.addnote { font-size:.72rem; color:var(--muted); margin-top:6px; min-height:1.1em; }
+.addnote.bad { color:var(--bad); }
+.count { font-size:.72rem; color:var(--muted); margin-top:10px; }
+.urlbox { margin-top:14px; }
+.urlbox h3 { font-size:.76rem; color:var(--muted); font-weight:600; margin-bottom:6px; letter-spacing:.02em; }
+.urlbox pre { margin-top:0; word-break:break-all; white-space:pre-wrap; }
+.urlbox pre + pre { margin-top:8px; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+@media (prefers-reduced-motion: reduce) { .spin-inline { animation:none; } }

@@ -286,6 +286,152 @@ def put_speaker(provider, speaker):
     return jsonify({"provider": provider, "speaker": speaker, "dialect": dialect}), 200
 
 
+# --- filmot channels (link-providers L2) -----------------------------------
+#
+# The operator's YouTube channel allowlist: what `filmot_channels` scopes
+# its search to. Editable from the Settings tab with no restart — the
+# adapter reads the stored list on every lookup, and these endpoints drop
+# the provider's cached `/links` rows on every change, since its URL is a
+# function of the stored list as well as of `(query, lang)`.
+#
+# This is smia's OWN configuration, so reading it on a lookup is not a
+# network call and `/links`'s no-network guarantee is intact. The one
+# outbound request lives here, on ADD only (the og:title name resolution).
+def _drop_links_cache(db) -> None:
+    from sqlalchemy import text as sa_text
+
+    db.execute(
+        sa_text("DELETE FROM lookup_cache WHERE kind = 'links' AND provider = :p"),
+        {"p": "filmot_channels"},
+    )
+    db.commit()
+
+
+@app.route("/filmot-channels", methods=["GET"])
+def get_filmot_channels():
+    import filmot_channels as fc
+
+    with session_scope() as db:
+        return jsonify({"channels": [fc.as_dict(r) for r in fc.list_channels(db)]}), 200
+
+
+@app.route("/filmot-channels", methods=["POST"])
+def post_filmot_channels():
+    """Add every channel the pasted text names.
+
+    Answers `{added, skipped, unresolved, channels}`: `added` carries the
+    rows created (each with whatever name resolved), `skipped` the ids
+    already listed, `unresolved` the ids whose NAME could not be read —
+    which is NOT a failure, the channel is added either way (D8)."""
+    import filmot_channels as fc
+
+    body = request.get_json(silent=True) or {}
+    parsed = fc.parse_paste(body.get("input") or body.get("text") or "")
+
+    ids: list[tuple[str, str]] = [(cid, "") for cid in parsed.ids]
+    # A @handle carries no id in the text, so there is nothing to store
+    # until one fetch resolves it — the same fetch that reads the name.
+    for handle in parsed.handles:
+        resolved_id, resolved_name = fc.resolve_handle(handle)
+        if resolved_id:
+            ids.append((resolved_id, resolved_name))
+
+    if not ids:
+        return jsonify({
+            "error": f"no channel found in that input — {fc.ACCEPTED_FORMS}",
+            "added": [], "skipped": [], "unresolved": [],
+        }), 400
+
+    added, skipped, unresolved = [], [], []
+    with session_scope() as db:
+        for channel_id, known_name in ids:
+            # The name fetch is skipped entirely for an id already listed,
+            # so re-pasting the same URL costs nothing and — crucially —
+            # cannot overwrite a name the operator typed.
+            if db.get(_filmot_channel_model(), channel_id) is not None:
+                skipped.append(channel_id)
+                continue
+            name = known_name or fc.resolve_name(channel_id)
+            row = fc.add_channel(db, channel_id, name)
+            if row is None:
+                skipped.append(channel_id)
+                continue
+            if not name:
+                # Best effort (D8): a name that could not be read leaves
+                # the field empty and editable. The add still succeeded.
+                unresolved.append(channel_id)
+            added.append(fc.as_dict(row))
+        _drop_links_cache(db)
+        channels = [fc.as_dict(r) for r in fc.list_channels(db)]
+    return jsonify({
+        "added": added, "skipped": skipped, "unresolved": unresolved,
+        "channels": channels,
+    }), 200
+
+
+def _filmot_channel_model():
+    from db.models import FilmotChannel
+
+    return FilmotChannel
+
+
+@app.route("/filmot-channels/<channel_id>", methods=["PUT"])
+def put_filmot_channel(channel_id):
+    """Rename a channel or switch it on/off. A name typed here is never
+    overwritten by a later resolution — nothing re-resolves after add."""
+    import filmot_channels as fc
+
+    body = request.get_json(silent=True) or {}
+    with session_scope() as db:
+        row = db.get(_filmot_channel_model(), channel_id)
+        if row is None:
+            return jsonify({"error": f"unknown channel {channel_id!r}"}), 404
+        if "name" in body:
+            row.name = str(body.get("name") or "")
+        if "enabled" in body:
+            row.enabled = bool(body.get("enabled"))
+        db.commit()
+        payload = fc.as_dict(row)
+        _drop_links_cache(db)
+    return jsonify(payload), 200
+
+
+@app.route("/filmot-channels/<channel_id>", methods=["DELETE"])
+def delete_filmot_channel(channel_id):
+    """Removal DELETES the entry. Switching a channel off is the way to
+    keep an id without searching it."""
+    with session_scope() as db:
+        row = db.get(_filmot_channel_model(), channel_id)
+        if row is None:
+            return jsonify({"error": f"unknown channel {channel_id!r}"}), 404
+        db.delete(row)
+        db.commit()
+        _drop_links_cache(db)
+    return jsonify({"removed": channel_id}), 200
+
+
+@app.route("/filmot-channels/order", methods=["POST"])
+def reorder_filmot_channels():
+    """`{ids: [...]}` — the new display and URL order. Ids left out keep
+    their relative order after the named ones, so a partial list is a move,
+    not a truncation."""
+    import filmot_channels as fc
+
+    body = request.get_json(silent=True) or {}
+    wanted = [str(i) for i in (body.get("ids") or [])]
+    with session_scope() as db:
+        rows = fc.list_channels(db)
+        by_id = {r.channel_id: r for r in rows}
+        ordered = [by_id[i] for i in wanted if i in by_id]
+        ordered += [r for r in rows if r.channel_id not in set(wanted)]
+        for position, row in enumerate(ordered):
+            row.position = position
+        db.commit()
+        payload = [fc.as_dict(r) for r in fc.list_channels(db)]
+        _drop_links_cache(db)
+    return jsonify({"channels": payload}), 200
+
+
 # --- /links (tts-afterfixes TA13) ------------------------------------------
 #
 # The ONE kind that takes no `provider`: it returns places for a human to

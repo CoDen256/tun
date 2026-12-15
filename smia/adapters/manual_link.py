@@ -5,6 +5,13 @@ adapters/manual_link.py — the `forvo` and `filmot` `/links` providers
 
 Neither Forvo nor filmot.com has a free, accessible API (confirmed
 earlier), and that's permanent — not a temporary gap a future key fills.
+**Half of that is now false** (`link-providers` D1, 2026-12-15): the
+operator holds a Forvo API key and `apifree.forvo.com` returns named
+contributors and downloadable audio, so `forvo` is ALSO a `/tts` provider
+(`adapters/forvo.py`). It stays a `links` provider — the two kinds answer
+different questions — and the FORVO LINK ITSELF is unchanged: a pure
+function of `(query, lang)`, no API call, operator decision. For filmot the
+original claim still holds.
 Rather than erroring forever, these adapters always "succeed" with
 `{url}` (D-T3): a link to that provider's own site with the word/language
 pre-filled, for the caller to open and check by hand. They moved off `/tts`
@@ -33,8 +40,25 @@ all.
   whitespace-separated tokens is wrapped in literal double quotes before
   encoding, so filmot searches the phrase and not its separate words
   (`https://filmot.com/search/%22fastsatt+av%22/1?...`); a single word is
-  left unquoted. `hideDeleted=1` is deliberately NOT added
-  (dictcc-parsing-fixes D4).
+  left unquoted.
+
+  `hideDeleted=1` IS added, on both filmot providers. This **reverses**
+  `dictcc-parsing-fixes` D4, which read "`hideDeleted=1` is deliberately
+  NOT added" on the ground that the parameter was incidental to a URL the
+  operator had pasted. It appeared again in the URL pasted for
+  `link-providers`, and the operator confirmed on 2026-12-15 that it is
+  intentional: a deleted video is a dead result. Recorded as an explicit
+  correction (link-providers D7) rather than silently flipped, so the
+  earlier reasoning is not re-derived from the archived note.
+- **filmot_channels** (`link-providers` D5): the same URL as `filmot` plus
+  `&channelID=<enabled ids joined by %2C>`, taken from the operator's
+  stored allowlist (`filmot_channels.py`). A SEPARATE registered provider,
+  not a second URL on `filmot` — `/links` answers `{provider, url}` and
+  stabbur renders one button per entry keyed on the provider name, so a
+  second provider is what gives the scoped search its own entry and its own
+  independent on/off switch in stabbur with no stabbur change at all.
+  Reading the allowlist is a read of smia's OWN database, not a call out:
+  the no-network guarantee is intact.
 """
 
 from __future__ import annotations
@@ -57,9 +81,27 @@ def _forvo_url(text: str, lang: str) -> str:
     return f"https://forvo.com/word/{quote(text)}/#{code}"
 
 
-def _filmot_url(text: str, lang: str) -> str:
+def _filmot_base_url(text: str, lang: str) -> str:
     code = _MANUAL_LINK_LANG_CODES.get(lang, lang)
-    return f"https://filmot.com/search/{quote_plus(_filmot_query(text))}/1?gridView=1&lang={code}"
+    return (
+        f"https://filmot.com/search/{quote_plus(_filmot_query(text))}"
+        f"/1?gridView=1&lang={code}&hideDeleted=1"
+    )
+
+
+def _filmot_url(text: str, lang: str) -> str:
+    return _filmot_base_url(text, lang)
+
+
+def filmot_channels_url(text: str, lang: str, ids: list[str]) -> str | None:
+    """The channel-scoped filmot URL, or `None` when there is nothing to
+    scope to (D6). `None` means the provider contributes NO entry to
+    `/links` — never an entry with a null or placeholder URL, which would
+    push the branch into every caller, and never an unscoped URL, which
+    would be a silent duplicate of `filmot`."""
+    if not ids:
+        return None
+    return f"{_filmot_base_url(text, lang)}&channelID={'%2C'.join(ids)}"
 
 
 def _filmot_query(text: str) -> str:
@@ -99,10 +141,37 @@ class ManualLinkAdapter:
         return {"url": url}
 
 
-# `tts-afterfixes` TA13: these are `links` providers, NOT `/tts` providers.
-# They answered `/tts` with `{candidates: [], url}` — always empty, forever —
-# which is what made `/tts` providers all differently shaped. `/tts` now
-# means "audio bytes exist", so its empty `candidates` is a real answer about
-# a real word instead of a permanent property of the provider.
+class FilmotChannelsAdapter:
+    """`filmot_channels` — filmot scoped to the operator's allowlist.
+
+    The allowlist is read from smia's own database on every lookup, so an
+    edit applies to the next `/links` call with no restart. The `/links`
+    cache rows for this provider are dropped whenever the list is edited
+    (`app.py`'s channel endpoints), since the URL is a function of the
+    stored list as well as of `(query, lang)`."""
+
+    def lookup(self, input_dict: dict) -> dict:
+        from db.session import session_scope
+        from filmot_channels import enabled_ids
+
+        lang = input_dict["lang"]
+        with session_scope() as db:
+            ids = enabled_ids(db)
+        url = filmot_channels_url(bare_form(input_dict["query"], lang), lang, ids)
+        # No `url` key at all when nothing is enabled: `/links` appends an
+        # entry only for a provider that answered with one (D6).
+        return {"url": url} if url else {}
+
+
+# `tts-afterfixes` TA13: filmot is a `links` provider, NOT a `/tts` one.
+# These adapters answered `/tts` with `{candidates: [], url}` — always
+# empty, forever — which is what made `/tts` providers all differently
+# shaped. `/tts` now means "audio bytes exist", so its empty `candidates`
+# is a real answer about a real word rather than a permanent property of
+# the provider. `forvo` is the one that outgrew it: it is registered here
+# for `links` AND in `adapters/forvo.py` for `tts` (link-providers D1),
+# because it now has an API that returns bytes. The rule TA13 illustrated
+# is unchanged — both filmot providers stay link-only.
 registry.register("links", "forvo", ManualLinkAdapter(_forvo_url))
 registry.register("links", "filmot", ManualLinkAdapter(_filmot_url))
+registry.register("links", "filmot_channels", FilmotChannelsAdapter())

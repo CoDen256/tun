@@ -51,8 +51,14 @@ def test_forvo_url_encodes_special_characters():
 
 def test_filmot_url_construction():
     # A single word is NOT quoted — this URL is unchanged by
-    # dictcc-parsing-fixes.
-    assert _filmot_url("hus", "nb") == "https://filmot.com/search/hus/1?gridView=1&lang=no"
+    # dictcc-parsing-fixes. `hideDeleted=1` IS present: `link-providers` D7
+    # reverses dictcc-parsing-fixes D4, which had read the parameter as
+    # incidental to a pasted URL. The operator confirmed on 2026-12-15 that
+    # it is intentional — a deleted video is a dead result.
+    assert (
+        _filmot_url("hus", "nb")
+        == "https://filmot.com/search/hus/1?gridView=1&lang=no&hideDeleted=1"
+    )
     assert '"' not in _filmot_url("hus", "nb")
     assert "%22" not in _filmot_url("hus", "nb")
 
@@ -63,7 +69,7 @@ def test_filmot_url_quotes_multi_word_query_as_a_phrase():
     # searches the phrase rather than its separate words.
     assert (
         _filmot_url("jeg er norsk", "nb")
-        == "https://filmot.com/search/%22jeg+er+norsk%22/1?gridView=1&lang=no"
+        == "https://filmot.com/search/%22jeg+er+norsk%22/1?gridView=1&lang=no&hideDeleted=1"
     )
 
 
@@ -72,8 +78,8 @@ def test_filmot_url_phrase_carries_percent22_at_both_ends():
     path = url.split("/search/", 1)[1].split("/1?", 1)[0]
     assert path.startswith("%22")
     assert path.endswith("%22")
-    # hideDeleted is deliberately not added (D4).
-    assert "hideDeleted" not in url
+    # hideDeleted IS added now (link-providers D7, reversing D4).
+    assert url.endswith("&hideDeleted=1")
 
 
 def test_manual_link_adapter_returns_only_a_url():
@@ -84,7 +90,7 @@ def test_manual_link_adapter_returns_only_a_url():
     assert result == {"url": "https://example.com/hus/nb"}
 
 
-def test_forvo_and_filmot_are_links_providers_not_tts(monkeypatch):
+def test_filmot_is_a_links_provider_not_tts(monkeypatch):
     """TA13: `/tts` means 'audio bytes exist', so its empty `candidates` is
     a real answer about a real word rather than a permanent property of the
     provider."""
@@ -92,9 +98,12 @@ def test_forvo_and_filmot_are_links_providers_not_tts(monkeypatch):
     resp = real_app.test_client().get("/providers", headers={"Authorization": "Bearer test-token"})
     assert resp.status_code == 200
     body = resp.get_json()
-    assert {"forvo", "filmot"} <= set(body["links"])
-    assert not ({"forvo", "filmot"} & set(body["tts"]))
-    assert set(body["tts"]) == {"dictcc_api", "kaikki", "pygmalion"}
+    assert {"forvo", "filmot", "filmot_channels"} <= set(body["links"])
+    # `forvo` outgrew TA13 (`link-providers` D1): it now has an API that
+    # returns bytes, so it is a `/tts` provider AND a `links` one. Both
+    # filmot providers stay link-only, which is the rule TA13 illustrated.
+    assert not ({"filmot", "filmot_channels"} & set(body["tts"]))
+    assert set(body["tts"]) == {"dictcc_api", "forvo", "kaikki", "pygmalion"}
 
 
 def test_links_answers_for_every_provider_at_once(monkeypatch):
@@ -110,7 +119,10 @@ def test_links_answers_for_every_provider_at_once(monkeypatch):
     body = resp.get_json()
     by_provider = {link["provider"]: link["url"] for link in body["links"]}
     assert by_provider["forvo"] == "https://forvo.com/word/hygge/#no"
-    assert by_provider["filmot"] == "https://filmot.com/search/hygge/1?gridView=1&lang=no"
+    assert (
+        by_provider["filmot"]
+        == "https://filmot.com/search/hygge/1?gridView=1&lang=no&hideDeleted=1"
+    )
 
 
 def test_links_rejects_a_provider_field(monkeypatch):
