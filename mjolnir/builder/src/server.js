@@ -1,9 +1,14 @@
 import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
 import { runForecast, runPublish } from "./pipeline.js";
 import { checkOccurrenceIntegrity } from "./integrity.js";
 import { recentBuildJobs, getBuildJob } from "./buildJobs.js";
 import { buildGrammarRuleLookup } from "./stabburClient.js";
 import { getSchedule, setSchedule } from "./schedulerConfig.js";
+import { recentNoOpTicks } from "./noOpTicks.js";
+import { getLoudnessRule, setLoudnessRule } from "./loudnessRule.js";
+import { measureExistingCards } from "./audioRetrospective.js";
 import { jobLogLines, makeDbLogger } from "./jobLogs.js";
 import { getActiveMeta } from "./logicBundle.js";
 import { renderShell, escapeHtml } from "./layout.js";
@@ -11,6 +16,7 @@ import { iconLink } from "../../../libs/jsservice/icons.js";
 import { requireAuth } from "../../../libs/jsservice/auth.js";
 import { shipOrderForDeck } from "./cardFlow.js";
 import { getAll as getAllCardContent } from "./cardContent.js";
+import { getCardAudioState } from "./mint.js";
 import { describeLastRun } from "./runStatus.js";
 import { buildStripModel, renderShipStripsBody } from "./shipStrips.js";
 // builder-ship-strips 3.11: the drawer renders a real card through the
@@ -164,14 +170,36 @@ export function buildShipStripsBody({
   integrity = null,
   runState = { kind: "none" },
   logsBase = "/builder/logs",
+  // AP5: every card's currently-published audio state (`mint.js`'s
+  // `getCardAudioState`) and the most recent SUCCESSFUL build id — together
+  // these decide whether an occurrence's audio marker reflects THIS
+  // publish specifically, not merely "ever lifted" (design.md AP5).
+  audioByCard = new Map(),
+  latestBuildId = null,
 }) {
   return renderShipStripsBody({
-    model: buildStripModel({ forecast, shipOrders, deckMeta }),
+    model: buildStripModel({ forecast, shipOrders, deckMeta, audioByCard, latestBuildId }),
     activeLogicBundle,
     banners: renderIntegrityBanner(integrity) + renderForecastDegradedBanner(forecast),
     runState,
     logsBase,
   });
+}
+
+// AP5/task 7.1: every card id that could appear as a cell in the strip —
+// shipped, staged (existing or newly-staged this run), or pending — so
+// `getCardAudioState` is queried once, for exactly the cards this render
+// needs, same batching discipline as `loadDeckMeta`/`loadShipOrders`.
+export function cardIdsInView(forecast, shipOrders) {
+  const ids = new Set();
+  for (const order of shipOrders.values()) {
+    for (const o of order.shipped || []) ids.add(o.cardId);
+    for (const o of order.staged || []) ids.add(o.cardId);
+  }
+  for (const o of forecast.wouldShip || []) ids.add(o.cardId);
+  for (const o of forecast.wouldQueue || []) ids.add(o.cardId);
+  for (const u of forecast.wouldUpdate || []) ids.add(u.cardId);
+  return [...ids];
 }
 
 // The card-preview stylesheet and client script are page-level (one copy
@@ -248,26 +276,198 @@ function renderSchedulePage(schedule) {
   });
 }
 
+// ---- Audio (AP4) ----
+
+// Visual reference `mockups/mjolnir-audio.html` (design.md AP4, accepted by
+// the operator 2026-12-15): the rule form, then the retrospective pass on
+// the same page. Exact spacing/wording are the builder's own (tasks.md 6.7);
+// the information and grouping follow the mockup.
+export function buildAudioBody(rule) {
+  return `
+<div class="page-head"><div><h2>Audio</h2><div class="page-sub">Card audio is measured and lifted when it publishes, after it is trimmed to the note's selection. stabbur's own recordings are never modified — the lifted copy lives in the bundle alongside the trimmed and transcoded ones.</div></div></div>
+
+<div class="panel panel-pad">
+  <h3 style="margin-top:0">Loudness rule — applies to every publish from now on</h3>
+  <div class="schedule-options" style="display:grid;grid-template-columns:max-content auto;gap:10px 14px;align-items:center;max-width:520px">
+    <label for="floor">Lift anything quieter than</label>
+    <div><input type="number" id="floor" step="0.5" value="${escapeHtml(rule.liftFloor)}"> LUFS</div>
+    <label for="target">Lift it to</label>
+    <div><input type="number" id="target" step="0.5" value="${escapeHtml(rule.target)}"> LUFS</div>
+    <label for="maxgain">Never add more than</label>
+    <div><input type="number" id="maxgain" step="1" value="${escapeHtml(rule.maxGain)}"> dB</div>
+    <label for="silencefloor">Leave alone below</label>
+    <div><input type="number" id="silencefloor" step="1" value="${escapeHtml(rule.silenceFloor)}"> LUFS</div>
+  </div>
+  <p class="inline-note" style="margin:10px 0 0">Clips at or above the floor ship untouched. Below the silence floor, there is no speech left to amplify — those clips are reported, never silently skipped.</p>
+  <div style="margin-top:14px"><button class="btn-primary" id="rule-save-btn">Save rule</button> <span id="rule-save-ok" style="display:none;color:var(--ok);font-weight:600;font-size:12.5px;margin-left:8px">Saved</span></div>
+</div>
+
+<div class="panel panel-pad" style="margin-top:18px">
+  <h3 style="margin-top:0">Cards already published — nothing changes until you apply</h3>
+  <div id="pre-measure">
+    <p class="inline-note" style="margin:0 0 12px">Measure the audio already on the phone against the rule above, hear the difference, and decide.</p>
+    <button class="btn-primary" id="measure-btn">Measure existing cards</button>
+  </div>
+  <div id="measure-out" style="display:none">
+    <p id="measure-summary" class="inline-note"></p>
+    <div id="changed-wrap"></div>
+    <h4 style="margin:18px 0 8px">Not changing</h4>
+    <div id="unchanged-wrap"></div>
+    <div id="apply-row" style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <button class="btn-primary" id="apply-btn">Apply</button>
+      <span class="inline-note" id="apply-note" style="margin:0"></span>
+    </div>
+    <div id="applied-note" style="display:none;margin-top:12px" class="inline-note"></div>
+  </div>
+</div>
+<audio id="audio-player" style="display:none"></audio>
+<script>
+(function () {
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  document.getElementById('rule-save-btn').addEventListener('click', async function () {
+    const rule = {
+      liftFloor: Number(document.getElementById('floor').value),
+      target: Number(document.getElementById('target').value),
+      maxGain: Number(document.getElementById('maxgain').value),
+      silenceFloor: Number(document.getElementById('silencefloor').value),
+    };
+    const res = await fetch('/builder/api/audio/rule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rule) });
+    if (res.ok) {
+      const ok = document.getElementById('rule-save-ok');
+      ok.style.display = 'inline';
+      setTimeout(function () { ok.style.display = 'none'; }, 1800);
+    }
+  });
+
+  var player = document.getElementById('audio-player');
+  function play(sha) {
+    if (!sha) return;
+    player.src = '/builder/api/audio/blob?sha=' + encodeURIComponent(sha);
+    player.play().catch(function () {});
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-play]');
+    if (!btn) return;
+    play(btn.getAttribute('data-play'));
+  });
+
+  var lastChanged = [];
+  function fmtLufs(v) { return v == null ? '—' : v.toFixed(1); }
+  function changedTable(rows) {
+    if (rows.length === 0) return '<p class="inline-note">no cards would change</p>';
+    var trs = rows.map(function (r) {
+      return '<tr><td class="mono">' + escapeHtml(r.cardId) + '</td><td>' + escapeHtml(r.noteText) + '</td>' +
+        '<td class="mono">' + fmtLufs(r.loudnessBefore) + '</td>' +
+        '<td class="mono">+' + fmtLufs(r.gainDb) + '</td>' +
+        '<td class="mono">' + fmtLufs(r.loudnessAfter) + '</td>' +
+        '<td><button type="button" data-play="' + escapeHtml(r.beforeSha256 || '') + '">▶ before</button> ' +
+        '<button type="button" data-play="' + escapeHtml(r.afterSha256 || '') + '">▶ after</button></td></tr>';
+    }).join('');
+    return '<table class="mono" style="width:100%;font-size:12.5px"><thead><tr><th>Card</th><th>Note</th><th>Now</th><th>Gain</th><th>After</th><th>Hear it</th></tr></thead><tbody>' + trs + '</tbody></table>';
+  }
+  function unchangedTable(rows) {
+    if (rows.length === 0) return '<p class="inline-note">nothing else to report</p>';
+    var trs = rows.map(function (r) {
+      return '<tr><td class="mono">' + escapeHtml(r.cardId) + '</td><td>' + escapeHtml(r.noteText) + '</td>' +
+        '<td class="mono">' + fmtLufs(r.loudnessBefore) + '</td><td>' + escapeHtml(r.reason || '') + '</td></tr>';
+    }).join('');
+    return '<table class="mono" style="width:100%;font-size:12.5px"><thead><tr><th>Card</th><th>Note</th><th>Now</th><th>Why</th></tr></thead><tbody>' + trs + '</tbody></table>';
+  }
+
+  async function measure() {
+    const res = await fetch('/builder/api/audio/measure');
+    const body = await res.json();
+    if (!res.ok) { alert(body.error || 'measure failed'); return; }
+    lastChanged = body.changed;
+    document.getElementById('pre-measure').style.display = 'none';
+    document.getElementById('measure-out').style.display = 'block';
+    document.getElementById('measure-summary').textContent =
+      body.changed.length + ' of ' + body.totalWithAudio + ' cards would be lifted · ' + body.unchanged.length + ' not changing';
+    document.getElementById('changed-wrap').innerHTML = changedTable(body.changed);
+    document.getElementById('unchanged-wrap').innerHTML = unchangedTable(body.unchanged);
+    document.getElementById('apply-btn').textContent = 'Apply to these ' + body.changed.length;
+    document.getElementById('apply-btn').disabled = body.changed.length === 0;
+    document.getElementById('apply-note').textContent = body.changed.length
+      ? 'Each lifted card gets a new audio file — the device re-downloads exactly those ' + body.changed.length + ' clips on its next pull.'
+      : '';
+    document.getElementById('applied-note').style.display = 'none';
+  }
+  document.getElementById('measure-btn').addEventListener('click', measure);
+
+  document.getElementById('apply-btn').addEventListener('click', async function () {
+    if (lastChanged.length === 0) return;
+    if (!confirm('Apply the lift to ' + lastChanged.length + ' card(s)? The device will re-download exactly those clips on its next pull.')) return;
+    this.disabled = true;
+    const res = await fetch('/builder/api/audio/apply', { method: 'POST' });
+    const body = await res.json();
+    const note = document.getElementById('applied-note');
+    note.style.display = 'block';
+    note.textContent = res.ok
+      ? 'Applied — ' + (body.liftedCount != null ? body.liftedCount : lastChanged.length) + ' card(s) lifted, published as ' + (body.buildId || 'the next build') + '.'
+      : 'Apply failed: ' + (body.error || 'unknown error');
+    if (res.ok) measure();
+  });
+})();
+</script>`;
+}
+
+function renderAudioPage(rule) {
+  return renderShell({
+    title: "mjolnir / builder — audio",
+    activeHref: "/builder/audio",
+    body: buildAudioBody(rule),
+  });
+}
+
 // ---- Run log ----
+
+// AP2/task 5.2: a no-op tick, rendered distinctly from a build job — no
+// link (there is nothing to open: no phases, no content, no outcome), a
+// neutral pill, and its own reason line rather than `job #N`.
+function noOpTickRow(tick) {
+  return `<div class="tl-row">
+        <div class="tl-time">${escapeHtml(new Date(tick.at).toISOString())}</div>
+        <div class="tl-rail"><div class="tl-dot"></div></div>
+        <div class="tl-body">
+          <div class="tl-title">Scheduled tick <span class="pill pill-neutral">nothing published</span></div>
+          <div class="tl-detail">${escapeHtml(tick.reason)}</div>
+        </div>
+      </div>`;
+}
 
 // `basePath` lets a caller mounting this elsewhere (hub's own
 // `/mjolnir/builder/logs`) keep the job-detail links pointed at itself
 // instead of hardcoding builder's own standalone `/builder/logs` path.
-export function buildLogsBody(jobs, selectedJob, logLines, basePath = "/builder/logs") {
-  const rows = jobs
-    .map((j) => {
-      const dotClass = j.status === "succeeded" ? "ok" : j.status === "failed" ? "err" : "";
-      const pillClass = j.status === "succeeded" ? "pill-ok" : j.status === "failed" ? "pill-err" : "pill-neutral";
-      const title = j.status === "succeeded" ? `Published ${escapeHtml(j.build_id || "?")}` : j.status === "failed" ? "Failed" : "Running";
-      return `<div class="tl-row">
+//
+// AP2: `noOpTicks` (design.md's "a scheduled run that publishes nothing is
+// still recorded") are merged into the SAME timeline as `jobs`, ordered by
+// time together — a quiet scheduler and a stopped one must read differently
+// on first glance, which a separate list below the fold would not achieve.
+// Each renders via `noOpTickRow`, never as a `<a href="...?job=">` link:
+// AP-07 requires a no-op tick cannot be opened as a build.
+export function buildLogsBody(jobs, selectedJob, logLines, basePath = "/builder/logs", noOpTicks = []) {
+  const jobRows = jobs.map((j) => {
+    const dotClass = j.status === "succeeded" ? "ok" : j.status === "failed" ? "err" : "";
+    const pillClass = j.status === "succeeded" ? "pill-ok" : j.status === "failed" ? "pill-err" : "pill-neutral";
+    const title = j.status === "succeeded" ? `Published ${escapeHtml(j.build_id || "?")}` : j.status === "failed" ? "Failed" : "Running";
+    return {
+      at: new Date(j.requested_at).getTime(),
+      html: `<div class="tl-row">
         <div class="tl-time">${escapeHtml(new Date(j.requested_at).toISOString())}</div>
         <div class="tl-rail"><div class="tl-dot ${dotClass}"></div></div>
         <div class="tl-body">
           <div class="tl-title"><a href="${basePath}?job=${j.id}">${title}</a> <span class="pill ${pillClass}">${escapeHtml(j.status)}</span></div>
           <div class="tl-detail">${j.error ? escapeHtml(j.error) : `job #${j.id}`}</div>
         </div>
-      </div>`;
-    })
+      </div>`,
+    };
+  });
+  const tickRows = noOpTicks.map((t) => ({ at: new Date(t.at).getTime(), html: noOpTickRow(t) }));
+  const rows = [...jobRows, ...tickRows]
+    .sort((a, b) => b.at - a.at)
+    .map((r) => r.html)
     .join("\n");
 
   const logOutput = selectedJob
@@ -286,11 +486,11 @@ export function buildLogsBody(jobs, selectedJob, logLines, basePath = "/builder/
 </div>`;
 }
 
-function renderLogsPage(jobs, selectedJob, logLines) {
+function renderLogsPage(jobs, selectedJob, logLines, noOpTicks) {
   return renderShell({
     title: "mjolnir / builder — run log",
     activeHref: "/builder/logs",
-    body: buildLogsBody(jobs, selectedJob, logLines),
+    body: buildLogsBody(jobs, selectedJob, logLines, "/builder/logs", noOpTicks),
   });
 }
 
@@ -401,9 +601,15 @@ export function createServer(pool, config, boot) {
           // already executing puts the page in progress with no POST (4.7).
           describeLastRun(pool, { jobs }),
         ]);
+        // AP5: the most recent SUCCESSFUL build — only that build's own
+        // audio changes are "this publish" for the marker (a build that
+        // failed never shipped anything, so it cannot be the build that
+        // rewrote a card's audio).
+        const latestBuildId = jobs.find((j) => j.status === "succeeded")?.build_id || null;
+        const audioByCard = await getCardAudioState(pool, cardIdsInView(forecast, shipOrders));
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
         return res.end(
-          renderShipStripsPage({ forecast, deckMeta, shipOrders, activeLogicBundle, integrity, runState })
+          renderShipStripsPage({ forecast, deckMeta, shipOrders, activeLogicBundle, integrity, runState, audioByCard, latestBuildId })
         );
       }
 
@@ -441,10 +647,12 @@ export function createServer(pool, config, boot) {
         });
       }
       // Task 4.15: triggers 4.2-4.12 immediately, independent of the
-      // schedule — a no-op if nothing is newly eligible (runPublish handles it).
+      // schedule. AP1/AP-05: an operator-requested publish is unconditional
+      // — `force: true` bypasses the four triggers entirely, matching
+      // "Publish now" always running even with nothing changed.
       if (req.method === "POST" && url.pathname === "/builder/api/publish") {
         const grammarRuleLookup = await buildGrammarRuleLookup({ baseUrl: config.stabburBaseUrl, authToken: config.internalToken });
-        const result = await runPublish(pool, { ...config, grammarRuleLookup, log: makeDbLogger(pool) });
+        const result = await runPublish(pool, { ...config, grammarRuleLookup, force: true, log: makeDbLogger(pool) });
         return sendJson(res, 200, result);
       }
 
@@ -458,12 +666,66 @@ export function createServer(pool, config, boot) {
         return sendJson(res, 200, { ok: true });
       }
 
+      // ---- Audio (AP4) ----
+      if (req.method === "GET" && url.pathname === "/builder/audio") {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        return res.end(renderAudioPage(await getLoudnessRule(pool)));
+      }
+      if (req.method === "GET" && url.pathname === "/builder/api/audio/rule") {
+        return sendJson(res, 200, await getLoudnessRule(pool));
+      }
+      // task 6.2/AP-11: saved rule, read fresh by every later publish and
+      // every later Measure — no process restart needed.
+      if (req.method === "POST" && url.pathname === "/builder/api/audio/rule") {
+        const body = await readJson(req);
+        try {
+          const rule = await setLoudnessRule(pool, body);
+          return sendJson(res, 200, rule);
+        } catch (err) {
+          return sendJson(res, 400, { error: err.message });
+        }
+      }
+      // task 6.3: read-only — measures every published card's audio against
+      // the CURRENT stored rule and writes nothing (AP-21).
+      if (req.method === "GET" && url.pathname === "/builder/api/audio/measure") {
+        const rule = await getLoudnessRule(pool);
+        const result = await measureExistingCards(pool, { ...config, rule });
+        return sendJson(res, 200, result);
+      }
+      // task 6.6/AP-25: applying is just running the publish pipeline with
+      // the (already-saved) rule in effect — the SAME derivation Measure
+      // just showed, not a second mechanism that could disagree with it.
+      // Every card with audio is re-derived; only the ones below the floor
+      // actually change, which is exactly the set Measure listed.
+      if (req.method === "POST" && url.pathname === "/builder/api/audio/apply") {
+        const grammarRuleLookup = await buildGrammarRuleLookup({ baseUrl: config.stabburBaseUrl, authToken: config.internalToken });
+        const result = await runPublish(pool, { ...config, grammarRuleLookup, force: true, log: makeDbLogger(pool) });
+        return sendJson(res, 200, result);
+      }
+      // task 6.5/AP-23: before/after playback for the Measure listing.
+      // Plain bytes, read-only — the derived "after" file already exists on
+      // disk (Measure wrote it deriving the comparison), and the "before"
+      // file is whatever is already published or originally stored.
+      if (req.method === "GET" && url.pathname === "/builder/api/audio/blob") {
+        const sha = url.searchParams.get("sha");
+        if (!sha || !/^[0-9a-f]{64}$/.test(sha)) return sendJson(res, 400, { error: "sha is required and must be a sha256 hex digest" });
+        const blobPath = path.join(config.dataDir, "blob", sha);
+        if (!fs.existsSync(blobPath)) return sendJson(res, 404, { error: "no such blob on disk yet — measure or publish first" });
+        const bytes = fs.readFileSync(blobPath);
+        res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": bytes.length });
+        return res.end(bytes);
+      }
+
       if (req.method === "GET" && url.pathname === "/builder/logs") {
         const jobId = url.searchParams.get("job");
-        const [jobs, selectedJob] = await Promise.all([recentBuildJobs(pool), jobId ? getBuildJob(pool, Number(jobId)) : null]);
+        const [jobs, selectedJob, noOpTicks] = await Promise.all([
+          recentBuildJobs(pool),
+          jobId ? getBuildJob(pool, Number(jobId)) : null,
+          recentNoOpTicks(pool),
+        ]);
         const logLines = selectedJob ? await jobLogLines(pool, selectedJob.id) : [];
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-        return res.end(renderLogsPage(jobs, selectedJob, logLines));
+        return res.end(renderLogsPage(jobs, selectedJob, logLines, noOpTicks));
       }
 
       res.writeHead(404, { "Content-Type": "text/plain" });

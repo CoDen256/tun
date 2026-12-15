@@ -1,12 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fetchWithTimeout, BLOB_MS } from "./fetchWithTimeout.js";
 
 function sha256OfFile(filePath) {
   return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
 }
+
+// AP3: the loudness rule's four numbers, used whenever a caller doesn't pass
+// its own (every current test, and any future caller that hasn't been
+// updated to read the stored rule yet). Mirrors design.md's table exactly —
+// this is NOT the authoritative copy (that's `loudnessRule.js`, persisted in
+// `builder_config`), just the fallback so this module never silently no-ops
+// for lack of a rule.
+export const DEFAULT_LOUDNESS_RULE = { liftFloor: -24, target: -19, maxGain: 12, silenceFloor: -40 };
 
 // Returns the clip's duration in ms, or `null` when it genuinely can't be
 // determined. Not every blob carries a duration in its container: audio
@@ -15,12 +23,34 @@ function sha256OfFile(filePath) {
 // and no cues, because at header-write time the recording's length isn't
 // known yet. Both `format=duration` and `stream=duration` read `N/A` for
 // those, so the only way to the real length is to decode the thing.
+//
+// AP6/task 1.1: wrapped in try/catch, matching `isMp3` and
+// `decodeDurationMs` in this same file — `execFileSync` throws on a
+// non-zero exit, and ffprobe exits non-zero for plenty of inputs that
+// aren't "this file doesn't exist" (truncated audio, a container it simply
+// doesn't recognise). Before this guard, THIS was the one `execFileSync` in
+// the file with no `try`/`catch`, so a single unreadable blob threw straight
+// out of `ensureBlobsPresent` and failed the entire publish — exactly the
+// "one bad note must never fail the whole publish" outcome D-F1 exists to
+// prevent, and the one its neighbours already guarded against. Returning
+// `null` here is handled identically to the webm-with-no-duration case
+// below: the existing caller (`trimToRange`) already reads `null` as
+// "nothing to clamp against — pass the selection through untouched."
 function probeDurationMs(filePath) {
-  const out = execFileSync(
-    "ffprobe",
-    ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", filePath],
-    { encoding: "utf8" }
-  );
+  let out;
+  try {
+    out = execFileSync(
+      "ffprobe",
+      ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", filePath],
+      // stderr captured, not inherited: failure here is tolerated, so
+      // ffprobe's complaint about an unreadable blob is not an error the
+      // operator needs to see once per blob in the publish log — same
+      // reasoning as `isMp3`, below.
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+    );
+  } catch {
+    return null;
+  }
   const seconds = parseFloat(out.trim());
   if (Number.isFinite(seconds)) return Math.round(seconds * 1000);
   return decodeDurationMs(filePath);
@@ -91,6 +121,85 @@ function transcodeToMp3(srcPath, destPath) {
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", srcPath, "-f", "mp3", destPath]);
 }
 
+// AP3/task 2.1: a clip's integrated loudness in LUFS, or `null` when it
+// can't be measured. Uses `execFileSync`'s sibling `spawnSync` rather than
+// `execFileSync` itself because the number we need — ffmpeg's ebur128
+// summary — is written to stderr, and `execFileSync` only ever returns
+// stdout; `spawnSync` is the one primitive in this file that hands back
+// both streams.
+//
+// Filter choice (builder's judgement, design AP3): `ebur128` is ffmpeg's
+// standard EBU R128 loudness meter, run with `framelog=quiet` so only the
+// final summary is printed (not one line per 100ms frame). It is
+// deterministic for a given file — same bytes in, same number out, run
+// after run — which is the one hard requirement here: an unstable
+// measurement would make a card's resolved audio hash flap between
+// publishes and defeat AP1's "publish only on a real change". Many of this
+// project's clips are short (well under ebur128's nominal 400ms gating
+// block), which makes the *absolute* integrated-loudness number less
+// textbook-precise for them than for a full song — but precision against a
+// textbook isn't what AP1 or AP3 need. They need the SAME short clip to
+// measure the SAME every time, which ebur128 does regardless of length: a
+// deterministic filter over an unchanging file cannot produce two different
+// answers. No separate gating knob is configured for sub-second clips
+// because none is needed for that guarantee; ffmpeg still prints a summary
+// line for clips under 400ms (computed from whatever samples it has), and
+// that line is what acceptance.md's own manual check reads too ("Measure
+// X" means this exact command).
+function measureLoudnessLufs(filePath) {
+  const result = spawnSync(
+    "ffmpeg",
+    ["-nostats", "-i", filePath, "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
+    { encoding: "utf8" }
+  );
+  if (!result || result.error || typeof result.status !== "number") return null;
+  const out = result.stderr || "";
+  // The summary block looks like:
+  //   Integrated loudness:
+  //     I:         -23.5 LUFS
+  //     Threshold: -33.5 LUFS
+  // — the first `I:` line is the integrated figure; `Threshold:` never
+  // matches this pattern, so the first match is always the right one.
+  const match = /I:\s*(-?\d+(?:\.\d+)?)\s*LUFS/.exec(out);
+  if (!match) return null;
+  const lufs = parseFloat(match[1]);
+  return Number.isFinite(lufs) ? lufs : null;
+}
+
+// AP3: pure decision — given a measured loudness (or `null`, unmeasurable)
+// and the four-number rule, says whether a clip is lifted and by how much.
+// No I/O, so every branch is unit-testable without ffmpeg at all.
+//
+// `reason` is `null` only when `lifted` is true; otherwise it is one of
+// "unmeasurable", "below silence floor", "already in range" — the same
+// three strings the Audio page, the run log and the ship-strips drawer all
+// read, so there is exactly one place that could disagree with itself.
+export function decideLift(loudnessLufs, rule) {
+  const r = rule || DEFAULT_LOUDNESS_RULE;
+  if (loudnessLufs == null || !Number.isFinite(loudnessLufs)) {
+    return { lifted: false, gainDb: 0, reason: "unmeasurable" };
+  }
+  if (loudnessLufs < r.silenceFloor) {
+    // AP3: "no gain is applied... because amplifying it would raise noise
+    // rather than speech." Reported, never silently dropped (design.md: "a
+    // card too quiet to rescue needs re-recording, and 'skipped' alone
+    // would not say so").
+    return { lifted: false, gainDb: 0, reason: "below silence floor" };
+  }
+  if (loudnessLufs >= r.liftFloor) {
+    return { lifted: false, gainDb: 0, reason: "already in range" };
+  }
+  const gainDb = Math.min(r.target - loudnessLufs, r.maxGain);
+  return { lifted: true, gainDb, reason: null };
+}
+
+// Applies a gain in dB via ffmpeg's `volume` filter. Always mp3 out, same as
+// every other derivation in this file — the lift is the third derived copy
+// `ensureBlobsPresent` produces alongside the trim and the transcode.
+function applyGainDb(srcPath, destPath, gainDb) {
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", srcPath, "-af", `volume=${gainDb}dB`, "-f", "mp3", destPath]);
+}
+
 // Puts an mp3 copy of `srcPath` at `destPath`. Copies the bytes verbatim
 // when the source is already mp3 — re-encoding an mp3 to mp3 would lose a
 // generation for nothing, and keeping it byte-identical keeps the derived
@@ -134,21 +243,33 @@ function trimToRange(srcPath, destPath, [startMs, endMs]) {
     materializeAsMp3(srcPath, destPath);
     return;
   }
-  execFileSync("ffmpeg", [
-    "-y",
-    "-loglevel",
-    "error",
-    "-i",
-    srcPath,
-    "-ss",
-    String(clampedStart / 1000),
-    "-to",
-    String(clampedEnd / 1000),
-    // Extensionless output path — ffmpeg has to be told the container.
-    "-f",
-    "mp3",
-    destPath,
-  ]);
+  // AP6: a blob whose duration couldn't be probed (`durationMs === null`,
+  // the guard above) may be unreadable outright, not merely undeclared —
+  // and the trim itself was, until this change, the one remaining
+  // execFileSync in this function with no fallback: a corrupt blob that
+  // also carried a real selection reached THIS call and threw, failing the
+  // whole publish exactly as the untried probe once did. Same bail-out as
+  // every other bad-input path in this function: ship the original rather
+  // than let one note's bad audio take the run down.
+  try {
+    execFileSync("ffmpeg", [
+      "-y",
+      "-loglevel",
+      "error",
+      "-i",
+      srcPath,
+      "-ss",
+      String(clampedStart / 1000),
+      "-to",
+      String(clampedEnd / 1000),
+      // Extensionless output path — ffmpeg has to be told the container.
+      "-f",
+      "mp3",
+      destPath,
+    ]);
+  } catch {
+    materializeAsMp3(srcPath, destPath);
+  }
 }
 
 // hub keeps its own per-build audio snapshot (D45) so studying never depends
@@ -174,10 +295,24 @@ function trimToRange(srcPath, destPath, [startMs, endMs]) {
 // about them, so it's where the two are reconciled; same derived-hash
 // treatment as a trim.
 //
-// Returns `{cardId: finalSha256}` — the derived hash wherever a trim or a
-// transcode happened, the original hash otherwise — for the caller to hand
-// to `writeAudioManifest`.
-export async function ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalToken, dataDir, selMsByCardId = {} } = {}) {
+// AP3: `rule` (the four-number loudness rule, `loudnessRule.js`'s shape) is
+// consulted AFTER the trim/transcode step below, never before — design.md's
+// ordering argument is load-bearing: measuring the untrimmed original would
+// describe audio the card does not contain. A lift always re-derives from
+// that trimmed/transcoded "pre-lift" file, never from a previously-lifted
+// copy (AP-18) — there is nothing in this function that reads a card's OWN
+// prior lifted output back in as a source, so repeated publishes cannot
+// compound gain by construction.
+//
+// Returns `{finalCardAudio, audioOutcomes}`. `finalCardAudio` is
+// `{cardId: finalSha256}` — the derived (and, where the rule applies, lifted)
+// hash wherever anything happened, the original hash otherwise — for the
+// caller to hand to `writeAudioManifest`. `audioOutcomes` is
+// `{cardId: {loudnessBefore, gainDb, loudnessAfter, lifted, reason}}` — the
+// one measurement each card got, shared verbatim by the pipeline's skip
+// decision, the run log, the ship strips drawer and the Audio page, so none
+// of them can report a different number for the same publish.
+export async function ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalToken, dataDir, selMsByCardId = {}, rule = DEFAULT_LOUDNESS_RULE } = {}) {
   const blobDir = path.join(dataDir, "blob");
   fs.mkdirSync(blobDir, { recursive: true });
 
@@ -221,31 +356,126 @@ export async function ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalTo
     return mp3BySha.get(sha256);
   };
 
+  // AP3: loudness is measured and decided per *pre-lift file*, not per card
+  // — two cards sharing a blob with the same selection get the same
+  // decision for free, same batching discipline as `blobIsMp3` above. Keyed
+  // on the pre-lift file's own sha256 (not the original's), since that's
+  // the bytes being measured.
+  const liftDecisionByPreLiftSha = new Map();
+
   const finalCardAudio = {};
+  const audioOutcomes = {};
   for (const [cardId, originalSha] of Object.entries(cardAudio)) {
     const selMs = selMsByCardId[cardId];
     const originalPath = path.join(blobDir, originalSha);
-    // An mp3 with nothing to trim is already exactly what ships — don't
+
+    // Step 1: trim/transcode, exactly as before this change — this is the
+    // "pre-lift" file, the actual bytes a card would ship absent AP3.
+    let preLiftSha = originalSha;
+    let preLiftPath = originalPath;
+    // An mp3 with nothing to trim needs no derived copy at all — don't
     // rewrite it, don't re-hash it. `null` (ffprobe can't read it) takes
-    // this path too: unreadable blobs ship untouched rather than failing
-    // the publish, exactly as they did before normalizing existed.
-    if (!selMs && blobIsMp3(originalSha, originalPath) !== false) {
-      finalCardAudio[cardId] = originalSha;
+    // this path too: unreadable blobs are measured (and, if that also
+    // fails, shipped) untouched rather than failing the publish, exactly as
+    // they did before normalizing existed.
+    if (selMs || blobIsMp3(originalSha, originalPath) === false) {
+      const tmp = path.join(blobDir, `${originalSha}.derived.tmp`);
+      if (selMs) trimToRange(originalPath, tmp, selMs);
+      else transcodeToMp3(originalPath, tmp);
+      preLiftSha = sha256OfFile(tmp);
+      const dest = path.join(blobDir, preLiftSha);
+      if (fs.existsSync(dest)) {
+        fs.rmSync(tmp);
+      } else {
+        fs.renameSync(tmp, dest);
+      }
+      preLiftPath = dest;
+    }
+
+    // Step 2 (AP3): measure the pre-lift bytes and decide. A measurement or
+    // lift failure must leave the clip unlifted and let the run continue
+    // (task 2.5, D-F1) — `measureLoudnessLufs`/`applyGainDb` never throw out
+    // of this loop uncaught.
+    if (!liftDecisionByPreLiftSha.has(preLiftSha)) {
+      let loudnessLufs = null;
+      try {
+        loudnessLufs = measureLoudnessLufs(preLiftPath);
+      } catch {
+        loudnessLufs = null;
+      }
+      liftDecisionByPreLiftSha.set(preLiftSha, { loudnessLufs, decision: decideLift(loudnessLufs, rule) });
+    }
+    const { loudnessLufs, decision } = liftDecisionByPreLiftSha.get(preLiftSha);
+
+    if (!decision.lifted) {
+      finalCardAudio[cardId] = preLiftSha;
+      audioOutcomes[cardId] = {
+        loudnessBefore: loudnessLufs,
+        gainDb: 0,
+        loudnessAfter: loudnessLufs,
+        lifted: false,
+        reason: decision.reason,
+      };
       continue;
     }
-    const tmp = path.join(blobDir, `${originalSha}.derived.tmp`);
-    if (selMs) trimToRange(originalPath, tmp, selMs);
-    else transcodeToMp3(originalPath, tmp);
-    const derivedSha = sha256OfFile(tmp);
-    const dest = path.join(blobDir, derivedSha);
-    if (fs.existsSync(dest)) {
-      fs.rmSync(tmp);
-    } else {
-      fs.renameSync(tmp, dest);
+
+    // Step 3: lift. Always derived from the pre-lift file computed just
+    // above — never from a card's own previous lifted output — so a rerun
+    // with the same rule reaches the same gain from the same source and
+    // produces the identical hash (AP-18), and a rerun after the rule
+    // changes re-derives cleanly rather than stacking a second gain on top
+    // of the first.
+    const liftedTmpName = `${preLiftSha}.lift-${Math.round(decision.gainDb * 100)}.tmp`;
+    const liftedTmp = path.join(blobDir, liftedTmpName);
+    let liftedSha = null;
+    try {
+      applyGainDb(preLiftPath, liftedTmp, decision.gainDb);
+      liftedSha = sha256OfFile(liftedTmp);
+    } catch {
+      liftedSha = null;
     }
-    finalCardAudio[cardId] = derivedSha;
+    if (!liftedSha) {
+      // The lift itself failed (ffmpeg choked on otherwise-measurable
+      // audio) — ship the pre-lift bytes rather than fail the publish.
+      fs.rmSync(liftedTmp, { force: true });
+      finalCardAudio[cardId] = preLiftSha;
+      audioOutcomes[cardId] = {
+        loudnessBefore: loudnessLufs,
+        gainDb: 0,
+        loudnessAfter: loudnessLufs,
+        lifted: false,
+        reason: "lift failed",
+      };
+      continue;
+    }
+    const liftedDest = path.join(blobDir, liftedSha);
+    if (fs.existsSync(liftedDest)) {
+      fs.rmSync(liftedTmp);
+    } else {
+      fs.renameSync(liftedTmp, liftedDest);
+    }
+    // The achieved result, not the arithmetic target: ffmpeg's `volume`
+    // filter is applied in the linear domain and real files don't always
+    // land exactly on `loudnessBefore + gainDb` to the first decimal. A
+    // failed re-measurement (shouldn't happen for a file this function just
+    // wrote) falls back to the arithmetic figure rather than reporting
+    // nothing.
+    let loudnessAfter = null;
+    try {
+      loudnessAfter = measureLoudnessLufs(liftedDest);
+    } catch {
+      loudnessAfter = null;
+    }
+    finalCardAudio[cardId] = liftedSha;
+    audioOutcomes[cardId] = {
+      loudnessBefore: loudnessLufs,
+      gainDb: decision.gainDb,
+      loudnessAfter: loudnessAfter ?? loudnessLufs + decision.gainDb,
+      lifted: true,
+      reason: null,
+    };
   }
-  return finalCardAudio;
+  return { finalCardAudio, audioOutcomes };
 }
 
 export function writeAudioManifest(cardAudio, { dataDir, buildId }) {

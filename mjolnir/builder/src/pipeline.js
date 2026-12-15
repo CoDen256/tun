@@ -21,6 +21,7 @@ import {
   deckTitle,
   deckDescription,
   managedDecks,
+  recordPublishedAudio,
 } from "./mint.js";
 import { resolveActiveDeckCode } from "./deckFamilies.js";
 import { queuePendingOccurrence, hasPendingOccurrence, drainPendingOccurrences, pendingQueueDepths, pendingByTier } from "./pendingOccurrences.js";
@@ -28,9 +29,11 @@ import { stageOccurrence, flushShippable, peekStaged, hasOccurrence } from "./st
 import { deckTotals, gridStatusForDeck } from "./cardFlow.js";
 import { previousVersions } from "./publications.js";
 import { createConsumptionPlan, commitRun } from "./consumptionPlan.js";
-import { createBuildJob, markSucceeded, markFailed } from "./buildJobs.js";
+import { createBuildJob, markSucceeded, markFailed, lastBuildUnsuccessful } from "./buildJobs.js";
 import { nextBuildId } from "./buildId.js";
 import { ensureBlobsPresent, writeAudioManifest, writePublicAudioManifest } from "./audioSnapshot.js";
+import { getLoudnessRule } from "./loudnessRule.js";
+import { recordNoOpTick } from "./noOpTicks.js";
 import { loadActive } from "./logicBundle.js";
 import { replay } from "./replay.js";
 import { upsert as upsertCardContentRow, getAll as getAllCardContent, contentChanged, changedFaces } from "./cardContent.js";
@@ -566,6 +569,62 @@ export async function runForecast(
   };
 }
 
+// AP1/task 4.1: trigger 2, read-only. Exactly the comparison
+// `runForecast`'s `wouldUpdate` already performs (project() then compare by
+// equality) — consulted here, before the skip decision, rather than
+// reinvented, per design.md's own framing ("the comparison the trigger
+// needs is one the pipeline already performs"). No DB write: this only
+// decides whether to proceed, never what to store.
+function anyContentWouldChange(alreadyMinted, cardIdByNoteId, existingContent, grammarRuleLookup) {
+  for (const note of alreadyMinted) {
+    const entry = cardIdByNoteId.get(note.id);
+    if (!entry) continue;
+    const content = project(note, { grammarRuleLookup });
+    if (contentChanged(existingContent.get(entry.cardId), content)) return true;
+  }
+  return false;
+}
+
+// AP1/task 4.1: trigger 3, read-only. Runs `ensureBlobsPresent` — real I/O,
+// a blob fetch and ffmpeg measurement — over every already-minted card that
+// currently carries audio, and compares the result against what's actually
+// published (`card_slots.published_audio_sha256`). This is deliberately the
+// SAME derivation the real publish performs later (not an approximation of
+// it): a card the rule would now lift differently resolves to a different
+// hash here exactly as it would during the real run, including after the
+// operator edits the loudness rule with nothing else in the corpus having
+// changed. Scoped to cards whose note is in THIS pull (same permanence
+// reasoning as `selMsByCardId` elsewhere) — a tombstoned note's card is
+// covered by the real publish's own full-bundle pass regardless, same as
+// before this change.
+async function audioWouldChange(pool, alreadyMinted, cardIdByNoteId, { stabburBaseUrl, internalToken, dataDir, rule }) {
+  const cardAudioToCheck = {};
+  const selMsByCardId = {};
+  for (const note of alreadyMinted) {
+    const entry = cardIdByNoteId.get(note.id);
+    if (!entry || !note.audio_blob) continue;
+    cardAudioToCheck[entry.cardId] = note.audio_blob;
+    if (note.audio_sel_ms) selMsByCardId[entry.cardId] = note.audio_sel_ms;
+  }
+  if (Object.keys(cardAudioToCheck).length === 0) return false;
+
+  const { finalCardAudio } = await ensureBlobsPresent(cardAudioToCheck, {
+    stabburBaseUrl,
+    internalToken,
+    dataDir,
+    selMsByCardId,
+    rule,
+  });
+  const { rows } = await pool.query("SELECT id, published_audio_sha256 FROM card_slots WHERE id = ANY($1)", [
+    Object.keys(finalCardAudio),
+  ]);
+  const publishedByCard = new Map(rows.map((r) => [r.id, r.published_audio_sha256]));
+  for (const [cardId, sha256] of Object.entries(finalCardAudio)) {
+    if (publishedByCard.get(cardId) !== sha256) return true;
+  }
+  return false;
+}
+
 // The real run: tasks 4.2-4.12. No floor (D91) — triggered by either the
 // nightly clock or the manual button (task 4.13/4.15), this function is the
 // one thing both call.
@@ -578,6 +637,9 @@ export async function runPublish(
     dataDir,
     publicBase,
     grammarRuleLookup,
+    // AP1/task 4.3: "publish now" is unconditional (AP-05) — every other
+    // caller leaves this at the default and goes through the four triggers.
+    force = false,
     // D-H4: `(buildJobId, line) => {}` — called at each narration checkpoint
     // once a build job exists. `buildJobId` is passed to every call since
     // the caller can't know it in advance (it's created inside this
@@ -592,27 +654,46 @@ export async function runPublish(
     sourceLang,
   });
   const decksToMint = [...newlyEligibleByDeck.entries()];
+  const hasNewlyEligible = decksToMint.length > 0;
 
-  // Skip only when there is truly nothing to do: no newly-eligible decks
-  // AND nothing has ever been minted. The original condition skipped
-  // whenever there was nothing *new*, even if already-minted content was
-  // sitting unpublished — which silently defeats "every publish
-  // regenerates all existing minted cards' content" the moment a mint
-  // succeeds but a later step (the OTA publish itself) fails: the next run
-  // would see zero newly-eligible notes and bail before ever reaching the
-  // regenerate+publish step again, with no way to make forward progress.
-  // Found live, 2026-10-26: a mint committed successfully, the bundle was
-  // saved with the new cards, but the publish() call failed (a stale
-  // same-buildId collision) — every subsequent run returned
-  // `{published:false}` and never retried publishing the already-minted,
-  // already-saved content, because "nothing new" was mistaken for
-  // "nothing to do".
-  if (decksToMint.length === 0 && alreadyMinted.length === 0) {
-    // Nothing minted anywhere, nothing new either — genuinely a no-op.
-    // Nothing to log either — there is no build job for a line to attach
-    // to, and nothing a job-detail view could ever show for a run that
-    // didn't happen.
-    return { published: false, decksMinted: [] };
+  // AP1 (design.md): four triggers replace the old "has anything ever been
+  // minted?" skip condition, which widened on 2026-10-26 to fix a real
+  // deadlock (a mint committed, its publish failed, and nothing retried it)
+  // by making EVERY run republish forever once anything had ever been
+  // minted. That escape hatch is kept verbatim in intent — trigger 4 below —
+  // while the other three now answer "would this run actually change what
+  // the device receives?" instead of "has anything ever happened at all?".
+  //
+  // `force` short-circuits all of it: an operator-requested publish is
+  // unconditional (AP-05), and skips the (real I/O) trigger-2/3 checks
+  // entirely since their answer cannot change the outcome.
+  let shouldPublish = force || hasNewlyEligible;
+  let unpublishedMintedExists = false;
+  if (!shouldPublish) {
+    // Trigger 4 first and cheaply (one query) — if the previous run's
+    // publish never shipped, nothing else needs computing to know a run
+    // must happen.
+    unpublishedMintedExists = await lastBuildUnsuccessful(pool);
+    shouldPublish = unpublishedMintedExists;
+  }
+  if (!shouldPublish && alreadyMinted.length > 0) {
+    const cardIdByNoteIdPrecheck = await cardIdsForNotes(pool, alreadyMinted.map((n) => n.id));
+    const existingContent = await getAllCardContent(pool);
+    if (anyContentWouldChange(alreadyMinted, cardIdByNoteIdPrecheck, existingContent, grammarRuleLookup)) {
+      shouldPublish = true;
+    } else {
+      const rule = await getLoudnessRule(pool);
+      if (await audioWouldChange(pool, alreadyMinted, cardIdByNoteIdPrecheck, { stabburBaseUrl, internalToken, dataDir, rule })) {
+        shouldPublish = true;
+      }
+    }
+  }
+
+  if (!shouldPublish) {
+    // AP2: a quiet night still leaves a trace — one line, not a build job
+    // (there are no phases and no outcome for a run that didn't happen).
+    await recordNoOpTick(pool, "nothing newly eligible, nothing changed, and the last publish already succeeded");
+    return { published: false, decksMinted: [], noOp: true };
   }
 
   const buildJobId = await createBuildJob(pool);
@@ -817,9 +898,31 @@ export async function runPublish(
     saveDeckCardModel(scratchPath, model);
 
     const cardAudio = await allCardAudio(pool);
-    const finalCardAudio = await ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalToken, dataDir, selMsByCardId });
+    const loudnessRule = await getLoudnessRule(pool);
+    const { finalCardAudio, audioOutcomes } = await ensureBlobsPresent(cardAudio, {
+      stabburBaseUrl,
+      internalToken,
+      dataDir,
+      selMsByCardId,
+      rule: loudnessRule,
+    });
     phase = "audio";
-    await log(buildJobId, `snapshot: audio manifest covers ${Object.keys(finalCardAudio).length} card(s)`);
+    // AP3/task 3.2: persist what actually got published, per card — the
+    // bookkeeping `audioWouldChange`'s next-run comparison, the Audio page
+    // and the ship-strips drawer all read, rather than re-deriving every
+    // clip. `audio_changed_at_build` only moves for a card whose resolved
+    // hash is new as of THIS run (AP5's "this publish", not "ever").
+    let liftedCount = 0;
+    for (const [cardId, sha256] of Object.entries(finalCardAudio)) {
+      const outcome = audioOutcomes[cardId] || { loudnessBefore: null, loudnessAfter: null, gainDb: 0, lifted: false };
+      const changedThisRun = await recordPublishedAudio(pool, cardId, { sha256, outcome, buildId });
+      if (changedThisRun && outcome.lifted) liftedCount += 1;
+    }
+    await log(
+      buildJobId,
+      `snapshot: audio manifest covers ${Object.keys(finalCardAudio).length} card(s)` +
+        (liftedCount ? ` — ${liftedCount} lifted toward ${loudnessRule.target} LUFS this run` : "")
+    );
 
     // D-L6: base_version/patch_rev now come from the logic bundle this run
     // built onto, not copied forward from the previous publication —

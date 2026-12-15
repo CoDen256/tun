@@ -77,7 +77,7 @@ describe("audioSnapshot: D-F1 trims a card's audio to its note's audio_sel_ms", 
 
   await t.test("a card with audio_sel_ms gets a derived, trimmed hash whose duration matches the selection", async () => {
     const cardAudio = { CARDTRIM: originalSha };
-    const result = await ensureBlobsPresent(cardAudio, {
+    const { finalCardAudio: result } = await ensureBlobsPresent(cardAudio, {
       stabburBaseUrl,
       internalToken: fake.authToken,
       dataDir,
@@ -98,13 +98,13 @@ describe("audioSnapshot: D-F1 trims a card's audio to its note's audio_sel_ms", 
 
   await t.test("a card with no audio_sel_ms keeps the original hash unchanged", async () => {
     const cardAudio = { CARDPLAIN: originalSha };
-    const result = await ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalToken: fake.authToken, dataDir, selMsByCardId: {} });
+    const { finalCardAudio: result } = await ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalToken: fake.authToken, dataDir, selMsByCardId: {} });
     assert.equal(result.CARDPLAIN, originalSha);
   });
 
   await t.test("an out-of-range selection is clamped to the clip's actual duration, not thrown", async () => {
     const cardAudio = { CARDCLAMP: originalSha };
-    const result = await ensureBlobsPresent(cardAudio, {
+    const { finalCardAudio: result } = await ensureBlobsPresent(cardAudio, {
       stabburBaseUrl,
       internalToken: fake.authToken,
       dataDir,
@@ -117,7 +117,7 @@ describe("audioSnapshot: D-F1 trims a card's audio to its note's audio_sel_ms", 
 
   await t.test("a selection entirely past the clip's duration collapses to the untrimmed original, not an empty file", async () => {
     const cardAudio = { CARDPAST: originalSha };
-    const result = await ensureBlobsPresent(cardAudio, {
+    const { finalCardAudio: result } = await ensureBlobsPresent(cardAudio, {
       stabburBaseUrl,
       internalToken: fake.authToken,
       dataDir,
@@ -128,7 +128,7 @@ describe("audioSnapshot: D-F1 trims a card's audio to its note's audio_sel_ms", 
 
   await t.test("a selection whose bounds aren't real numbers ships the original instead of reaching ffmpeg", async () => {
     const cardAudio = { CARDNAN: originalSha };
-    const result = await ensureBlobsPresent(cardAudio, {
+    const { finalCardAudio: result } = await ensureBlobsPresent(cardAudio, {
       stabburBaseUrl,
       internalToken: fake.authToken,
       dataDir,
@@ -175,7 +175,7 @@ describe("audioSnapshot: D-F1 trims a capture whose container declares no durati
   const dataDir = path.join(tmpDir, "data");
 
   await t.test("trims to the selection, recovering the duration by decoding", async () => {
-    const result = await ensureBlobsPresent({ CARDWEBM: originalSha }, {
+    const { finalCardAudio: result } = await ensureBlobsPresent({ CARDWEBM: originalSha }, {
       stabburBaseUrl,
       internalToken: fake.authToken,
       dataDir,
@@ -187,7 +187,7 @@ describe("audioSnapshot: D-F1 trims a capture whose container declares no durati
   });
 
   await t.test("still clamps a stale over-long selection against the decoded duration", async () => {
-    const result = await ensureBlobsPresent({ CARDWEBMCLAMP: originalSha }, {
+    const { finalCardAudio: result } = await ensureBlobsPresent({ CARDWEBMCLAMP: originalSha }, {
       stabburBaseUrl,
       internalToken: fake.authToken,
       dataDir,
@@ -228,7 +228,7 @@ describe("audioSnapshot: a non-mp3 blob is normalized to mp3 whatever its select
   const dataDir = path.join(tmpDir, "data");
 
   await t.test("with no selection at all, it is still transcoded rather than passed through", async () => {
-    const result = await ensureBlobsPresent({ CARDRAW: originalSha }, {
+    const { finalCardAudio: result } = await ensureBlobsPresent({ CARDRAW: originalSha }, {
       stabburBaseUrl,
       internalToken: fake.authToken,
       dataDir,
@@ -242,7 +242,7 @@ describe("audioSnapshot: a non-mp3 blob is normalized to mp3 whatever its select
   });
 
   await t.test("a selection too broken to trim by still yields mp3, not the untouched source", async () => {
-    const result = await ensureBlobsPresent({ CARDBAD: originalSha }, {
+    const { finalCardAudio: result } = await ensureBlobsPresent({ CARDBAD: originalSha }, {
       stabburBaseUrl,
       internalToken: fake.authToken,
       dataDir,
@@ -253,7 +253,7 @@ describe("audioSnapshot: a non-mp3 blob is normalized to mp3 whatever its select
   });
 
   await t.test("an mp3 with no selection is left byte-identical — no needless re-encode", async () => {
-    const result = await ensureBlobsPresent({ CARDMP3: mp3Sha }, {
+    const { finalCardAudio: result } = await ensureBlobsPresent({ CARDMP3: mp3Sha }, {
       stabburBaseUrl,
       internalToken: fake.authToken,
       dataDir,
@@ -271,7 +271,7 @@ describe("audioSnapshot: a non-mp3 blob is normalized to mp3 whatever its select
     const junk = Buffer.from("this is not audio at all");
     const junkSha = shaOf(junk);
     fake.addBlob(junkSha, junk);
-    const result = await ensureBlobsPresent({ CARDJUNK: junkSha }, {
+    const { finalCardAudio: result } = await ensureBlobsPresent({ CARDJUNK: junkSha }, {
       stabburBaseUrl,
       internalToken: fake.authToken,
       dataDir,
@@ -288,6 +288,58 @@ describe("audioSnapshot: a non-mp3 blob is normalized to mp3 whatever its select
   await t.test("no .derived.tmp scratch file is left behind", () => {
     const leftovers = fs.readdirSync(path.join(dataDir, "blob")).filter((n) => n.endsWith(".tmp"));
     assert.deepEqual(leftovers, []);
+  });
+
+  t.after(async () => {
+    await fake.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+});
+
+// AP6/task 1.2: the duration probe's own guard, exercised directly rather
+// than via `isMp3`'s already-covered null path — a corrupt blob WITH a
+// selection reaches `trimToRange` -> `probeDurationMs`, which is the one
+// call site this task's guard protects. Before AP6 this threw straight out
+// of `ensureBlobsPresent` and failed the whole publish; AP-09/AP-10 require
+// that the run completes and every other card still mints.
+describe("audioSnapshot: AP6 — probeDurationMs's own guard never fails a publish over many cards", async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mjolnir-audio-ap6-"));
+  const healthyPath = path.join(tmpDir, "healthy.mp3");
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", healthyPath]);
+  const healthyBytes = fs.readFileSync(healthyPath);
+  const healthySha = shaOf(healthyBytes);
+
+  const junk = Buffer.from(Array(200).fill(0));
+  const junkSha = shaOf(junk);
+
+  const fake = startFakeStabbur({ blobs: {} });
+  fake.addBlob(healthySha, healthyBytes);
+  fake.addBlob(junkSha, junk);
+  const stabburBaseUrl = await fake.listen();
+  const dataDir = path.join(tmpDir, "data");
+
+  await t.test("three healthy notes plus one corrupt note (with a trim selection) all resolve, and the publish does not throw", async () => {
+    const cardAudio = {
+      CARDHEALTHY1: healthySha,
+      CARDHEALTHY2: healthySha,
+      CARDHEALTHY3: healthySha,
+      CARDCORRUPT: junkSha,
+    };
+    const { finalCardAudio, audioOutcomes } = await ensureBlobsPresent(cardAudio, {
+      stabburBaseUrl,
+      internalToken: fake.authToken,
+      dataDir,
+      // The corrupt card carries a selection, so this exercises
+      // trimToRange -> probeDurationMs on the unreadable file, not just
+      // isMp3's already-covered guard.
+      selMsByCardId: { CARDCORRUPT: [100, 900] },
+    });
+    assert.equal(Object.keys(finalCardAudio).length, 4, "every card resolved — none dropped from the run (AP-10)");
+    assert.ok(finalCardAudio.CARDHEALTHY1, "a healthy card still mints");
+    assert.ok(finalCardAudio.CARDHEALTHY2, "a healthy card still mints");
+    assert.ok(finalCardAudio.CARDHEALTHY3, "a healthy card still mints");
+    assert.equal(finalCardAudio.CARDCORRUPT, junkSha, "the corrupt card ships untouched rather than crashing the run");
+    assert.equal(audioOutcomes.CARDCORRUPT.reason, "unmeasurable");
   });
 
   t.after(async () => {

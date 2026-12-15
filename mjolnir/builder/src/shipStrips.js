@@ -49,12 +49,29 @@ function deckTitleOf(deckMeta, deckCode) {
 // The model the page renders from, and the same object the client script
 // reads for hover/drawer detail. Built once, server-side: the strip, the
 // readouts and the drawer can therefore never describe different numbers.
-export function buildStripModel({ forecast, shipOrders, deckMeta = new Map() }) {
+export function buildStripModel({ forecast, shipOrders, deckMeta = new Map(), audioByCard = new Map(), latestBuildId = null }) {
   const changedByCard = new Map();
   const diffByCard = new Map();
   for (const u of forecast.wouldUpdate || []) {
     changedByCard.set(u.cardId, u.changedFaces || []);
     if (u.diff) diffByCard.set(u.cardId, u.diff);
+  }
+
+  // AP5: per-card audio facts for the drawer, plus whether THIS build
+  // (not some earlier one) is what changed it — that's what the cell
+  // marker reports (design.md AP5: "an occurrence whose card audio THIS
+  // publish rewrites").
+  function audioFor(cardId) {
+    if (!cardId) return null;
+    const state = audioByCard.get(cardId);
+    if (!state || !state.hasAudio) return null;
+    return {
+      loudnessBefore: state.loudnessBefore,
+      loudnessAfter: state.loudnessAfter,
+      gainDb: state.gainDb,
+      lifted: !!state.lifted,
+      liftedThisBuild: !!(state.lifted && latestBuildId && state.changedAtBuild === latestBuildId),
+    };
   }
 
   const decks = [];
@@ -89,6 +106,7 @@ export function buildStripModel({ forecast, shipOrders, deckMeta = new Map() }) 
         changed: !!faces,
         faces,
         diff: diffByCard.get(o.cardId) || null,
+        audio: audioFor(o.cardId),
       });
     }
 
@@ -120,6 +138,7 @@ export function buildStripModel({ forecast, shipOrders, deckMeta = new Map() }) 
         changed: !!faces,
         faces,
         diff: diffByCard.get(o.cardId) || null,
+        audio: audioFor(o.cardId),
       });
     });
 
@@ -168,6 +187,7 @@ export function buildStripModel({ forecast, shipOrders, deckMeta = new Map() }) 
             changed: !!changedByCard.get(c.cardId),
             faces: changedByCard.get(c.cardId) || null,
             diff: diffByCard.get(c.cardId) || null,
+            audio: audioFor(c.cardId),
           });
         }
         // The tier's distance IS these cells — one per new card still to
@@ -294,6 +314,10 @@ function cellHtml(deckCode, u) {
     // to be rewritten" is the alarming case (D-SS4). Hover and the drawer
     // still report change status on every cell.
     u.changed && u.cls === "shipped" ? "is-changed" : "",
+    // AP5: a second marker, different corner and colour, so a card whose
+    // audio changed while its words did not is distinguishable at a glance
+    // — and both can appear on the same cell (AP-32).
+    u.audio && u.audio.liftedThisBuild && u.cls === "shipped" ? "is-audio" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -383,6 +407,7 @@ function renderLegend() {
   <span class="grp">
     <span class="axis">dot</span>
     <span class="sw"><span class="flow-u shipped is-changed">A</span>content rewritten</span>
+    <span class="sw"><span class="flow-u shipped is-audio">A</span>audio lifted</span>
   </span>
 </div>`;
 }
@@ -497,6 +522,7 @@ export const SHIP_STRIPS_STYLE = `
 .ship-page .flow-u:hover { border-color: var(--text); opacity: 1; z-index: 2; }
 .ship-page .flow-u.is-new { box-shadow: 0 0 0 1.5px var(--new); opacity: 1; }
 .ship-page .flow-u.is-changed::after { content: ""; position: absolute; top: -3px; right: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-text); border: 1px solid var(--bg-sunken); }
+.ship-page .flow-u.is-audio::before { content: ""; position: absolute; bottom: -3px; left: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); border: 1px solid var(--bg-sunken); }
 .ship-page .flow-u.kin { outline: 2px dashed var(--text); outline-offset: 2px; opacity: 1; z-index: 3; }
 .ship-page .flow-u.sel { outline: 2px solid var(--accent-text); outline-offset: 2px; opacity: 1; z-index: 4; }
 .ship-page .flow-u:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 5; }
@@ -798,6 +824,19 @@ export const SHIP_STRIPS_CLIENT = `
     rows += '<dt>Note</dt><dd class="sans">' + esc(u.note || '—') + '</dd>';
     rows += '<dt>State</dt><dd class="' + stateCls + '">' + esc(stateText(u)) + '</dd>';
     rows += '<dt>Changes</dt><dd class="sans"' + (u.changed ? ' style="color:var(--accent-text)"' : '') + '>' + esc(changeText(u)) + '</dd>';
+    // AP5/AP-29..31: no audio at all omits the row entirely — never a
+    // placeholder number or a bare dash where a measurement would be.
+    if (u.audio) {
+      var lb = u.audio.loudnessBefore == null ? '—' : u.audio.loudnessBefore.toFixed(1);
+      var la = u.audio.loudnessAfter == null ? '—' : u.audio.loudnessAfter.toFixed(1);
+      if (u.audio.lifted) {
+        rows += '<dt class="hl" style="color:var(--warn)">Audio</dt><dd style="color:var(--warn)">' + lb + ' → ' + la + ' LUFS ' +
+          '<span style="color:var(--text-faint)">(+' + (u.audio.gainDb || 0).toFixed(1) + ' dB)</span>' +
+          '<div style="font-family:var(--sans);font-size:11.5px;color:var(--text-dim);margin-top:3px">Lifted by the loudness rule — the clip\'s file changed, so the device re-downloads it on its next pull.</div></dd>';
+      } else {
+        rows += '<dt>Audio</dt><dd>' + lb + ' LUFS <span style="color:var(--text-faint)">— left unchanged</span></dd>';
+      }
+    }
     if (u.cls === 'shipped') {
       rows += '<dt>Build</dt><dd>' + esc(u.buildId || 'not recorded') + (u.shippedAt ? ' · ' + esc(u.shippedAt.replace('T', ' ').slice(0, 16)) : '') + '</dd>';
     }

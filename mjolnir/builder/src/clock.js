@@ -29,7 +29,10 @@ export function startNightlyClock(pool, config, { pollIntervalMs = POLL_INTERVAL
       if (result.published) {
         console.log(`nightly run published ${result.buildId}: ${JSON.stringify(result.decksMinted)}`);
       } else {
-        console.log("nightly run: no newly-eligible notes, nothing published");
+        // AP2: the tick itself is recorded in `no_op_ticks` by `runPublish`
+        // (design.md AP2) — this line is only for an operator tailing the
+        // container directly, same as every other `log()` checkpoint.
+        console.log("nightly run: nothing changed, nothing published (recorded as a no-op tick)");
       }
     } catch (err) {
       console.error("nightly run failed:", err);

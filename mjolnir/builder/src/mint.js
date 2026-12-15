@@ -72,6 +72,69 @@ export async function allCardAudio(pool) {
   return Object.fromEntries(rows.map((r) => [r.id, r.audio_sha256]));
 }
 
+// AP3/task 3.2: persists, per card, the final (post-trim/transcode/lift)
+// audio hash this publish resolved to and the loudness/gain outcome —
+// written only at an ACTUAL publish (never by the read-only measure/forecast
+// paths), so trigger 3 and the Audio page/ship-strips drawer can compare
+// against "what's really published" without re-deriving every clip.
+// `buildId` is recorded only when the resolved hash actually changed this
+// run, which is what lets the ship-strips marker (AP5) say "THIS publish"
+// rather than "ever".
+export async function recordPublishedAudio(pool, cardId, { sha256, outcome, buildId }) {
+  const { rows } = await pool.query("SELECT published_audio_sha256 FROM card_slots WHERE id = $1", [cardId]);
+  const previousSha = rows[0]?.published_audio_sha256 ?? null;
+  const changedThisRun = previousSha !== sha256;
+  await pool.query(
+    `UPDATE card_slots SET
+       published_audio_sha256 = $1,
+       published_loudness_before = $2,
+       published_loudness_after = $3,
+       published_gain_db = $4,
+       audio_lifted = $5,
+       audio_changed_at_build = CASE WHEN $6 THEN $7 ELSE audio_changed_at_build END
+     WHERE id = $8`,
+    [
+      sha256,
+      outcome.loudnessBefore,
+      outcome.loudnessAfter,
+      outcome.gainDb,
+      !!outcome.lifted,
+      changedThisRun,
+      buildId,
+      cardId,
+    ]
+  );
+  return changedThisRun;
+}
+
+// Ship-strips (AP5) / Audio page: every card's currently-published audio
+// state, keyed by card id. A card never published with audio (minted this
+// run, or never measured) is simply absent from the map — callers treat a
+// missing entry as "no audio state recorded yet", never as zero/unchanged.
+export async function getCardAudioState(pool, cardIds) {
+  if (cardIds.length === 0) return new Map();
+  const { rows } = await pool.query(
+    `SELECT id, audio_sha256, published_audio_sha256, published_loudness_before,
+            published_loudness_after, published_gain_db, audio_lifted, audio_changed_at_build
+     FROM card_slots WHERE id = ANY($1)`,
+    [cardIds]
+  );
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      {
+        hasAudio: !!r.audio_sha256,
+        publishedSha256: r.published_audio_sha256,
+        loudnessBefore: r.published_loudness_before,
+        loudnessAfter: r.published_loudness_after,
+        gainDb: r.published_gain_db,
+        lifted: r.audio_lifted,
+        changedAtBuild: r.audio_changed_at_build,
+      },
+    ])
+  );
+}
+
 // Deck title for `ensureDeck` — hub's own `decks` table is the source of
 // truth for titles (seeded with the allocation table, task 3.3).
 export async function deckTitle(pool, deckCode) {

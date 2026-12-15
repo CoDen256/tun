@@ -14,6 +14,10 @@ const NAV = [
     items: [
       { href: "/builder", label: "Ship strips" },
       { href: "/builder/schedule", label: "Schedule" },
+      // AP4/task 6.1: between Schedule and Run log, per design.md — the
+      // Schedule page stays untouched (that page is "when to publish"; this
+      // one is "how loud").
+      { href: "/builder/audio", label: "Audio" },
       { href: "/builder/logs", label: "Run log" },
     ],
   },
