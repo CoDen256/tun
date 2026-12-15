@@ -1,0 +1,423 @@
+<title>mjølnir · builder — Audio loudness</title>
+
+<style>
+:root {
+  --bg: #14171c; --bg-elevated: #1b1f26; --bg-sunken: #0f1216;
+  --border: #2a3039; --border-soft: #232832;
+  --text: #e8e6e1; --text-dim: #8b94a3; --text-faint: #566073;
+  --accent: #c6703f; --accent-soft: #c6703f26; --accent-text: #f2b688;
+  --ok: #5bab7e; --ok-soft: #5bab7e1f;
+  --warn: #d6a243; --warn-soft: #d6a2431f;
+  --err: #d1453f; --err-soft: #d1453f1f;
+  --new: #7aa2f7;
+  --radius: 7px;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+  --sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f5f3ef; --bg-elevated: #ffffff; --bg-sunken: #ebe7e0;
+    --border: #e2ddd3; --border-soft: #ece8e0;
+    --text: #221f1a; --text-dim: #6b6660; --text-faint: #9a948a;
+    --accent: #b35a2d; --accent-soft: #b35a2d14; --accent-text: #8a431c;
+    --ok: #2f8a5c; --ok-soft: #2f8a5c14;
+    --warn: #9a6f1c; --warn-soft: #9a6f1c14;
+    --err: #b23a34; --err-soft: #b23a3414;
+    --new: #3b63b8;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f5f3ef; --bg-elevated: #ffffff; --bg-sunken: #ebe7e0;
+  --border: #e2ddd3; --border-soft: #ece8e0;
+  --text: #221f1a; --text-dim: #6b6660; --text-faint: #9a948a;
+  --accent: #b35a2d; --accent-soft: #b35a2d14; --accent-text: #8a431c;
+  --ok: #2f8a5c; --ok-soft: #2f8a5c14;
+  --warn: #9a6f1c; --warn-soft: #9a6f1c14;
+  --err: #b23a34; --err-soft: #b23a3414;
+  --new: #3b63b8;
+}
+:root[data-theme="dark"] {
+  --bg: #14171c; --bg-elevated: #1b1f26; --bg-sunken: #0f1216;
+  --border: #2a3039; --border-soft: #232832;
+  --text: #e8e6e1; --text-dim: #8b94a3; --text-faint: #566073;
+  --accent: #c6703f; --accent-soft: #c6703f26; --accent-text: #f2b688;
+  --ok: #5bab7e; --ok-soft: #5bab7e1f;
+  --warn: #d6a243; --warn-soft: #d6a2431f;
+  --err: #d1453f; --err-soft: #d1453f1f;
+  --new: #7aa2f7;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 13px; line-height: 1.5; }
+code, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.mock-note { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 12px 18px; font-size: 12.5px; color: var(--text-dim); }
+.mock-note b { color: var(--accent-text); }
+
+.app { display: flex; min-height: 90vh; }
+.rail { width: 192px; flex: none; border-right: 1px solid var(--border); padding: 16px 10px; display: flex; flex-direction: column; gap: 2px; background: var(--bg); }
+.rail-group-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-faint); padding: 12px 10px 6px; }
+.rail a { padding: 7px 10px; border-radius: var(--radius); font-size: 13px; color: var(--text-dim); text-decoration: none; display: flex; align-items: center; gap: 7px; }
+.rail a:hover { background: var(--bg-elevated); color: var(--text); }
+.rail a.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.rail a .tag { margin-left: auto; font-size: 9.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--new); border: 1px solid var(--new); border-radius: 4px; padding: 0 4px; opacity: .85; }
+
+.main { flex: 1; min-width: 0; padding: 24px 28px 48px; }
+.page-title { font-size: 19px; font-weight: 700; letter-spacing: -.01em; margin: 0; }
+.page-sub { color: var(--text-dim); font-size: 13px; margin: 3px 0 0; max-width: 62ch; }
+
+.panel { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); }
+.panel + .panel { margin-top: 20px; }
+.panel-head { padding: 13px 18px; border-bottom: 1px solid var(--border-soft); display: flex; align-items: center; gap: 12px; }
+.panel-head h2 { font-size: 13.5px; font-weight: 650; margin: 0; }
+.panel-head .hint { font-size: 11.5px; color: var(--text-faint); margin-left: auto; }
+.panel-pad { padding: 16px 18px 18px; }
+
+button, .btn { font: inherit; font-weight: 600; font-size: 13px; padding: 7px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+button:hover { border-color: var(--text-faint); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #1a0d05; }
+.btn-primary:hover { filter: brightness(1.08); border-color: var(--accent); }
+:root[data-theme="light"] .btn-primary, :root:not([data-theme]) .btn-primary { color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .btn-primary { color: #1a0d05; } }
+:root[data-theme="dark"] .btn-primary { color: #1a0d05; }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--text-dim); padding: 6px 9px; }
+.btn-ghost:hover { background: var(--bg-sunken); color: var(--text); border-color: transparent; }
+
+.rules { display: grid; grid-template-columns: max-content auto; gap: 11px 14px; align-items: center; max-width: 560px; }
+.rules label { font-size: 12.5px; color: var(--text-dim); justify-self: end; text-align: right; }
+.rules .field { display: flex; align-items: center; gap: 8px; }
+.rules input[type="number"] { font: inherit; font-family: var(--mono); font-variant-numeric: tabular-nums; width: 74px; padding: 5px 8px; text-align: right; background: var(--bg-sunken); border: 1px solid var(--border); border-radius: 5px; color: var(--text); }
+.rules .unit { font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); }
+.rules .why { grid-column: 2; font-size: 11.5px; color: var(--text-faint); margin: -4px 0 4px; max-width: 46ch; }
+
+.scale { margin: 20px 0 4px; max-width: 620px; }
+.scale-bar { position: relative; height: 42px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-sunken); overflow: hidden; }
+.scale-zone { position: absolute; top: 0; bottom: 0; }
+.scale-zone.lift { background: var(--warn-soft); border-right: 1px solid var(--warn); }
+.scale-zone.keep { background: var(--ok-soft); }
+.scale-zone.ignore { background: var(--err-soft); border-right: 1px solid var(--err); }
+.scale-target { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.scale-target span { position: absolute; top: 4px; left: 6px; font-family: var(--mono); font-size: 10px; color: var(--accent-text); white-space: nowrap; }
+.scale-tick { position: absolute; bottom: 3px; transform: translateX(-50%); font-family: var(--mono); font-size: 9.5px; color: var(--text-faint); }
+.scale-dot { position: absolute; top: 15px; width: 9px; height: 9px; border-radius: 50%; transform: translateX(-50%); border: 1.5px solid var(--bg-sunken); }
+.scale-dot.ours { background: var(--new); }
+.scale-dot.stock { background: var(--text-faint); }
+.scale-legend { display: flex; gap: 16px; margin-top: 8px; font-size: 11.5px; color: var(--text-dim); flex-wrap: wrap; }
+.scale-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+
+.tbl-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-faint); font-weight: 650; padding: 0 12px 7px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
+th.num, td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+td { padding: 9px 12px; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+td.card { font-family: var(--mono); color: var(--text-dim); }
+td.note { font-weight: 550; }
+.gain { color: var(--warn); font-weight: 650; }
+.after { color: var(--ok); }
+.play { display: inline-flex; gap: 6px; }
+.play button { padding: 4px 9px; font-size: 11.5px; font-weight: 600; border-radius: 5px; }
+.play button.on { border-color: var(--accent); color: var(--accent-text); }
+.summary { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.summary b { font-size: 15px; }
+.summary .rest { color: var(--text-dim); font-size: 12.5px; }
+.apply-row { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--border-soft); flex-wrap: wrap; }
+.apply-row .warn { font-size: 11.5px; color: var(--text-dim); max-width: 52ch; }
+.applied { background: var(--ok-soft); border: 1px solid var(--ok); color: var(--ok); border-radius: var(--radius); padding: 10px 14px; font-size: 12.5px; font-weight: 600; }
+
+.empty { color: var(--text-faint); font-size: 12.5px; font-style: italic; }
+
+/* ── strips drawer ─────────────────────────────────────────── */
+.strip-demo { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; }
+.strip-box { background: var(--bg-sunken); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.strip-row { display: flex; gap: 3px; margin-bottom: 4px; align-items: center; }
+.flow-row-no { font-family: var(--mono); font-size: 9.5px; color: var(--text-faint); width: 34px; }
+.flow-u { width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-dim); font-family: var(--mono); font-size: 10.5px; font-weight: 600; padding: 0; display: inline-flex; align-items: center; justify-content: center; position: relative; }
+.flow-u.shipped { background: #2b3340; color: var(--text); }
+.flow-u.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.flow-u.is-audio::after { content: ""; position: absolute; left: -2px; bottom: -2px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); border: 1.5px solid var(--bg-sunken); }
+.flow-u.is-changed::before { content: ""; position: absolute; right: -2px; top: -2px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); border: 1.5px solid var(--bg-sunken); }
+
+.drawer-mock { width: 452px; max-width: 100%; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.drawer-head { display: flex; align-items: flex-start; gap: 10px; padding: 14px 18px 12px; border-bottom: 1px solid var(--border-soft); }
+.drawer-head h3 { font-size: 14px; font-family: var(--mono); margin: 0; }
+.drawer-head .sub { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+.drawer-body { padding: 14px 18px 20px; }
+dl.facts { display: grid; grid-template-columns: 86px 1fr; gap: 6px 12px; margin: 0 0 14px; font-size: 12px; }
+dl.facts dt { color: var(--text-faint); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding-top: 1px; }
+dl.facts dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+dl.facts dd.sans { font-family: var(--sans); }
+dl.facts dd.audio-lift { color: var(--warn); }
+dl.facts dt.hl { color: var(--warn); }
+.audio-detail { font-size: 11.5px; color: var(--text-dim); font-family: var(--sans); margin-top: 3px; }
+.changed-note { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 6px; padding: 10px 12px; font-size: 11.5px; color: var(--text-dim); }
+.changed-note b { color: var(--accent-text); }
+
+.legend-bar { margin-top: 18px; display: flex; gap: 18px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-dim); }
+.legend-bar .sw { display: inline-flex; align-items: center; gap: 6px; }
+.legend-bar i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+.q { margin-top: 10px; padding: 11px 14px; border: 1px dashed var(--border); border-radius: var(--radius); font-size: 12px; color: var(--text-dim); }
+.q b { color: var(--text); }
+h3.sec { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-faint); margin: 30px 0 12px; font-weight: 650; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="mock-note">
+  <b>Mockup — not the live builder.</b> Two surfaces for the card-loudness work: the new <b>Audio</b> page, and the <b>Ship strips</b> drawer showing that a card's audio was lifted. Numbers are the real measurements from your dev blobs and the stock bundle. Buttons are clickable; the ▶ demo tones are synthesized, not real card audio.
+</div>
+
+<div class="app">
+  <nav class="rail" aria-label="Builder navigation">
+    <span class="rail-group-label">Builder</span>
+    <a href="#strips">Ship strips</a>
+    <a href="#">Schedule</a>
+    <a href="#" class="active" aria-current="page">Audio <span class="tag">new</span></a>
+    <a href="#">Run log</a>
+  </nav>
+
+  <main class="main">
+    <h1 class="page-title">Audio</h1>
+    <p class="page-sub">Card audio is measured and lifted when it publishes, after it is trimmed to the note's selection. stabbur's own recordings are never modified — the lifted copy lives in the bundle alongside the trimmed and transcoded ones.</p>
+
+    <section class="panel" style="margin-top:20px">
+      <div class="panel-head">
+        <h2>Loudness rule</h2>
+        <span class="hint">applies to every publish from now on</span>
+      </div>
+      <div class="panel-pad">
+        <div class="rules">
+          <label for="floor">Lift anything quieter than</label>
+          <div class="field"><input type="number" id="floor" value="-24" step="0.5"><span class="unit">LUFS</span></div>
+          <p class="why">Clips above this are already in range and are shipped untouched. Raise it toward −19 to also bring loud cards down.</p>
+
+          <label for="target">Lift it to</label>
+          <div class="field"><input type="number" id="target" value="-19" step="0.5"><span class="unit">LUFS</span></div>
+          <p class="why">Stock Mjølnir clips sit around −19.5 on average, so this puts a lifted card in the middle of the stock deck.</p>
+
+          <label for="maxgain">Never add more than</label>
+          <div class="field"><input type="number" id="maxgain" value="12" step="1"><span class="unit">dB</span></div>
+          <p class="why">A cap, so a near-silent recording is improved rather than turned into amplified hiss.</p>
+
+          <label for="ignore">Leave alone below</label>
+          <div class="field"><input type="number" id="ignore" value="-40" step="1"><span class="unit">LUFS</span></div>
+          <p class="why">Effectively silent. There is no voice in there to make louder.</p>
+        </div>
+
+        <div class="scale">
+          <div class="scale-bar" id="scale-bar" aria-hidden="true"></div>
+          <div class="scale-legend">
+            <span><i style="background:var(--err)"></i>ignored — silent</span>
+            <span><i style="background:var(--warn)"></i>lifted to target</span>
+            <span><i style="background:var(--ok)"></i>already in range</span>
+            <span><i class="scale-dot stock" style="position:static;transform:none;border:0"></i>stock clips (24 sampled)</span>
+            <span><i class="scale-dot ours" style="position:static;transform:none;border:0"></i>our card audio</span>
+          </div>
+        </div>
+
+        <div style="margin-top:18px"><button class="btn-primary" id="save-btn" type="button">Save rule</button> <span id="save-ok" style="color:var(--ok);font-size:12px;font-weight:600;display:none;margin-left:8px">Saved</span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Cards already published</h2>
+        <span class="hint">nothing changes until you apply</span>
+      </div>
+      <div class="panel-pad">
+        <div id="pre-preview">
+          <p style="margin:0 0 14px;color:var(--text-dim);max-width:62ch">The rule above only affects cards as they are republished. Measure the audio already on the phone against it, hear the difference, and decide.</p>
+          <button class="btn-primary" id="preview-btn" type="button">Measure existing cards</button>
+        </div>
+
+        <div id="preview-out" hidden>
+          <div class="summary">
+            <b id="sum-count">3 of 142 cards</b>
+            <span class="rest">would be lifted · 138 already in range · 1 too quiet to help</span>
+          </div>
+
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Card</th><th>Note</th><th class="num">Now</th><th class="num">Gain</th><th class="num">After</th><th>Hear it</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+
+          <h3 class="sec">Not changing</h3>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Card</th><th>Note</th><th class="num">Now</th><th>Why</th></tr></thead>
+              <tbody>
+                <tr><td class="card">C12077</td><td class="note">ta det</td><td class="num">−13.8</td><td style="color:var(--text-dim)">already in range</td></tr>
+                <tr><td class="card">B02141</td><td class="note">en utfordring</td><td class="num">−13.2</td><td style="color:var(--text-dim)">already in range</td></tr>
+                <tr><td class="card">A10016</td><td class="note">hygge</td><td class="num">−48.1</td><td style="color:var(--err)">silent — below the −40 floor, re-record it</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="apply-row">
+            <button class="btn-primary" id="apply-btn" type="button">Apply to these 3</button>
+            <span class="warn">Each lifted card gets a new audio file, so the next OTA re-downloads those 3 clips. Nothing else on the phone changes.</span>
+          </div>
+          <div id="applied" class="applied" style="display:none;margin-top:14px">Applied to 3 cards. They ship with the next publish — the Ship strips drawer marks each one.</div>
+        </div>
+      </div>
+    </section>
+
+    <h3 class="sec" id="strips">Ship strips — how a lifted card reads</h3>
+
+    <div class="strip-demo">
+      <div class="strip-box">
+        <div class="strip-row"><span class="flow-row-no">1–10</span>
+          <button class="flow-u shipped" type="button">A</button>
+          <button class="flow-u shipped" type="button">E</button>
+          <button class="flow-u shipped is-changed" type="button">A</button>
+          <button class="flow-u shipped" type="button">E</button>
+          <button class="flow-u shipped is-audio sel" type="button" aria-label="card with lifted audio">A</button>
+          <button class="flow-u shipped" type="button">E</button>
+          <button class="flow-u shipped is-audio" type="button">A</button>
+          <button class="flow-u" type="button">E</button>
+          <button class="flow-u" type="button">A</button>
+          <button class="flow-u" type="button">E</button>
+        </div>
+        <div class="legend-bar">
+          <span class="sw"><i style="background:var(--accent)"></i>top-right — card text rewritten</span>
+          <span class="sw"><i style="background:var(--warn)"></i>bottom-left — audio lifted</span>
+        </div>
+      </div>
+
+      <aside class="drawer-mock" aria-label="Occurrence detail">
+        <div class="drawer-head">
+          <div><h3>C12077</h3><div class="sub">B04 · Hverdagsord — index #5</div></div>
+        </div>
+        <div class="drawer-body">
+          <dl class="facts">
+            <dt>Index</dt><dd>#5</dd>
+            <dt>Card</dt><dd>C12077</dd>
+            <dt>Deck</dt><dd>B04 · Hverdagsord</dd>
+            <dt>Letter</dt><dd>A</dd>
+            <dt>Note</dt><dd class="sans">å vaske</dd>
+            <dt>State</dt><dd>shipped</dd>
+            <dt>Changes</dt><dd class="sans">audio only — card text unchanged</dd>
+            <dt class="hl">Audio</dt>
+            <dd class="audio-lift">−26.6 → −19.0 LUFS <span style="color:var(--text-faint)">(+7.6 dB)</span>
+              <div class="audio-detail">1.28 s, trimmed from 0.4–1.7 s. Lifted because it was quieter than −24.</div>
+              <div class="play" style="margin-top:7px">
+                <button type="button" data-tone="-26.6">▶ before</button>
+                <button type="button" data-tone="-19.0">▶ after</button>
+              </div>
+            </dd>
+            <dt>Build</dt><dd>b-2026-12-16 · 02:00</dd>
+          </dl>
+          <div class="changed-note"><b>Audio rewritten.</b> The clip's file changed, so the phone re-downloads it on the next pull. The card's text is byte-identical to what is already stored.</div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="q">
+      <b>Worth a look:</b> the strip marks a lifted card with a bottom-left dot, deliberately a different corner and colour from the existing top-right "text rewritten" dot — so a card whose audio changed but whose words did not is distinguishable at a glance. Say if you'd rather it reuse the one marker.
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  var MIN = -45, MAX = -8;
+  var stock = [-21.5,-23.5,-24.2,-27.4,-22.0,-18.9,-20.2,-16.6,-20.6,-20.2,-20.4,-20.4,-15.6,-19.4,-17.0,-17.5,-16.9,-16.3,-15.8,-18.6,-13.7,-14.8,-22.9];
+  var ours = [-12.8,-13.5,-12.8,-22.9,-13.6,-26.6,-14.2,-13.2,-13.8,-13.8];
+
+  var ROWS = [
+    { card: "C12077", note: "å vaske", now: -26.6 },
+    { card: "A06012", note: "kalv",      now: -22.9 },
+    { card: "B04146", note: "skrik",     now: -25.1 }
+  ];
+
+  function num(id) { return parseFloat(document.getElementById(id).value); }
+  function pct(v) { return ((v - MIN) / (MAX - MIN)) * 100; }
+
+  function drawScale() {
+    var floor = num("floor"), target = num("target"), ignore = num("ignore");
+    var bar = document.getElementById("scale-bar");
+    var h = "";
+    h += '<div class="scale-zone ignore" style="left:0;width:' + pct(ignore) + '%"></div>';
+    h += '<div class="scale-zone lift" style="left:' + pct(ignore) + '%;width:' + (pct(floor) - pct(ignore)) + '%"></div>';
+    h += '<div class="scale-zone keep" style="left:' + pct(floor) + '%;right:0"></div>';
+    h += '<div class="scale-target" style="left:' + pct(target) + '%"><span>target ' + target + '</span></div>';
+    stock.forEach(function (v) { h += '<div class="scale-dot stock" style="left:' + pct(v) + '%"></div>'; });
+    ours.forEach(function (v) { h += '<div class="scale-dot ours" style="left:' + pct(v) + '%;top:26px"></div>'; });
+    [-40, -30, -20, -10].forEach(function (t) { h += '<div class="scale-tick" style="left:' + pct(t) + '%">' + t + '</div>'; });
+    bar.innerHTML = h;
+  }
+
+  function renderRows() {
+    var target = num("target"), maxgain = num("maxgain");
+    var tb = document.getElementById("rows");
+    tb.innerHTML = ROWS.map(function (r) {
+      var gain = Math.min(target - r.now, maxgain);
+      var after = r.now + gain;
+      return '<tr><td class="card">' + r.card + '</td><td class="note">' + r.note + '</td>' +
+        '<td class="num">' + r.now.toFixed(1) + '</td>' +
+        '<td class="num gain">+' + gain.toFixed(1) + '</td>' +
+        '<td class="num after">' + after.toFixed(1) + '</td>' +
+        '<td><span class="play"><button type="button" data-tone="' + r.now + '">▶ before</button>' +
+        '<button type="button" data-tone="' + after + '">▶ after</button></span></td></tr>';
+    }).join("");
+  }
+
+  ["floor", "target", "maxgain", "ignore"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", function () { drawScale(); renderRows(); });
+  });
+
+  document.getElementById("save-btn").addEventListener("click", function () {
+    var ok = document.getElementById("save-ok");
+    ok.style.display = "inline"; setTimeout(function () { ok.style.display = "none"; }, 1800);
+  });
+
+  document.getElementById("preview-btn").addEventListener("click", function () {
+    document.getElementById("pre-preview").hidden = true;
+    document.getElementById("preview-out").hidden = false;
+    renderRows();
+  });
+
+  document.getElementById("apply-btn").addEventListener("click", function () {
+    document.getElementById("applied").style.display = "block";
+    this.disabled = true;
+  });
+
+  // Demo tones: a short filtered-noise burst at the row's loudness, so the
+  // before/after difference is audible without shipping real card audio.
+  var ctx = null;
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-tone]");
+    if (!btn) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      var lufs = parseFloat(btn.getAttribute("data-tone"));
+      var amp = Math.pow(10, (lufs + 6) / 20);
+      var dur = 0.45, rate = ctx.sampleRate;
+      var buf = ctx.createBuffer(1, Math.floor(rate * dur), rate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < d.length; i++) {
+        var t = i / rate;
+        var env = Math.min(1, t / 0.02) * Math.min(1, (dur - t) / 0.08);
+        d[i] = (Math.random() * 2 - 1) * env * 0.6;
+      }
+      var src = ctx.createBufferSource(); src.buffer = buf;
+      var flt = ctx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.value = 900; flt.Q.value = 0.8;
+      var g = ctx.createGain(); g.gain.value = amp;
+      src.connect(flt); flt.connect(g); g.connect(ctx.destination);
+      src.start();
+      btn.classList.add("on");
+      setTimeout(function () { btn.classList.remove("on"); }, 500);
+    } catch (err) { /* audio unavailable — the table still reads */ }
+  });
+
+  drawScale();
+})();
+</script>
