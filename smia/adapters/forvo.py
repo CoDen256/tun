@@ -49,6 +49,7 @@ are.
 
 from __future__ import annotations
 
+import logging
 import os
 from urllib.parse import quote
 
@@ -63,6 +64,21 @@ from registry import registry
 _API_ROOT = "https://apifree.forvo.com"
 _HEADERS = {"User-Agent": "Mozilla/5.0"}
 _TIMEOUT = 15
+
+# The AUDIO fetch, not the API calls. Forvo's audio hosts are hotlink-
+# protected: stabbur hit a live 403 downloading a real Forvo link with
+# `requests`' default User-Agent AND with a self-identifying one, and
+# documented that a full browser UA plus a `Referer` on forvo.com satisfies
+# both checks (`stabbur/routes/enrich.py`). `apifree.forvo.com/audio/...`
+# currently answers 200 to a bare `Mozilla/5.0` from here — but "currently,
+# from this IP" is not a contract, and the same headers cost nothing.
+_AUDIO_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Referer": "https://forvo.com/",
+}
 
 # Forvo's own language code for Norwegian is `no` — its language list
 # predates the Bokmål/Nynorsk distinction smia uses internally. Same mapping
@@ -183,7 +199,15 @@ class ForvoTtsAdapter:
             entries.append((text, normalise_phrase(text) == wanted))
 
         exact = [t for t, is_exact in entries if is_exact]
-        supersets = [t for t, is_exact in entries if not is_exact][:_MAX_SUPERSET_ENTRIES]
+        all_supersets = [t for t, is_exact in entries if not is_exact]
+        supersets = all_supersets[:_MAX_SUPERSET_ENTRIES]
+        if len(all_supersets) > len(supersets):
+            # Never a silent cap: a truncated tail would read as "Forvo does
+            # not have it" rather than "smia stopped asking".
+            logging.warning(
+                "forvo: %s containing entries for %r, listing the first %d",
+                len(all_supersets), base, _MAX_SUPERSET_ENTRIES,
+            )
 
         groups: list[tuple[str, bool, list[dict]]] = []
         for text in exact:
@@ -228,7 +252,7 @@ class ForvoTtsAdapter:
                 f"forvo recording {item.get('id')} has no pathmp3"
             )
         try:
-            resp = requests.get(url, headers=_HEADERS, timeout=_TIMEOUT)
+            resp = requests.get(url, headers=_AUDIO_HEADERS, timeout=_TIMEOUT)
             resp.raise_for_status()
         except requests.RequestException as exc:
             raise ProviderLookupError(f"forvo audio request failed: {exc}") from exc

@@ -42,13 +42,20 @@ import requests
 from db.models import FilmotChannel
 
 _UA = {"User-Agent": "Mozilla/5.0", "Accept-Language": "en"}
-_TIMEOUT = 10
+# Short on purpose: the add endpoint resolves names SERIALLY, so a slow or
+# blocked youtube.com turns a ten-channel paste into ten timeouts in one
+# request. A name that takes longer than this is not worth the wait — the
+# field is editable and the add succeeds regardless (D8).
+_TIMEOUT = 5
 
 # YouTube channel ids are `UC` + 22 id characters. Matched anywhere in the
 # pasted text, which is what makes a filmot search URL's comma-separated
 # `channelID=` list work with no URL parsing at all.
 _CHANNEL_ID_RE = re.compile(r"UC[A-Za-z0-9_-]{22}")
-_HANDLE_RE = re.compile(r"(?:youtube\.com/)?@([A-Za-z0-9._-]+)")
+# The `youtube.com/` prefix is optional so a bare `@handle` works, but the
+# `@` must START a token — otherwise an email address anywhere in the
+# pasted text would send a pointless fetch to youtube.com/@domain.
+_HANDLE_RE = re.compile(r"(?:youtube\.com/|(?<![\w.@+-]))@([A-Za-z0-9._-]+)")
 _OG_TITLE_RE = re.compile(
     r'<meta[^>]+property="og:title"[^>]+content="([^"]*)"', re.I
 )

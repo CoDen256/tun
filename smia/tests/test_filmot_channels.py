@@ -82,6 +82,14 @@ def test_unusable_input_names_no_channel():
     assert parsed.ids == [] and parsed.handles == []
 
 
+def test_an_email_address_is_not_read_as_a_handle():
+    # The handle form exists so a pasted channel URL works; an `@` in the
+    # middle of a token is not one, and must not send a fetch to
+    # youtube.com/@example.com.
+    parsed = parse_paste("write to karense@example.com about it")
+    assert parsed.ids == [] and parsed.handles == []
+
+
 # --- endpoints -------------------------------------------------------------
 
 def test_ten_channels_are_added_in_the_urls_order(client):

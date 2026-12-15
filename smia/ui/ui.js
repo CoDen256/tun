@@ -931,7 +931,10 @@ async function saveChannel(row, patch, control) {
     }
     channelNote(`Not saved: ${e.message}`, true);
   }
-  renderChannels();
+  // A rename changes nothing the table's layout depends on, and rebuilding
+  // it would replace the input the operator is still tabbing out of. Only
+  // an enabled-toggle needs the redraw (it restyles the row and the count).
+  if ("enabled" in patch) renderChannels();
   refreshChannelUrls();
 }
 
@@ -981,7 +984,11 @@ async function addChannel() {
       body: JSON.stringify({ input: value }),
     });
   } catch (e) {
-    channelNote(e.message, true);
+    // The add commits per channel as it resolves each name, so a request
+    // that failed or timed out may still have stored some of them. Re-read
+    // rather than leaving the table showing the state before the attempt.
+    channelNote(`${e.message} — re-reading the stored list.`, true);
+    await loadChannels();
     input.select();
     return;
   }
