@@ -628,19 +628,16 @@ export async function runPublish(
     // logged, matching the no-op run having no job at all, above).
     phase = "pull";
     await log(buildJobId, `pulled ${eligibleNotesById.size} eligible notes from stabbur (source_lang=${sourceLang})`);
-    // projector-examples-column: say how many pulled notes carry examples, so
-    // a stale stabbur (no `examples` key at all) or a note set with no
-    // examples is visible in the run log instead of silently empty X faces.
+    // projector-senses-model PS6: say how many pulled notes carry senses.
+    // This replaced an `examples:` line that warned whenever the notes had no
+    // `examples` field — which, since stabbur moved meaning into `senses`
+    // (D172), was every note on every run. Senses are not required (a note
+    // with none is still minted, with an empty E), so this is coverage
+    // information, not a warning.
     {
       const pulled = [...eligibleNotesById.values()];
-      const withKey = pulled.filter((n) => Array.isArray(n.examples)).length;
-      const withExamples = pulled.filter((n) => Array.isArray(n.examples) && n.examples.length).length;
-      await log(
-        buildJobId,
-        withKey === pulled.length
-          ? `examples: ${withExamples} of ${pulled.length} eligible notes carry examples (projected onto X)`
-          : `examples: WARNING — ${pulled.length - withKey} of ${pulled.length} eligible notes have no \`examples\` field; stabbur is not on the examples schema, so their X faces will be empty`
-      );
+      const withSenses = pulled.filter((n) => Array.isArray(n.senses) && n.senses.length).length;
+      await log(buildJobId, `senses: ${withSenses} of ${pulled.length} eligible notes carry senses`);
     }
     await log(
       buildJobId,

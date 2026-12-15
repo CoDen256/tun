@@ -1,6 +1,17 @@
 // Pure, stateless note -> card projection (tun/docs/03-data-model.md, "The
 // five note/card types"). Never reads or writes anything; same input always
 // produces the same `{N, E, X, A}` + occurrence set.
+//
+// Shapes come from stabbur's read API as of D172/D173/D175: meaning lives in
+// `senses`, `lemma` became `headword`, word notes carry `variants` and serve
+// `translations: []`, and the old flat `examples` list is gone. The
+// projection below is `projector-senses-model` (batch `stabbur-ui-review`),
+// decided with the operator against `mockups/card-projections.html`.
+//
+// The device renders only a small set of tags (`div`, `p`, `b`, `i`, `span`,
+// `br`, `a`) and the stock class set — in particular there is NO `<table>`,
+// which is why the participle and variant tables below are `flex` rows of
+// `width` cells.
 
 
 // One line per LANGUAGE, that language's values joined by " / "
@@ -11,12 +22,11 @@
 // which they first appear in the note, and values keep their stored order,
 // so the card reads the way the editor does.
 //
-// With at most one value per language every group holds one value, the join
-// is a no-op and the order is the stored order - i.e. byte-identical to what
-// this produced before.
+// Used by listening, pronunciation and grammar only. Word and expression
+// notes build E from senses instead (PS3).
 function translationsHtml(note) {
   const byLang = new Map();
-  for (const t of note.translations) {
+  for (const t of note.translations || []) {
     // A row with no language is not dropped: it groups under its own key.
     const key = t.lang || "";
     if (!byLang.has(key)) byLang.set(key, []);
@@ -26,71 +36,118 @@ function translationsHtml(note) {
   return `<div class="center">${lines.join("<br>")}</div>`;
 }
 
-function ensurePrefix(prefix, str) {
-  return str.trimStart().startsWith(prefix) ? str : prefix + str;
+// PS1. Tones keep the OLD superscript layout: in Poppins a literal `¹` reads
+// as an apostrophe, so `¹`/`²` map to the same `sup` divs `'`/`"` always did.
+// Legacy rows still carry `'`/`"` and `/…/` or `[…]` wrapping, so both the
+// new and the old spelling are accepted and the wrapping is stripped.
+function transcriptionHtml(note) {
+  if (!note.transcription) return "";
+  const map = {
+    "'": '<div class="sup">1</div>',
+    "¹": '<div class="sup">1</div>',
+    '"': '<div class="sup">2</div>',
+    "²": '<div class="sup">2</div>',
+  };
+  const ipa = note.transcription
+    .trim()
+    .replace(/^[\/\[\]\s]+|[\/\[\]\s]+$/g, "")
+    .replace(/['"¹²]/g, (char) => map[char]);
+  return ipa ? `[&ensp;${ipa} ]` : "";
 }
 
-// Strip a Norwegian indefinite article, and ONLY that.
-//
-// Called once, to build a `substantiv` headword as
-// `article + dropIndefiniteArticle(text)`. The previous version dropped
-// whatever the first word happened to be, which is right for "en bil" ->
-// "bil" and silently destructive for a bare noun: "bil" -> "", so the
-// headword rendered as the article alone ("en") with the noun gone. Stabbur
-// notes carry both shapes, so both have to work.
-//
-// `(\s+|$)` is what keeps this honest - it anchors on a WORD, so "enkel",
-// "etter" and "eire" are untouched even though they start with these two
-// letters. Leading whitespace is trimmed first because note text is operator
-// input, not a normalised field.
-function dropIndefiniteArticle(str) {
-  return str.trimStart().replace(/^(en|ei|et)(\s+|$)/i, "");
+const senses = (note) => (Array.isArray(note.senses) ? note.senses : []);
+
+// stabbur stores a complement with its own parentheses; the projection adds
+// its own, so the stored ones come off first.
+function stripParens(str) {
+  return str.trim().replace(/^\(\s*/, "").replace(/\s*\)$/, "");
 }
 
-
-function wordInflectionLines(text, pos, inflections) {
-  if (!inflections) return null;
-  if (pos === "substantiv") {
-    const { article, sg_indef, sg_def, pl_def, pl_indef } = inflections;
-    const headword = [article, dropIndefiniteArticle(text)].filter(Boolean).join(" ");
-    return [headword, sg_def, pl_indef, pl_def].filter(Boolean);
-  }
-  if (pos === "adjektiv") {
-    // `nøytrum` with the ø — that is the key stabbur actually stores. The
-    // destructure read `noytrum`, which is always undefined, so
-    // `filter(Boolean)` dropped it and every adjective card lost its neuter
-    // form silently: "stor / store / større størst" instead of
-    // "stor / stort store / større størst". Nothing errored, the line was
-    // just one word short.
-    const { positiv, nøytrum, flertall, komparativ, superlativ } = inflections;
-    const neuterPlural = [nøytrum, flertall].filter(Boolean).join(" ");
-    const comparative = [komparativ, superlativ].filter(Boolean).join(" ");
-    return [text, neuterPlural, comparative].filter(Boolean);
-  }
-  if (pos === "verb") {
-    const { infinitiv, presens, preteritum, perfektum } = inflections;
-    return [ensurePrefix("å ", text), presens, preteritum, ensurePrefix("har ", perfektum)].filter(Boolean);
-  }
-  if (pos === "adverb") {
-    return inflections.form ? [inflections.form] : [text];
-  }
-  return null;
+// PS3. One line per sense, ALWAYS numbered — even with a single sense, so the
+// E numbers and the X paragraph numbers are the same numbers.
+function senseLines(note) {
+  return senses(note).map((sense, i) => {
+    const values = Object.values(sense.definition || {})
+      .flat()
+      .filter((v) => v && String(v).trim());
+    const complement =
+      sense.complement && sense.complement.trim()
+        ? `<span class="italic darkBlue">(${stripParens(sense.complement)})</span> `
+        : "";
+    // `—` keeps a definition-less sense on the page so its number still lines
+    // up with its examples on X.
+    return `${i + 1}. ${complement}${values.length ? values.join(" / ") : "—"}`;
+  });
 }
 
-// The word card's headline: the inflection layout above when the POS has
-// one and inflections are present, falling back to the bare `text` for
-// every other POS (type=word with no inflections, per data-model.md) —
-// `transcription`, if any, always trails as its own line either way.
-function wordHeadlineHtml(note) {
-  const lines = wordInflectionLines(note.text, note.pos, note.inflections);
-  const body = lines && lines.length > 0 ? lines.join("<br>") : note.text;
-  // Emit the transcription wrapper ONLY when there is a transcription. It was
-  // unconditional, so a note with none rendered
-  // `<div class="supWrap"></div><br>` — an empty div plus a line break, i.e. a
-  // blank first line on the card, on every word note without a transcription.
-  // Nothing errored; the card was just pushed down by one empty row.
-  const sup = transcriptionHtml(note);
-  return sup ? `<div class="supWrap">${sup}</div><br>${body}` : body;
+// PS4.1. Norwegian sentences only — the operator dropped example translations
+// from the card. A sense with no examples gets no paragraph and does NOT
+// shift the numbers of the senses after it.
+function examplesBlocks(note) {
+  const paragraphs = [];
+  senses(note).forEach((sense, i) => {
+    const examples = Array.isArray(sense.examples) ? sense.examples : [];
+    if (!examples.length) return;
+    paragraphs.push(`<p>${i + 1}. ${examples.map((ex) => ex.nb).filter(Boolean).join("<br>")}</p>`);
+  });
+  return paragraphs;
+}
+
+// PS2.3 / PS4.3. The lines shown after the headword, per part of speech. The
+// infinitive is never repeated and `å`/`har` are never prefixed: stabbur's
+// `headword` and slot values already carry them (D173). Participles are NOT
+// here — they are their own table on X.
+function formLines(pos, inflections) {
+  const inf = inflections || {};
+  const join = (...xs) => xs.filter(Boolean).join(" ");
+  if (pos === "substantiv") return [inf.sg_def, inf.pl_indef, inf.pl_def].filter(Boolean);
+  if (pos === "adjektiv") return [join(inf.nøytrum, inf.flertall), join(inf.komparativ, inf.superlativ)].filter(Boolean);
+  if (pos === "verb") return [inf.presens, inf.preteritum, inf.perfektum].filter(Boolean);
+  if (pos === "adverb") return [join(inf.komparativ, inf.superlativ)].filter(Boolean);
+  return [];
+}
+
+const PARTICIPLES = [
+  ["presens_partisipp", "pres. part."],
+  ["perfektum_partisipp", "perf. part."],
+  ["perfektum_partisipp_nøytrum", "perf. part. n."],
+  ["perfektum_partisipp_flertall", "perf. part. pl."],
+];
+
+// PS4.2
+function participleBlock(note) {
+  if (note.pos !== "verb") return "";
+  const inf = note.inflections || {};
+  const rows = PARTICIPLES.filter(([slot]) => inf[slot]);
+  if (!rows.length) return "";
+  return `<p>${rows
+    .map(([slot, label]) => `<div class="flex"><div class="width darkBlue">${label}</div><div class="width">${inf[slot]}</div></div>`)
+    .join("")}</p>`;
+}
+
+// PS4.3. One row per alternative spelling: its headword, then its own forms
+// read with the NOTE's part of speech.
+function variantsBlock(note) {
+  const variants = Array.isArray(note.variants) ? note.variants : [];
+  if (!variants.length) return "";
+  return `<p>${variants
+    .map(
+      (v) =>
+        `<div class="flex">${[v.headword, ...formLines(note.pos, v.inflections)]
+          .filter(Boolean)
+          .map((cell) => `<div class="width">${cell}</div>`)
+          .join("")}</div>`
+    )
+    .join("")}</p>`;
+}
+
+function centerLines(lines) {
+  return lines.length ? `<div class="center">${lines.join("<br>")}</div>` : "";
+}
+
+function leftBlocks(blocks) {
+  const kept = blocks.filter(Boolean);
+  return kept.length ? `<div class="left">${kept.join("")}</div>` : "";
 }
 
 // `grammarRuleLookup(id) => { title, html } | undefined` — optional. stabbur's
@@ -107,51 +164,44 @@ function grammarRuleHtml(note, grammarRuleLookup) {
   return `<div class="center">[grammar rule ${note.grammar_rule_id} — content not yet available from stabbur]</div>`;
 }
 
-function transcriptionHtml(note){
-  if (!note.transcription) return "";
-  const map = {
-  '"': '<div class="sup">2</div>',
-  "'": '<div class="sup">1</div>'
-  };
-
-  const ipa = note.transcription
-  .replace(/^[\/\[\]]+|[\/\[\]]+$/g, '')
-  .replace(/["']/g, char => map[char]);
-
-  return `[&ensp;${ipa} ]`
-}
-
-// projector-examples-column D1/D2: the X face of word and expression cards is
-// the note's `examples` list (stabbur's read API, stabbur-editor-redesign D6),
-// in stored order, joined by `<br>` inside the same wrapper the old
-// newline-replacement produced — so single-newline data projects
-// byte-identically. An empty or absent list is an empty X. There is
-// deliberately NO fallback to the field `examples` replaced: a stale stabbur
-// shows up as missing examples in the forecast's content diff instead of
-// silently "working".
-function examplesHtml(note){
-  const examples = Array.isArray(note.examples) ? note.examples : [];
-  return examples.length ? `<div class="left">${examples.join('<br>')}</div>` : "";
-}
-
 const PROJECTORS = {
   // D91: word/expression's occurrence set drops `N` — the word is never
   // quizzed text-first, it only ever appears on reveal. The `N` *content*
   // field is unchanged; only the occurrence/quiz list shrinks.
-  word: (note) => ({
-    N: `<div class="center">${wordHeadlineHtml(note)}</div>`,
-    E: translationsHtml(note),
-    X: examplesHtml(note),
-    A: "N",
-    occurrences: ["A", "E"],
-  }),
-  expression: (note) => ({
-    N: `<div class="center">${note.text}</div>`,
-    E: translationsHtml(note),
-    X: examplesHtml(note),
-    A: "N",
-    occurrences: ["A", "E"],
-  }),
+  word: (note) => {
+    // PS2. The headword is used verbatim — never rebuilt from `article` plus
+    // text, which is what produced "en en tank" once stabbur started storing
+    // the article inside the headword.
+    const headword = (note.headword && note.headword.trim()) || note.text;
+    const lines = [];
+    const ipa = transcriptionHtml(note);
+    if (ipa) lines.push(`<div class="supWrap">${ipa}</div>`);
+    lines.push(headword);
+    // `{}` or null inflections give the headword alone instead of throwing,
+    // which is what the old `ensurePrefix` path did on a verb note.
+    lines.push(...formLines(note.pos, note.inflections));
+    return {
+      N: centerLines(lines),
+      E: centerLines(senseLines(note)),
+      X: leftBlocks([...examplesBlocks(note), participleBlock(note), variantsBlock(note)]),
+      A: "N",
+      occurrences: ["A", "E"],
+    };
+  },
+  expression: (note) => {
+    const lines = senseLines(note);
+    // PS3: an expression's own translations trail the senses as one
+    // UNnumbered line.
+    const translations = (note.translations || []).map((t) => t.text).filter(Boolean);
+    if (translations.length) lines.push(translations.join(" / "));
+    return {
+      N: `<div class="center">${note.text}</div>`,
+      E: centerLines(lines),
+      X: leftBlocks(examplesBlocks(note)),
+      A: "N",
+      occurrences: ["A", "E"],
+    };
+  },
   listening: (note) => ({
     N: `<div class="center">${note.text}<br><div class="lg arialFont supWrap">${transcriptionHtml(note)}</div></div>`,
     E: translationsHtml(note),

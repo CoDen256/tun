@@ -1,16 +1,16 @@
 ## 1. Projector
 
-- [ ] 1.1 Transcription helper: strip the surrounding `/`, `[`, `]` and whitespace, map `¹`/`'` and `²`/`"` to `<div class="sup">1|2</div>`, and render `[&ensp;… ]`. Use it for word, listening and pronunciation (PS1).
-- [ ] 1.2 Word N: verbatim headword with a text fallback, the per-part-of-speech form lines (adverb comparison, no infinitive, no participles, no complement), and safe handling of `{}`/null inflections (PS2).
-- [ ] 1.3 Word and expression E: always-numbered sense lines with the gray-italic complement prefix, all languages joined ` / `, `—` for an empty definition, and the expression's trailing translations line. An empty E is allowed (PS3).
-- [ ] 1.4 Word and expression X: numbered Norwegian-only example paragraphs, the participle flex table and the variants flex table. `unsorted_examples` are ignored and no `<table>` is used (PS4).
-- [ ] 1.5 Listening, pronunciation and grammar are unchanged apart from 1.1 (PS5).
-- [ ] 1.6 Unit tests in `builder/test/projector.test.js` cover every scenario in the delta spec, plus the sample notes in `mockups/notes.js`. The output must match `mockups/projectorAfter.js` with its default options (comp = C2).
+- [x] 1.1 Transcription helper: strip the surrounding `/`, `[`, `]` and whitespace, map `¹`/`'` and `²`/`"` to `<div class="sup">1|2</div>`, and render `[&ensp;… ]`. Use it for word, listening and pronunciation (PS1).
+- [x] 1.2 Word N: verbatim headword with a text fallback, the per-part-of-speech form lines (adverb comparison, no infinitive, no participles, no complement), and safe handling of `{}`/null inflections (PS2).
+- [x] 1.3 Word and expression E: always-numbered sense lines with the gray-italic complement prefix, all languages joined ` / `, `—` for an empty definition, and the expression's trailing translations line. An empty E is allowed (PS3).
+- [x] 1.4 Word and expression X: numbered Norwegian-only example paragraphs, the participle flex table and the variants flex table. `unsorted_examples` are ignored and no `<table>` is used (PS4).
+- [x] 1.5 Listening, pronunciation and grammar are unchanged apart from 1.1 (PS5).
+- [x] 1.6 Unit tests in `builder/test/projector.test.js` cover every scenario in the delta spec, plus the sample notes in `mockups/notes.js`. The output must match `mockups/projectorAfter.js` with its default options (comp = C2).
 
 ## 2. Pipeline
 
-- [ ] 2.1 Replace the run log's `examples:` coverage line with `senses: <k> of <n> eligible notes carry senses` (PS6).
-- [ ] 2.2 Move the pipeline, atomicity and rollover test fixtures and `examplesMint.test.js` to the new note shape (`headword`, `senses`, `unsorted_examples`, `variants`, `translations: []` on word notes).
+- [x] 2.1 Replace the run log's `examples:` coverage line with `senses: <k> of <n> eligible notes carry senses` (PS6).
+- [x] 2.2 Move the pipeline, atomicity and rollover test fixtures and `examplesMint.test.js` to the new note shape (`headword`, `senses`, `unsorted_examples`, `variants`, `translations: []` on word notes).
 
 ## 3. Verification
 

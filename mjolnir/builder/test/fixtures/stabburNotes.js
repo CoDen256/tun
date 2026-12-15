@@ -23,12 +23,18 @@ export function fixtureNote(overrides = {}) {
     type: "word",
     source_lang: "no",
     text: "hus",
-    translations: [{ lang: "en", text: "house" }],
+    // D172/D175: a word note's meaning lives in `senses` and its
+    // `translations` is always `[]`. `lemma` became `headword` (D173, which
+    // also made it carry its own article), and `variants` is the alternative
+    // spellings added by NA5.
+    translations: [],
     transcription: "hʉːs",
     pos: "substantiv",
-    lemma: "hus",
+    headword: "et hus",
     inflections: { article: "et", sg_indef: "hus", sg_def: "huset", pl_indef: "hus", pl_def: "husene" },
-    examples: ["Jeg bor i et hus."],
+    senses: [{ definition: { en: ["house"] }, examples: [{ nb: "Jeg bor i et hus." }] }],
+    unsorted_examples: [],
+    variants: [],
     audio_blob: `${id}-sha256`,
     audio_sel_ms: [0, 1200],
     grammar_rule_id: null,
