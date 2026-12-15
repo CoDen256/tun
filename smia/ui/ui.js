@@ -968,8 +968,15 @@ async function removeChannel(row) {
   await loadChannels();
 }
 
+let addInFlight = false;
+
 async function addChannel() {
   const input = document.getElementById("newChannel");
+  const button = document.getElementById("addChannelBtn");
+  // One add at a time. Enter and the button both call this, and two
+  // overlapping adds of the same paste race each other into "already
+  // listed" for rows the other request has not committed yet.
+  if (addInFlight) return;
   const value = (input.value || "").trim();
   if (!value) {
     channelNote("Paste something first.", true);
@@ -977,6 +984,8 @@ async function addChannel() {
     return;
   }
   channelNote("Adding, and looking up the channel name…");
+  addInFlight = true;
+  if (button) button.disabled = true;
   let data;
   try {
     data = await channelRequest("/filmot-channels", {
@@ -991,6 +1000,9 @@ async function addChannel() {
     await loadChannels();
     input.select();
     return;
+  } finally {
+    addInFlight = false;
+    if (button) button.disabled = false;
   }
   input.value = "";
   channelRows = (data && data.channels) || channelRows;

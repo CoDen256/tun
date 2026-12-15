@@ -41,12 +41,26 @@ import requests
 
 from db.models import FilmotChannel
 
-_UA = {"User-Agent": "Mozilla/5.0", "Accept-Language": "en"}
-# Short on purpose: the add endpoint resolves names SERIALLY, so a slow or
-# blocked youtube.com turns a ten-channel paste into ten timeouts in one
-# request. A name that takes longer than this is not worth the wait — the
-# field is editable and the add succeeds regardless (D8).
-_TIMEOUT = 5
+# NO User-Agent OVERRIDE, AND THAT IS DELIBERATE — it is the opposite of
+# what the usual scraping reflex does, so it is measured here rather than
+# asserted. From inside the container, against the operator's ten channels:
+#
+#   no headers (requests' own UA)  -> 1.0-2.2 MB, og:title present, 10/10
+#   User-Agent: Mozilla/5.0        -> 34 KB shell, NO og:title,    0/10
+#   a full Chrome UA               -> 580 KB,      NO og:title,    0/10
+#
+# YouTube serves a JS-only shell to a browser-shaped UA and the plain
+# server-rendered page to an obvious client. The first build sent
+# `Mozilla/5.0` and resolved zero of ten names (acceptance L3.4), with the
+# host NOT blocked — which is exactly the failure mode that reads as "the
+# scrape does not work here" when it is the header doing it.
+_UA: dict[str, str] = {}
+# The channel page is 1-2 MB, so this is not a "small request" timeout. It
+# does not multiply with the number of channels: `resolve_names` fetches
+# them concurrently, so a ten-channel paste costs about one page, not ten.
+# And a name that times out anyway is not a failure — the field is editable
+# and the add succeeds regardless (D8).
+_TIMEOUT = 15
 
 # YouTube channel ids are `UC` + 22 id characters. Matched anywhere in the
 # pasted text, which is what makes a filmot search URL's comma-separated
@@ -116,6 +130,23 @@ def resolve_name(channel_id: str) -> str:
         return ""
     match = _OG_TITLE_RE.search(html)
     return _unescape(match.group(1)) if match else ""
+
+
+def resolve_names(channel_ids: list[str]) -> dict[str, str]:
+    """`{id: name}` for several channels at once, each best effort.
+
+    Concurrent on purpose: the operator's normal act is pasting ten ids in
+    one go, and ten serial 1-2 MB page fetches would make a single request
+    hang long enough for the browser to give up while rows were already
+    being committed. Bounded to a handful of workers — this is a scrape of
+    someone else's site, not a crawl."""
+    if not channel_ids:
+        return {}
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=min(5, len(channel_ids))) as pool:
+        names = list(pool.map(resolve_name, channel_ids))
+    return dict(zip(channel_ids, names))
 
 
 def resolve_handle(handle: str) -> tuple[str, str]:

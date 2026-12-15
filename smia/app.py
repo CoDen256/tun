@@ -344,14 +344,17 @@ def post_filmot_channels():
 
     added, skipped, unresolved = [], [], []
     with session_scope() as db:
-        for channel_id, known_name in ids:
-            # The name fetch is skipped entirely for an id already listed,
-            # so re-pasting the same URL costs nothing and — crucially —
-            # cannot overwrite a name the operator typed.
-            if db.get(_filmot_channel_model(), channel_id) is not None:
-                skipped.append(channel_id)
-                continue
-            name = known_name or fc.resolve_name(channel_id)
+        # Which ids are actually new is decided BEFORE any fetch, so
+        # re-pasting the same URL costs no requests and — crucially —
+        # cannot overwrite a name the operator typed.
+        fresh = [
+            (channel_id, known_name) for channel_id, known_name in ids
+            if db.get(_filmot_channel_model(), channel_id) is None
+        ]
+        skipped = [c for c, _n in ids if (c, _n) not in fresh]
+        resolved = fc.resolve_names([c for c, known in fresh if not known])
+        for channel_id, known_name in fresh:
+            name = known_name or resolved.get(channel_id, "")
             row = fc.add_channel(db, channel_id, name)
             if row is None:
                 skipped.append(channel_id)
