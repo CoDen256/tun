@@ -66,13 +66,35 @@ function stripParens(str) {
   return str.trim().replace(/^\(\s*/, "").replace(/\s*\)$/, "");
 }
 
+// PS3 says "languages in the sense's stored order". That turns out to be
+// unexpressible: stabbur stores `definition` as Postgres JSONB, which does
+// NOT preserve insertion order — for two-letter keys it comes back
+// alphabetical, so `de` always precedes `en`. The mockup the operator
+// accepted ran over a plain JS object literal and so showed
+// `big / large / great / groß`; the real system would have shipped
+// `groß / big / large / great` on every mixed-language card.
+//
+// So the order is made explicit instead of inherited from the storage layer:
+// Norwegian, then English, then German, then anything else alphabetically.
+// That reproduces the accepted rendering and is at least deterministic,
+// which "stored order" never actually was.
+const LANG_ORDER = ["nb", "no", "en", "de"];
+function orderedDefinitionValues(definition) {
+  const keys = Object.keys(definition || {});
+  const ranked = [...keys].sort((a, b) => {
+    const ia = LANG_ORDER.indexOf(a);
+    const ib = LANG_ORDER.indexOf(b);
+    if (ia !== ib) return (ia === -1 ? LANG_ORDER.length : ia) - (ib === -1 ? LANG_ORDER.length : ib);
+    return a.localeCompare(b);
+  });
+  return ranked.flatMap((key) => [definition[key]].flat());
+}
+
 // PS3. One line per sense, ALWAYS numbered — even with a single sense, so the
 // E numbers and the X paragraph numbers are the same numbers.
 function senseLines(note) {
   return senses(note).map((sense, i) => {
-    const values = Object.values(sense.definition || {})
-      .flat()
-      .filter((v) => v && String(v).trim());
+    const values = orderedDefinitionValues(sense.definition).filter((v) => v && String(v).trim());
     const complement =
       sense.complement && sense.complement.trim()
         ? `<span class="italic darkBlue">(${stripParens(sense.complement)})</span> `

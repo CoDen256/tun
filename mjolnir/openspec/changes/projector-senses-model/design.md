@@ -81,9 +81,15 @@ never appear on N.
   is only one sense.
 - If the sense has a complement, it comes next as
   `<span class="italic darkBlue">(<complement without its outer parentheses>)</span> `.
-- Then every non-empty definition value: all languages, in the sense's stored
-  language-key order, values in stored order, joined with ` / `, with no
-  language marker.
+- Then every non-empty definition value: all languages, in the order `nb`,
+  `en`, `de`, then any other language alphabetically; values in stored order,
+  joined with ` / `, with no language marker.
+  *(CORRECTED 2026-12-15, build session — this said "the sense's stored
+  language-key order". stabbur stores `definition` as JSONB, which returns
+  two-letter keys alphabetically regardless of insertion order, so there is
+  no stored order to follow and `de` led every mixed-language line. The
+  mockup was rendered from a JS object literal and so showed English first;
+  the explicit order is what reproduces the accepted rendering.)*
 - A sense with no definition values shows `—`, so the numbering stays aligned
   with X.
 

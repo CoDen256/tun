@@ -184,6 +184,19 @@ test("PS3: several senses, mixed languages, a gray-italic complement", () => {
   );
 });
 
+// The real data path is Postgres JSONB, which hands the keys back
+// alphabetically whatever order they were written in — so `de` would lead
+// every mixed-language line. The order is explicit for that reason.
+test("PS3: definition languages render nb, en, de, then the rest, not in JSONB key order", () => {
+  const note = fixtureNote({ type: "word", senses: [{ definition: { de: ["groß"], en: ["big", "large", "great"] } }] });
+  assert.equal(project(note).E, '<div class="center">1. big / large / great / groß</div>');
+});
+
+test("PS3: an unknown language sorts after the known ones", () => {
+  const note = fixtureNote({ type: "word", senses: [{ definition: { fr: ["grand"], de: ["groß"], nb: ["svær"] } }] });
+  assert.equal(project(note).E, '<div class="center">1. svær / groß / grand</div>');
+});
+
 test("PS3: a single sense is still numbered", () => {
   const note = fixtureNote({ type: "word", senses: [{ definition: { en: ["big", "large"], de: ["groß"] } }] });
   assert.equal(project(note).E, '<div class="center">1. big / large / groß</div>');

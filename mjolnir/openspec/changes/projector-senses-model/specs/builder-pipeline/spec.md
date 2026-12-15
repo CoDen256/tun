@@ -114,8 +114,16 @@ For word and expression notes the projection SHALL build E as one
   `<span class="italic darkBlue">(<complement>)</span> `, with the stored
   complement's own outer parentheses removed.
 - Then every non-empty definition value of every language, joined by ` / `:
-  languages in the sense's stored order, values in stored order, with no
-  language marker.
+  languages in the order `nb`, `en`, `de`, then any other language
+  alphabetically; values in stored order; with no language marker.
+  *(CORRECTED 2026-12-15, build session. This read "languages in the sense's
+  stored order", which is unexpressible: stabbur stores `definition` as
+  Postgres JSONB, which does not preserve insertion order and returns
+  two-letter keys alphabetically, so `de` always led. The accepted mockup was
+  rendered from a JS object literal and showed `big / large / great / groß`;
+  the stored-order rule would have shipped `groß / big / large / great` on
+  every mixed-language card. The explicit order reproduces what the operator
+  signed off and is deterministic, which stored order never was.)*
 - A sense with no definition value shows `—`.
 
 An expression note SHALL add, after the sense lines, one unnumbered line with
@@ -129,6 +137,10 @@ lines and no such line SHALL have an empty E and SHALL still be minted.
 #### Scenario: One sense is still numbered
 - **WHEN** a word note has exactly one sense with definition {en: ["big", "large"], de: ["groß"]}
 - **THEN** E is `<div class="center">1. big / large / groß</div>`
+
+#### Scenario: Language order does not follow the JSONB key order
+- **WHEN** a word note has one sense with definition {de: ["groß"], en: ["big", "large", "great"]}, as Postgres returns it
+- **THEN** E is `<div class="center">1. big / large / great / groß</div>`
 
 #### Scenario: Expression with translations
 - **WHEN** an expression note has senses [{definition: {en: ["not take something too literally"]}}] and translations [{lang: "en", text: "take something with a pinch of salt"}]
