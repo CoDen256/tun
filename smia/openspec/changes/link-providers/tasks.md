@@ -43,5 +43,5 @@
 
 ## 6. Verification against acceptance.md
 
-- [ ] 6.1 Work through `acceptance.md` in dev compose, observing each criterion in the running UI with claude-in-chrome — never by reading code or trusting logs.
-- [ ] 6.2 Write the deploy steps into the batch's `OPERATOR-CHECKLIST.md`: stale `links` cache invalidation (both filmot URLs change), `FORVO_TOKEN` present in `smia/.env` on the host, seeding the ten channels by pasting the backlog URL, and confirming the `og:title` fetch works from the VPS.
+- [x] 6.1 Work through `acceptance.md` in dev compose, observing each criterion in the running UI with claude-in-chrome — never by reading code or trusting logs.
+- [x] 6.2 Write the deploy steps into the batch's `OPERATOR-CHECKLIST.md`: stale `links` cache invalidation (both filmot URLs change), `FORVO_TOKEN` present in `smia/.env` on the host, seeding the ten channels by pasting the backlog URL, and confirming the `og:title` fetch works from the VPS.
