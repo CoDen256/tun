@@ -162,17 +162,26 @@ projects: stabbur
 
 ## Build notes: stabbur senses & expressions editor rehaul (2026-12-14)
 
-- **claude-in-chrome could not be used for any of the four changes in this
-  package.** The gateway's operator HTTP Basic Auth makes the browser
-  automation hang indefinitely on any request through it — reproduced
-  repeatedly, both on top-level navigation and on an explicit-header
-  same-origin `fetch()` from an already-loaded page, so it is not specific to
-  navigation. Verification fell back to direct API/DB checks for every
-  criterion with a backend-observable end state; purely client-side
-  rendering/drag/undo criteria are unverified by an agent and are called out
-  per-change in `OPERATOR-CHECKLIST.md`. If a future package in this batch
-  also needs live UI verification, expect the same blocker until whatever
-  causes it in this environment is fixed.
+- **claude-in-chrome's own automated navigation cannot complete the gateway's
+  operator HTTP Basic Auth challenge** — it hangs indefinitely on both
+  top-level navigation and an explicit-header same-origin `fetch()`, so it is
+  not specific to navigation. **Workaround that works:** have the operator
+  log in once, manually, in an ordinary (non-automated) tab in the same
+  Chrome profile — Chrome then caches that Basic Auth credential at the
+  profile level, and a fresh automated tab navigating to the same origin
+  inherits it without its own challenge. Once unblocked this way, full live
+  UI verification worked normally for `senses-editor-rehaul` (32 criteria)
+  and `editor-panel-nav` (12 criteria) — see `OPERATOR-CHECKLIST.md`.
+  **Caveat found the hard way:** claude-in-chrome does not isolate separate
+  concurrent agent sessions from each other on the same browser profile/tab
+  group — running 3 testers in parallel caused them to click/navigate on top
+  of each other and pollute the dev DB. Run claude-in-chrome-driven testers
+  **serially**, never in parallel, within one browser session. Also:
+  CSS hover-revealed buttons (e.g. the Senses sheet's per-example "Use") are
+  often not reliably clickable via the `computer` tool's synthetic mouse
+  click/hover sequence even when they work correctly for a real user —
+  confirm via a direct `element.click()` through `javascript_tool` before
+  concluding a click-to-reveal interaction is actually broken.
 - **Known, accepted deviation** (not a `sense-synonym-lists` bug): `rett`
   ordbokene's adjective sense shows 7 definition pills, not the 5 the
   acceptance scenario named, because smia's `merge_items` has merged
