@@ -103,7 +103,9 @@ function senseLines(note) {
 
 // PS4.1. Norwegian sentences only — the operator dropped example translations
 // from the card. A sense with no examples gets no paragraph and does NOT
-// shift the numbers of the senses after it.
+// shift the numbers of the senses after it. Each paragraph shows the sense's
+// English/German definitions right after its number, followed by the examples,
+// and for word notes appends each variant as a centered block.
 function examplesBlocks(note) {
   const paragraphs = [];
   senses(note).forEach((sense, i) => {
@@ -117,9 +119,9 @@ function examplesBlocks(note) {
     const defs = orderedDefinitionValues(sense.definition, ["en", "de"]).filter(
         (v) => v && String(v).trim()
     );
-    const header = defs.length ? `${defs.join(" / ")}<br>` : "";
+    const header = defs.length ? `${defs.join(" / ")}` : "";
 
-    paragraphs.push(`<p>${i + 1}. ${header}${sentences.join("<br>")}</p>`);
+    paragraphs.push(`<p>${i + 1}. <i>${header}</i><br>${sentences.join("<br>")}</p>`);
   });
   return paragraphs;
 }
@@ -156,20 +158,25 @@ function participleBlock(note) {
     .join("")}</p>`;
 }
 
+function variantCenterBlock(pos, variant) {
+  const forms = formLines(pos, variant.inflections);
+  const lines = [variant.headword, ...forms].filter(Boolean);
+  return centerLines(lines);
+}
+
 // PS4.3. One row per alternative spelling: its headword, then its own forms
 // read with the NOTE's part of speech.
-function variantsBlock(note) {
+function variantshBlocks(note) {
   const variants = Array.isArray(note.variants) ? note.variants.filter(Boolean) : [];
   if (!variants.length) return "";
-  return `<p>${variants
-    .map(
-      (v) =>
-        `<div class="flex">${[v.headword, ...formLines(note.pos, v.inflections)]
-          .filter(Boolean)
-          .map((cell) => `<div class="width">${cell}</div>`)
-          .join("")}</div>`
-    )
-    .join("")}</p>`;
+  return `<p class="blue">${variants
+    .map((v) => variantCenterBlock(note.pos, v))
+    .join("<br>")}</p>`;
+}
+
+
+function leftLines(lines) {
+  return lines.length ? `<div>${lines.join("<br>")}</div>` : "";
 }
 
 function centerLines(lines) {
@@ -213,8 +220,8 @@ const PROJECTORS = {
     lines.push(...formLines(note.pos, note.inflections));
     return {
       N: centerLines(lines),
-      E: centerLines(senseLines(note)),
-      X: leftBlocks([...examplesBlocks(note), participleBlock(note), variantsBlock(note)]),
+      E: leftLines(senseLines(note)),
+      X: leftBlocks([...examplesBlocks(note), participleBlock(note), variantsBlocks(note)]),
       A: "N",
       occurrences: ["A", "E"],
     };
