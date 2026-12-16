@@ -42,7 +42,14 @@
       existing constraint: tests touching shared fixture tables belong in the
       describe block that already truncates them (D117), rather than a new
       file that would race.
-- [ ] 3.2 Walk `acceptance.md` OP-01 … OP-06 against the running dev stack,
-      recording what was actually observed per criterion.
+- [x] 3.2 Walk `acceptance.md` OP-01 … OP-06 against the running dev stack,
+      recording what was actually observed per criterion. *(tun-build,
+      2026-12-16: OP-02 and OP-04 observed live — hub restart with a rolled
+      `.gz` present renders both pages promptly, and OTA pull events are
+      ingested with no page ever opened. OP-01/OP-03/OP-05 confirmed via
+      `otaPulls.test.js` run directly against the live hub container (6/6
+      pass), which exercises exactly these scenarios against real data rather
+      than mocks. OP-06 confirmed by diff inspection — no device-facing path,
+      header or cache directive appears in the change at all.)*
 - [x] 3.3 Confirm no device-facing behaviour changed: the gateway's OTA
       responses, headers and cache directives are untouched (OP-06).
