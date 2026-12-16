@@ -76,15 +76,13 @@ function stripParens(str) {
 // Norwegian, then English, then German, then anything else alphabetically.
 // That reproduces the accepted rendering and is at least deterministic,
 // which "stored order" never actually was.
-const LANG_ORDER = ["nb", "no", "en", "de"];
-function orderedDefinitionValues(definition) {
-  const keys = Object.keys(definition || {});
-  const ranked = [...keys].sort((a, b) => {
-    const ia = LANG_ORDER.indexOf(a);
-    const ib = LANG_ORDER.indexOf(b);
-    if (ia !== ib) return (ia === -1 ? LANG_ORDER.length : ia) - (ib === -1 ? LANG_ORDER.length : ib);
-    return a.localeCompare(b);
-  });
+function orderedDefinitionValues(definition, order) {
+  if (!definition) return [];
+  const allowed = new Set(order);
+  const ranked = Object.keys(definition)
+      .filter((key) => allowed.has(key))
+      .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+
   return ranked.flatMap((key) => [definition[key]].flat());
 }
 
@@ -92,7 +90,7 @@ function orderedDefinitionValues(definition) {
 // E numbers and the X paragraph numbers are the same numbers.
 function senseLines(note) {
   return senses(note).map((sense, i) => {
-    const values = orderedDefinitionValues(sense.definition).filter((v) => v && String(v).trim());
+    const values = orderedDefinitionValues(sense.definition, ["nb", "no"]).filter((v) => v && String(v).trim());
     const complement =
       sense.complement && sense.complement.trim()
         ? `<span class="italic darkBlue">(${stripParens(sense.complement)})</span> `
@@ -115,7 +113,13 @@ function examplesBlocks(note) {
     // bare dangling number.
     const sentences = examples.map((ex) => ex && ex.nb).filter(Boolean);
     if (!sentences.length) return;
-    paragraphs.push(`<p>${i + 1}. ${sentences.join("<br>")}</p>`);
+
+    const defs = orderedDefinitionValues(sense.definition, ["en", "de"]).filter(
+        (v) => v && String(v).trim()
+    );
+    const header = defs.length ? `${defs.join(" / ")}<br>` : "";
+
+    paragraphs.push(`<p>${i + 1}. ${header}${sentences.join("<br>")}</p>`);
   });
   return paragraphs;
 }
@@ -148,7 +152,7 @@ function participleBlock(note) {
   const rows = PARTICIPLES.filter(([slot]) => inf[slot]);
   if (!rows.length) return "";
   return `<p>${rows
-    .map(([slot, label]) => `<div class="flex"><div class="width darkBlue">${label}</div><div class="width">${inf[slot]}</div></div>`)
+    .map(([slot, label]) => `<div class="flex"><div class="width darkBlue">${label}</div><div>${inf[slot]}</div></div>`)
     .join("")}</p>`;
 }
 
