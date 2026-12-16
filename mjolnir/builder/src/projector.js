@@ -171,7 +171,7 @@ function variantCenterBlock(pos, variant) {
 
 // PS4.3. One row per alternative spelling: its headword, then its own forms
 // read with the NOTE's part of speech.
-function variantshBlocks(note) {
+function variantsBlocks(note) {
   const variants = Array.isArray(note.variants) ? note.variants.filter(Boolean) : [];
   if (!variants.length) return "";
   return `<p class="blue">${variants
