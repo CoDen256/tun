@@ -140,22 +140,27 @@ function formLines(pos, inflections) {
   return [];
 }
 
-const PARTICIPLES = [
-  ["presens_partisipp", "pres."],
-  ["perfektum_partisipp", "perf."],
-  ["perfektum_partisipp_nøytrum", "perf. n."],
-  ["perfektum_partisipp_flertall", "perf. pl."],
-];
 
 // PS4.2
 function participleBlock(note) {
   if (note.pos !== "verb") return "";
   const inf = note.inflections || {};
-  const rows = PARTICIPLES.filter(([slot]) => inf[slot]);
-  if (!rows.length) return "";
-  return `<p>${rows
-    .map(([slot, label]) => `<div class="flex"><div class="width darkBlue">${label}</div><div>${inf[slot]}</div></div>`)
-    .join("")}</p>`;
+
+  const singleLines = ["presens_partisipp", "perfektum_partisipp"]
+      .map((slot) => inf[slot])
+      .filter(Boolean);
+
+  const pairParts = ["perfektum_partisipp_nøytrum", "perfektum_partisipp_flertall"]
+      .map((slot) => inf[slot])
+      .filter(Boolean);
+
+  const lines = [...singleLines];
+  if (pairParts.length) {
+    lines.push(pairParts.join(" "));
+  }
+
+  if (!lines.length) return "";
+  return `<p class="darkBlue">${centerLines(lines)}</p>`;
 }
 
 function variantCenterBlock(pos, variant) {
