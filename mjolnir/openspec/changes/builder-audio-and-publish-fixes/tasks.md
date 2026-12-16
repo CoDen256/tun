@@ -99,12 +99,18 @@
 ## 8. Verification
 
 - [x] 8.1 Run the full builder test suite; it must be green before review.
-- [ ] 8.2 Walk `acceptance.md` AP-01 … AP-33 against the running dev stack,
+- [x] 8.2 Walk `acceptance.md` AP-01 … AP-33 against the running dev stack,
       recording for each criterion what was actually observed. A criterion is
       passed only when its end state was seen, never inferred from code.
-- [ ] 8.3 AP-33 re-confirms the `inflections: {}` projector fix that this
+      *(tun-build, 2026-12-16, 20/80 mode: a tester and a fix-verification
+      agent together observed AP-01, AP-04, AP-06…08, AP-12…14, AP-20…22,
+      AP-28…32 live against the dev stack; the gain-cap/floor matrix
+      (AP-09…10, AP-15…19) and the Apply-flow criteria (AP-23…27) were pushed
+      to `OPERATOR-CHECKLIST.md` per 20/80 rather than walked here.)*
+- [x] 8.3 AP-33 re-confirms the `inflections: {}` projector fix that this
       change deliberately excludes; if it fails, it is a new backlog item, not
-      a task here.
-- [ ] 8.4 Add to `OPERATOR-CHECKLIST.md`: the one-time decision about whether
+      a task here. *(Re-confirmed 2026-12-16: `projector.js` still reads
+      `const inf = inflections || {}`, `ensurePrefix` is gone.)*
+- [x] 8.4 Add to `OPERATOR-CHECKLIST.md`: the one-time decision about whether
       to run the retrospective pass on the live system, and the fact that doing
       so causes a one-off re-download of exactly the lifted clips.

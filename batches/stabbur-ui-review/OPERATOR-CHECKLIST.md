@@ -423,7 +423,76 @@ the Quick Log:
   directory, so a dev publish dies in the pull phase with ENOENT until one is
   repointed.
 
-## Package: adjustment to new api v2 (`hover-translate/openspec/changes/smia-api-realignment`)
+## Package: adjustment to new api v2
+
+This package landed three changes: `mjolnir/openspec/changes/archive/<date>-builder-audio-and-publish-fixes`,
+`openspec/changes/archive/<date>-ota-pull-ingest-robustness` (root), and
+`hover-translate/openspec/changes/archive/<date>-smia-api-realignment` (its own
+repository). They share no files and were built/tested independently.
+
+### builder-audio-and-publish-fixes (mjolnir)
+
+Agent-verified live in dev (20/80 pass): AP-01 (no-op tick skips), AP-04 (the
+2026-10-26 escape hatch still retries a failed publish), AP-06…08 (no-op tick
+visible in the run log), AP-12…14 (loudness lift measured on the actual
+written file; stabbur's stored blob unchanged), AP-20…22 (the Audio page
+renders and Measure works), AP-28…32 (ship-strips audio marker and drawer row
+— confirmed via the live strip-model JSON; see caveat below). **Not**
+agent-verified, pushed here per 20/80:
+
+- [ ] **AP-09/AP-10 — corrupt blob resilience.** Place a corrupt file under a
+  valid `sha256` name referenced by a ready note, alongside other healthy
+  audio notes, and publish. The publish should complete, the other cards
+  should mint, and the run log should record that one clip could not be
+  probed — not abort the whole run.
+- [ ] **AP-15…19 — the gain-cap/floor rule matrix.** Changing the lift floor,
+  silence floor and max gain and republishing the same note should move the
+  result exactly as the rule says (raising the floor lifts a previously-loud
+  clip; the silence floor marks a too-quiet clip as left alone, not silently
+  skipped; the gain cap holds even when the full lift would exceed it).
+- [ ] **AP-23…27 — the Audio page's Apply flow.** Before/after playback write
+  nothing to disk; pressing Apply lifts exactly the listed cards (unlisted
+  cards' files stay byte-identical); re-measuring afterwards reports zero
+  cards left to change.
+- [ ] **Cell marker visual confirmation (AP-28/AP-32).** The marker is gated
+  on a build reaching `succeeded`. In this dev stack no publish has ever
+  reached that status — every one truncates at the pre-existing,
+  already-documented dev-only limit below (`TUN_PUBLIC_BASE` must be https
+  per D53). The underlying data and the drawer row were confirmed correct
+  directly from the strip-model JSON; the cell marker itself needs a publish
+  that actually completes to look at with your own eyes. This is a dev-stack
+  limitation, not a defect in the change.
+- [ ] **AP-33 — already fixed, re-confirmed in source** (not re-tested live):
+  a verb note with `inflections: {}` should mint without error, N face shows
+  the headword alone. `projector.js` still reads `const inf = inflections ||
+  {}`; `ensurePrefix` is gone.
+- [ ] **One-time decision: run the retrospective loudness pass on the live
+  system?** Applying it causes a one-off re-download of exactly the lifted
+  clips by every device on its next pull. This is a judgement call about
+  bandwidth/timing, not a bug — decide when convenient, it does not block
+  anything else in this package.
+- Known dev-only limitation, **not caused by this change**: a real publish in
+  this dev stack gets through mint → audio lift → commit, then fails at the
+  final OTA-bundle-write step because `TUN_PUBLIC_BASE=http://localhost:8080`
+  is rejected by D53's https guard. Already called out in a prior build
+  session; relevant again here because it's what prevented a full live
+  Apply-flow and cell-marker check.
+
+### ota-pull-ingest-robustness (mjolnir hub, root spec)
+
+Agent-verified live in dev: OP-02 (hub restart, both pages render promptly —
+no block on decompressing rolled `.gz` files), OP-04 (OTA pull events are
+ingested with no page ever opened), and OP-01/OP-03/OP-05 via the new
+`otaPulls.test.js` suite run directly against the live hub container (6/6
+pass). No live gaps identified — no live walkthrough items pushed to you for
+this one.
+
+- [ ] Minor, non-blocking cleanup noted by the tester: `/mjolnir/builder/logs`
+  (hub's embedded duplicate of the run-log page) doesn't render the no-op
+  tick rows — the actual operator path, `/builder/logs` via the gateway,
+  does. Worth a cleanup pass sometime; does not affect anything today.
+
+### smia-api-realignment (hover-translate)
 
 - [ ] **Open Settings once after updating.** The stored provider selection is
   re-shaped into two independent per-kind selections (Translation and
@@ -442,3 +511,10 @@ the Quick Log:
   blue dot (machine translation), one with a small yellow dot (dictionary,
   carrying part of speech/gender in its gloss line) — never one overwriting
   the other.
+- [ ] Live Forvo/hover/clipboard behaviour (SA-06, SA-08/09, SA-27…31) was
+  only code-verified by the tester, not driven live in a browser — the
+  known claude-in-chrome operator-Basic-Auth constraint plus the Forvo
+  interaction needing a real site session made it impractical in this
+  session. Code-level checks passed (correct field names, correct
+  `(kind, provider)` cache keying, no header/buttons in the tooltip). Give
+  the three items above a real try when you have a moment.
