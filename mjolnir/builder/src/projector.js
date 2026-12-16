@@ -43,15 +43,13 @@ function translationsHtml(note) {
 function transcriptionHtml(note) {
   if (!note.transcription) return "";
   const map = {
-    "'": '<div class="sup">1</div>',
     "¹": '<div class="sup">1</div>',
-    '"': '<div class="sup">2</div>',
     "²": '<div class="sup">2</div>',
   };
   const ipa = note.transcription
     .trim()
     .replace(/^[\/\[\]\s]+|[\/\[\]\s]+$/g, "")
-    .replace(/['"¹²]/g, (char) => map[char]);
+    .replace(/[¹²]/g, (char) => map[char]);
   return ipa ? `[&ensp;${ipa} ]` : "";
 }
 
@@ -137,10 +135,10 @@ function formLines(pos, inflections) {
 }
 
 const PARTICIPLES = [
-  ["presens_partisipp", "pres. part."],
-  ["perfektum_partisipp", "perf. part."],
-  ["perfektum_partisipp_nøytrum", "perf. part. n."],
-  ["perfektum_partisipp_flertall", "perf. part. pl."],
+  ["presens_partisipp", "pres."],
+  ["perfektum_partisipp", "perf."],
+  ["perfektum_partisipp_nøytrum", "perf. n."],
+  ["perfektum_partisipp_flertall", "perf. pl."],
 ];
 
 // PS4.2
