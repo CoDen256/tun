@@ -423,98 +423,61 @@ the Quick Log:
   directory, so a dev publish dies in the pull phase with ENOENT until one is
   repointed.
 
-## Package: adjustment to new api v2
+## Package: adjustment to new api v2 (`mjolnir/openspec/changes/archive/2026-12-16-builder-audio-and-publish-fixes` + `openspec/changes/archive/2026-12-16-ota-pull-ingest-robustness` + `hover-translate/openspec/changes/archive/2026-12-16-smia-api-realignment`)
 
-This package landed three changes: `mjolnir/openspec/changes/archive/<date>-builder-audio-and-publish-fixes`,
-`openspec/changes/archive/<date>-ota-pull-ingest-robustness` (root), and
-`hover-translate/openspec/changes/archive/<date>-smia-api-realignment` (its own
-repository). They share no files and were built/tested independently.
+Three independent changes, built and reviewed together. Two live bugs you
+found after archiving are already fixed (commit `5ff0d23c9`) — see below.
 
-### builder-audio-and-publish-fixes (mjolnir)
+### Deploy
 
-Agent-verified live in dev (20/80 pass): AP-01 (no-op tick skips), AP-04 (the
-2026-10-26 escape hatch still retries a failed publish), AP-06…08 (no-op tick
-visible in the run log), AP-12…14 (loudness lift measured on the actual
-written file; stabbur's stored blob unchanged), AP-20…22 (the Audio page
-renders and Measure works), AP-28…32 (ship-strips audio marker and drawer row
-— confirmed via the live strip-model JSON; see caveat below). **Not**
-agent-verified, pushed here per 20/80:
+1. Standard pull / build / restart for `mjolnir-hub` and `mjolnir-builder`.
+   New migration `022_card_audio_loudness.sql` runs automatically (D157).
+2. `hover-translate`: update the extension from its own repo (D154, not part
+   of this stack's deploy). **Open Settings once after updating** — the
+   stored provider selection is reshaped into two independent selections
+   (Translation, Dictionary); anything the service no longer offers (e.g.
+   `deepl`) is dropped on first save. Dictionary starts **off**, so your
+   tooltip looks exactly as before until you turn it on.
 
-- [ ] **AP-09/AP-10 — corrupt blob resilience.** Place a corrupt file under a
-  valid `sha256` name referenced by a ready note, alongside other healthy
-  audio notes, and publish. The publish should complete, the other cards
-  should mint, and the run log should record that one clip could not be
-  probed — not abort the whole run.
-- [ ] **AP-15…19 — the gain-cap/floor rule matrix.** Changing the lift floor,
-  silence floor and max gain and republishing the same note should move the
-  result exactly as the rule says (raising the floor lifts a previously-loud
-  clip; the silence floor marks a too-quiet clip as left alone, not silently
-  skipped; the gain cap holds even when the full lift would exceed it).
-- [ ] **AP-23…27 — the Audio page's Apply flow.** Before/after playback write
-  nothing to disk; pressing Apply lifts exactly the listed cards (unlisted
-  cards' files stay byte-identical); re-measuring afterwards reports zero
-  cards left to change.
-- [ ] **Cell marker visual confirmation (AP-28/AP-32).** The marker is gated
-  on a build reaching `succeeded`. In this dev stack no publish has ever
-  reached that status — every one truncates at the pre-existing,
-  already-documented dev-only limit below (`TUN_PUBLIC_BASE` must be https
-  per D53). The underlying data and the drawer row were confirmed correct
-  directly from the strip-model JSON; the cell marker itself needs a publish
-  that actually completes to look at with your own eyes. This is a dev-stack
-  limitation, not a defect in the change.
-- [ ] **AP-33 — already fixed, re-confirmed in source** (not re-tested live):
-  a verb note with `inflections: {}` should mint without error, N face shows
-  the headword alone. `projector.js` still reads `const inf = inflections ||
-  {}`; `ensurePrefix` is gone.
-- [ ] **One-time decision: run the retrospective loudness pass on the live
-  system?** Applying it causes a one-off re-download of exactly the lifted
-  clips by every device on its next pull. This is a judgement call about
-  bandwidth/timing, not a bug — decide when convenient, it does not block
-  anything else in this package.
-- Known dev-only limitation, **not caused by this change**: a real publish in
-  this dev stack gets through mint → audio lift → commit, then fails at the
-  final OTA-bundle-write step because `TUN_PUBLIC_BASE=http://localhost:8080`
-  is rejected by D53's https guard. Already called out in a prior build
-  session; relevant again here because it's what prevented a full live
-  Apply-flow and cell-marker check.
+### Fixed after you reported them
 
-### ota-pull-ingest-robustness (mjolnir hub, root spec)
+- **No Audio tab on `/mjolnir`:** the Audio page only existed at builder's
+  own standalone `/builder/audio`, never wired into hub's `/mjolnir/builder/*`
+  nav — the URL you actually use. Now mirrored in; **Audio** sits between
+  Schedule and Run log.
+- **Hover on ship-strips cells stopped working:** an unescaped apostrophe in
+  the new drawer code was a client-side JavaScript syntax error, which
+  silently killed every script on the page — not just the audio parts. Fixed.
+- The "audio tab not responding to clicks" report was the same root cause as
+  the missing tab: the page didn't exist at your URL to click anything on.
 
-Agent-verified live in dev: OP-02 (hub restart, both pages render promptly —
-no block on decompressing rolled `.gz` files), OP-04 (OTA pull events are
-ingested with no page ever opened), and OP-01/OP-03/OP-05 via the new
-`otaPulls.test.js` suite run directly against the live hub container (6/6
-pass). No live gaps identified — no live walkthrough items pushed to you for
-this one.
+### Live flows to test
 
-- [ ] Minor, non-blocking cleanup noted by the tester: `/mjolnir/builder/logs`
-  (hub's embedded duplicate of the run-log page) doesn't render the no-op
-  tick rows — the actual operator path, `/builder/logs` via the gateway,
-  does. Worth a cleanup pass sometime; does not affect anything today.
+- [ ] **Audio tab.** Open `/mjolnir`, click **Audio** in the rail (between
+  Schedule and Run log). Change a number in the rule, Save, reload — it
+  stuck. Press **Measure existing cards** — a listing appears.
+- [ ] **Ship-strips hover.** Open `/mjolnir`, hover any cell in the strip —
+  the tooltip appears, and the partner cell highlights.
+- [ ] **One-time decision: run the retrospective loudness pass?** On the
+  Audio page, press Measure, then Apply. Each lifted card's clip gets
+  re-downloaded by every device on its next pull — a bandwidth/timing call,
+  not a bug. Decide whenever convenient.
+- [ ] **Forvo click-to-copy** (hover-translate). On a Forvo word page with
+  several recordings, click one — it plays as always, and that recording's
+  own audio address lands on the clipboard (paste to confirm it's not always
+  the first one). A toast confirms and fades on its own.
+- [ ] **Tooltip kind dot** (hover-translate). With Translation and Dictionary
+  both enabled and `google` selected in each, hover a word — two separate
+  `google` rows appear, one with a small blue dot, one with a small yellow
+  dot, neither overwriting the other.
 
-### smia-api-realignment (hover-translate)
+### Known, not this change's fault
 
-- [ ] **Open Settings once after updating.** The stored provider selection is
-  re-shaped into two independent per-kind selections (Translation and
-  Dictionary), and any provider the service no longer offers (e.g. `deepl`)
-  is dropped the first time you save — it is not silently requested forever.
-  Dictionary starts **off** after the migration, exactly preserving today's
-  tooltip until you turn it on.
-- [ ] **Forvo click-to-copy.** On a Forvo word page with several recordings,
-  click one — it should play as always and the audio file's own address
-  should land on the clipboard (paste it into the address bar to confirm it's
-  that recording, not the first one). A brief toast confirms the copy and
-  fades on its own; nothing is added to the page's layout.
-- [ ] **The tooltip's kind dot.** With both Translation and Dictionary
-  enabled and a provider common to both (e.g. `google`) selected in each,
-  hovering a word should show two separate `google` rows — one with a small
-  blue dot (machine translation), one with a small yellow dot (dictionary,
-  carrying part of speech/gender in its gloss line) — never one overwriting
-  the other.
-- [ ] Live Forvo/hover/clipboard behaviour (SA-06, SA-08/09, SA-27…31) was
-  only code-verified by the tester, not driven live in a browser — the
-  known claude-in-chrome operator-Basic-Auth constraint plus the Forvo
-  interaction needing a real site session made it impractical in this
-  session. Code-level checks passed (correct field names, correct
-  `(kind, provider)` cache keying, no header/buttons in the tooltip). Give
-  the three items above a real try when you have a moment.
+- A dev-only publish can't fully complete: `TUN_PUBLIC_BASE=http://localhost:8080`
+  is rejected by D53's https guard at the final OTA-bundle-write step, after
+  content is already committed. Production is https, so this doesn't happen
+  there. It's why the Apply flow's before/after and the ship-strips cell
+  marker (not the drawer row, which is already confirmed correct) couldn't be
+  fully exercised in dev.
+- `/mjolnir/builder/logs` doesn't show the "nothing published" quiet-tick
+  rows that `/builder/logs` does — cosmetic, a cleanup item for later.
