@@ -77,10 +77,12 @@ import {
   emptyForecast,
   buildScheduleBody,
   buildLogsBody,
+  buildAudioBody,
   loadDeckMeta,
   loadShipOrders,
 } from "../../builder/src/server.js";
 import { checkOccurrenceIntegrity } from "../../builder/src/integrity.js";
+import { getLoudnessRule } from "../../builder/src/loudnessRule.js";
 import { buildInsights } from "./insights.js";
 import { renderInsightsPage } from "./insightsPage.js";
 import {
@@ -121,6 +123,7 @@ const DB_BACKED = [
   "/mjolnir/api/publications",
   "/mjolnir/builder/forecast",
   "/mjolnir/builder/schedule",
+  "/mjolnir/builder/audio",
   "/mjolnir/builder/logs",
   "/mjolnir/decks",
   "/mjolnir/decks/api/description",
@@ -1337,6 +1340,11 @@ export function createServer(pool, config, boot) {
         const body = buildScheduleBody(await getSchedule(pool));
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
         return res.end(renderShell({ title: "mjolnir / hub — schedule", activeHref: "/mjolnir/builder/schedule", body }));
+      }
+      if (req.method === "GET" && url.pathname === "/mjolnir/builder/audio") {
+        const rule = await getLoudnessRule(pool);
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        return res.end(renderShell({ title: "mjolnir / hub — audio", activeHref: "/mjolnir/builder/audio", body: buildAudioBody(rule) }));
       }
       if (req.method === "GET" && url.pathname === "/mjolnir/builder/logs") {
         const jobId = url.searchParams.get("job");

@@ -34,6 +34,7 @@ const NAV = [
     items: [
       { href: "/mjolnir/builder/forecast", label: "Ship strips" },
       { href: "/mjolnir/builder/schedule", label: "Schedule" },
+      { href: "/mjolnir/builder/audio", label: "Audio" },
       { href: "/mjolnir/builder/logs", label: "Run log" },
       { href: "/mjolnir/decks", label: "Decks" },
     ],

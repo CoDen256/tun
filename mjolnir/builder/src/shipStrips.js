@@ -832,7 +832,7 @@ export const SHIP_STRIPS_CLIENT = `
       if (u.audio.lifted) {
         rows += '<dt class="hl" style="color:var(--warn)">Audio</dt><dd style="color:var(--warn)">' + lb + ' → ' + la + ' LUFS ' +
           '<span style="color:var(--text-faint)">(+' + (u.audio.gainDb || 0).toFixed(1) + ' dB)</span>' +
-          '<div style="font-family:var(--sans);font-size:11.5px;color:var(--text-dim);margin-top:3px">Lifted by the loudness rule — the clip\'s file changed, so the device re-downloads it on its next pull.</div></dd>';
+          '<div style="font-family:var(--sans);font-size:11.5px;color:var(--text-dim);margin-top:3px">Lifted by the loudness rule — the clip\\'s file changed, so the device re-downloads it on its next pull.</div></dd>';
       } else {
         rows += '<dt>Audio</dt><dd>' + lb + ' LUFS <span style="color:var(--text-faint)">— left unchanged</span></dd>';
       }
