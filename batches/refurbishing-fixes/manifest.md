@@ -27,14 +27,31 @@ change: `stabbur/openspec/changes/stabbur-refurbishing-fixes`
 8. i should be able to put a note to draft by specifying the note that replaces it's place. currently i do "duplicate" -> creates draft and then delete, i want it to be possible if want to put a ready note to the draft status
 
 ### hover-translate & capture reliability
-projects: hover-translate, mjolnir
+projects: hover-translate
+change: `hover-translate/openspec/changes/capture-reliability`
+
+*(The `projects:` line read `hover-translate, mjolnir` until 2026-12-20.
+Nothing in items 9–14 touches mjolnir; that was a triage slip. Item 13 was
+split out into its own package the same day — see below.)*
 
 9. hover translate is not working  after last changes
 10. capture not displaying anything when selected something on page (also add only one action to the context menu, remove the display audio, only capture) on selection in the context menu on right click 
 11. when pressed in the popup on "note" it just displays white box
 12. when hovered over subtitles in youtube nothing is displayed
-13. can we move yt-dlp to extension instead of making yt-dlp requests on smia side. currently its very long and very difficult to do it, maybe from extension it will be much faster?
 14. also the feature with forvo when i play the sound file it does not copy anything, actually it doesn't do anything at all.
+
+### segment recording
+projects: hover-translate
+change: `hover-translate/openspec/changes/segment-recording`
+
+*(Split out of "hover-translate & capture reliability" on 2026-12-20, during
+that package's design session: it is a feature rather than a fix, and far
+larger than the other five items combined. The operator chose the split so
+the reliability fixes are not held up behind it. The two packages are
+independently implementable — see the note under Dependencies.)*
+
+13. can we move yt-dlp to extension instead of making yt-dlp requests on smia side. currently its very long and very difficult to do it, maybe from extension it will be much faster?
+
 ## Design notes — Mjolnir sync rotation & insights
 
 Designed 2026-12-20. Two changes, because the work has a per-project half:
@@ -118,7 +135,14 @@ an operator decision; filed as a new backlog item, not fixed here.
 
 ## Dependencies
 
-Between packages: none — all four remain independently implementable.
+Between packages: none — all five remain independently implementable.
+
+"hover-translate & capture reliability" and "segment recording" both carry a
+delta against the same capability, `hover-translate`'s `stabbur-capture`, but
+they modify **different requirements** within it (the context-menu item vs.
+the capture surface carrying audio), so neither blocks the other and the two
+deltas merge cleanly at sync time whichever archives first. This is the only
+point of contact between them; no source file is owned by both.
 
 Within "Mjolnir sync rotation & insights": `annotated-backup-commit` (root
 `openspec/`, the `backup/` half) **before**
@@ -133,7 +157,8 @@ block.
 |---|---|
 | Mjolnir sync rotation & insights | building — `mjolnir/openspec/changes/sync-rotation-and-insights` + `openspec/changes/annotated-backup-commit` |
 | Mjolnir builder & gate fixes | designed — `mjolnir/openspec/changes/builder-audio-log-and-projector-refine` |
-| hover-translate & capture reliability | pending |
+| hover-translate & capture reliability | designed — `hover-translate/openspec/changes/capture-reliability` |
+| segment recording | designed — `hover-translate/openspec/changes/segment-recording` |
 | stabbur | designed — `stabbur/openspec/changes/stabbur-refurbishing-fixes` |
 
 ## Design notes — stabbur (2026-12-20)
@@ -160,5 +185,140 @@ Left to the builder's judgement (tier 2, decide and log one line):
 - Whether the Back-to-draft confirmation is a step inside the Replace sheet or
   a separate dialog, as long as both halves are stated separately before the
   commit and it can be backed out of.
+
+Conflicts with settled decisions: none. Device plane (`docs/11`) untouched.
+
+## Design notes — hover-translate & capture reliability (2026-12-20)
+
+Change: `hover-translate/openspec/changes/capture-reliability` (items 9, 10,
+11, 12, 14). Item 13 was split into its own package. Nothing dropped.
+Mockup accepted: `mockups/forvo-audio-surface.html`.
+
+**Items 9, 10, 11 and 12 are one defect, not four.** `smia-api-realignment`
+reshaped stored settings into `machineTranslation{}`/`dictionary{}`, but that
+reshape happens only in a one-shot `onInstalled → "update"` migration
+(`settingsService.ts:40`), and every reader dereferences the result unguarded:
+`tooltipService.ts:104-106` (items 9 and 12 — throws on every hover),
+`inlineCaptureSurfaceService.ts:237` (item 10), `QuickNotePage.tsx:82` (item
+11 — the render throws, hence the white box). `stateManager` assigns the
+stored object raw on both its read paths. Whenever the migration does not
+land, all four surfaces die at once.
+
+The fix is **normalise on read, not migrate on an event** — one shared
+`normalizeSettings()` at every read point, mirroring the `normalizeTooltipTheme()`
+precedent already in this codebase one line away. Plus a popup error boundary,
+so the next unguarded dereference is reported rather than silent.
+
+Decisions the operator made:
+
+- **Heal silently.** No banner, no "settings were repaired" notice. The only
+  observable guarantee is that nothing is blank or dead. A visible notice was
+  offered and declined.
+- **One context-menu item, rendered flat.** Chrome renders a single
+  contributed item at top level and auto-groups two or more under the
+  extension's name. The operator wanted no submenu hop, so the recording-pill
+  entry goes; `Alt+Shift+R` keeps the capability. *The builder must confirm
+  this Chrome behaviour empirically before relying on it* — if two items do
+  render flat, the operator's preference was both ungrouped and the removal is
+  void.
+- **Forvo: diagnose before choosing a mechanism.** The clipboard write sits in
+  a `play` handler with no user activation, so Chrome drops it. A second cause
+  may be stacked behind it (a detached `new Audio()` never reaches a
+  document-level listener). The design fixes the *outcome*; the mechanism is
+  evidence-led, and establishing which cause it is is the first build task.
+- **Both Forvo destinations kept** — Copy the URL (stabbur's editor already
+  fetches a pasted audio link, so this works end-to-end with no stabbur
+  change) *and* Send to stabbur for a sha256. Repeated sends are
+  content-addressed, so duplicates are a non-issue.
+- **No contributor name** on the Forvo surface, at the operator's instruction:
+  reading Forvo's row markup is what the current adapter deliberately refuses
+  to do, and the pointer notch already disambiguates the row.
+- **No outbox for Forvo sends.** The bytes live behind a stable remote URL, so
+  queuing would duplicate megabytes to save one GET. Copy is the recovery.
+
+Corrected during the session: an unattached blob is **not** in a queryable
+pool. `stabbur/routes/blobs.py:23-32` — `POST /blobs` writes a file and
+returns a sha256 with **no database row**; nothing lists it. (The `unattached`
+query covers *captures*, not bare blobs.) Hence the hash gets its own copy
+control rather than a passing mention.
+
+Deferred to the builder's judgement (tier 2 — decide and log one line each):
+
+- Where the popup's error boundary sits in the router tree and what it renders.
+- Whether stabbur will accept its own `/blob/<sha256>` URL pasted into the
+  note editor's link input, given its private/loopback host check. **Verify,
+  do not assume** — if refused, show the bare hash; no acceptance criterion
+  depends on it.
+- Which module the shared `normalizeSettings()` lives in.
+
+Conflicts with settled decisions: none. Device plane (`docs/11`) untouched.
+D154 holds — hover-translate remains an external client; nothing here
+deploys it from this stack.
+
+## Design notes — segment recording (2026-12-20)
+
+Change: `hover-translate/openspec/changes/segment-recording` (item 13).
+Mockup accepted: `mockups/segment-recording.html`.
+
+**The item as written is not buildable and was re-scoped with the operator.**
+`yt-dlp` is a Python program; nothing runs it in a browser. It is also not on
+the smia side — it lives in **stabbur** (`/api/enrich/manual-link/filmot`) and
+**shadow**, and the root change `openspec/changes/ytdlp-client-unification` is
+actively rewriting that path right now.
+
+What makes the operator's instinct right anyway: the extension **already owns
+every piece** of a browser-side audio path — `tabAudioRecorderService` plus an
+offscreen document, `recordingPillService`, `AttachAudioPage`'s trim,
+`audioOutboxService`, and `videoController` — and is missing only the
+automation. The operator's own description was the design: *"open page on this
+second, press start and then press stop"*, automated. A six-second clip costs
+six seconds of real time instead of a whole-video download plus a bot-check
+fight.
+
+Decisions the operator made:
+
+- **The segment is the hovered subtitle cue**, and must be *easily* adjustable
+  — their explicit requirement, which is why the panel carries four
+  affordances rather than one.
+- **Keep both extend-by-cue affordances** (clicking the neighbour on the strip
+  *and* the `add prev` / `add next` buttons). The redundancy is wanted.
+- **Trigger from the inline capture surface**, which already carries the cue
+  timecode and provenance — one flow, one send.
+- **Restore the player's position and paused/playing state** on every exit
+  path, including cancel and failure.
+- **Cut faster-than-real-time recording.** Drawn in the mockup; tab capture
+  records what the element plays, so a 2× take lands pitch-shifted and is
+  unusable for a pronunciation note. Do not ship the control.
+- **Split this item into its own package**, so the four reliability fixes are
+  not held behind a feature of this size.
+
+The load-bearing design call, accepted: **record a pad, select the cue.**
+Recording is real-time, so widening after a take is expensive and trimming is
+free. Recording the cue plus a pad and defaulting the selection to the cue
+exactly makes the common repair ("300 ms more at the end") one drag inside
+audio already captured.
+
+Deliberately out of scope: **stabbur's and shadow's `yt-dlp` paths are not
+removed.** This adds a browser-side path for "I am on the page right now";
+the server still needs extraction for a pasted link. Keeping both is also what
+keeps this change clear of `ytdlp-client-unification`.
+
+Deferred to the builder's judgement (tier 2 — decide and log one line each):
+
+- The record shortcut. `Ctrl+R` as drawn **collides with browser reload** and
+  must be replaced.
+- Re-record semantics. The mockup reopens the pre-take panel using the current
+  trim as the new cue, which overwrites the displayed cue while provenance
+  keeps the original. Not settled; default to the less surprising reading
+  (reopen with the original cue).
+- Whether `tabCapture` can be muted to the operator while still capturing. If
+  it cannot, drop that setting rather than shipping a dead control.
+- Whether a second capture refusal on a page collapses the panel for that
+  page's lifetime.
+
+Note for the build phase: `CaptureService.buildSource()` currently sets
+`cueStartMs` and `cueEndMs` to the **same** `currentTimeMs` — there is no real
+cue span in the code today. Exposing the cue's true end, and its neighbours,
+is task 1 and everything else depends on it.
 
 Conflicts with settled decisions: none. Device plane (`docs/11`) untouched.
