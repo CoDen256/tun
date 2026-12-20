@@ -131,7 +131,7 @@ block.
 
 | package | status |
 |---|---|
-| Mjolnir sync rotation & insights | designed — `mjolnir/openspec/changes/sync-rotation-and-insights` + `openspec/changes/annotated-backup-commit` |
+| Mjolnir sync rotation & insights | building — `mjolnir/openspec/changes/sync-rotation-and-insights` + `openspec/changes/annotated-backup-commit` |
 | Mjolnir builder & gate fixes | designed — `mjolnir/openspec/changes/builder-audio-log-and-projector-refine` |
 | hover-translate & capture reliability | pending |
 | stabbur | designed — `stabbur/openspec/changes/stabbur-refurbishing-fixes` |
