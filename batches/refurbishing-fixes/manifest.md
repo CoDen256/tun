@@ -3,7 +3,7 @@
 ## Packages
 
 ### Mjolnir sync rotation & insights
-projects: mjolnir
+projects: mjolnir, backup
 
 1. add feature, for mjolnir sync, where i can bring back the cards to rotation, i am not sure what exactly has to be done, just unparked or also updated the stage idk. I should be able to select in ui some cards and bring them back. The target is currently to bring all archived cards from C30 Lexic. So i overwrite existing ones and it updates it on the remote and then i do pull on my phone. and mark this commit specially somehow 
 3. Mjolnir insights totally not working, some of the stuff is not displaying anything (The next 45 days, day by day) Selecting deck c30 for example doesn't change the graphics at all, leeaches stay the same, audio coverage, three memories per card, the whole library one cell per occuranc and other ones do not show up at all if filter is selected 
@@ -32,6 +32,56 @@ projects: hover-translate, mjolnir
 12. when hovered over subtitles in youtube nothing is displayed
 13. can we move yt-dlp to extension instead of making yt-dlp requests on smia side. currently its very long and very difficult to do it, maybe from extension it will be much faster?
 14. also the feature with forvo when i play the sound file it does not copy anything, actually it doesn't do anything at all.
+## Design notes — Mjolnir sync rotation & insights
+
+Designed 2026-12-20. Two changes, because the work has a per-project half:
+`mjolnir/openspec/changes/sync-rotation-and-insights` (items 1, 3, 4) and
+`openspec/changes/annotated-backup-commit` (the `backup/` half of item 1's
+"mark this commit specially"). Mockup accepted:
+`mockups/restore-rotation.html`. Nothing dropped or deferred — all three items
+are designed and captured.
+
+Decisions the operator made:
+
+- **The restore recipe is three fields.** `Stage 200 → 3`, `Park` key removed,
+  `AutoParkHit 2 → 1`. Everything else — `CF`, `Time`, `Tag`, `AutoTagHit`,
+  `numberOfReschedulings` — untouched, on the operator's "the less edits to the
+  target file the better". `AutoParkHit 1` is the operator's "last stage before
+  archive": per findings R4 the next review survived at the ceiling retires it
+  again.
+- **Keeping `Time` was measured, not assumed.** C30's 149 archived rows carry
+  due dates 2026-12-10 → 2026-12-28, so keeping `Time` gives 50 cards today and
+  the rest over eight days instead of a 149-card pile-up.
+- **Archived rows only.** A restore never touches a sibling occurrence of the
+  same card that is already in rotation (206 of C30's 355 rows).
+- **The commit is marked by an immediate, annotated backup run**, requested
+  through backup-console's existing `POST /api/run`. Hub never writes the git
+  clone (D164).
+- **Insights figures become live and renderers are contained**, both on the
+  operator's explicit instruction.
+- **The raw doc becomes a lazy tree plus a download link.**
+
+Things found during design that the build phase must honour:
+
+- The Insights breakage is a **regression from commit `c0823c686`**, which
+  switched the deck lookup to `c.D` after measuring a 360-card account. The
+  operator's document today carries **both** `D` (deck title) and `DECK_ID`
+  (deck code) on all 5,335 rows. The fix is a resolution order ending in the
+  card id's own deck prefix, which cannot drift.
+- `userdata-console`'s "no write actions" requirement is **amended, not
+  dropped** — exactly one confirmed write. `device-insights` stays read-only.
+- **Dev has no real account.** Twelve synthetic rows of ~1 KB. The change seeds
+  a dev fixture from `tun-backup/userdata/3wEnqPaPO2cSg2WOqNt6FXuZZvC3.json`;
+  without it no acceptance criterion here is observable and the package is
+  BLOCKED rather than passed.
+
+Deferred to the builder's judgement (tier 2):
+
+- The slice size and paging idiom for an expanded array in the raw-doc tree.
+- The shape of the `userdata_restores` row beyond the fields the spec names.
+- How the restore route encodes the table filter it re-resolves server-side.
+- Where exactly the Restores panel sits on the Sync page.
+
 ## Design notes — Mjolnir builder & gate fixes
 
 Designed 2026-12-20. One change, `builder-audio-log-and-projector-refine`, in
@@ -65,13 +115,20 @@ an operator decision; filed as a new backlog item, not fixed here.
 
 ## Dependencies
 
-None recorded — all four packages are independently implementable.
+Between packages: none — all four remain independently implementable.
+
+Within "Mjolnir sync rotation & insights": `annotated-backup-commit` (root
+`openspec/`, the `backup/` half) **before**
+`sync-rotation-and-insights` (`mjolnir/openspec/`). The mjolnir half degrades
+if the backup half is missing — the restore still applies and the Restores row
+simply shows no commit sha — so this is an ordering preference, not a hard
+block.
 
 ## Status
 
 | package | status |
 |---|---|
-| Mjolnir sync rotation & insights | pending |
+| Mjolnir sync rotation & insights | designed — `mjolnir/openspec/changes/sync-rotation-and-insights` + `openspec/changes/annotated-backup-commit` |
 | Mjolnir builder & gate fixes | designed — `mjolnir/openspec/changes/builder-audio-log-and-projector-refine` |
 | hover-translate & capture reliability | pending |
 | stabbur | pending |
