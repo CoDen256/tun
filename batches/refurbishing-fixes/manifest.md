@@ -26,6 +26,11 @@ change: `stabbur/openspec/changes/stabbur-refurbishing-fixes`
 7. picking up an example from example of an expression should add example to the target examples and add the sense of that expression as the new sense to the target sense, not put it in the ()
 8. i should be able to put a note to draft by specifying the note that replaces it's place. currently i do "duplicate" -> creates draft and then delete, i want it to be possible if want to put a ready note to the draft status
 
+Added by the operator during the design session (2026-12-20), verbatim:
+
+15. there are also some problems when i add examples from suggestions, from time to time it doesn't work, it just doesn't add anything, also same for expressions, sometimes when i say add to the sense it does nothing
+16. i want to add to this package automatic deletion of senses, if the definition has no senses or empty texts and no examples at all
+
 ### hover-translate & capture reliability
 projects: hover-translate
 change: `hover-translate/openspec/changes/capture-reliability`
@@ -163,7 +168,8 @@ block.
 
 ## Design notes — stabbur (2026-12-20)
 
-All three items locked in, none dropped or deferred. Change:
+All five items locked in, none dropped or deferred. Items 15 and 16 were added
+by the operator mid-session and captured into the same change. Change:
 `stabbur/openspec/changes/stabbur-refurbishing-fixes` (one change, one project).
 
 - **Item 6** — an explicit re-run control in the gate footer, not an automatic
@@ -177,6 +183,23 @@ All three items locked in, none dropped or deferred. Change:
   existing `POST /api/notes/<id>/move` transaction with the type left alone.
   The server change is that `type` becomes optional there.
 
+- **Item 15** — the "sometimes it does nothing" is one defect with two
+  surfaces, found by reading: candidate ids are positional, `fetchKind`
+  reassigns them on every provider answer, and a take resolves at *commit*,
+  so any lookup landing while a destination menu is open voids the key — and
+  all six failure paths return with no toast. Fix: resolve the payload when
+  the gesture starts, and no bail-out may be silent. `acceptance.md` A15.5
+  requires reproducing it on the pre-change build first.
+- **Item 16** — empty = no pills (blank pills count as none) and no examples;
+  complement and provider do not keep a sense alive; an examples-only sense is
+  kept (the SM10 migration shape). Removal is **live**, which the operator
+  chose over on-save with the retype hazard stated, plus a guard: the row the
+  caret is in waits until focus leaves. The save toast is explicitly NOT
+  changed. The same rule goes server-side in `_clean_senses`, silently.
+- **No mockups for 15 and 16** — agent's call, operator informed: 15 adds no
+  UI beyond messages on paths that are silent today, and 16's behaviour is
+  exactly the two cases the operator picked between.
+
 Left to the builder's judgement (tier 2, decide and log one line):
 
 - The phone layout for all three items — the design covers desktop only.
@@ -185,6 +208,10 @@ Left to the builder's judgement (tier 2, decide and log one line):
 - Whether the Back-to-draft confirmation is a step inside the Replace sheet or
   a separate dialog, as long as both halves are stated separately before the
   commit and it can be backed out of.
+- The exact wording of the abandoned-take messages (item 15), as long as each
+  names what was not applied.
+- How "the row the caret is in" is detected for item 16's guard — `E.sx.edit`,
+  DOM focus, or both — as long as A16.2 passes.
 
 Conflicts with settled decisions: none. Device plane (`docs/11`) untouched.
 

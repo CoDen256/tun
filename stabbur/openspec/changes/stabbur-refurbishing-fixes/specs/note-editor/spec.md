@@ -102,6 +102,84 @@ SHALL be able to return to the picker without committing.
 - **WHEN** the operator returns from that step to the picker
 - **THEN** nothing has changed on either note
 
+### Requirement: A take applies the candidate the gesture was started on
+A take SHALL resolve its payload when the gesture begins — the destination
+menu opening, or the drag starting — and the commit SHALL apply that resolved
+payload. A candidate lookup answering between the gesture's start and its
+commit SHALL NOT change what is applied, and SHALL NOT prevent the take.
+
+This SHALL hold for every take: a suggestion sense, a suggestion's own
+example, a Related sense line, and a Related example, by menu or by drag.
+
+A candidate's id MAY go stale; it SHALL be used only for the "used" marking,
+never to resolve content at commit time.
+
+#### Scenario: A lookup lands while the menu is open
+- **GIVEN** the Senses sheet is open and the operator has opened a suggestion's destination menu
+- **WHEN** a provider's lookup answers and rebuilds that provider's candidate list, and the operator then picks sense ①
+- **THEN** ① gains exactly the suggestion the menu was opened on
+
+#### Scenario: Continuing the gate while a drawer gesture is in flight
+- **GIVEN** the operator has opened a Related example's destination menu
+- **WHEN** the gate's Continue starts stage 2, which re-asks definitions and expressions, and the operator then picks a sense
+- **THEN** that example is added to the picked sense
+
+#### Scenario: The used mark may age, the content may not
+- **WHEN** a take's candidate no longer exists in the refreshed list
+- **THEN** the take that was already committed is unaffected and the note's content is unchanged by the refresh
+
+### Requirement: An abandoned take says so
+No take SHALL fail silently. When a take cannot be applied, the editor SHALL
+show a message naming what was abandoned, and SHALL leave the note unchanged
+with no dead undo step.
+
+#### Scenario: A destination that no longer exists
+- **WHEN** a take's destination sense was removed while the menu was open
+- **THEN** a message says the take was not applied, and the note is unchanged
+
+#### Scenario: Never a shrug
+- **WHEN** any take is abandoned for any reason
+- **THEN** something visible says so — a take that changes nothing and reports nothing is a defect
+
+### Requirement: An empty sense is removed as soon as it is not being edited
+A sense SHALL be removed when it holds no pill in any language — a blank or
+whitespace-only pill counting as none — **and** has no examples. A complement
+or a provider tag SHALL NOT keep such a sense. A sense that has examples SHALL
+be kept however empty its definition is.
+
+Removal SHALL be immediate, except for the sense the operator is editing: when
+the sense is open and holds the active pill editor or the caret, removal SHALL
+be deferred until focus leaves it. Removal SHALL participate in the senses
+editor's undo.
+
+#### Scenario: A sense emptied and left
+- **GIVEN** sense ② holds one nb pill and no examples
+- **WHEN** the operator deletes that pill and then clicks into sense ①
+- **THEN** ② is gone and the remaining senses are renumbered
+
+#### Scenario: Retyping a pill
+- **GIVEN** sense ② holds the single pill `samles` and no examples
+- **WHEN** the operator deletes it and, without leaving the row, types `samles seg`
+- **THEN** ② still exists and holds the pill `samles seg`
+
+#### Scenario: A complement is not content
+- **GIVEN** sense ② holds no pills, no examples and the complement `seg`
+- **WHEN** focus leaves that row
+- **THEN** ② is removed
+
+#### Scenario: Examples keep a sense alive
+- **GIVEN** sense ② holds no pills and two examples
+- **WHEN** focus leaves that row
+- **THEN** ② is kept, with both examples
+
+#### Scenario: An unfilled new sense
+- **WHEN** the operator presses "+ Add sense" and clicks elsewhere without typing
+- **THEN** that sense is removed
+
+#### Scenario: Emptied by a drag
+- **WHEN** the operator drags the last pill out of a sense that has no examples, into another sense
+- **THEN** the emptied sense is removed, and Undo restores both it and the pill
+
 ## MODIFIED Requirements
 
 ### Requirement: Expression sense lines and examples are pulled into senses as examples

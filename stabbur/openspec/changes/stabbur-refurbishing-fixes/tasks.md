@@ -26,14 +26,36 @@
 - [ ] 3.4 Add the confirmation step with the two halves stated separately plus the consumed-draft line, Back returning to the picker without committing (`mockups/gate-reload-and-draft.html`, section B).
 - [ ] 3.5 Commit through `/move` with the note's own type and the open form's unsaved values, then open the returned new draft and surface the result line.
 
-## 4. Tests
+## 4. Tests — items 6, 7, 8
 
 - [ ] 4.1 `tests/` — `/move` with the type omitted and with the note's own type: the new draft holds the pre-swap content, the ready note keeps id, type and `ready`, the picked draft is gone.
 - [ ] 4.2 `tests/` — the rejections: a draft note, a tombstone, a wrong-type replacement, a mismatched `source_lang`; and that `PATCH {"status":"draft"}` still answers `409` afterwards.
 - [ ] 4.3 `tests/` — a differing type still performs the NA6 type move, unchanged.
 - [ ] 4.4 Walk `acceptance.md` end to end in the running UI and record what was observed per criterion.
 
-## 5. Close
+## 5. Item 15 — takes resolve at gesture start
 
-- [ ] 5.1 Update `stabbur/CLAUDE.md` where it describes the gate and the drawer pull, annotating the superseded claims in place rather than deleting them.
-- [ ] 5.2 Add the ADR row for the `/move` generalisation to `docs/07-decisions.md`, noting that D176 is extended in reach, not amended.
+- [ ] 5.1 Reproduce the defect on the current build first, by A15.1's steps, and record what was observed. Do not start the fix against a guess.
+- [ ] 5.2 Add a resolve-now helper per take kind returning the payload the commit needs — a suggestion sense, a suggestion example, a drawer sense line, a drawer example — independent of any candidate list after it returns.
+- [ ] 5.3 Resolve at gesture start and carry the payload: the destination menus (`s-exuse`, `x-pull`, the sense `⋯` menus, `S.sact`/`S.spop`) and `dragstart` (`SDR`). The key rides along for the `Used ②` mark only.
+- [ ] 5.4 Make `sPerform` and `xPerformPull` apply the carried payload and never re-resolve. `sugById`/`xUnion` stay, for rendering and marking.
+- [ ] 5.5 Replace every surviving silent bail-out (`ui.js:1615, 1629, 1637, 1652, 1664, 3165`) with a toast naming what was abandoned, keeping the `E.sx.undo.pop()` so no dead undo step is left.
+- [ ] 5.6 Check the `Used` marks still land correctly when the list refreshed mid-gesture, and that a mark pointing at a vanished candidate degrades quietly rather than throwing.
+
+## 6. Item 16 — empty senses
+
+- [ ] 6.1 Add the emptiness test — no pill in any language after trimming, and no examples; complement and provider ignored — as one helper used by both the live rule and the save path.
+- [ ] 6.2 Apply it live after every senses mutation, skipping the sense that is open and holds the active pill editor or the caret (`E.sx.edit.c`, or focus inside the row), and re-applying when focus leaves that row.
+- [ ] 6.3 Make the removal part of the existing `sSnap`/`toastUndo` step of whatever gesture emptied the sense, so one Undo restores both.
+- [ ] 6.4 `routes/notes.py` — drop such senses in `_clean_senses`, silently, which covers save, merge, replace, move and import at once. Amend its docstring: an empty definition is still accepted *with examples*, which is the SM10 case it was written for.
+- [ ] 6.5 Leave the save toast exactly as it is (operator, explicit).
+
+## 7. Tests — items 15 and 16
+
+- [ ] 7.1 `tests/` — `_clean_senses` drops the empty cases (no pills, blank pills, complement-only) and keeps the examples-only sense; a merge carrying an empty sense stores none and still succeeds.
+- [ ] 7.2 Walk A15.1–A15.8 and A16.1–A16.11 in the running UI, including the pre-change reproduction in A15.5.
+
+## 8. Close
+
+- [ ] 8.1 Update `stabbur/CLAUDE.md` where it describes the gate and the drawer pull, annotating the superseded claims in place rather than deleting them; add the take-resolution and empty-sense rules.
+- [ ] 8.2 Add the ADR row for the `/move` generalisation to `docs/07-decisions.md`, noting that D176 is extended in reach, not amended.

@@ -16,6 +16,13 @@ Current state, verified in the code during the session:
   example under one) to a flat `{nb, en?, de?}`, and `placeExample` puts it in
   a sense, a new sense or the tray. The `rl` path builds
   `` `${expr} (${def.nb.join('; ')})` `` when the line has no en/de pills.
+- A take is resolved at commit, not at gesture start: `sPerform` calls
+  `sugById(d.a)` and `xPerformPull` calls `pullOneItem` only after the
+  destination is chosen, against positional ids that `fetchKind` reassigns on
+  every provider answer. Six failure paths return silently (D7 below).
+- Nothing removes an empty sense. `_clean_senses` deliberately accepts an
+  empty `definition` (SM10's migrated examples-only senses) and has no rule
+  about a sense that is empty of everything.
 - A ready note's Draft button is rendered disabled (`ui.js:2131`) with the
   D176 tooltip. **`POST /api/notes/<id>/move` already performs exactly the
   transaction "Back to draft" needs** — a new draft carrying the ready note's
@@ -34,6 +41,9 @@ Current state, verified in the code during the session:
   own shape — pills per language, a complement — instead of a string.
 - Give "this ready note's content needs rework" a single verb that cannot be
   left half-done, without weakening D176.
+- Make a take apply what the operator was looking at when they started it,
+  and make every abandoned gesture say so.
+- Stop empty senses accumulating, without the editor eating a row mid-edit.
 
 **Non-Goals:**
 
@@ -168,6 +178,94 @@ The disabled Draft button and its D176 tooltip stay — this action lives in the
 note's `⋯` menu, not in the status control, because it is a structural move,
 not a status change.
 
+### D7 — A take resolves when the gesture starts, not when it commits
+
+The reported symptom — "from time to time it just doesn't add anything", for
+both suggestion examples and expressions — is one defect with two surfaces,
+and it is not random.
+
+*The mechanism.* Candidate ids are positional: `` `${p}-${ci}-${si}` `` for
+definitions (`ui.js:1032`), `` `${p}-${i}` `` for expressions (`ui.js:1056`).
+`fetchKind` replaces a provider's whole slot on every answer
+(`st.P[p] = { ...res, loading: false, query: q }`), so each answer reassigns
+every id in that list. A take, though, resolves **at commit**: `sPerform`
+calls `sugById(d.a)` after the destination is picked, and `xPerformPull`
+calls `pullOneItem` → `xUnion(rowKey)` the same way. Any lookup that lands in
+the window between opening the destination menu and clicking a sense
+invalidates the key the menu is holding.
+
+The window is wide and routinely open: the gate's Continue starts Stage 2,
+which re-asks **both** definitions and expressions with the agreed headword;
+a per-provider re-run does it; `swapVariant` re-asks every headword-keyed
+kind; a slow provider simply finishes late. More enabled providers, wider
+window — which is what makes it feel intermittent rather than structural.
+
+*Why it is silent.* All six failure paths are
+`{ E.sx.undo.pop(); return; }` — `ui.js:1615, 1629, 1637, 1652, 1664, 3165`.
+They drop the undo snapshot and return with no toast, no log and no visible
+change. The operator's "it does nothing" is literally what the code does.
+
+*The worse case this also closes.* When the refreshed list has a different
+length, a stale positional id can resolve to a **different** candidate. Today
+that take succeeds and quietly writes the wrong content — a failure the
+operator would have no way to attribute.
+
+**The fix.** Resolve the payload when the gesture *begins* and carry it:
+
+- opening a destination menu (`s-exuse`, `x-pull`, the sense `⋯` menus) and
+  starting a drag (`dragstart`) resolve the candidate **once**, and store the
+  resolved `{def, complement, examples}` / `{nb, en?, de?}` alongside the key;
+- the commit applies that held payload and never re-resolves;
+- the key is kept only for the `Used ②` marking, which is allowed to go stale
+  — a mark pointing at a candidate that no longer exists is cosmetic.
+
+*Alternatives considered.* Content-addressed candidate ids (hash the
+candidate instead of its position) would also survive a refresh, but they fix
+only the lookup, not the window — a candidate genuinely gone from the new
+answer still cannot be resolved, and the gesture still has to fail. Holding
+the payload makes the question moot. Freezing lookups while a menu is open was
+rejected outright: it makes correctness depend on suppressing work the
+operator asked for.
+
+**And no bail-out may be silent.** Every remaining
+`E.sx.undo.pop(); return;` gets a message naming what was abandoned. This is
+not polish: a silent no-op is indistinguishable from a click that missed, so
+the class of defect cannot be reported accurately, which is why this one
+survived as "sometimes". A wrong toast is a bug report; no toast is a shrug.
+
+### D8 — An empty sense is removed live, except the one being edited
+
+A sense is **empty** when no language line holds a pill — a blank or
+whitespace-only pill counting as none — **and** it has no examples. A
+complement and a provider tag do not keep it alive: a complement with no
+meaning behind it says nothing. A sense with examples and an empty
+`definition` is **kept**, which is both the operator's call and the shape
+`notes-schema` SM10 describes for migrated notes; `_clean_senses`'s comment
+explaining why an empty definition is accepted stays true.
+
+*Live, with one exception.* The row disappears as soon as it becomes empty —
+except while it is the sense the operator is working in. "Working in" means
+the sense is open and holds the active pill editor or the caret
+(`E.sx.edit.c === sense._id`, or focus inside that row). Removal for that row
+is deferred until focus leaves it. Without the exception the editor eats
+in-progress work: deleting a pill and adding its replacement are two separate
+gestures in this editor, so retyping `samles` as `samles seg` passes through
+an empty row every time.
+
+The operator chose live over on-save with the trade-off stated, and then chose
+the guard. Both are recorded because the first is the surprising one.
+
+*Server-side too, silently.* The same rule goes into `_clean_senses`, which
+every write path already passes through — save, merge, replace, move, import,
+and the API. That closes the paths the editor never sees and cleans stored
+notes as they are rewritten. **The save toast is not changed** (operator,
+explicitly): the removal is not news, and with live removal in the editor the
+server's count is normally zero anyway.
+
+*Undo.* Live removal participates in the senses editor's existing undo
+(`sSnap`/`toastUndo`) like any other mutation, so a row removed by this rule
+comes back with the gesture that emptied it.
+
 ## Risks / Trade-offs
 
 - **The operator presses re-run, gets a worse list, and has lost the old one.**
@@ -205,9 +303,28 @@ not a status change.
   same-type replacement draft, an unchanged `source_lang` — are the ones doing
   the protecting, and all stay.
 
+- **A held payload can be stale in a different way**: the operator opens a
+  menu, a refresh brings a *better* answer, and the commit still applies the
+  one they were looking at. → Correct, and the point. The gesture commits what
+  the operator saw when they started it; anything else is the UI changing its
+  mind mid-click.
+
+- **Live removal fights an editing idiom somewhere not yet found.** The guard
+  covers the known one (delete-then-retype a pill). Another could exist — a
+  drag that empties a sense on pickup, say. → The rule participates in the
+  editor's undo, so the cost of being wrong is one `Undo`, and `acceptance.md`
+  tests the drag case explicitly.
+
+- **Dropping empty senses server-side rewrites stored notes on an unrelated
+  save.** → Intended, and the removal is of rows that carry nothing. The
+  examples-only shape the migration created is explicitly kept, so no migrated
+  content is at risk.
+
 ## Migration Plan
 
-None. No schema change, no migration, no one-time data fix. The gate and the
+None. No schema change, no migration, no one-time data fix — stored notes
+holding an empty sense are cleaned the next time they are written, not swept
+in advance. The gate and the
 drawer are client-side; the merge flag is additive and defaults off.
 
 Rollback is a revert: nothing written by this change is in a shape the previous

@@ -5,13 +5,15 @@ end state, to be confirmed by **looking at the running UI** in dev compose with
 claude-in-chrome — never by reading code, and never by an agent that wrote the
 code. A criterion passes only when the described state was actually seen.
 
-Setup for all three items: `cd stabbur && docker compose up` (its
+Setup for all five items: `cd stabbur && docker compose up` (its
 `compose.override.yaml` publishes the port), the editor open on a word note, a
 desktop viewport. The gate's setting (Settings → Prefill → Inflection gate) is
 on, which is the default.
 
 Reference mockups: `mockups/gate-reload-and-draft.html` (items 6 and 8),
-`mockups/expression-pull-into-senses.html` (item 7).
+`mockups/expression-pull-into-senses.html` (item 7). Items 15 and 16 have no
+mockup by design decision — 15 adds no UI beyond messages on paths that are
+silent today, and 16's whole behaviour is the two cases in A16.1 and A16.2.
 
 ---
 
@@ -158,3 +160,90 @@ changes.
 works exactly as before: picking another type on a ready note opens the Move
 sheet and commits to a new draft of the new type. *(Regression check — the same
 route now serves both.)*
+
+---
+
+## Item 15 — takes apply what the gesture was started on, and never fail silently
+
+The repro below is **deterministic** — it does not rely on catching a race.
+Use a note with at least two definitions providers enabled, so one list can be
+rebuilt while another gesture is open.
+
+**A15.1 (the repro, menu)** Open the Senses sheet on a word note. Open a
+suggestion's destination menu. Without closing it, trigger a candidate
+refresh — press a provider's re-run in the sheet, or let the gate's Continue
+start stage 2. Then pick sense ①. **① gains exactly the suggestion the menu
+was opened on**, with its pills and examples intact.
+
+**A15.2 (the repro, drag)** Same, but begin a drag from a suggestion row,
+trigger the refresh mid-drag, and drop on sense ①. Same result.
+
+**A15.3 (the repro, expressions)** Open the Related drawer, open a drawer
+example's destination menu, trigger a refresh of the expressions candidates
+(the drawer's shared-query re-run, or the gate's Continue), then pick a sense.
+The example is added to that sense.
+
+**A15.4 (the wrong-content case)** Construct a refresh that returns a
+**different number** of candidates for the same provider — change that
+provider's per-provider query in the sheet and re-run it. With a destination
+menu already open on a candidate from the old list, commit. The content
+applied is the one the menu was opened on, not whatever now sits at that
+index. *(Check the pills, not just that something arrived.)*
+
+**A15.5** Before this change, A15.1–A15.4 produce **no visible change at all**.
+Confirm at least one of them reproduces that way on the pre-change build, so
+the fix is known to address the reported defect rather than a guess.
+
+**A15.6** Every remaining abandon path shows a message. Force one — commit a
+take whose destination sense was deleted while the menu was open — and a
+message names what was not applied. Nothing in the senses editor changes.
+
+**A15.7** Grep the senses/drawer gesture code for `undo.pop()` and confirm
+every surviving site is accompanied by a visible message. *(The one
+code-reading check in this document; it exists because the defect class is
+"produces nothing observable", which cannot be swept for by observation.)*
+
+**A15.8** Normal takes are unaffected: taking a suggestion into a sense, into
+a gap, and into Unsorted all still work with no refresh in play, and `Undo`
+still restores each.
+
+---
+
+## Item 16 — empty senses are removed
+
+**A16.1** With sense ② holding one nb pill and no examples: delete the pill,
+then click into sense ①. ② is gone and the remaining senses are renumbered.
+
+**A16.2 (the guard)** With sense ② holding the single pill `samles` and no
+examples: delete the pill and, **without leaving the row**, type `samles seg`.
+② still exists and holds `samles seg`. It did not vanish between the two
+gestures.
+
+**A16.3** Press `+ Add sense` and click elsewhere without typing. The new
+sense is removed.
+
+**A16.4** A sense holding no pills, no examples and the complement `seg` is
+removed once focus leaves it.
+
+**A16.5** A sense holding no pills and two examples is **kept**, with both
+examples. *(The SM10 shape. This one must not be swept.)*
+
+**A16.6** Drag the last pill out of a sense that has no examples into another
+sense. The emptied sense is removed, and `Undo` restores both the sense and
+the pill.
+
+**A16.7** Save a note that had an empty sense removed. The **save toast is
+unchanged** — no count, no mention of senses. *(Operator's explicit call.)*
+
+**A16.8** `POST`/`PATCH` a note via the API with
+`senses:[{definition:{}, examples:[]}, {definition:{nb:["samles"]}, examples:[]}]`.
+The write succeeds and `GET` returns exactly one sense.
+
+**A16.9** Same for `{definition:{nb:["  "]}, examples:[]}` (blank pill) and
+`{definition:{}, complement:"seg", examples:[]}` — neither is stored.
+
+**A16.10** A merge whose result would carry an empty sense stores none, and
+the merge itself succeeds.
+
+**A16.11** Open a stored note that already has an empty sense, from before this
+change. It is not shown, and saving the note persists its removal.
