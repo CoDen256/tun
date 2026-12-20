@@ -19,6 +19,9 @@ projects: mjolnir
  - cut the number of senses per language to 1, except for nb. So for en and de, its always only the first sense
 
 ### stabbur
+projects: stabbur
+change: `stabbur/openspec/changes/stabbur-refurbishing-fixes`
+
 6. add option to reload the gate to pickup changes in the title even if i already see the suggestions. Now i have to press "continue" and then back to reload the gate for it to pickup the changes in the title, i want manual button for that.- 
 7. picking up an example from example of an expression should add example to the target examples and add the sense of that expression as the new sense to the target sense, not put it in the ()
 8. i should be able to put a note to draft by specifying the note that replaces it's place. currently i do "duplicate" -> creates draft and then delete, i want it to be possible if want to put a ready note to the draft status
@@ -131,4 +134,31 @@ block.
 | Mjolnir sync rotation & insights | designed — `mjolnir/openspec/changes/sync-rotation-and-insights` + `openspec/changes/annotated-backup-commit` |
 | Mjolnir builder & gate fixes | designed — `mjolnir/openspec/changes/builder-audio-log-and-projector-refine` |
 | hover-translate & capture reliability | pending |
-| stabbur | pending |
+| stabbur | designed — `stabbur/openspec/changes/stabbur-refurbishing-fixes` |
+
+## Design notes — stabbur (2026-12-20)
+
+All three items locked in, none dropped or deferred. Change:
+`stabbur/openspec/changes/stabbur-refurbishing-fixes` (one change, one project).
+
+- **Item 6** — an explicit re-run control in the gate footer, not an automatic
+  re-ask on text change: the operator rejected the debounce because the gate's
+  list is a pick surface and must not move under a row being aimed at.
+- **Item 7** — the destination decides the shape (gap → new sense, existing
+  sense → pill union, tray → example only), and the expression's leftover
+  against the headword becomes the new sense's complement. Operator's wording:
+  *"sense of the drawer should go to the selected sense"*.
+- **Item 8** — NOT an un-readying. D176 stands unamended; the action is the
+  existing `POST /api/notes/<id>/move` transaction with the type left alone.
+  The server change is that `type` becomes optional there.
+
+Left to the builder's judgement (tier 2, decide and log one line):
+
+- The phone layout for all three items — the design covers desktop only.
+- The exact icon and copy of the gate's re-run control and the drawer's
+  binding mark; the mockups show one tasteful option, not a locked one.
+- Whether the Back-to-draft confirmation is a step inside the Replace sheet or
+  a separate dialog, as long as both halves are stated separately before the
+  commit and it can be backed out of.
+
+Conflicts with settled decisions: none. Device plane (`docs/11`) untouched.

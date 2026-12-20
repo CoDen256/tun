@@ -1,0 +1,668 @@
+<title>stabbur — gate reload &amp; back to draft</title>
+<style>
+/* ===== stabbur/ui/ui.css — the rules this mockup uses, copied verbatim ===== */
+:root{
+  --bg:#fbfbfc; --surface:#ffffff; --sunk:#f2f3f5; --ink:#101318; --ink-2:#3a3f47; --mute:#6c727d; --faint:#a3a8b0;
+  --line:#e6e8ec; --line-2:#d4d7dd; --accent:#2747d0; --accent-ink:#ffffff; --accent-soft:#e9edfb; --val:#1f3a8f;
+  --ok:#1d7f55; --warn:#a66a12; --danger:#bf3434; --danger-soft:#fbecec; --wave:#cdd1d8;
+  --chrome:#eceef1; --scrim:rgba(16,19,24,.28); --shadow:0 18px 50px rgba(16,19,24,.16);
+  --warn-soft:#fbf2e2; --warn-line:#ecd3a6;
+  --mk-bg:#1a1a1a; --mk-bg2:#262626; --mk-line:#444444; --mk-fg:#f3f3f3; --mk-dim:#bbbbbb; --mk-hi:#ffcc33;
+  --f-hw:"Schibsted Grotesk","Inter",system-ui,sans-serif;
+  --f-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-ipa:"Charis SIL","Noto Sans","Doulos SIL","Gentium Plus","Lucida Grande","Segoe UI",serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1013; --surface:#14171b; --sunk:#1b1e23; --ink:#eceef1; --ink-2:#c2c6cd; --mute:#8f95a0; --faint:#5b616a;
+  --line:#24282e; --line-2:#333841; --accent:#8aa2ff; --accent-ink:#0a0e1c; --accent-soft:#1b2342; --val:#b9c8ff;
+  --ok:#4cc38a; --warn:#e0a84a; --danger:#f07a7a; --danger-soft:#3a1b1d; --wave:#3a3f47;
+  --chrome:#08090b; --scrim:rgba(0,0,0,.55); --shadow:0 18px 50px rgba(0,0,0,.5);
+  --warn-soft:#2a2113; --warn-line:#5a4521; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1013; --surface:#14171b; --sunk:#1b1e23; --ink:#eceef1; --ink-2:#c2c6cd; --mute:#8f95a0; --faint:#5b616a;
+  --line:#24282e; --line-2:#333841; --accent:#8aa2ff; --accent-ink:#0a0e1c; --accent-soft:#1b2342; --val:#b9c8ff;
+  --ok:#4cc38a; --warn:#e0a84a; --danger:#f07a7a; --danger-soft:#3a1b1d; --wave:#3a3f47;
+  --chrome:#08090b; --scrim:rgba(0,0,0,.55); --shadow:0 18px 50px rgba(0,0,0,.5);
+  --warn-soft:#2a2113; --warn-line:#5a4521; color-scheme:dark}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--chrome);color:var(--ink);font:15px/1.45 var(--f-ui);-webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i.s{width:13px;height:13px}
+@keyframes rot{to{transform:rotate(360deg)}}
+@keyframes sk{to{background-position:-200% 0}}
+
+/* ---------- app shell ---------- */
+.device{position:relative;flex:1;min-height:0;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;min-height:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,min(48px,4vw));width:100%}
+.top{display:flex;align-items:center;gap:14px;height:56px;border-bottom:1px solid var(--line)}
+.wm{font:700 15px var(--f-hw);letter-spacing:-.01em}
+.wm i{font-style:normal;color:var(--accent)}
+.nav{display:flex;gap:2px;margin-left:auto}
+.nav button{padding:6px 6px;border-radius:6px;color:var(--mute);font-size:13.5px;white-space:nowrap}
+.nav button[aria-current="page"]{color:var(--ink);font-weight:500}
+.nav button:hover{color:var(--ink)}
+
+/* editor head */
+.belt{display:flex;align-items:center;gap:12px;padding-top:14px}
+.qbtn{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500;padding:4px 0;white-space:nowrap}
+.qbtn svg.i{color:var(--mute);width:14px;height:14px}
+.pos{margin-left:auto;font:500 12.5px var(--f-mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.track{height:2px;background:var(--line);margin-top:8px;position:relative}
+.track span{position:absolute;inset:0 auto 0 0;background:var(--ink-2)}
+.dmeta{display:flex;align-items:center;gap:16px;padding-top:26px;flex-wrap:wrap}
+.dmeta .meta{flex:1}
+.meta{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);min-height:28px;flex-wrap:wrap}
+.meta .dot{width:3px;height:3px;border-radius:50%;background:var(--faint);display:inline-block}
+.st{display:inline-flex;align-items:center;gap:5px}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid var(--faint)}
+.st.ready{color:var(--ok)}.st.ready::before{background:var(--ok);border-color:var(--ok)}
+.tpill{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 11px;border-radius:999px;background:var(--ink);color:var(--bg);font:500 12.5px var(--f-ui);white-space:nowrap;flex:none}
+.tpill svg.i{width:12px;height:12px}
+.hwrow{display:flex;align-items:center;gap:6px;min-width:0}
+.hw{flex:1;min-width:0;border:0;background:transparent;resize:none;overflow:hidden;color:var(--ink);font:600 60px/1.1 var(--f-hw);letter-spacing:-.03em;padding:4px 0 6px;outline:none;border-bottom:1px solid transparent}
+.hw:focus{border-bottom-color:var(--accent)}
+.hwrow .tpill{align-self:flex-end;margin:0 0 16px 10px}
+.zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));border-top:1px solid var(--line);margin-top:18px}
+.zone{padding:22px 32px 30px;display:flex;flex-direction:column;gap:22px;min-width:0}
+.zone:first-child{padding-left:0}
+.zone:last-child{padding-right:0}
+.zone+.zone{border-left:1px solid var(--line)}
+.zh{display:flex;align-items:center;gap:10px;font:600 16px var(--f-hw);letter-spacing:-.01em;color:var(--ink)}
+.zh .sp{flex:1}
+.gline{display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);padding:14px 0 24px;font-size:13.5px;color:var(--mute);flex-wrap:wrap}
+.gline .zh{color:var(--mute);font-size:15px}
+.opt-tag{font:400 10.5px var(--f-mono);color:var(--faint)}
+.mk{display:inline-flex;align-items:center;gap:3px;font:500 10px var(--f-mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.mk::before{content:"";width:6px;height:6px;border-radius:50%;border:1.4px solid var(--faint)}
+.mk.full::before{background:var(--ok);border-color:var(--ok)}
+.mk.gate::before{border-color:var(--accent);background:var(--accent)}
+.mk.gate{color:var(--accent)}
+
+/* fields */
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fl{display:flex;align-items:center;gap:7px;min-height:28px;flex-wrap:wrap}
+.fl label,.fl .lb{font:600 10.5px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.fl .grow{flex:1}
+.sg{position:relative;width:30px;height:28px;display:inline-grid;place-items:center;color:var(--mute);border-radius:6px;flex:none}
+.sg:hover{color:var(--accent);background:var(--accent-soft)}
+.in{width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;padding:6px 0 7px;font-size:16px;color:var(--val);outline:none;border-radius:0}
+.in:focus{border-bottom-color:var(--accent)}
+.in::placeholder{color:var(--faint)}
+.in.ipa{font:19px var(--f-ipa)}
+.selbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:6px 0 7px;font-size:16px}
+.selbtn span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--val)}
+.selbtn svg.i{color:var(--mute);width:14px;height:14px}
+.selbtn:hover{border-bottom-color:var(--ink-2)}
+.para{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+.para .f{gap:0}
+.para .k{font-size:11px;color:var(--faint);letter-spacing:.02em}
+.para .in{font-size:15px}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;align-items:flex-start;gap:10px;border-bottom:1px solid var(--line)}
+.row .in{border-bottom:0}
+.row .n{font:500 11px var(--f-mono);color:var(--faint);padding-top:10px;width:14px;flex:none;font-variant-numeric:tabular-nums}
+.empty{font-size:13.5px;color:var(--faint);padding:8px 0;border-bottom:1px dashed var(--line-2)}
+.add{align-self:flex-start;font-size:13.5px;color:var(--accent);padding:8px 0 0}
+.skel{height:14px;margin:12px 0;border-radius:4px;background:linear-gradient(90deg,var(--sunk),var(--line),var(--sunk));background-size:200% 100%;animation:sk 1.1s linear infinite}
+.skq{font:11px var(--f-mono);color:var(--faint)}
+.waitf{height:34px;border-bottom:1px dashed var(--line-2);color:var(--faint);display:flex;align-items:center}
+.waitf svg.i{width:14px;height:14px}
+.noaudio{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line-2);color:var(--faint);font-size:13.5px}
+.lnk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);padding:4px 0;white-space:nowrap}
+.lnk:hover{color:var(--accent)}
+.lnk svg.i{width:14px;height:14px}
+.srch{display:flex;align-items:center;gap:10px}
+.srch .box{flex:1;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line-2);color:var(--mute);min-width:0}
+.srch .box:focus-within{border-color:var(--accent)}
+.srch .in{border:0}
+
+/* ---------- the inflection gate ---------- */
+.gate{display:flex;flex-direction:column;gap:10px}
+.prv{border:1px solid var(--line-2);border-radius:10px;padding:0 12px;overflow:hidden;background:var(--surface)}
+.prv .cd:last-child{border-bottom:0}
+.prvh{display:flex;align-items:center;gap:8px;font:600 12.5px var(--f-mono);color:var(--ink);background:var(--sunk);margin:0 -12px;padding:6px 12px;min-height:34px;border-bottom:1px solid var(--line-2)}
+.prvh .sp{flex:1}
+.prvh .c{color:var(--faint);font-weight:400;white-space:nowrap}
+.prvh .q{font:400 11.5px var(--f-mono);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.prvh .q.stale{color:var(--warn)}
+.cd{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.cd .v{flex:1;min-width:0}
+.cd .v b{font-weight:500;font-size:15px;overflow-wrap:anywhere}
+.cd .v small{display:block;font:11.5px var(--f-mono);color:var(--mute);overflow-wrap:anywhere}
+.pm{display:inline-block;vertical-align:2px;margin-left:7px;font:500 9.5px/15px var(--f-mono);padding:0 5px;border-radius:3px;background:var(--accent-soft);color:var(--accent)}
+.use{height:30px;padding:0 12px;border-radius:7px;border:1px solid var(--line-2);font-size:13px;font-weight:500;flex:none}
+.use:hover{border-color:var(--accent);color:var(--accent)}
+.use.done{border-color:transparent;color:var(--ok)}
+.mt{border-collapse:collapse;font-size:13.5px;margin:2px 0 4px}
+.mt th{font:400 11.5px var(--f-ui);color:var(--mute);text-align:left;padding:2px 14px 2px 0;white-space:nowrap;vertical-align:top}
+.mt td{padding:2px 0;color:var(--ink);font-weight:500}
+.cd.inf{align-items:flex-start}
+.cd.inf .use{margin-top:4px}
+.cd.inf .v>b{display:block;padding-bottom:2px}
+.none{font-size:13px;color:var(--faint);padding:6px 0 8px}
+.gedit{display:flex;flex-direction:column;gap:14px}
+.gedit .ghw{font:600 19px var(--f-hw);color:var(--ink)}
+.gf{display:flex;align-items:center;gap:8px}
+.gf .sp{flex:1}
+.go{height:34px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:13.5px;padding:0 14px;flex:none;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.go:hover{filter:brightness(1.07)}
+.rg{position:relative;width:20px;height:20px;display:grid;place-items:center;flex:none}
+.rg svg{position:absolute;inset:0;width:20px;height:20px;transform:rotate(-90deg)}
+.rg .tr{stroke:currentColor;opacity:.3}
+.rg .ar{stroke:currentColor;transition:stroke-dashoffset 1s linear}
+.rg i{font:600 10px/1 var(--f-mono);font-style:normal;font-variant-numeric:tabular-nums}
+.hold{height:34px;min-width:34px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);display:inline-grid;place-items:center;flex:none}
+.hold:hover{border-color:var(--ink-2);color:var(--ink)}
+.hold svg.i{width:14px;height:14px}
+/* NEW (this design): the gate's re-run button. Quiet by default; it picks up
+   the accent only while the gate's list is older than the text. */
+.hold.rerun.sug{border-color:var(--accent);color:var(--accent)}
+.hold.rerun[disabled]{opacity:.6;border-color:var(--line-2);color:var(--mute)}
+.hold.rerun.spin svg.i{animation:rot .8s linear infinite}
+kbd{font:500 10.5px var(--f-mono);color:var(--faint);border:1px solid var(--line-2);border-radius:3px;padding:0 4px;line-height:15px}
+.go kbd{color:inherit;opacity:.7;border-color:currentColor}
+
+/* bar */
+.bar{flex:none;border-top:1px solid var(--line);background:var(--surface);padding:10px 12px;position:relative;z-index:8}
+.bari{display:flex;align-items:center;gap:8px;max-width:1240px;margin:0 auto;padding:0 max(16px,min(48px,4vw))}
+.ib{height:44px;min-width:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:7px;color:var(--ink-2);padding:0 10px;font-size:14px;white-space:nowrap}
+.ib:hover{background:var(--sunk);color:var(--ink)}
+.pfb{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line-2);font-size:13.5px;font-weight:500;color:var(--ink);background:var(--surface);flex:none;white-space:nowrap}
+.pfb svg.i{color:var(--accent);width:16px;height:16px}
+.pfb:hover{border-color:var(--accent)}
+.pri{min-width:200px;height:44px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:0 18px;flex:0 0 auto;white-space:nowrap}
+.pri:hover{filter:brightness(1.07)}
+.pri.clean{background:var(--sunk);color:var(--mute);font-weight:500}
+.pri:disabled{background:var(--sunk);color:var(--faint);filter:none}
+.bari .sp{flex:1}
+.stseg{display:flex;border:1px solid var(--line-2);border-radius:10px;height:44px;overflow:hidden;flex:none}
+.stseg button{padding:0 9px;font-size:13.5px;color:var(--mute)}
+.stseg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.stseg button:disabled{color:var(--faint)}
+.toast{position:absolute;left:50%;bottom:84px;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);font-size:13.5px;padding:9px 14px;border-radius:9px;opacity:0;transition:.2s;z-index:40;white-space:nowrap;pointer-events:none;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ⋯ tray */
+.pop{position:absolute;z-index:30;bottom:70px;right:max(16px,calc((100% - 1240px)/2 + 48px));min-width:250px;background:var(--surface);border:1px solid var(--line-2);border-radius:12px;box-shadow:var(--shadow);padding:6px}
+.pop button{display:flex;flex-wrap:wrap;align-items:center;gap:10px;width:100%;padding:10px;border-radius:8px;font-size:14px;text-align:left;color:var(--ink)}
+.pop button:hover{background:var(--sunk)}
+.pop button small{display:block;width:100%;font-size:11.5px;color:var(--mute);font-weight:400;padding-top:2px}
+.pop button.danger{color:var(--danger)}
+.pop .sep{height:1px;background:var(--line);margin:5px 4px}
+
+/* sheet (the Replace picker) */
+.sheetwrap{position:absolute;inset:0;z-index:20;display:flex;flex-direction:row;justify-content:flex-end}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.sheet{position:relative;background:var(--surface);width:min(470px,100%);height:100%;display:flex;flex-direction:column;border-left:1px solid var(--line-2);animation:side .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes side{from{transform:translateX(30px);opacity:.4}}
+.sh{display:flex;align-items:center;gap:10px;padding:16px 20px 6px}
+.sh h3{margin:0;font:600 17px var(--f-hw);letter-spacing:-.01em}
+.sh .sp{flex:1}
+.sh .ib{height:34px;min-width:34px;padding:0}
+.shb{overflow-y:auto;padding:4px 20px 24px;flex:1;min-height:0}
+.shfoot{display:flex;flex-direction:column;gap:0;padding:12px 20px 16px;border-top:1px solid var(--line)}
+.shfoot .why{font-size:12px;color:var(--mute);padding-bottom:8px}
+.shfoot .fr{display:flex;gap:8px}
+.shfoot .pri{flex:1;min-width:0}
+.shfoot .sec{height:44px;border-radius:10px;border:1px solid var(--line-2);font-weight:500;padding:0 16px;white-space:nowrap;color:var(--ink);flex:none}
+.shfoot .sec:hover{border-color:var(--ink-2)}
+.mstep{display:flex;align-items:center;gap:8px;padding:18px 0 4px;font:600 10.5px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.mstep .n{width:18px;height:18px;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;font:500 10px var(--f-mono);letter-spacing:0;color:var(--ink-2)}
+.mstep.warn .n{background:var(--warn);border-color:var(--warn);color:var(--surface)}
+.rfwhy{font-size:13.5px;color:var(--ink-2);line-height:1.5;padding:4px 0 10px}
+.rfwhy b{color:var(--ink);font-weight:600}
+.rfhint{font-size:12px;color:var(--faint);padding:6px 0 2px}
+.rfl{max-height:300px;overflow-y:auto;margin-top:6px}
+.cd.rf{cursor:pointer}
+.cd.rf.sel{background:var(--accent-soft);margin:0 -10px;padding:9px 10px;border-radius:8px;border-bottom-color:transparent}
+.cd.rf .ad{color:var(--faint)}
+.cd.rf .ad.off{opacity:.35}
+.cd.rf .ad svg.i{width:15px;height:15px}
+.rfempty{padding:14px 0 6px;border-bottom:1px dashed var(--line-2)}
+.rfempty b{display:block;font-size:14px;font-weight:500;color:var(--ink-2)}
+.rfempty small{display:block;font-size:12.5px;color:var(--mute);padding-top:3px;line-height:1.45}
+/* NEW (this design): the two halves of the swap, stated apart. */
+.halves{display:flex;flex-direction:column;gap:10px;padding-top:4px}
+.half{border:1px solid var(--line-2);border-left-width:3px;border-radius:10px;padding:11px 13px}
+.half .ht{display:flex;align-items:center;gap:8px;font:600 12px var(--f-ui);letter-spacing:.06em;text-transform:uppercase;padding-bottom:5px}
+.half .ht svg.i{width:15px;height:15px}
+.half p{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.half p b{color:var(--ink);font-weight:600}
+.half.keep{border-left-color:var(--ok);background:color-mix(in srgb,var(--ok) 7%,transparent)}
+.half.keep .ht{color:var(--ok)}
+.half.new{border-left-color:var(--accent);background:var(--accent-soft)}
+.half.new .ht{color:var(--accent)}
+.halffoot{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--mute);line-height:1.45;padding:12px 2px 0}
+.halffoot svg.i{width:14px;height:14px;margin-top:2px}
+.halffoot b{color:var(--ink-2);font-weight:600}
+/* NEW (this design): the quiet line on the draft that came back out */
+.resline{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);padding:10px 0 0}
+.resline svg.i{width:14px;height:14px;color:var(--faint)}
+.resline b{color:var(--ink-2);font-weight:600}
+
+/* ================= mockup chrome — NOT part of stabbur ================= */
+.mkbar{flex:none;background:var(--mk-bg);color:var(--mk-fg);border-bottom:1.5px dashed var(--mk-hi);
+  display:flex;align-items:center;gap:14px;padding:8px max(16px,min(48px,4vw));font:12px/1.4 var(--f-mono);flex-wrap:wrap}
+.mkbar .tag{color:var(--mk-hi);font-weight:500;letter-spacing:.06em;white-space:nowrap}
+.mkbar .tabs2{display:flex;border:1px solid var(--mk-line);border-radius:7px;overflow:hidden}
+.mkbar .tabs2 button{padding:5px 12px;color:var(--mk-dim);white-space:nowrap}
+.mkbar .tabs2 button[aria-pressed="true"]{background:var(--mk-hi);color:var(--mk-bg)}
+.mkbar .sp{flex:1}
+.mkbar .ctl{display:flex;align-items:center;gap:6px;color:var(--mk-dim);white-space:nowrap}
+.mkbar .ctl b{color:var(--mk-fg);font-weight:500}
+.mkbar .mkb{border:1px solid var(--mk-line);border-radius:6px;padding:4px 9px;color:var(--mk-dim)}
+.mkbar .mkb:hover{background:var(--mk-bg2);color:var(--mk-fg)}
+.mkbar .mkb[aria-pressed="true"]{background:var(--mk-hi);color:var(--mk-bg);border-color:var(--mk-hi)}
+.mkhint{flex:none;background:var(--mk-bg2);color:var(--mk-dim);font:11.5px/1.5 var(--f-mono);
+  padding:6px max(16px,min(48px,4vw));border-bottom:1px solid var(--mk-line)}
+.mkhint b{color:var(--mk-hi);font-weight:500}
+</style>
+
+<div class="mkbar" id="mkbar"></div>
+<div class="mkhint" id="mkhint"></div>
+<div class="device" id="app"></div>
+
+<script>
+'use strict';
+(() => {
+const app = document.getElementById('app');
+const mkbar = document.getElementById('mkbar');
+const mkhint = document.getElementById('mkhint');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const qt = (s) => `“${esc(s)}”`;
+
+const P = {
+  spark: '<path d="M12 3.5l1.6 4.9 4.9 1.6-4.9 1.6L12 16.5l-1.6-4.9L5.5 10l4.9-1.6z"/><path d="M18.5 15.5l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6z"/>',
+  more: '<circle cx="5.5" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="18.5" cy="12" r="1.1"/>',
+  pause: '<path d="M8 5.5v13M16 5.5v13"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  rerun: '<path d="M19.5 12a7.5 7.5 0 11-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
+  back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
+  dup: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 00-1-1h-9a1 1 0 00-1 1v9a1 1 0 001 1h3"/>',
+  caret: '<path d="M7 10l5 5 5-5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  pen: '<path d="M15 5l4 4L8.5 19.5H4.5v-4z"/>',
+  snd: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
+  clock: '<circle cx="12" cy="12" r="7.5"/><path d="M12 8v4.5l3 1.8"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>',
+  trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+};
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+
+const POSAB = { substantiv: 'subst', verb: 'verb', adjektiv: 'adj' };
+const SLOTS = {
+  verb: [['inf', 'infinitiv'], ['pres', 'presens'], ['pret', 'preteritum'], ['perf', 'perfektum']],
+  substantiv: [['art', 'artikkel'], ['ub', 'ubestemt entall'], ['b', 'bestemt entall'], ['ubf', 'ubestemt flertall'], ['bf', 'bestemt flertall']],
+};
+
+/* ================================================= section A — the gate == */
+/* smia's /inflections, keyed by the query it was asked with. */
+const SMIA = {
+  samle: [
+    { hw: 'å samle', pos: 'verb', par: { inf: 'å samle', pres: 'samler', pret: 'samlet', perf: 'har samlet' } },
+    { hw: 'samling', pos: 'substantiv', par: { art: 'ei/en', ub: 'samling', b: 'samlinga', ubf: 'samlinger', bf: 'samlingene' } },
+  ],
+  samles: [
+    { hw: 'å samle', pos: 'verb', par: { inf: 'å samle', pres: 'samler', pret: 'samlet', perf: 'har samlet' } },
+    { hw: 'å samles', pos: 'verb', par: { inf: 'å samles', pres: 'samles', pret: 'samledes', perf: 'har samlets' } },
+    { hw: 'samling', pos: 'substantiv', par: { art: 'ei/en', ub: 'samling', b: 'samlinga', ubf: 'samlinger', bf: 'samlingene' } },
+  ],
+};
+const STORED = { hw: 'å samle', pos: 'verb', par: { inf: 'å samle', pres: 'samler', pret: 'samlet', perf: 'har samlet' }, note: true };
+
+const A = {};
+function resetA() {
+  A.text = 'samle';          // the note's text, as it reads right now
+  A.query = 'samle';         // what the open list was asked with
+  A.cands = SMIA.samle.slice();
+  A.sel = 'note';            // 'note' | index into A.cands
+  A.loading = false;
+  A.mode = 'pick';
+  A.edit = null;
+  A.run = false; A.left = 0; A.delay = 15;
+  A.agreed = null;
+  stopTick();
+}
+const staleA = () => A.text.trim() !== A.query && A.mode === 'pick';
+
+let tick = null;
+function stopTick() { clearInterval(tick); tick = null; }
+function startCountdown() {
+  A.run = true; A.left = A.delay; stopTick();
+  tick = setInterval(() => {
+    if (!A.run) { stopTick(); return; }
+    A.left -= 1;
+    if (A.left <= 0) { A.run = false; stopTick(); toast('continued automatically'); render(); return; }
+    paintRing();
+  }, 1000);
+}
+function haltCountdown() { if (!A.run) return false; A.run = false; stopTick(); return true; }
+
+const RING = 2 * Math.PI * 8;
+function ring() {
+  if (!A.run) return '';
+  const off = RING * (1 - A.left / A.delay);
+  return `<span class="rg" aria-label="continues in ${A.left} seconds"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="tr" cx="10" cy="10" r="8" fill="none" stroke-width="2"/><circle class="ar" data-ring cx="10" cy="10" r="8" fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}"/></svg><i data-cdt>${A.left}</i></span>`;
+}
+function paintRing() {
+  const r = app.querySelector('[data-ring]'); const t = app.querySelector('[data-cdt]');
+  if (r) r.setAttribute('stroke-dashoffset', (RING * (1 - A.left / A.delay)).toFixed(2));
+  if (t) t.textContent = A.left;
+}
+
+function gateRow(c, key) {
+  const u = String(A.sel) === String(key);
+  const rows = (SLOTS[c.pos] || []).filter(([k]) => c.par[k]).map(([k, l]) => `<tr><th>${esc(l)}</th><td>${esc(c.par[k])}</td></tr>`).join('');
+  return `<div class="cd inf"><div class="v"><b>${esc(c.hw)}<span class="pm">${esc(POSAB[c.pos] || c.pos)}</span></b><table class="mt">${rows}</table></div>`
+    + `<button class="use ${u ? 'done' : ''}" data-act="a-pick" data-v="${esc(key)}" aria-pressed="${u}">${u ? 'Used' : 'Use'}</button></div>`;
+}
+function gateHtml() {
+  let body;
+  if (A.mode === 'pick') {
+    const noteBox = `<div class="prv"><div class="prvh">note<span class="sp"></span><span class="c">1 result</span></div>${gateRow(STORED, 'note')}</div>`;
+    let rows;
+    if (A.loading) rows = '<div class="skel"></div><div class="skel"></div>';
+    else if (!A.cands.length) rows = `<div class="none">Nothing for ${qt(A.query)}</div>`;
+    else rows = A.cands.map((c, i) => gateRow(c, i)).join('');
+    const stale = staleA();
+    const qmark = `<span class="q${stale ? ' stale' : ''}" title="${stale ? 'the list is older than the text — press ↻ to re-ask' : 'the query smia answered'}">for ${qt(A.query)}</span>`;
+    const cnt = A.loading ? '…' : `${A.cands.length} result${A.cands.length === 1 ? '' : 's'}`;
+    const smiaBox = `<div class="prv"><div class="prvh">smia${qmark}<span class="sp"></span><span class="c">${cnt}</span></div>${rows}</div>`;
+    body = noteBox + smiaBox;
+  } else {
+    const e = A.edit; const sh = SLOTS[e.pos] || [];
+    body = `<div class="gedit">
+      <div class="f"><div class="fl"><label for="g-hw">Headword</label></div><input id="g-hw" class="in ghw" data-g="hw" value="${esc(e.hw)}" spellcheck="false"></div>
+      <div class="f"><div class="fl"><span class="lb">Part of speech</span></div><button class="selbtn" data-act="noop" aria-haspopup="listbox"><span>${esc(e.pos)}</span>${ic('caret')}</button></div>
+      <div class="f"><div class="fl"><span class="lb">Paradigm</span></div><div class="para">${sh.map(([k, full]) => `<div class="f"><span class="k">${esc(full)}</span><input class="in" data-g="par" data-k="${k}" aria-label="${esc(full)}" value="${esc(e.par[k] || '')}" spellcheck="false"></div>`).join('')}</div></div>
+    </div>`;
+  }
+  const side = A.mode === 'pick'
+    ? `<button class="lnk" data-act="a-edit">${ic('pen')}Edit</button>`
+    : `<button class="lnk" data-act="a-back">${ic('back')}smia</button>`;
+  /* NEW: the re-run button, between Edit and the ⏸ / Continue cluster. */
+  const rerun = A.mode === 'pick'
+    ? `<button class="hold rerun ${A.loading ? 'spin' : ''} ${staleA() && !A.loading ? 'sug' : ''}" data-act="a-rerun" ${A.loading ? 'disabled' : ''}
+         aria-label="Ask smia again for the text as it reads now" title="${A.loading ? 'asking smia…' : 'ask again for ' + '“' + A.text.trim() + '”'}">${ic('rerun')}</button>` : '';
+  const ps = A.run ? `<button class="hold" data-act="a-stop" aria-label="Stop countdown" title="Stop countdown">${ic('pause')}</button>` : '';
+  return `<div class="gate" role="group" aria-label="Inflection gate">${body}<div class="gf">${side}<span class="sp"></span>${rerun}${ps}<button class="go" data-act="a-agree">${ring()}Continue <kbd>↵</kbd></button></div></div>`;
+}
+
+function rerunGate() {
+  if (A.loading) return;
+  const stopped = haltCountdown();
+  A.loading = true;
+  render();
+  setTimeout(() => {
+    A.query = A.text.trim();
+    A.cands = (SMIA[A.query] || []).slice();
+    A.sel = 'note';
+    A.loading = false;
+    render();
+    toast(stopped ? `asked smia again for ${qt(A.query)} — countdown stopped` : `asked smia again for ${qt(A.query)}`);
+  }, 700);
+}
+
+function agreedWord() {
+  const c = A.agreed;
+  const sh = SLOTS[c.pos] || [];
+  return `<div class="f"><div class="fl"><label for="w-hw">Headword</label></div><input class="in" id="w-hw" value="${esc(c.hw)}" spellcheck="false"></div>
+    <div class="f"><div class="fl"><span class="lb">Part of speech</span></div><button class="selbtn" data-act="noop"><span>${esc(c.pos)}</span>${ic('caret')}</button></div>
+    <div class="f"><div class="fl"><span class="lb">Paradigm</span></div><div class="para">${sh.filter(([k]) => c.par[k]).map(([k, full]) => `<div class="f"><span class="k">${esc(full)}</span><input class="in" value="${esc(c.par[k])}" aria-label="${esc(full)}"></div>`).join('')}</div></div>`;
+}
+function sectionA() {
+  const open = !A.agreed;
+  const word = open
+    ? gateHtml()
+    : `<div style="display:flex;justify-content:flex-end;margin-bottom:-20px"><button class="sg" data-act="a-reopen" aria-label="Re-open gate" title="Re-open gate">${ic('rerun')}</button></div>${agreedWord()}`;
+  const waitf = `<div class="waitf" title="after Continue">${ic('clock')}</div>`;
+  return `<div class="scroll"><div class="wrap">
+    <div class="top"><span class="wm">stabbur<i>.</i></span><nav class="nav"><button aria-current="page">Triage</button><button>Notes</button><button>Grammar</button><button>Settings</button></nav></div>
+    <div class="belt"><button class="qbtn" data-act="noop">Captures ${ic('caret')}</button><span class="pos"><b>4</b> / 27</span></div><div class="track"><span style="width:15%"></span></div>
+    <div class="dmeta"><div class="meta"><span class="st">draft</span><span class="dot"></span>${A.agreed ? esc(A.agreed.pos) : '<span style="color:var(--faint)">no part of speech</span>'}</div></div>
+    <div class="f" style="padding-top:4px"><div class="fl"><label for="note-text">Text</label></div>
+      <div class="hwrow"><textarea class="hw" id="note-text" rows="1" data-a="text" aria-label="Note text" spellcheck="false">${esc(A.text)}</textarea><button class="tpill" data-act="noop">word ${ic('caret')}</button></div></div>
+    <div class="zones">
+      <section class="zone"><div class="zh">Word ${open ? '<span class="mk gate" title="at the gate"></span>' : '<span class="mk full"></span>'}<span class="sp"></span></div>${word}</section>
+      <section class="zone"><div class="zh">Sound <span class="mk">0/2</span></div>
+        <div class="f"><div class="fl"><span class="lb">Audio</span><span class="grow"></span><button class="sg" data-act="noop">${ic('spark')}</button></div>${open ? waitf : `<div class="noaudio">${ic('snd')} No audio yet</div>`}</div>
+        <div class="f"><div class="fl"><label for="f-ipa">Pronunciation · IPA</label><span class="grow"></span><button class="sg" data-act="noop">${ic('spark')}</button></div>${open ? waitf : '<input class="in ipa" id="f-ipa" placeholder="/ … /">'}</div></section>
+      <section class="zone"><div class="zh">Meaning <span class="mk">0/2</span></div>
+        <div class="f"><div class="fl"><span class="lb">Senses</span><span class="grow"></span><button class="sg" data-act="noop">${ic('spark')}</button></div>${open ? waitf : '<div class="empty">No senses</div>'}</div>
+        <div class="f"><div class="fl"><span class="lb">Expressions</span><span class="grow"></span><button class="sg" data-act="noop">${ic('spark')}</button></div>${open ? waitf : '<div class="empty">No expressions</div>'}</div></section>
+    </div>
+    <div class="gline"><span class="zh">Grammar</span><span class="opt-tag">optional</span></div></div></div>
+  <div class="bar"><div class="bari">
+    <button class="ib" data-act="noop" aria-label="Back to notes">${ic('back')}Notes</button>
+    <div class="stseg" role="group" aria-label="Status"><button aria-pressed="true">Draft</button><button aria-pressed="false">Ready</button></div>
+    <button class="ib" data-act="noop">${ic('dup')}Duplicate</button><span class="sp"></span>
+    <button class="ib" data-act="noop" aria-label="More actions">${ic('more')}</button>
+    <button class="pfb" data-act="noop">${ic('spark')}Prefill</button>
+    <button class="pri clean" data-act="noop">Saved</button></div></div>`;
+}
+
+/* ========================================= section B — back to draft == */
+const DRAFTS = [
+  { id: 'd1', text: 'å samle', pos: 'verb', gl: 'to gather, to collect', audio: true },
+  { id: 'd2', text: 'samle inn', pos: 'verb', gl: 'to collect in', audio: false },
+  { id: 'd3', text: 'sanke', pos: 'verb', gl: 'to gather (berries)', audio: true },
+  { id: 'd4', text: 'samle seg', pos: 'verb', gl: 'to assemble, to gather', audio: false },
+];
+const B = {};
+function resetB() {
+  B.menu = false;
+  B.sheet = null;      // null | 'pick' | 'confirm'
+  B.q = '';
+  B.pick = null;
+  B.empty = false;     // mockup chrome toggle: no same-type drafts exist
+  B.done = false;
+}
+const pickedDraft = () => DRAFTS.find((d) => d.id === B.pick) || null;
+
+function sheetPick() {
+  let rows;
+  if (B.empty) {
+    rows = `<div class="rfempty"><b>No word drafts to replace it with.</b><small>${qt('samle')} is ready, so it can only leave by being replaced — and there is no word draft to replace it with. Capture or create one first, or keep the note as it is.</small></div>`;
+  } else {
+    const q = B.q.trim().toLowerCase();
+    const list = DRAFTS.filter((d) => !q || d.text.toLowerCase().includes(q) || d.gl.toLowerCase().includes(q));
+    rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-b="q" placeholder="Search word drafts" aria-label="Search word drafts" value="${esc(B.q)}"></label></div>
+      <div class="rfhint">Only word drafts are shown — ${qt('samle')} is a word. 6 drafts of other types hidden.</div>
+      <div class="rfl">${list.map((d) => {
+        const on = B.pick === d.id;
+        return `<div class="cd rf ${on ? 'sel' : ''}" data-act="b-pick" data-v="${d.id}"><div class="v"><b>${esc(d.text)}</b><small>${esc(d.pos)} · ${esc(d.gl)}</small></div><span class="ad ${d.audio ? '' : 'off'}" title="${d.audio ? 'has audio' : 'no audio'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}" data-act="b-pick" data-v="${d.id}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`;
+      }).join('') || `<div class="none">No word draft matches ${qt(B.q)}</div>`}</div>`;
+  }
+  const C = pickedDraft();
+  const body = `<div class="mstep warn"><span class="n">1</span>Replace ${qt('samle')}</div>
+    <div class="rfwhy"><b>${qt('samle')}</b> is ready — it may already be a card on your phone, so it is never un-marked. Pick the draft that takes its place; this note's content comes back out as a new draft.</div>
+    ${rows}`;
+  const foot = `${C ? '' : `<div class="why">${B.empty ? `Nothing to replace ${qt('samle')} with — back to draft can't run.` : 'Pick a draft first.'}</div>`}
+    <div class="fr"><button class="sec" data-act="b-close">Cancel</button><button class="pri" data-act="b-review" ${C ? '' : 'disabled'}>${C ? `Review the swap · ${esc(C.text)}` : 'Review the swap'}</button></div>`;
+  return { title: 'Back to draft', body, foot };
+}
+function sheetConfirm() {
+  const C = pickedDraft();
+  const body = `<div class="mstep"><span class="n">2</span>What this does</div>
+    <div class="halves">
+      <div class="half keep"><div class="ht">${ic('phone')}the ready slot keeps its place</div>
+        <p><b>${esc(C.text)}</b> is written into the ready note's id. It stays <b>ready</b>, keeps its slot, and the card on your phone keeps its progress — it just shows ${qt(C.text)} from now on.</p></div>
+      <div class="half new"><div class="ht">${ic('plus')}a new draft opens</div>
+        <p>Everything ${qt('samle')} holds now — text, headword, paradigm, senses, audio — leaves as a <b>brand-new word draft</b> and opens for rework. Nothing is lost.</p></div>
+    </div>
+    <div class="halffoot">${ic('trash')}<span>The draft <b>${esc(C.text)}</b> is consumed: its own row is deleted, exactly as a replace does today.</span></div>`;
+  const foot = `<div class="fr"><button class="sec" data-act="b-pickstep">${ic('back')}Back</button><button class="pri" data-act="b-commit">Back to draft</button></div>`;
+  return { title: 'Back to draft', body, foot };
+}
+function sheetHtml() {
+  if (!B.sheet) return '';
+  const s = B.sheet === 'confirm' ? sheetConfirm() : sheetPick();
+  return `<div class="sheetwrap"><div class="scrim" data-act="b-close"></div><div class="sheet" role="dialog" aria-label="${esc(s.title)}">
+    <div class="sh"><h3>${esc(s.title)}</h3><span class="sp"></span><button class="ib" data-act="b-close" aria-label="Close">${ic('x')}</button></div>
+    <div class="shb">${s.body}</div><div class="shfoot">${s.foot}</div></div></div>`;
+}
+function sectionB() {
+  const ready = !B.done;
+  const text = B.done ? 'samle' : 'samle';
+  const meta = ready
+    ? `<span class="st ready">ready</span><span class="dot"></span>verb<span class="dot"></span>å samle`
+    : `<span class="st">draft</span><span class="dot"></span>verb<span class="dot"></span>å samle`;
+  const menu = B.menu ? `<div class="pop" role="menu">
+      <button data-act="noop">Force prefill<small>re-asks and replaces what is already filled</small></button>
+      <button data-act="noop">Duplicate note</button>
+      <div class="sep"></div>
+      <button data-act="b-open">Back to draft<small>replace it with another draft; this content opens as a new draft</small></button>
+      <button class="danger" data-act="noop">Delete note</button>
+    </div>` : '';
+  return `<div class="scroll"><div class="wrap">
+    <div class="top"><span class="wm">stabbur<i>.</i></span><nav class="nav"><button>Triage</button><button aria-current="page">Notes</button><button>Grammar</button><button>Settings</button></nav></div>
+    <div class="dmeta"><div class="meta">${meta}</div></div>
+    <div class="hwrow"><textarea class="hw" rows="1" aria-label="Note text" spellcheck="false">${esc(text)}</textarea><button class="tpill" data-act="noop">word ${ic('caret')}</button></div>
+    ${B.done ? `<div class="resline">${ic('phone')}<span>the ready note now holds <b>å samle</b> — same id, same slot on the phone</span></div>` : ''}
+    <div class="zones">
+      <section class="zone"><div class="zh">Word <span class="mk full"></span></div>
+        <div class="f"><div class="fl"><label for="b-hw">Headword</label></div><input class="in" id="b-hw" value="å samle" spellcheck="false"></div>
+        <div class="f"><div class="fl"><span class="lb">Part of speech</span></div><button class="selbtn" data-act="noop"><span>verb</span>${ic('caret')}</button></div>
+        <div class="f"><div class="fl"><span class="lb">Paradigm</span></div><div class="para">${SLOTS.verb.map(([k, l]) => `<div class="f"><span class="k">${esc(l)}</span><input class="in" value="${esc({ inf: 'å samle', pres: 'samler', pret: 'samlet', perf: 'har samlet' }[k])}" aria-label="${esc(l)}"></div>`).join('')}</div></div></section>
+      <section class="zone"><div class="zh">Sound <span class="mk full"></span></div>
+        <div class="f"><div class="fl"><span class="lb">Audio</span></div><div class="noaudio">${ic('snd')} stored recording</div></div>
+        <div class="f"><div class="fl"><label for="b-ipa">Pronunciation · IPA</label></div><input class="in ipa" id="b-ipa" value="ˈsɑmlə"></div></section>
+      <section class="zone"><div class="zh">Meaning <span class="mk full"></span></div>
+        <div class="f"><div class="fl"><span class="lb">Senses</span></div><div class="rows"><div class="row"><span class="n">1</span><input class="in" value="to gather, to bring together"></div><div class="row"><span class="n">2</span><input class="in" value="to collect (stamps, points)"></div></div><button class="add" data-act="noop">+ Add</button></div></section>
+    </div>
+    <div class="gline"><span class="zh">Grammar</span><span class="opt-tag">optional</span></div></div></div>
+  <div class="bar"><div class="bari">
+    <button class="ib" data-act="noop" aria-label="Back to notes">${ic('back')}Notes</button>
+    <div class="stseg" role="group" aria-label="Status">
+      <button aria-pressed="${B.done}" ${B.done ? '' : 'disabled title="A ready note is never un-marked — replace it instead"'}>Draft</button>
+      <button aria-pressed="${!B.done}">Ready</button></div>
+    <button class="ib" data-act="noop">${ic('dup')}Duplicate</button><span class="sp"></span>
+    <button class="ib" data-act="b-menu" aria-label="More actions">${ic('more')}</button>
+    <button class="pfb" data-act="noop">${ic('spark')}Prefill</button>
+    <button class="pri clean" data-act="noop">Saved</button></div></div>${menu}${sheetHtml()}`;
+}
+
+/* ================================================= chrome + render == */
+const S = { sec: 'a', theme: 'auto', toastMsg: '' };
+const HINTS = {
+  a: 'SECTION A · <b>reload the gate</b> — edit the Text field above the gate (try <b>samles</b>), watch the smia box say it is still answering for the old query, then press <b>↻</b> in the gate footer. Use <b>start a countdown</b> to prove ↻ stops a running timer.',
+  b: 'SECTION B · <b>back to draft</b> — open the <b>⋯</b> tray on the ready note, choose <b>Back to draft</b>, pick a draft, review the two halves, confirm. Toggle <b>no drafts</b> to see the empty state.',
+};
+function renderChrome() {
+  const secBtn = (k, l) => `<button data-mk="sec" data-v="${k}" aria-pressed="${S.sec === k}">${l}</button>`;
+  const th = (v, l) => `<button class="mkb" data-mk="th" data-v="${v}" aria-pressed="${S.theme === v}">${l}</button>`;
+  const extra = S.sec === 'a'
+    ? `<span class="ctl"><button class="mkb" data-mk="count" aria-pressed="${A.run}">${A.run ? 'countdown running · stop' : 'start a countdown'}</button></span>`
+    : `<span class="ctl"><button class="mkb" data-mk="empty" aria-pressed="${B.empty}">no drafts</button></span>`;
+  mkbar.innerHTML = `<span class="tag">MOCKUP CHROME · not stabbur</span>
+    <div class="tabs2">${secBtn('a', 'A · reload the gate')}${secBtn('b', 'B · back to draft')}</div>
+    ${extra}
+    <span class="sp"></span>
+    <span class="ctl">theme ${th('auto', 'auto')}${th('light', 'light')}${th('dark', 'dark')}</span>
+    <button class="mkb" data-mk="reset">start over</button>`;
+  mkhint.innerHTML = HINTS[S.sec];
+}
+function render() {
+  const de = document.documentElement;
+  if (S.theme === 'auto') de.removeAttribute('data-theme'); else de.setAttribute('data-theme', S.theme);
+  const sc = app.querySelector('.scroll'); const y = sc ? sc.scrollTop : 0;
+  const ae = document.activeElement; const akey = ae && (ae.dataset.a || ae.dataset.b || ae.dataset.g);
+  const asel = ae && ae.selectionStart;
+  app.innerHTML = (S.sec === 'a' ? sectionA() : sectionB()) + `<div class="toast ${S.toastMsg ? 'on' : ''}" role="status">${esc(S.toastMsg)}</div>`;
+  const nsc = app.querySelector('.scroll'); if (nsc) nsc.scrollTop = y;
+  if (akey) {
+    const re = app.querySelector(`[data-a="${akey}"],[data-b="${akey}"],[data-g="${akey}"]`);
+    if (re) { re.focus(); try { re.setSelectionRange(asel, asel); } catch (e) { /* non-text input */ } }
+  }
+  renderChrome();
+}
+let toastT;
+function toast(m) {
+  S.toastMsg = m;
+  const t = app.querySelector('.toast');
+  if (t) { t.textContent = m; t.classList.add('on'); }
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { S.toastMsg = ''; const t2 = app.querySelector('.toast'); if (t2) t2.classList.remove('on'); }, 2400);
+}
+
+app.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  const a = el.dataset.act; const v = el.dataset.v;
+  switch (a) {
+    /* --- section A --- */
+    case 'a-pick': if (String(A.sel) !== String(v)) { A.sel = v === 'note' ? 'note' : +v; if (haltCountdown()) toast('countdown stopped'); } render(); break;
+    case 'a-stop': haltCountdown(); toast('countdown stopped'); render(); break;
+    case 'a-rerun': rerunGate(); break;
+    case 'a-edit': {
+      const c = A.sel === 'note' ? STORED : A.cands[A.sel] || STORED;
+      A.mode = 'edit'; A.edit = { hw: c.hw, pos: c.pos, par: { ...c.par } };
+      if (haltCountdown()) toast('countdown stopped');
+      render(); break;
+    }
+    case 'a-back': A.mode = 'pick'; A.edit = null; render(); break;
+    case 'a-agree': {
+      haltCountdown();
+      A.agreed = A.mode === 'edit' ? A.edit : (A.sel === 'note' ? STORED : A.cands[A.sel] || STORED);
+      A.mode = 'pick';
+      render(); toast(`agreed ${qt(A.agreed.hw)} · ${A.agreed.pos}`); break;
+    }
+    case 'a-reopen': { const t = A.text; resetA(); A.text = t; A.query = t.trim(); A.cands = (SMIA[A.query] || []).slice(); render(); break; }
+    /* --- section B --- */
+    case 'b-menu': B.menu = !B.menu; render(); break;
+    case 'b-open': B.menu = false; B.sheet = 'pick'; B.pick = null; B.q = ''; render(); break;
+    case 'b-pick': B.pick = (B.pick === v ? null : v); render(); break;
+    case 'b-review': B.sheet = 'confirm'; render(); break;
+    case 'b-pickstep': B.sheet = 'pick'; render(); break;
+    case 'b-close': B.sheet = null; render(); break;
+    case 'b-commit': {
+      const c = pickedDraft();
+      B.sheet = null; B.done = true;
+      render(); toast(`${qt(c.text)} took the ready slot — ${qt('samle')} opened as a new draft`);
+      break;
+    }
+    default: break;
+  }
+  if (B.menu && a !== 'b-menu') { /* handled above */ }
+});
+/* a click anywhere else closes the ⋯ tray */
+app.addEventListener('mousedown', (ev) => {
+  if (!B.menu) return;
+  if (ev.target.closest('.pop') || ev.target.closest('[data-act="b-menu"]')) return;
+  B.menu = false; setTimeout(render, 0);
+});
+app.addEventListener('input', (ev) => {
+  const t = ev.target;
+  if (t.dataset.a === 'text') { A.text = t.value; render(); return; }
+  if (t.dataset.b === 'q') { B.q = t.value; render(); return; }
+  if (t.dataset.g === 'hw' && A.edit) { A.edit.hw = t.value; return; }
+  if (t.dataset.g === 'par' && A.edit) { A.edit.par[t.dataset.k] = t.value; }
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && B.sheet) { B.sheet = null; render(); }
+});
+mkbar.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-mk]'); if (!el) return;
+  const k = el.dataset.mk; const v = el.dataset.v;
+  if (k === 'sec') { S.sec = v; render(); }
+  else if (k === 'th') { S.theme = v; render(); }
+  else if (k === 'reset') { resetA(); resetB(); render(); }
+  else if (k === 'count') { if (A.run) haltCountdown(); else startCountdown(); render(); }
+  else if (k === 'empty') { B.empty = !B.empty; B.pick = null; render(); }
+});
+
+resetA(); resetB(); render();
+})();
+</script>

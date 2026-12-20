@@ -74,8 +74,6 @@ None. All three items extend behaviour that already has a spec.
 - `notes-authoring`: a new operation that moves a ready note's content into a
   fresh draft while replacing it — stated explicitly so it is not read as a
   contradiction of "a ready note never goes back to draft".
-- `similar-notes`: the Replace picker is reachable from one more entry point
-  and its explanatory copy must state both halves of the swap.
 
 ## Impact
 
@@ -84,8 +82,9 @@ None. All three items extend behaviour that already has a spec.
   and the note-actions menu plus the replace sheet (`rpSheet`).
 - `ui/ui.css` — the gate footer control, the drawer's binding mark, the swap
   confirmation's two halves.
-- `routes/notes.py` — `POST /api/notes/merge` gains the ability to spill the
-  survivor's pre-merge content into a new draft in the same transaction. No new
-  endpoint, no schema change, no migration.
+- `routes/notes.py` — `POST /api/notes/<id>/move` already performs this exact
+  transaction for a ready note's type change; `type` becomes optional there and
+  a type equal to the note's own is accepted. No new endpoint, no schema
+  change, no migration.
 - No change to the device plane, to what Mjølnir pulls, or to the
   `draft`/`ready` domain. D176 and `notes-authoring`'s 409 rule are untouched.
