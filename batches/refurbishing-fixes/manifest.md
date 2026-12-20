@@ -32,6 +32,37 @@ projects: hover-translate, mjolnir
 12. when hovered over subtitles in youtube nothing is displayed
 13. can we move yt-dlp to extension instead of making yt-dlp requests on smia side. currently its very long and very difficult to do it, maybe from extension it will be much faster?
 14. also the feature with forvo when i play the sound file it does not copy anything, actually it doesn't do anything at all.
+## Design notes — Mjolnir builder & gate fixes
+
+Designed 2026-12-20. One change, `builder-audio-log-and-projector-refine`, in
+`mjolnir/openspec/`. Mockups accepted: `mockups/card-projection-refine.html`
+and `mockups/builder-audio-progress-log.html`.
+
+**Dropped:** item 2's second half, "see what cards were changed from the ones
+in stabbur" — the operator does not want another editor view; the data already
+exists as `forecast.wouldUpdate` and already drives the ship-strip markers.
+Replaced, at the operator's direction, by an audio change log on the Audio
+page, which is what the complaint was actually about.
+
+**Declined:** backfilling the audio change log from current `card_slots`
+state. The log starts empty; past lifts are instead auditionable via the
+measure pass, whose "original" control now plays stabbur's untouched source.
+
+**Deferred to the builder's judgement** (tier 2 — decide and record one line
+each, do not guess silently):
+- The streaming transport for the measure pass (chunked NDJSON vs SSE).
+- Table and column names for the two new tables.
+- Exact wording and spacing of the progress readout, the cache summary line,
+  and the change log's empty state — the mockups fix the information and
+  grouping, not the prose.
+- Whether the change log paginates, and at what depth, once it grows.
+
+**Raised, deliberately out of scope:** `projector.js` no longer accepts the
+legacy `'`/`"` tone spellings (commit `e5a90e73b`) but
+`openspec/specs/builder-pipeline/spec.md` still documents them. Either the
+spec is stale or legacy rows are rendering tone marks as literal quotes. Needs
+an operator decision; filed as a new backlog item, not fixed here.
+
 ## Dependencies
 
 None recorded — all four packages are independently implementable.
@@ -41,6 +72,6 @@ None recorded — all four packages are independently implementable.
 | package | status |
 |---|---|
 | Mjolnir sync rotation & insights | pending |
-| Mjolnir builder & gate fixes | pending |
+| Mjolnir builder & gate fixes | designed — `mjolnir/openspec/changes/builder-audio-log-and-projector-refine` |
 | hover-translate & capture reliability | pending |
 | stabbur | pending |

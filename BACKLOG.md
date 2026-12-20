@@ -2,6 +2,13 @@
 
 ## Quick Log (Manual Dump)
 
+- mjolnir builder: `projector.js` no longer accepts the legacy `'` / `"` tone
+  spellings in a note's transcription (only `¹`/`²`), but
+  `mjolnir/openspec/specs/builder-pipeline/spec.md` still documents them as
+  accepted. Either the spec is stale, or any stabbur row still storing `'`/`"`
+  is silently rendering its tone mark as a literal quote character on the card.
+  Found during the design of `builder-audio-log-and-projector-refine`
+  (2026-12-20) and deliberately left out of that change.
 
 ## Triage & Planned Packages
 

@@ -1,0 +1,682 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mjolnir / hub — device sync · bulk restore to rotation (mockup)</title>
+<style>
+
+:root {
+  --bg: #14171c; --bg-elevated: #1b1f26; --bg-sunken: #0f1216;
+  --border: #2a3039; --border-soft: #232832;
+  --text: #e8e6e1; --text-dim: #8b94a3; --text-faint: #566073;
+  --accent: #c6703f; --accent-soft: #c6703f26; --accent-text: #f2b688;
+  --ok: #5bab7e; --ok-soft: #5bab7e1f;
+  --warn: #d4a73d; --warn-soft: #d4a73d1f;
+  --err: #d1453f; --err-soft: #d1453f1f;
+  --radius: 6px;
+  --sans: ui-sans-serif, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f5f3ef; --bg-elevated: #ffffff; --bg-sunken: #ebe7e0;
+    --border: #e2ddd3; --border-soft: #ece8e0;
+    --text: #221f1a; --text-dim: #6b6660; --text-faint: #9a948a;
+    --accent: #b35a2d; --accent-soft: #b35a2d14; --accent-text: #8a431c;
+    --ok: #2f8a5c; --ok-soft: #2f8a5c14;
+    --warn: #a87c1f; --warn-soft: #a87c1f14;
+    --err: #b23a34; --err-soft: #b23a3414;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { text-wrap: balance; font-weight: 650; margin: 0; }
+code, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+a { color: var(--accent-text); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top-bar { display: flex; align-items: center; gap: 14px; padding: 10px 20px; background: var(--bg-sunken); border-bottom: 1px solid var(--border); font-size: 13px; }
+.top-bar strong { font-weight: 700; }
+.top-bar nav { margin-left: auto; display: flex; gap: 14px; }
+.top-bar nav a { color: var(--text-dim); text-decoration: none; }
+.top-bar nav a:hover { color: var(--text); }
+
+.shell { display: flex; min-height: calc(100vh - 41px); }
+.rail { width: 192px; flex: none; border-right: 1px solid var(--border); padding: 16px 10px; display: flex; flex-direction: column; gap: 2px; }
+.rail-group-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-faint); padding: 12px 10px 6px; }
+.rail-group-label:first-child { padding-top: 2px; }
+.rail a { padding: 7px 10px; border-radius: var(--radius); font-size: 13px; color: var(--text-dim); text-decoration: none; display: block; }
+.rail a:hover { background: var(--bg-elevated); color: var(--text); }
+.rail a.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+
+.content { flex: 1; min-width: 0; padding: 24px 28px 48px; }
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.page-head h2 { font-size: 18px; }
+.page-sub { color: var(--text-dim); font-size: 13px; margin-top: 3px; }
+
+button, .btn { font: inherit; font-weight: 600; font-size: 13px; padding: 7px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+button:hover { border-color: var(--text-faint); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #1a0d05; }
+.btn-primary:hover { filter: brightness(1.08); border-color: var(--accent); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--text-dim); padding: 7px 9px; }
+.btn-ghost:hover { background: var(--bg-elevated); color: var(--text); border-color: transparent; }
+.btn-danger { color: var(--err); }
+
+.panel { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; }
+.panel + .panel { margin-top: 16px; }
+.panel-pad { padding: 18px 20px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
+.panel-head h3 { font-size: 13.5px; }
+
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+select, input[type="text"], input[type="number"], input[type="search"] { font: inherit; font-size: 13px; background: var(--bg-sunken); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; }
+.search-input { min-width: 220px; }
+.spacer { flex: 1; }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 9px 14px; white-space: nowrap; }
+thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-faint); font-weight: 600; border-bottom: 1px solid var(--border); }
+tbody tr { border-bottom: 1px solid var(--border-soft); }
+tbody tr:last-child { border-bottom: none; }
+td.wrap { white-space: normal; }
+td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 9px 3px; border-radius: 99px; }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill-ok { background: var(--ok-soft); color: var(--ok); }
+.pill-warn { background: var(--warn-soft); color: var(--warn); }
+.pill-err { background: var(--err-soft); color: var(--err); }
+.pill-neutral { background: var(--border-soft); color: var(--text-dim); }
+
+.inline-note { font-size: 12.5px; color: var(--text-faint); margin-top: 6px; }
+.dropzone { border: 2px dashed var(--border); border-radius: 10px; padding: 36px; text-align: center; color: var(--text-dim); font-size: 13px; cursor: pointer; }
+.dropzone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone .icon { font-size: 28px; margin-bottom: 8px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { font-size: 12px; font-weight: 600; color: var(--text-dim); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+/* Builder's own page bodies (buildForecastBody/buildScheduleBody/
+   buildLogsBody, imported directly by hub — see the "Builder" rail group
+   comment in mjolnir/hub/src/layout.js) render inside hub's shell, and
+   builder also renders them inside its own. CORRECTION, zone-isolation
+   4.1: these rules used to be duplicated in hub/src/layout.js and
+   builder/src/layout.js under D80's "separate processes, separate copies"
+   reasoning. They are now in this one file, which both processes import.
+   The duplication is gone; the visual result is unchanged because both
+   copies were already the same --variables and the same rules. */
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-faint); font-weight: 600; }
+.stat .value { font-size: 24px; font-weight: 700; margin-top: 4px; font-family: var(--mono); }
+.stat .sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+
+.schedule-options { display: flex; flex-direction: column; gap: 10px; max-width: 420px; }
+.radio-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.radio-row input[type="radio"] { accent-color: var(--accent); }
+.radio-row.active { border-color: var(--accent); background: var(--accent-soft); }
+.radio-row input[type="text"] { width: 70px; margin: 0 4px; }
+
+.timeline { display: flex; flex-direction: column; }
+.tl-row { display: grid; grid-template-columns: 90px 20px 1fr; gap: 10px; padding: 8px 0; }
+.tl-time { font-family: var(--mono); font-size: 12px; color: var(--text-faint); padding-top: 2px; }
+.tl-rail { display: flex; justify-content: center; }
+.tl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); margin-top: 5px; }
+.tl-dot.ok { background: var(--ok); }
+.tl-dot.err { background: var(--err); }
+.tl-title { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.tl-detail { font-size: 12.5px; color: var(--text-dim); margin-top: 2px; }
+.log-line { font-family: var(--mono); font-size: 12px; padding: 3px 0; color: var(--text-dim); }
+.log-line .lvl-ok { color: var(--ok); }
+
+details.json-toggle summary { cursor: pointer; font-size: 13px; padding: 4px 0; }
+
+/* ---------- Card-flow view (builder-card-flow-ui) — formerly a second
+   copy of builder/src/layout.js's own rules, now shared here with the
+   rest; see the correction above. ---------- */
+.flow-totals {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px;
+  background: var(--border); border: 1px solid var(--border); border-radius: 10px;
+  overflow: hidden; margin-bottom: 16px;
+}
+.flow-cell-stat { background: var(--bg-elevated); padding: 14px 18px; }
+.flow-cell-stat .label { font-size: 11px; color: var(--text-faint); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; margin-bottom: 6px; }
+.flow-cell-stat .value { font-size: 22px; font-weight: 700; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.flow-cell-stat .sub { font-size: 11.5px; color: var(--text-faint); margin-top: 3px; }
+.flow-cell-stat .delta { font-size: 11.5px; font-weight: 650; color: var(--text-dim); margin-top: 3px; }
+.flow-cell-stat .delta .plus { color: var(--ok); font-weight: 700; }
+.flow-cell-stat .delta.neutral { color: var(--text-faint); font-weight: 500; }
+
+.flow-rail { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px 16px; margin-bottom: 16px; }
+.flow-rail-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+.flow-rail-head h3 { margin: 0; font-size: 13.5px; }
+.flow-rail-head .note { color: var(--text-faint); font-size: 12px; font-family: var(--mono); }
+.flow-stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; position: relative; }
+.flow-stages::before { content: ""; position: absolute; left: 7%; right: 7%; top: 19px; height: 2px; background: var(--border); z-index: 0; }
+.flow-stage { position: relative; z-index: 1; text-align: center; padding: 0 8px; }
+.flow-stage .node {
+  width: 38px; height: 38px; border-radius: 50%; margin: 0 auto 10px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-sunken); border: 1.5px solid var(--border); font-weight: 700; font-size: 13px;
+}
+.flow-stage.active .node { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.flow-stage .name { font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+.flow-stage .total { font-size: 18px; font-weight: 700; display: block; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.flow-stage .total .unit { font-size: 10.5px; font-weight: 500; color: var(--text-faint); margin-left: 2px; font-family: var(--sans); }
+.flow-stage .delta { font-size: 11px; color: var(--ok); font-weight: 650; margin-top: 1px; }
+.flow-stage .delta.neutral { color: var(--text-faint); font-weight: 500; }
+.flow-stage .hint { font-size: 10.5px; color: var(--text-faint); margin-top: 3px; line-height: 1.4; min-height: 26px; }
+
+.section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 24px 0 12px; }
+.section-head h3 { margin: 0; font-size: 14px; }
+
+.flow-deck { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+.flow-deck.stalled { border-color: var(--err); }
+.flow-deck-row {
+  display: grid; grid-template-columns: 1.3fr 1.6fr auto auto; gap: 16px; align-items: center;
+  padding: 14px 18px; cursor: pointer; list-style: none;
+}
+.flow-deck-row::-webkit-details-marker { display: none; }
+.flow-deck-row:hover { background: var(--bg-sunken); }
+.flow-deck-id { display: flex; align-items: center; gap: 10px; }
+.flow-deck-code { font-weight: 700; font-size: 15px; }
+.flow-deck-title { color: var(--text-dim); font-size: 12px; margin-top: 1px; }
+.flow-chevron { color: var(--text-faint); transition: transform .15s ease; flex: none; }
+.flow-deck[open] .flow-chevron { transform: rotate(90deg); }
+
+.flow-grid-track { display: flex; align-items: center; gap: 10px; }
+.flow-blocks { display: flex; gap: 4px; }
+.flow-cell { width: 14px; height: 19px; border-radius: 3px; background: var(--bg-sunken); border: 1px solid var(--border-soft); }
+.flow-cell.shipped { background: var(--ok); border-color: var(--ok); }
+.flow-cell.staged { background: var(--warn-soft); border: 1.5px dashed var(--warn); }
+.flow-cell.open { background: transparent; border: 1.5px dashed var(--text-faint); opacity: .55; }
+.flow-grid-readout { font-size: 11.5px; color: var(--text-dim); line-height: 1.4; white-space: nowrap; }
+.flow-grid-readout .mono { color: var(--text); font-weight: 650; }
+
+.flow-status-chip {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 650;
+  padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+}
+.flow-status-chip.ok { background: var(--ok-soft); color: var(--ok); }
+.flow-status-chip.stalled { background: var(--err-soft); color: var(--err); }
+.flow-status-chip .sdot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+.flow-deck-meta { text-align: right; font-size: 12px; color: var(--text-faint); white-space: nowrap; }
+.flow-deck-meta .totals-line { font-size: 13px; color: var(--text); font-weight: 650; }
+.flow-deck-meta .delta-line { font-size: 11.5px; color: var(--text-faint); margin-top: 2px; }
+.flow-deck-meta .delta-line .plus { color: var(--ok); font-weight: 650; }
+
+.flow-detail { border-top: 1px solid var(--border); padding: 4px 18px 18px; }
+.flow-banner { font-size: 12.5px; color: var(--text-dim); background: var(--bg-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 11px 14px; margin: 14px 0; line-height: 1.6; }
+.flow-banner.crit { background: var(--err-soft); border-color: var(--err); color: var(--text); }
+.flow-banner b { color: var(--text); }
+
+.flow-shape-wrap { margin: 16px 0 4px; }
+.flow-shape-wrap > h4 { margin: 0 0 8px; font-size: 11.5px; font-weight: 650; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; }
+.flow-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--text-dim); margin-bottom: 9px; }
+.flow-legend .sw { display: inline-flex; align-items: center; gap: 5px; }
+.flow-legend .flow-u { width: 16px; height: 16px; margin: 0; }
+
+.flow-shape-box { padding: 12px; background: var(--bg-sunken); border: 1px solid var(--border); border-radius: 8px; }
+.flow-shape-rows { display: flex; flex-direction: column; gap: 7px; }
+.flow-shape-row { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; row-gap: 5px; }
+.flow-row-no { width: 30px; flex: none; font-size: 9.5px; color: var(--text-faint); font-family: var(--mono); text-align: right; margin-right: 6px; }
+
+.flow-u {
+  width: 16px; height: 21px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700; border-radius: 3px; font-family: var(--mono); cursor: default; flex: none;
+}
+.flow-u.shipped { background: var(--ok-soft); color: var(--text); border: 1px solid transparent; }
+.flow-u.staged { background: var(--warn-soft); border: 1.5px dashed var(--warn); color: var(--text); }
+.flow-u.open { background: transparent; border: 1.5px dashed var(--text-faint); opacity: .7; color: var(--text-faint); }
+.flow-u.pending { background: transparent; border: 1px dotted var(--text-faint); opacity: .6; color: var(--text-dim); }
+/* card-flow projected-tier fillers: same "?" as .open, visually distinct
+   (dotted vs. dashed, no opacity dip) since these mean something different
+   — a future arrival still to land, not an unminted slot in the current
+   batch. */
+.flow-u.gap { background: transparent; border: 1.5px dotted var(--accent); opacity: .55; color: var(--accent-text); }
+/* card-preview-popup task group 5 (design.md §5 / §7): the Cards page's
+   occurrence cell needs a state the ship strips never do — a letter that
+   simply has no occurrence at all, not a future slot or a queued arrival.
+   Added to the shared base, not a second cell definition, per design §7
+   ("one definition, not two copies that can drift"); it is .flow-u.absent
+   rather than reusing .open/.gap/.pending because those all mean "a
+   slot something could still land in," while absent means "this card has
+   no N/E/A occurrence here, ever." The ✕ it carries is deliberately NOT a
+   letter glyph — smaller font, dimmed opacity, no weight — so acceptance
+   C31's "no taller or wider than a letter slot, visibly smaller than the
+   letter glyphs" holds without a second box size. */
+.flow-u.absent { background: transparent; border: 1px solid var(--border); opacity: .55; color: var(--text-faint); font-weight: 400; font-size: 8px; line-height: 1; }
+
+.flow-batch-div { width: 1px; height: 21px; background: var(--border); margin: 0 6px; flex: none; }
+
+.flow-shape-note { font-size: 11.5px; color: var(--text-faint); margin: 10px 0 2px; line-height: 1.65; }
+.flow-shape-note b { color: var(--text-dim); }
+.flow-pending-empty { font-size: 11.5px; color: var(--text-faint); margin-top: 8px; }
+
+/* ---------- The zone switcher (zone-isolation 4.2) ----------
+   The top bar lists EVERY zone in the ecosystem, including the ones served
+   by other processes and other projects. Nav is links and nothing else, so
+   an item works no matter which container rendered the page — that is the
+   whole reason one navigation can span several processes without any of
+   them having to be up. */
+.top-bar nav a.zone-current { color: var(--accent-text); font-weight: 650; }
+.top-bar nav a.zone-current::before { content: "● "; font-size: 9px; vertical-align: 2px; }
+.top-bar .zone-sep { width: 1px; align-self: stretch; background: var(--border); margin: 0 2px; }
+
+/* ---- DEVICE_PAGE_STYLE (mjolnir/hub/src/server.js), verbatim subset ---- */
+.identity-bar { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-end; padding: 14px 16px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; }
+.identity-bar .field select { font-family: var(--mono); min-width: 230px; }
+.identity-bar .hint { align-self: center; font-size: 12px; color: var(--text-faint); margin-left: auto; max-width: 260px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; color: var(--text-faint); }
+.snap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px 24px; }
+.snap-item .label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-faint); font-weight: 600; }
+.snap-item .value { font-size: 16px; font-weight: 650; margin-top: 4px; font-family: var(--mono); }
+.snap-item .value.prose { font-family: var(--sans); font-weight: 600; font-size: 14px; }
+.chip { display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; font-family: var(--mono); padding: 1px 6px; border-radius: 4px; background: var(--border-soft); color: var(--text-dim); }
+.pill-accent { background: var(--accent-soft); color: var(--accent-text); }
+details.json-toggle summary { cursor: pointer; font-size: 12.5px; color: var(--text-dim); padding: 4px 0; list-style: none; }
+details.json-toggle summary::-webkit-details-marker { display: none; }
+details.json-toggle summary::before { content: "\25B8"; display: inline-block; margin-right: 6px; transition: transform .15s ease; color: var(--text-faint); }
+details.json-toggle[open] summary::before { transform: rotate(90deg); }
+details.json-toggle pre { margin: 8px 0 0; padding: 12px 14px; background: var(--bg-sunken); border: 1px solid var(--border-soft); border-radius: var(--radius); font-size: 12px; overflow-x: auto; color: var(--text-dim); }
+.pager { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.pager-readout { font-size: 12px; color: var(--text-faint); margin-right: auto; }
+.pager a.btn-ghost[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+.pager a.pager-current { background: var(--bg-elevated); color: var(--text); font-weight: 600; }
+.pager a { text-decoration: none; }
+
+/* ---- NEW in this mockup: selection, bulk bar, confirm dialog, restores ---- */
+
+/* mockup scaffolding only — not part of the proposed page */
+.mock-sec { margin: 0 0 36px; }
+.mock-label { display: flex; align-items: baseline; gap: 10px; margin: 28px 0 12px; padding-bottom: 7px; border-bottom: 1px dashed var(--border); }
+.mock-label h2 { font-size: 15px; }
+.mock-label .note { font-size: 12px; color: var(--text-faint); }
+.mock-banner { font-size: 12px; color: var(--text-faint); border: 1px dashed var(--border); border-radius: var(--radius); padding: 8px 12px; margin-bottom: 18px; }
+
+/* checkbox column */
+th.cb, td.cb { width: 34px; padding-right: 0; }
+input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; margin: 0; vertical-align: middle; }
+tbody tr.row-selected { background: var(--accent-soft); }
+
+/* "select all N matching this filter" strip, directly under the table head */
+.select-all-strip { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 9px 14px; font-size: 12.5px; background: var(--accent-soft); color: var(--accent-text); border-bottom: 1px solid var(--border-soft); }
+.select-all-strip .link { background: none; border: none; padding: 0; font: inherit; font-weight: 700; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
+.select-all-strip.is-all { font-weight: 600; }
+.select-all-strip .muted { color: var(--text-dim); font-weight: 400; }
+
+/* bulk action bar — appears only when a selection exists */
+.bulk-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 11px 16px; background: var(--bg-sunken); border: 1px solid var(--accent); border-radius: 10px; margin-bottom: 14px; }
+.bulk-bar .count { font-weight: 650; font-size: 13.5px; }
+.bulk-bar .count .n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.bulk-bar .scope { font-size: 12px; color: var(--text-faint); }
+.bulk-bar .grow { flex: 1; }
+
+/* confirmation dialog (rendered inline here so both states are visible) */
+.dialog-backdrop { background: #00000066; border: 1px solid var(--border); border-radius: 12px; padding: 26px; display: flex; justify-content: center; }
+.dialog { width: 100%; max-width: 620px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 18px 48px #0000004d; }
+.dialog-head { padding: 16px 20px 12px; border-bottom: 1px solid var(--border-soft); }
+.dialog-head h3 { font-size: 14.5px; }
+.dialog-head .sub { font-size: 12.5px; color: var(--text-dim); margin-top: 4px; }
+.dialog-body { padding: 16px 20px; }
+.dialog-foot { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--border-soft); }
+.dialog-foot .grow { flex: 1; }
+
+/* field-by-field "what will be written" */
+.writes { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 14px; }
+.writes th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-faint); font-weight: 600; padding: 4px 10px 6px; border-bottom: 1px solid var(--border); }
+.writes td { padding: 6px 10px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
+.writes td.k { font-family: var(--mono); font-weight: 650; color: var(--text); }
+.writes td.v { font-family: var(--mono); color: var(--text-dim); }
+.writes .from { color: var(--text-faint); text-decoration: line-through; }
+.writes .arrow { color: var(--text-faint); padding: 0 6px; }
+.writes .to { color: var(--ok); font-weight: 700; }
+.writes .removed { color: var(--err); font-weight: 700; }
+.writes tr.unchanged td.v { color: var(--text-faint); }
+.writes td.why { white-space: normal; font-family: var(--sans); color: var(--text-faint); font-size: 11.5px; }
+
+.consequence { border-left: 2px solid var(--border); padding: 2px 0 2px 12px; margin: 0 0 12px; font-size: 12.5px; color: var(--text-dim); display: flex; flex-direction: column; gap: 7px; }
+.consequence b { color: var(--text); font-weight: 650; }
+.consequence .mono { color: var(--text); }
+
+/* after state */
+.banner-ok { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 10px; background: var(--ok-soft); border: 1px solid var(--ok); color: var(--text); font-size: 13px; margin-bottom: 16px; }
+.banner-ok .tick { color: var(--ok); font-weight: 700; }
+.banner-ok .grow { flex: 1; }
+.sha-chip { font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 4px; background: var(--border-soft); color: var(--text-dim); text-decoration: none; }
+.sha-chip:hover { color: var(--text); }
+td .restore-msg { font-size: 11.5px; color: var(--text-faint); }
+</style>
+
+
+
+<div class="top-bar">
+  <strong>mjolnir / hub</strong>
+  <nav>
+    <a href="/mjolnir" class="zone-current">workbench</a>
+    <a href="/builder">builder</a>
+    <a href="/stabbur/">stabbur</a>
+    <a href="/smia/">smia</a>
+    <a href="/phonexa/">phonexa</a>
+    <a href="/shadow/">shadow</a>
+    <a href="/ore/">ore</a>
+    <a href="/backup/">backup</a>
+    <a href="/adminer">adminer</a>
+  </nav>
+</div>
+
+<div class="shell">
+  <div class="rail">
+    <div class="rail-group-label">Content</div>
+    <a href="/mjolnir/cards">Cards</a>
+    <div class="rail-group-label">OTA</div>
+    <a href="/mjolnir/ota">Logic bundles</a>
+    <a href="/mjolnir">Publish history</a>
+    <div class="rail-group-label">Builder</div>
+    <a href="/mjolnir/builder/forecast">Ship strips</a>
+    <a href="/mjolnir/builder/schedule">Schedule</a>
+    <a href="/mjolnir/builder/audio">Audio</a>
+    <a href="/mjolnir/builder/logs">Run log</a>
+    <a href="/mjolnir/decks">Decks</a>
+    <div class="rail-group-label">Device</div>
+    <a href="/mjolnir/device" class="active">Sync</a>
+    <a href="/mjolnir/device/pulls">Pulls</a>
+    <a href="/mjolnir/device/insights">Insights</a>
+    <div class="rail-group-label">Tools</div>
+    <a href="/mjolnir/catalogue">Catalogue</a>
+    <a href="/mjolnir/workbench/" target="_blank">Bundle workbench</a>
+  </div>
+
+  <div class="content">
+
+    <div class="page-head">
+      <div>
+        <h2>Device sync</h2>
+        <div class="page-sub">Read-only mirror of the account's progress &mdash; plus one write: bringing archived occurrences back to rotation.</div>
+      </div>
+      <a class="btn btn-ghost" href="#">&#8635; Refresh</a>
+    </div>
+
+    <div class="mock-banner">
+      <strong>Static mockup</strong> for design review &mdash; no data is loaded and no button does anything. The three states the operator would
+      see in sequence are stacked below as &#9312;&nbsp;/&nbsp;&#9313;&nbsp;/&nbsp;&#9314;; in the real page only one is on screen at a time.
+    </div>
+
+    <form>
+      <div class="identity-bar">
+        <div class="field">
+          <label>Account (uid)</label>
+          <select><option selected>u_7f31c0a9e4 &mdash; only account on record</option></select>
+        </div>
+        <div class="hint">4,510 occurrences on record, last PATCH 2h ago.</div>
+      </div>
+    </form>
+
+    <!-- =============== STATE 1 =============== -->
+    <div class="mock-label">
+      <h2>&#9312; filtered + selected</h2>
+      <div class="note">deck <code>C30 &mdash; Lexic</code>, state <code>retired at ceiling</code>, all 149 matches selected across pages</div>
+    </div>
+
+    <div class="mock-sec">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Per-card progress</h3>
+          <div class="page-sub" title="Every occurrence with SRS state, joined against card content.">149 occurrences across 197 cards</div>
+        </div>
+      </div>
+      <div class="panel-pad" style="padding-bottom:0;">
+        <form class="toolbar">
+          <input class="search-input" type="search" placeholder="Search card id or content&hellip;">
+          <select>
+            <option>Deck: all</option>
+            <option selected>C30 &mdash; Lexic</option>
+            <option>C31 &mdash; Lexic II</option>
+          </select>
+          <select><option selected>Side: all</option><option>N</option><option>E</option><option>A</option></select>
+          <select>
+            <option>State: all</option>
+            <option>in rotation</option>
+            <option selected>retired at ceiling</option>
+            <option>parked early</option>
+            <option>parked early, dormant</option>
+          </select>
+          <select><option selected>Flag: all</option><option>tagged</option><option>panic</option></select>
+          <select><option>Sort: device order</option><option>Card id</option><option>Side</option><option>Deck</option><option>Stage</option><option>Interval</option><option selected>Next due</option><option>Reschedules</option></select>
+          <select><option selected>asc</option><option>desc</option></select>
+          <select><option>25 / page</option><option selected>50 / page</option><option>100 / page</option><option>200 / page</option></select>
+          <button type="button">Filter</button>
+          <a class="btn-ghost" href="#">Clear</a>
+        </form>
+
+        <!-- bulk action bar: present only while a selection exists -->
+        <div class="bulk-bar">
+          <span class="count"><span class="n">149</span> occurrences selected</span>
+          <span class="scope">&middot; everything matching this filter, not just this page</span>
+          <span class="grow"></span>
+          <button type="button" class="btn-primary">Bring back to rotation</button>
+          <a class="btn-ghost" href="#">Clear</a>
+        </div>
+      </div>
+
+      <!-- the "select all N matching this filter" affordance, in its all-selected state -->
+      <div class="select-all-strip is-all">
+        All <strong>149</strong> occurrences matching this filter are selected.
+        <button type="button" class="link">Select only the 50 on this page</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="cb"><input type="checkbox" checked title="select every row on this page"></th>
+              <th>Card</th>
+              <th title="always the card's N field, stripped of HTML">Content</th>
+              <th title="the stored direction letter (N/E/A), never an actual language">Side</th>
+              <th>Deck</th>
+              <th class="num">Stage</th>
+              <th>Status</th>
+              <th class="num">Interval</th>
+              <th>Next due</th>
+              <th class="num">Reschedules</th>
+              <th>Flags</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-selected"><td class="cb"><input type="checkbox" checked></td><td class="mono">c30_0106</td><td class="wrap">anledning</td><td><span class="chip">N</span></td><td>C30 &mdash; Lexic</td><td class="num">200</td><td><span class="pill pill-neutral">retired at ceiling</span></td><td class="num">180</td><td class="dim">2026-11-29</td><td class="num">0</td><td></td></tr>
+            <tr class="row-selected"><td class="cb"><input type="checkbox" checked></td><td class="mono">c30_0106</td><td class="wrap">anledning</td><td><span class="chip">E</span></td><td>C30 &mdash; Lexic</td><td class="num">200</td><td><span class="pill pill-neutral">retired at ceiling</span></td><td class="num">180</td><td class="dim">2026-12-02</td><td class="num">1</td><td><span class="chip">tagged</span></td></tr>
+            <tr class="row-selected"><td class="cb"><input type="checkbox" checked></td><td class="mono">c30_0118</td><td class="wrap">bekymret</td><td><span class="chip">N</span></td><td>C30 &mdash; Lexic</td><td class="num">200</td><td><span class="pill pill-neutral">retired at ceiling</span></td><td class="num">180</td><td class="dim">2026-12-09</td><td class="num">0</td><td></td></tr>
+            <tr class="row-selected"><td class="cb"><input type="checkbox" checked></td><td class="mono">c30_0127</td><td class="wrap">forhandling</td><td><span class="chip">N</span></td><td>C30 &mdash; Lexic</td><td class="num">200</td><td><span class="pill pill-neutral">retired at ceiling</span></td><td class="num">180</td><td class="dim">2026-12-14</td><td class="num">2</td><td></td></tr>
+            <tr class="row-selected"><td class="cb"><input type="checkbox" checked></td><td class="mono">c30_0127</td><td class="wrap">forhandling</td><td><span class="chip">A</span></td><td>C30 &mdash; Lexic</td><td class="num">200</td><td><span class="pill pill-neutral">retired at ceiling</span></td><td class="num">180</td><td class="dim">2026-12-18</td><td class="num">2</td><td><span class="chip">panic</span></td></tr>
+            <tr class="row-selected"><td class="cb"><input type="checkbox" checked></td><td class="mono">c30_0133</td><td class="wrap">gjennomf&oslash;re</td><td><span class="chip">N</span></td><td>C30 &mdash; Lexic</td><td class="num">200</td><td><span class="pill pill-neutral">retired at ceiling</span></td><td class="num">180</td><td class="dim">2026-12-20</td><td class="num">0</td><td></td></tr>
+            <tr class="row-selected"><td class="cb"><input type="checkbox" checked></td><td class="mono">c30_0141</td><td class="wrap">henvendelse</td><td><span class="chip">E</span></td><td>C30 &mdash; Lexic</td><td class="num">200</td><td><span class="pill pill-neutral">retired at ceiling</span></td><td class="num">180</td><td class="dim">2026-12-21</td><td class="num">1</td><td></td></tr>
+            <tr class="row-selected"><td class="cb"><input type="checkbox" checked></td><td class="mono">c30_0152</td><td class="wrap">kj&oslash;pekraft</td><td><span class="chip">N</span></td><td>C30 &mdash; Lexic</td><td class="num">200</td><td><span class="pill pill-neutral">retired at ceiling</span></td><td class="num">180</td><td class="dim">2026-12-23</td><td class="num">0</td><td></td></tr>
+            <tr class="row-selected"><td class="cb"><input type="checkbox" checked></td><td class="mono">c30_0152</td><td class="wrap">kj&oslash;pekraft</td><td><span class="chip">A</span></td><td>C30 &mdash; Lexic</td><td class="num">200</td><td><span class="pill pill-neutral">retired at ceiling</span></td><td class="num">180</td><td class="dim">2026-12-25</td><td class="num">0</td><td></td></tr>
+            <tr class="row-selected"><td class="cb"><input type="checkbox" checked></td><td class="mono">c30_0164</td><td class="wrap">myndighet</td><td><span class="chip">N</span></td><td>C30 &mdash; Lexic</td><td class="num">200</td><td><span class="pill pill-neutral">retired at ceiling</span></td><td class="num">180</td><td class="dim">2026-12-28</td><td class="num">3</td><td><span class="chip">tagged</span></td></tr>
+            <tr><td colspan="11" class="dim" style="color:var(--text-faint); font-size:12px;">&hellip; 40 further rows on this page, all selected</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel-pad" style="padding-top:12px; padding-bottom:14px;">
+        <div class="pager">
+          <span class="pager-readout">showing 1&ndash;50 of 149</span>
+          <a class="btn-ghost" href="#" aria-disabled="true">&laquo; first</a>
+          <a class="btn-ghost" href="#" aria-disabled="true">&lsaquo; prev</a>
+          <a class="btn-ghost pager-current" href="#">1</a>
+          <a class="btn-ghost" href="#">2</a>
+          <a class="btn-ghost" href="#">3</a>
+          <a class="btn-ghost" href="#">next &rsaquo;</a>
+          <a class="btn-ghost" href="#">last &raquo;</a>
+        </div>
+        <div class="inline-note">stock card content &middot; build <code>2026.11.28-4</code></div>
+      </div>
+    </div>
+
+    <div class="inline-note" style="margin-top:10px;">
+      Design note &mdash; the header checkbox selects the 50 rows on this page only; using it reveals the strip above the table offering
+      <em>&ldquo;Select all 149 matching this filter&rdquo;</em>, which is what is shown here in its taken state. The selection is carried as the
+      filter itself (deck + state), never as 149 row ids, so it survives paging and sorting.
+    </div>
+    </div>
+
+    <!-- =============== STATE 2 =============== -->
+    <div class="mock-label">
+      <h2>&#9313; confirm</h2>
+      <div class="note">what will be written, field by field, before anything is written</div>
+    </div>
+
+    <div class="mock-sec">
+    <div class="dialog-backdrop">
+      <div class="dialog">
+        <div class="dialog-head">
+          <h3>Bring 149 occurrences back to rotation</h3>
+          <div class="sub">Deck <strong>C30 &mdash; Lexic</strong> &middot; state <strong>retired at ceiling</strong> &middot; account <code>u_7f31c0a9e4</code></div>
+        </div>
+        <div class="dialog-body">
+          <div class="label" style="font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-faint); font-weight:600; margin-bottom:6px;">Per occurrence, this writes</div>
+          <table class="writes">
+            <thead><tr><th>Key</th><th>Change</th><th></th></tr></thead>
+            <tbody>
+              <tr><td class="k">Stage</td><td class="v"><span class="from">200</span><span class="arrow">&rarr;</span><span class="to">3</span></td><td class="why">back to the in-rotation tier</td></tr>
+              <tr><td class="k">Park</td><td class="v"><span class="from">true</span><span class="arrow">&rarr;</span><span class="removed">key removed</span></td><td class="why">absent is how an unparked occurrence is stored</td></tr>
+              <tr><td class="k">AutoParkHit</td><td class="v"><span class="from">2</span><span class="arrow">&rarr;</span><span class="to">1</span></td><td class="why">one hit back from the auto-park ceiling</td></tr>
+              <tr class="unchanged"><td class="k">CF</td><td class="v">unchanged</td><td class="why">the interval it had earned is kept</td></tr>
+              <tr class="unchanged"><td class="k">Time</td><td class="v">unchanged</td><td class="why">the stored next-due instant is kept &mdash; see below</td></tr>
+              <tr class="unchanged"><td class="k">Tag</td><td class="v">unchanged</td><td class="why"></td></tr>
+              <tr class="unchanged"><td class="k">AutoTagHit</td><td class="v">unchanged</td><td class="why"></td></tr>
+              <tr class="unchanged"><td class="k">numberOfReschedulings</td><td class="v">unchanged</td><td class="why"></td></tr>
+            </tbody>
+          </table>
+
+          <div class="consequence">
+            <div>Document-level counters <span class="mono">archivedCards</span> and <span class="mono">inProgressCards</span> are recomputed from the resulting array, not adjusted by hand.</div>
+            <div>Because <span class="mono">Time</span> is kept: <b>50 of these are already due</b>; the remaining <b>99 fall due between 21 and 28 Dec</b>.</div>
+            <div>The next successful review at the ceiling will retire the occurrence again.</div>
+          </div>
+
+          <details class="json-toggle">
+            <summary>one example occurrence, before &rarr; after</summary>
+            <pre>  {
+    "ID": "c30_0106", "language": "N", "D": "C30",
+-   "Stage": 200,
++   "Stage": 3,
+-   "Park": true,
+-   "AutoParkHit": 2,
++   "AutoParkHit": 1,
+    "CF": 180,
+    "Time": 1764374400000,
+    "Tag": false,
+    "AutoTagHit": 0,
+    "numberOfReschedulings": 0
+  }</pre>
+          </details>
+        </div>
+        <div class="dialog-foot">
+          <span class="grow"></span>
+          <button type="button" class="btn-ghost">Cancel</button>
+          <button type="button" class="btn-primary">Restore 149 occurrences</button>
+        </div>
+      </div>
+    </div>
+    </div>
+
+    <!-- =============== STATE 3 =============== -->
+    <div class="mock-label">
+      <h2>&#9314; after</h2>
+      <div class="note">the write landed; the same filter now matches nothing, and the restore is on the record</div>
+    </div>
+
+    <div class="mock-sec">
+    <div class="banner-ok">
+      <span class="tick">&#10003;</span>
+      <div>
+        <strong>149 occurrences returned to rotation</strong> &mdash; pull cloud progress on the phone to apply.
+      </div>
+      <span class="grow"></span>
+      <a class="sha-chip" href="#" title="userdata: restore 149 occurrences of C30 Lexic to rotation">9f2c41d</a>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Per-card progress</h3>
+          <div class="page-sub">0 occurrences across 197 cards</div>
+        </div>
+      </div>
+      <div class="panel-pad" style="padding-bottom:0;">
+        <form class="toolbar">
+          <input class="search-input" type="search" placeholder="Search card id or content&hellip;">
+          <select><option>Deck: all</option><option selected>C30 &mdash; Lexic</option></select>
+          <select><option selected>Side: all</option><option>N</option><option>E</option><option>A</option></select>
+          <select><option>State: all</option><option>in rotation</option><option selected>retired at ceiling</option><option>parked early</option><option>parked early, dormant</option></select>
+          <select><option selected>Flag: all</option><option>tagged</option><option>panic</option></select>
+          <select><option>Sort: device order</option><option selected>Next due</option></select>
+          <select><option selected>asc</option><option>desc</option></select>
+          <select><option>25 / page</option><option selected>50 / page</option></select>
+          <button type="button">Filter</button>
+          <a class="btn-ghost" href="#">Clear</a>
+        </form>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th class="cb"><input type="checkbox"></th><th>Card</th><th>Content</th><th>Side</th><th>Deck</th><th class="num">Stage</th><th>Status</th><th class="num">Interval</th><th>Next due</th><th class="num">Reschedules</th><th>Flags</th></tr>
+          </thead>
+          <tbody>
+            <tr><td colspan="11">no per-card progress matches this filter</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel-pad" style="padding-top:12px; padding-bottom:14px;">
+        <div class="inline-note">Switch the state filter to <em>in rotation</em> to see the 149 that came back.</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Restores</h3>
+          <div class="page-sub">writes this console made to the account's document &mdash; each one its own backup commit</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>When</th><th>Deck</th><th>From state</th><th class="num">Rows</th><th>Backup commit</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="mono">2026-12-20 14:38</td>
+              <td>C30 &mdash; Lexic</td>
+              <td><span class="pill pill-neutral">retired at ceiling</span></td>
+              <td class="num">149</td>
+              <td><a class="sha-chip" href="#">9f2c41d</a> <span class="restore-msg">userdata: restore 149 occurrences of C30 Lexic to rotation</span></td>
+            </tr>
+            <tr>
+              <td class="mono">2026-12-06 09:12</td>
+              <td>C24 &mdash; Verbs</td>
+              <td><span class="pill pill-warn">parked early</span></td>
+              <td class="num">38</td>
+              <td><a class="sha-chip" href="#">b7a0e52</a> <span class="restore-msg">userdata: restore 38 occurrences of C24 Verbs to rotation</span></td>
+            </tr>
+            <tr>
+              <td class="mono">2026-11-22 18:04</td>
+              <td>C30 &mdash; Lexic</td>
+              <td><span class="pill pill-neutral">retired at ceiling</span></td>
+              <td class="num">12</td>
+              <td><a class="sha-chip" href="#">4e11c83</a> <span class="restore-msg">userdata: restore 12 occurrences of C30 Lexic to rotation</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel-pad" style="padding-top:12px; padding-bottom:14px;">
+        <div class="inline-note">The commit message is deliberately worded so a restore is distinguishable from a nightly
+        <code>userdata: sync</code> commit when scrolling the backup repository's log.</div>
+      </div>
+    </div>
+    </div>
+
+  </div>
+</div>

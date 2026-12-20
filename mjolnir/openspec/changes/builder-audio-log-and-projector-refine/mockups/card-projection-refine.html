@@ -1,0 +1,525 @@
+<title>Card projection refinements · BEFORE → AFTER</title>
+<style>
+/* ---------------------------------------------------------------
+   Palette — the same one as mockups/card-projections.html, so this
+   document reads as its successor. Light is the base, dark comes in
+   by preference, and an explicit data-theme wins over both.
+   --------------------------------------------------------------- */
+:root {
+  --bg: #f5f3ef; --bg-elevated: #ffffff; --bg-sunken: #ebe7e0;
+  --border: #e2ddd3; --border-soft: #ece8e0;
+  --text: #221f1a; --text-dim: #6b6660; --text-faint: #9a948a;
+  --accent: #b35a2d; --accent-soft: #b35a2d14; --accent-text: #8a431c;
+  --ok: #2f8a5c; --ok-soft: #2f8a5c14;
+  --warn: #a87c1f; --warn-soft: #a87c1f14;
+  --err: #b23a34; --err-soft: #b23a3414;
+  --radius: 6px;
+  --sans: ui-sans-serif, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+
+  /* the device's own tokens, straight out of the bundle's theme table */
+  --dev-bg: #FAFAFA;
+  --dev-text: #16215B;
+  --dev-border: #DADFF2;
+  --dev-darkblue: #16215B;   /* headingGray, light */
+  --dev-blue: #246BFD;       /* headingAccent, light */
+  --dev-chrome: #F0F3F6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c; --bg-elevated: #1b1f26; --bg-sunken: #0f1216;
+    --border: #2a3039; --border-soft: #232832;
+    --text: #e8e6e1; --text-dim: #8b94a3; --text-faint: #566073;
+    --accent: #c6703f; --accent-soft: #c6703f26; --accent-text: #f2b688;
+    --ok: #5bab7e; --ok-soft: #5bab7e1f;
+    --warn: #d4a73d; --warn-soft: #d4a73d1f;
+    --err: #d1453f; --err-soft: #d1453f1f;
+
+    --dev-bg: #1B1D21;
+    --dev-text: #ffffff;
+    --dev-border: #7C8296;
+    --dev-darkblue: #7C8296;
+    --dev-blue: #3F8CFF;
+    --dev-chrome: #363A47;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f5f3ef; --bg-elevated: #ffffff; --bg-sunken: #ebe7e0;
+  --border: #e2ddd3; --border-soft: #ece8e0;
+  --text: #221f1a; --text-dim: #6b6660; --text-faint: #9a948a;
+  --accent: #b35a2d; --accent-soft: #b35a2d14; --accent-text: #8a431c;
+  --ok: #2f8a5c; --ok-soft: #2f8a5c14;
+  --warn: #a87c1f; --warn-soft: #a87c1f14;
+  --err: #b23a34; --err-soft: #b23a3414;
+  --dev-bg: #FAFAFA; --dev-text: #16215B; --dev-border: #DADFF2;
+  --dev-darkblue: #16215B; --dev-blue: #246BFD; --dev-chrome: #F0F3F6;
+}
+:root[data-theme="dark"] {
+  --bg: #14171c; --bg-elevated: #1b1f26; --bg-sunken: #0f1216;
+  --border: #2a3039; --border-soft: #232832;
+  --text: #e8e6e1; --text-dim: #8b94a3; --text-faint: #566073;
+  --accent: #c6703f; --accent-soft: #c6703f26; --accent-text: #f2b688;
+  --ok: #5bab7e; --ok-soft: #5bab7e1f;
+  --warn: #d4a73d; --warn-soft: #d4a73d1f;
+  --err: #d1453f; --err-soft: #d1453f1f;
+  --dev-bg: #1B1D21; --dev-text: #ffffff; --dev-border: #7C8296;
+  --dev-darkblue: #7C8296; --dev-blue: #3F8CFF; --dev-chrome: #363A47;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; max-width: 100%; overflow-x: hidden; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: var(--sans); font-size: 14px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { text-wrap: balance; font-weight: 650; margin: 0; }
+code, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.mock { padding: 18px 16px 64px; max-width: 1200px; margin: 0 auto; }
+.mock > header { margin-bottom: 18px; }
+.mock h1 { font-size: 17px; margin-bottom: 4px; }
+.lede { color: var(--text-dim); font-size: 13px; max-width: 70ch; }
+.lede b { color: var(--text); }
+
+/* ---------- rule sections ---------- */
+.rule { margin-top: 26px; }
+.rule-head { display: flex; align-items: baseline; gap: 10px; }
+.rule-no {
+  font-family: var(--mono); font-size: 11.5px; font-weight: 700;
+  background: var(--accent-soft); color: var(--accent-text);
+  border-radius: 999px; padding: 2px 9px 3px; flex: none;
+}
+.rule h2 { font-size: 14.5px; }
+.rule-say { color: var(--text-dim); font-size: 13px; margin: 5px 0 0; max-width: 78ch; }
+.rule-say code { font-size: 12.5px; background: var(--bg-sunken); border-radius: 4px; padding: 1px 5px; }
+
+.pair {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px; margin-top: 12px; align-items: start;
+}
+.col { min-width: 0; }
+.col-tag {
+  font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  padding: 2px 9px 3px; border-radius: 999px; display: inline-block; margin-bottom: 7px;
+}
+.col-tag.today { background: var(--border); color: var(--text-dim); }
+.col-tag.after { background: var(--accent-soft); color: var(--accent-text); }
+.col-note { font-size: 11.5px; color: var(--text-faint); margin: 7px 0 0; }
+
+/* ---------- the device card ---------- */
+.card-wrap { overflow-x: auto; padding-bottom: 2px; }
+.dev-card {
+  width: 342px; min-width: 342px; max-width: 100%;
+  background: var(--dev-bg); color: var(--dev-text);
+  border: 1px solid var(--dev-border); border-radius: 20px;
+  padding: 6px 0 2px; overflow: hidden;
+}
+.dev-card .topic {
+  text-align: center; text-transform: uppercase; font-size: 10px;
+  letter-spacing: .09em; color: var(--dev-darkblue); opacity: .75;
+  padding: 6px 12px 2px; font-weight: 400;
+}
+.face { position: relative; padding: 14px 18px 14px 34px; }
+.face + .face { border-top: 1px solid var(--dev-border); }
+.face-letter {
+  position: absolute; left: 10px; top: 12px;
+  font-family: var(--mono); font-size: 10px; font-weight: 700;
+  color: var(--dev-darkblue); opacity: .5;
+}
+.face.empty-face { color: var(--dev-darkblue); opacity: .6; font-size: 12px; font-style: italic; }
+
+/* The device's real class set — same names, same shapes as projector.js. */
+.dev { font-size: 15px; line-height: 1.42; }
+.dev .center { text-align: center; }
+.dev .left { text-align: left; }
+.dev .italic, .dev i { font-style: italic; }
+.dev .darkBlue { color: var(--dev-darkblue); }
+.dev .blue { color: var(--dev-blue); }
+.dev .supWrap { display: flex; flex-direction: row; align-items: flex-start; justify-content: center; margin: 0 4px; }
+.dev .sup { font-size: 11px; }
+.dev p { margin: 0 0 11px; }
+.dev p:last-child { margin-bottom: 0; }
+.dev .bold, .dev b { font-weight: 700; }
+
+/* review-only marks — not device output, see the legend */
+.hl { background: var(--accent-soft); border-radius: 3px; box-shadow: 0 0 0 2px var(--accent-soft); }
+.gone { opacity: .45; text-decoration: line-through; text-decoration-thickness: 1px; }
+
+/* ---------- panels ---------- */
+.panel { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; }
+.panel-pad { padding: 16px 18px; }
+.panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 13px 18px; border-bottom: 1px solid var(--border-soft); }
+.panel-head h3 { font-size: 13.5px; }
+.panel-head .meta { font-size: 12px; color: var(--text-faint); font-family: var(--mono); }
+
+.final { margin-top: 40px; border: 2px solid var(--accent); border-radius: 12px; background: var(--bg-elevated); overflow: hidden; }
+.final-head { padding: 16px 20px 14px; border-bottom: 1px solid var(--border); }
+.final-head h2 { font-size: 16px; }
+.final-head p { margin: 5px 0 0; color: var(--text-dim); font-size: 13px; }
+.final-body { display: grid; grid-template-columns: minmax(0, 342px) minmax(0, 1fr); gap: 20px; padding: 18px 20px 20px; align-items: start; }
+@media (max-width: 760px) { .final-body { grid-template-columns: minmax(0, 1fr); } }
+.final-side h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-faint); margin-bottom: 7px; }
+.final-side h4 + h4 { margin-top: 16px; }
+
+.src {
+  font-family: var(--mono); font-size: 11.5px; line-height: 1.55;
+  background: var(--bg-sunken); border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 12px; margin: 0; overflow-x: auto; white-space: pre; color: var(--text-dim);
+}
+.src b { color: var(--accent-text); font-weight: 600; }
+
+.checks { margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.checks li { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border-soft); color: var(--text-dim); }
+.checks li:last-child { border-bottom: none; }
+.checks .n { font-family: var(--mono); font-weight: 700; color: var(--accent-text); flex: none; }
+.checks b { color: var(--text); font-weight: 600; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 11.5px; color: var(--text-faint); margin-top: 10px; }
+.legend span.sw { display: inline-flex; align-items: center; gap: 6px; }
+.legend .chip { display: inline-block; width: 22px; height: 12px; border-radius: 3px; background: var(--accent-soft); }
+.rule-sep { border: 0; border-top: 1px solid var(--border-soft); margin: 24px 0 0; }
+</style>
+
+<div class="mock">
+
+<header>
+  <h1>Card projection refinements · BEFORE → AFTER</h1>
+  <p class="lede">Six settled rules on the <b>word / expression</b> projection, each shown as the
+  faces the device would really draw — <b>Today</b> on the left, <b>After</b> on the right. The running
+  example is the verb note <b>å samle</b> (three senses, the middle one empty, several examples per
+  sense); the adjective <b>stor</b> carries rule 6. Faces use the real markup shapes from
+  <code class="mono">src/projector.js</code>.</p>
+  <div class="legend">
+    <span class="sw"><span class="chip"></span> review highlight — what the rule changed (not device output)</span>
+    <span class="sw"><span class="gone">struck text</span> — what the rule removes</span>
+    <span class="sw">card frame = 342&nbsp;dp, font 15, bundle theme tokens</span>
+  </div>
+</header>
+
+<!-- ============================ RULE 1 ============================ -->
+<section class="rule">
+  <div class="rule-head"><span class="rule-no">1</span><h2>One example per sense</h2></div>
+  <p class="rule-say">On the X face each sense keeps only its <b>first</b> nb example sentence; the rest are dropped.</p>
+  <div class="pair">
+    <div class="col">
+      <div class="col-tag today">Today</div>
+      <div class="card-wrap"><div class="dev-card">
+        <div class="topic">å samle · X</div>
+        <div class="face"><span class="face-letter">X</span>
+          <div class="dev"><div class="left">
+            <p>1. <i>collect / gather / amass / sammeln / anhäufen</i><br>han samler på frimerker<br><span class="gone">Vi samlet inn penger til klassen.</span><br><span class="gone">Hun samler bær i skogen.</span></p>
+            <p>3. <i>assemble / come together / sich versammeln</i><br>folk samlet seg på torget<br><span class="gone">Hele familien samles til jul.</span></p>
+          </div></div>
+        </div>
+      </div></div>
+      <p class="col-note">All of a sense's sentences render, joined by <code class="mono">&lt;br&gt;</code>.</p>
+    </div>
+    <div class="col">
+      <div class="col-tag after">After</div>
+      <div class="card-wrap"><div class="dev-card">
+        <div class="topic">å samle · X</div>
+        <div class="face"><span class="face-letter">X</span>
+          <div class="dev"><div class="left">
+            <p>1. <i>collect / gather / amass / sammeln / anhäufen</i><br><span class="hl">han samler på frimerker</span></p>
+            <p>3. <i>assemble / come together / sich versammeln</i><br><span class="hl">folk samlet seg på torget</span></p>
+          </div></div>
+        </div>
+      </div></div>
+      <p class="col-note">One sentence per sense. N and E are untouched by this rule.</p>
+    </div>
+  </div>
+</section>
+<hr class="rule-sep">
+
+<!-- ============================ RULE 2 ============================ -->
+<section class="rule">
+  <div class="rule-head"><span class="rule-no">2</span><h2>No participle block</h2></div>
+  <p class="rule-say">For verb notes the participle block leaves the X face entirely —
+  <code class="mono">presens_partisipp</code>, <code class="mono">perfektum_partisipp</code> and the
+  <code class="mono">perfektum_partisipp_nøytrum</code>&nbsp;/&nbsp;<code class="mono">perfektum_partisipp_flertall</code> pair.
+  The presens / preteritum / perfektum lines under the headword on N are <b>kept</b>.</p>
+  <div class="pair">
+    <div class="col">
+      <div class="col-tag today">Today</div>
+      <div class="card-wrap"><div class="dev-card">
+        <div class="topic">å samle · N + X</div>
+        <div class="face"><span class="face-letter">N</span>
+          <div class="dev"><div class="center"><div class="supWrap">[&ensp;<div class="sup">2</div>samlə&nbsp;]</div>å samle<br>samler<br>samlet/samla<br>har samlet/har samla</div></div>
+        </div>
+        <div class="face"><span class="face-letter">X</span>
+          <div class="dev"><div class="left">
+            <p>1. <i>collect / gather / amass / sammeln / anhäufen</i><br>han samler på frimerker<br>Vi samlet inn penger til klassen.<br>Hun samler bær i skogen.</p>
+            <p>3. <i>assemble / come together / sich versammeln</i><br>folk samlet seg på torget<br>Hele familien samles til jul.</p>
+            <p class="darkBlue gone"><span class="center" style="display:block">samlende<br>samlet<br>samlet samlede</span></p>
+          </div></div>
+        </div>
+      </div></div>
+      <p class="col-note">The struck block is the participle block.</p>
+    </div>
+    <div class="col">
+      <div class="col-tag after">After</div>
+      <div class="card-wrap"><div class="dev-card">
+        <div class="topic">å samle · N + X</div>
+        <div class="face"><span class="face-letter">N</span>
+          <div class="dev"><div class="center"><div class="supWrap">[&ensp;<div class="sup">2</div>samlə&nbsp;]</div>å samle<br><span class="hl">samler</span><br><span class="hl">samlet/samla</span><br><span class="hl">har samlet/har samla</span></div></div>
+        </div>
+        <div class="face"><span class="face-letter">X</span>
+          <div class="dev"><div class="left">
+            <p>1. <i>collect / gather / amass / sammeln / anhäufen</i><br>han samler på frimerker<br>Vi samlet inn penger til klassen.<br>Hun samler bær i skogen.</p>
+            <p>3. <i>assemble / come together / sich versammeln</i><br>folk samlet seg på torget<br>Hele familien samles til jul.</p>
+          </div></div>
+        </div>
+      </div></div>
+      <p class="col-note">X ends with the last sense paragraph. The three form lines on N stay exactly as they are.</p>
+    </div>
+  </div>
+</section>
+<hr class="rule-sep">
+
+<!-- ============================ RULE 3 ============================ -->
+<section class="rule">
+  <div class="rule-head"><span class="rule-no">3</span><h2>Empty senses disappear, survivors renumber</h2></div>
+  <p class="rule-say">A sense with no nb definition <b>and</b> no examples is dropped from E and from X.
+  What is left is renumbered 1,&nbsp;2,&nbsp;3… contiguously, and E and X renumber identically, so a
+  sense carries the same number on both faces.</p>
+  <div class="pair">
+    <div class="col">
+      <div class="col-tag today">Today</div>
+      <div class="card-wrap"><div class="dev-card">
+        <div class="topic">å samle · E + X</div>
+        <div class="face"><span class="face-letter">E</span>
+          <div class="dev"><div>1. samle inn / sanke<br><span class="gone">2. —</span><br>3. samle seg</div></div>
+        </div>
+        <div class="face"><span class="face-letter">X</span>
+          <div class="dev"><div class="left">
+            <p>1. <i>collect / gather / amass / sammeln / anhäufen</i><br>han samler på frimerker<br>Vi samlet inn penger til klassen.<br>Hun samler bær i skogen.</p>
+            <p>3. <i>assemble / come together / sich versammeln</i><br>folk samlet seg på torget<br>Hele familien samles til jul.</p>
+          </div></div>
+        </div>
+      </div></div>
+      <p class="col-note">The empty sense renders as <code class="mono">2. —</code> on E purely to hold its number; X skips straight from 1 to 3.</p>
+    </div>
+    <div class="col">
+      <div class="col-tag after">After</div>
+      <div class="card-wrap"><div class="dev-card">
+        <div class="topic">å samle · E + X</div>
+        <div class="face"><span class="face-letter">E</span>
+          <div class="dev"><div>1. samle inn / sanke<br><span class="hl">2. samle seg</span></div></div>
+        </div>
+        <div class="face"><span class="face-letter">X</span>
+          <div class="dev"><div class="left">
+            <p>1. <i>collect / gather / amass / sammeln / anhäufen</i><br>han samler på frimerker<br>Vi samlet inn penger til klassen.<br>Hun samler bær i skogen.</p>
+            <p><span class="hl">2.</span> <i>assemble / come together / sich versammeln</i><br>folk samlet seg på torget<br>Hele familien samles til jul.</p>
+          </div></div>
+        </div>
+      </div></div>
+      <p class="col-note">No dash line, no gap in the numbering, and "samle seg" is sense 2 on both faces.</p>
+    </div>
+  </div>
+</section>
+<hr class="rule-sep">
+
+<!-- ============================ RULE 4 ============================ -->
+<section class="rule">
+  <div class="rule-head"><span class="rule-no">4</span><h2>Example sentence polish</h2></div>
+  <p class="rule-say">Every nb example on X starts with a capital and ends with a period. A sentence that
+  already ends in <code class="mono">.</code> <code class="mono">!</code> <code class="mono">?</code>
+  keeps its own punctuation — only a missing terminator is added.</p>
+  <div class="pair">
+    <div class="col">
+      <div class="col-tag today">Today</div>
+      <div class="card-wrap"><div class="dev-card">
+        <div class="topic">å samle · X</div>
+        <div class="face"><span class="face-letter">X</span>
+          <div class="dev"><div class="left">
+            <p>1. <i>collect / gather / amass / sammeln / anhäufen</i><br>han samler på frimerker<br>Vi samlet inn penger til klassen.<br>Hun samler bær i skogen.</p>
+            <p>3. <i>assemble / come together / sich versammeln</i><br>folk samlet seg på torget<br>Hele familien samles til jul.</p>
+          </div></div>
+        </div>
+      </div></div>
+      <p class="col-note">Stored text verbatim: <code class="mono">han samler på frimerker</code>.</p>
+    </div>
+    <div class="col">
+      <div class="col-tag after">After</div>
+      <div class="card-wrap"><div class="dev-card">
+        <div class="topic">å samle · X</div>
+        <div class="face"><span class="face-letter">X</span>
+          <div class="dev"><div class="left">
+            <p>1. <i>collect / gather / amass / sammeln / anhäufen</i><br><span class="hl">Han samler på frimerker.</span><br>Vi samlet inn penger til klassen.<br>Hun samler bær i skogen.</p>
+            <p>3. <i>assemble / come together / sich versammeln</i><br><span class="hl">Folk samlet seg på torget.</span><br>Hele familien samles til jul.</p>
+          </div></div>
+        </div>
+      </div></div>
+      <p class="col-note">The already well-formed sentences are left alone — nothing doubled, no second period.</p>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:12px">
+    <div class="panel-head"><h3>Terminator cases</h3><span class="meta">nb examples only</span></div>
+    <div class="panel-pad">
+      <pre class="src">stored  "han samler på frimerker"        →  <b>"Han samler på frimerker."</b>
+stored  "Vi samlet inn penger til klassen."  →  "Vi samlet inn penger til klassen."   (unchanged)
+stored  "Samler du på frimerker?"            →  "Samler du på frimerker?"             (? kept, no period added)
+stored  "samle dere!"                        →  <b>"Samle dere!"</b>                        (capital added, ! kept)</pre>
+    </div>
+  </div>
+</section>
+<hr class="rule-sep">
+
+<!-- ============================ RULE 5 ============================ -->
+<section class="rule">
+  <div class="rule-head"><span class="rule-no">5</span><h2>Verb et/a collapse</h2></div>
+  <p class="rule-say">Only in the <b>preteritum</b> and <b>perfektum</b> slots (the lines on N), never in any
+  other slot. Where the slot's "/"-joined alternatives are the same stem in its <code class="mono">-et</code>
+  and <code class="mono">-a</code> form, they collapse into the <code class="mono">-et</code> form with
+  <code class="mono">(-a)</code> appended. Stored order does not matter.</p>
+  <div class="pair">
+    <div class="col">
+      <div class="col-tag today">Today</div>
+      <div class="card-wrap"><div class="dev-card">
+        <div class="topic">å samle · N</div>
+        <div class="face"><span class="face-letter">N</span>
+          <div class="dev"><div class="center"><div class="supWrap">[&ensp;<div class="sup">2</div>samlə&nbsp;]</div>å samle<br>samler<br>samlet/samla<br>har samlet/har samla</div></div>
+        </div>
+      </div></div>
+      <p class="col-note">Both alternatives rendered raw, slash and all.</p>
+    </div>
+    <div class="col">
+      <div class="col-tag after">After</div>
+      <div class="card-wrap"><div class="dev-card">
+        <div class="topic">å samle · N</div>
+        <div class="face"><span class="face-letter">N</span>
+          <div class="dev"><div class="center"><div class="supWrap">[&ensp;<div class="sup">2</div>samlə&nbsp;]</div>å samle<br>samler<br><span class="hl">samlet(-a)</span><br><span class="hl">har samlet(-a)</span></div></div>
+        </div>
+      </div></div>
+      <p class="col-note">The <code class="mono">-a</code> form is gone from the line; it survives inside the parentheses.</p>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:12px">
+    <div class="panel-head"><h3>Detection is order-independent, and slot-scoped</h3><span class="meta">preteritum · perfektum</span></div>
+    <div class="panel-pad">
+      <pre class="src">preteritum  "samlet/samla"            →  <b>samlet(-a)</b>
+perfektum   "har samlet/har samla"    →  <b>har samlet(-a)</b>
+preteritum  "samla/samlet"            →  <b>samlet(-a)</b>      (-a stored first — same result)
+presens     "samler"                  →  samler          (slot not in scope)
+pl_indef    "tanker/tanka"            →  tanker/tanka    (noun slot — never collapsed)</pre>
+    </div>
+  </div>
+</section>
+<hr class="rule-sep">
+
+<!-- ============================ RULE 6 ============================ -->
+<section class="rule">
+  <div class="rule-head"><span class="rule-no">6</span><h2>en / de definitions trimmed to one value</h2></div>
+  <p class="rule-say">The X paragraph header shows the sense's en and de definitions — each of those two
+  languages is now cut to its <b>first</b> value only. <b>nb is not truncated</b>: E still shows the sense's
+  full nb list joined by "&nbsp;/&nbsp;".</p>
+  <div class="pair">
+    <div class="col">
+      <div class="col-tag today">Today</div>
+      <div class="card-wrap"><div class="dev-card">
+        <div class="topic">stor · E + X</div>
+        <div class="face"><span class="face-letter">E</span>
+          <div class="dev"><div>1. stor / diger</div></div>
+        </div>
+        <div class="face"><span class="face-letter">X</span>
+          <div class="dev"><div class="left">
+            <p>1. <i>big / <span class="gone">large / great / </span>groß<span class="gone"> / riesig</span></i><br>Huset er stort.</p>
+          </div></div>
+        </div>
+      </div></div>
+      <p class="col-note">Five values in the header: the whole en list, then the whole de list.</p>
+    </div>
+    <div class="col">
+      <div class="col-tag after">After</div>
+      <div class="card-wrap"><div class="dev-card">
+        <div class="topic">stor · E + X</div>
+        <div class="face"><span class="face-letter">E</span>
+          <div class="dev"><div>1. stor / diger</div></div>
+        </div>
+        <div class="face"><span class="face-letter">X</span>
+          <div class="dev"><div class="left">
+            <p>1. <i><span class="hl">big / groß</span></i><br>Huset er stort.</p>
+          </div></div>
+        </div>
+      </div></div>
+      <p class="col-note">E is byte-for-byte unchanged — both nb values are still there.</p>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:12px">
+    <div class="panel-head"><h3>The sense behind it</h3><span class="meta">stor · adjektiv</span></div>
+    <div class="panel-pad">
+      <pre class="src">definition  { nb: ["stor", "diger"], en: ["big", "large", "great"], de: ["groß", "riesig"] }
+
+E (nb)      "1. stor / diger"                            unchanged
+X (en/de)   "big / large / great / groß / riesig"   →    <b>"big / groß"</b></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= EVERYTHING APPLIED ======================= -->
+<section class="final">
+  <div class="final-head">
+    <h2>Everything applied · å samle</h2>
+    <p>The same note, all six rules in force. This is the card the device would draw.</p>
+  </div>
+  <div class="final-body">
+    <div class="card-wrap">
+      <div class="dev-card">
+        <div class="topic">word · verb</div>
+        <div class="face"><span class="face-letter">N</span>
+          <div class="dev"><div class="center"><div class="supWrap">[&ensp;<div class="sup">2</div>samlə&nbsp;]</div>å samle<br>samler<br>samlet(-a)<br>har samlet(-a)</div></div>
+        </div>
+        <div class="face"><span class="face-letter">E</span>
+          <div class="dev"><div>1. samle inn / sanke<br>2. samle seg</div></div>
+        </div>
+        <div class="face"><span class="face-letter">X</span>
+          <div class="dev"><div class="left">
+            <p>1. <i>collect / sammeln</i><br>Han samler på frimerker.</p>
+            <p>2. <i>assemble / sich versammeln</i><br>Folk samlet seg på torget.</p>
+          </div></div>
+        </div>
+      </div>
+    </div>
+    <div class="final-side">
+      <h4>The stored note</h4>
+      <pre class="src">headword      "å samle"
+pos           "verb"
+transcription "²samlə"
+inflections   presens              "samler"
+              preteritum           <b>"samlet/samla"</b>
+              perfektum            <b>"har samlet/har samla"</b>
+              presens_partisipp    <b>"samlende"</b>
+              perfektum_partisipp  <b>"samlet"</b>
+              …_nøytrum/…_flertall <b>"samlet" / "samlede"</b>
+
+senses[0]  definition { nb:["samle inn","sanke"],
+                        en:["collect","gather","amass"],
+                        de:["sammeln","anhäufen"] }
+           examples   "han samler på frimerker"
+                      "Vi samlet inn penger til klassen."
+                      "Hun samler bær i skogen."
+
+senses[1]  definition { }                     <b>← empty sense</b>
+           examples   —
+
+senses[2]  definition { nb:["samle seg"],
+                        en:["assemble","come together"],
+                        de:["sich versammeln"] }
+           examples   "folk samlet seg på torget"
+                      "Hele familien samles til jul."</pre>
+
+      <h4>What each rule did to this card</h4>
+      <ul class="checks">
+        <li><span class="n">1</span><span>Each X paragraph kept <b>one</b> sentence — four dropped.</span></li>
+        <li><span class="n">2</span><span>The participle block is gone from X; <b>samler / samlet(-a) / har samlet(-a)</b> stay on N.</span></li>
+        <li><span class="n">3</span><span><code class="mono">senses[1]</code> is dropped; "samle seg" is sense <b>2</b> on E and on X.</span></li>
+        <li><span class="n">4</span><span><b>Han samler på frimerker.</b> and <b>Folk samlet seg på torget.</b> — capital added, period added.</span></li>
+        <li><span class="n">5</span><span>preteritum and perfektum collapsed to <b>samlet(-a)</b> / <b>har samlet(-a)</b>; presens untouched.</span></li>
+        <li><span class="n">6</span><span>X headers cut to <b>collect / sammeln</b> and <b>assemble / sich versammeln</b>; E keeps the full nb lists.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</div>
