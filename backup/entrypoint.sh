@@ -629,9 +629,33 @@ run_backup() {
     return 0
   fi
 
+  # THE SUBJECT: the claimed request's annotation when it carried a usable
+  # one, otherwise the fixed timestamp subject every run has always used
+  # (annotated-backup-commit D2 — the annotation REPLACES the subject rather
+  # than decorating it, because the point is that the commit is findable in
+  # `git log --oneline`, and the timestamp is already the commit's author
+  # date).
+  #
+  # $CLAIM_ANNOTATION is empty for a scheduled run, for a boot run, for
+  # RUN_ONCE and for a requested run that supplied nothing — so every one of
+  # those commits is byte-identical in shape to what it was before.
+  #
+  # IT IS AN ARGUMENT, NEVER A COMMAND STRING. The value is only ever expanded
+  # inside double quotes as the single argv element after `-m`, so a `$(...)`,
+  # a backtick, a `;` or a `|` in it is literal text that no shell ever parses,
+  # and a leading `-` cannot be read as a flag because git takes the argument
+  # after `-m` as its value whatever it looks like. It is also stripped to one
+  # control-character-free line at the moment it is claimed.
+  local subject
+  if [ -n "$CLAIM_ANNOTATION" ]; then
+    subject="$CLAIM_ANNOTATION"
+  else
+    subject="backup $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  fi
+
   # Checked for the same errexit-suppression reason as the clone above: a
   # failed push must never be logged as a successful backup.
-  if ! git commit -m "backup $(date -u +%Y-%m-%dT%H:%M:%SZ)" --quiet; then
+  if ! git commit -m "$subject" --quiet; then
     log "entrypoint: FATAL commit failed" >&2
     return 1
   fi
@@ -665,6 +689,13 @@ RUNS_DIR="$STATE_DIR/runs"
 SETTINGS_FILE="$STATE_DIR/settings.json"
 REQUEST_FILE="$STATE_DIR/run-request"
 CLAIM_FILE="$STATE_DIR/run-claimed"
+# The claimed request's annotation, and the run id it implies — set by
+# `claim_request`, read by `run_backup`'s commit step and by the main loop, and
+# CLEARED at the end of every cycle so a later scheduled run cannot inherit a
+# subject that described someone else's reason (annotated-backup-commit 2.3).
+# Empty is the normal state and means "the fixed timestamp subject".
+CLAIM_ANNOTATION=""
+CLAIM_RUN_ID=""
 HEARTBEAT_FILE="$STATE_DIR/scheduler.json"
 # How often the sleep wakes to look for a request and re-read the settings.
 # The whole reason the sleep is not one long `sleep "$INTERVAL"` any more: a
@@ -802,7 +833,7 @@ repo_sources_json() {
 # guarantee by not touching it at all.
 write_record() {
   local run_id="$1" trigger="$2" rc="$3" started_epoch="$4" started_at="$5" log_file="$6"
-  local finished_epoch finished_at outcome summary head_sha parent_sha unpushed pushed repo_bytes git_bytes
+  local finished_epoch finished_at outcome summary head_sha commit_sha parent_sha unpushed pushed repo_bytes git_bytes
   finished_epoch=$(date -u +%s)
   finished_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
@@ -830,6 +861,16 @@ write_record() {
   fi
 
   head_sha=$(git -C "$BACKUP_REPO" rev-parse --short HEAD 2>/dev/null || true)
+  # The FULL sha of the commit THIS run made, so a caller holding the run id
+  # can resolve the commit it caused (annotated-backup-commit 2.4). Written
+  # only for the one outcome in which this run created a commit: after
+  # `no-changes`, `push-recovered` or `failed`, HEAD is some earlier run's
+  # commit, and reporting it here would attribute another run's commit to this
+  # one.
+  commit_sha=""
+  if [ "$outcome" = "committed" ]; then
+    commit_sha=$(git -C "$BACKUP_REPO" rev-parse HEAD 2>/dev/null || true)
+  fi
   parent_sha=$(git -C "$BACKUP_REPO" rev-parse --short HEAD^ 2>/dev/null || true)
   unpushed=$(git -C "$BACKUP_REPO" rev-list --count '@{u}..HEAD' 2>/dev/null || echo "")
   case "$unpushed" in ''|*[!0-9]*) unpushed="null"; pushed="null" ;;
@@ -851,6 +892,7 @@ write_record() {
   "duration_seconds": $(( finished_epoch - started_epoch )),
   "summary": "$(json_string "$summary")",
   "head": "${head_sha:-}",
+  "commit_sha": "${commit_sha:-}",
   "parent": "${parent_sha:-}",
   "unpushed": $unpushed,
   "pushed": $pushed,
@@ -895,10 +937,19 @@ prune_runs() {
 # recursively, which is why every step inside `run_backup` is checked
 # explicitly. Do not "simplify" any of those checks away.
 recorded_run() {
-  local trigger="$1" run_id started_epoch started_at log_file rc
+  local trigger="$1" id_hint="${2:-}" run_id started_epoch started_at log_file rc
   started_epoch=$(date -u +%s)
   started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-  run_id=$(date -u -d "@$started_epoch" +%Y%m%dT%H%M%SZ)
+  # The id is the run's start time, EXCEPT for a run claimed from a console
+  # request, which takes the id the console already handed its caller (see
+  # `claim_request`). `started_at` below is still the real start time, so the
+  # record never misreports when the run happened — only the id is the moment
+  # the run was asked for, which is the moment the caller could first name it.
+  if [ -n "$id_hint" ]; then
+    run_id="$id_hint"
+  else
+    run_id=$(date -u -d "@$started_epoch" +%Y%m%dT%H%M%SZ)
+  fi
   mkdir -p "$RUNS_DIR"
   log_file="$RUNS_DIR/$run_id.log"
   : > "$log_file"
@@ -922,9 +973,51 @@ recorded_run() {
 # request exists but no run has started is visible to the console as QUEUED,
 # and claiming it is a single atomic operation rather than a read-then-delete
 # two services could race.
+#
+# THE FILE'S CONTENTS ARE THE REQUEST'S ANNOTATION (annotated-backup-commit
+# D1): one line of plain text, or empty. Riding in the file the rename already
+# claims means no second file, no second rename and no window in which the two
+# could disagree — the rename that claims the request claims the annotation
+# with it.
+#
+# READ DEFENSIVELY even though backup-console sanitises on the way in. This is
+# a file, and a file can be anything: the read is capped at 1 KB so a corrupt
+# one cannot be swallowed whole, cut to its first line, stripped of control
+# characters and trimmed. That ceiling is file sanity, NOT a second copy of
+# the console's documented length bound (D151 — the contract lives in one
+# place, the console, which is where a caller learns of it). Anything
+# unusable leaves $CLAIM_ANNOTATION empty, and the run commits with the fixed
+# subject rather than failing.
 claim_request() {
   [ -f "$REQUEST_FILE" ] || return 1
+  # The id the console already handed its caller is derived from this file's
+  # mtime, which `mv` preserves — so deriving it here from the same mtime
+  # gives the run the exact id the caller is holding, with no clock read that
+  # could land a second away.
+  local mtime=""
+  mtime=$(stat -c %Y "$REQUEST_FILE" 2>/dev/null || true)
   mv -f "$REQUEST_FILE" "$CLAIM_FILE" 2>/dev/null || return 1
+  # `read` takes the first line and nothing else, with no pipeline whose
+  # early-exiting consumer could raise SIGPIPE under `pipefail`; the slice
+  # caps it; `tr` removes anything that is still a control character.
+  local raw=""
+  IFS= read -r raw < "$CLAIM_FILE" 2>/dev/null || true
+  raw="${raw:0:1024}"
+  CLAIM_ANNOTATION=$(printf '%s' "$raw" | tr -d '\000-\037\177' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+  CLAIM_RUN_ID=""
+  case "$mtime" in
+    ''|*[!0-9]*) ;;
+    *) CLAIM_RUN_ID=$(date -u -d "@$mtime" +%Y%m%dT%H%M%SZ 2>/dev/null || true) ;;
+  esac
+  # Never reuse an id that already names a recorded run: the caller then does
+  # not find its run, which is a great deal better than one run's record
+  # overwriting another's.
+  if [ -n "$CLAIM_RUN_ID" ] && [ -e "$RUNS_DIR/$CLAIM_RUN_ID.json" ]; then
+    CLAIM_RUN_ID=""
+  fi
+  if [ -n "$CLAIM_ANNOTATION" ]; then
+    log "entrypoint: the requested run is annotated — its commit subject will be: $CLAIM_ANNOTATION"
+  fi
   return 0
 }
 
@@ -988,7 +1081,7 @@ fi
 
 trigger="boot"
 while true; do
-  if recorded_run "$trigger"; then
+  if recorded_run "$trigger" "$CLAIM_RUN_ID"; then
     stamp_success
     reason="schedule"
   else
@@ -999,6 +1092,11 @@ while true; do
   # console reports a requested run as in progress until it has really
   # finished, and never as finished before it has.
   rm -f "$CLAIM_FILE"
+  # And the annotation with it. A subject describing why ONE run was asked for
+  # must never be inherited by the next scheduled run
+  # (annotated-backup-commit 2.3).
+  CLAIM_ANNOTATION=""
+  CLAIM_RUN_ID=""
   cycle_end=$(date -u +%s)
   # The interval is read from the STORED setting inside sleep_until_due, on
   # every tick — not captured once at boot. The two INTERVAL/RETRY_INTERVAL

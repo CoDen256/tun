@@ -97,7 +97,70 @@ function limitFrom(url, key, fallback) {
 // no flag and no variant behaviour. That is what makes the button trustworthy:
 // a "Run now" with its own code path would be testing a path the schedule
 // never uses, and the operator presses it precisely to check the schedule.
-function requestRun() {
+//
+// THE FILE'S CONTENTS ARE THE ANNOTATION (annotated-backup-commit D1), and
+// nothing else — one line of plain text, or empty. The scheduler reads it with
+// `head`, in a container with no `jq`, so the format is deliberately not JSON.
+// Its contents were unused before this change, which is the whole of the slack
+// this needed: an unannotated request is an empty file and behaves exactly as
+// the request did before.
+//
+// It is also the ONLY thing the console writes for a run. The annotation lands
+// on the console's own /state volume; the commit carrying it is made by the
+// scheduler, which is the single writer of the clone (D164).
+
+// The bound on an annotation, in characters AFTER sanitising. A commit subject
+// is meant to be readable in `git log --oneline`; 200 is well past git's own
+// 72-column convention and still short enough that no subject can become a
+// wall of text. Named in the 400 so a caller learns the limit from the
+// refusal. The scheduler does NOT re-apply this number — it caps the bytes it
+// reads purely so a corrupt file cannot blow it up, and that ceiling is a
+// file-sanity measure, not a second copy of this contract.
+const ANNOTATION_MAX = 200;
+
+// One line, no control characters, and empty-after-sanitising means "no
+// annotation at all" rather than "an empty subject" (D3). Control characters
+// and line breaks collapse to a space instead of being deleted, so two words
+// either side of a newline do not fuse into one.
+function sanitiseAnnotation(raw) {
+  if (raw === undefined || raw === null || raw === "") return { ok: true, value: "" };
+  if (typeof raw !== "string") {
+    return { ok: false, status: 400, message: "the annotation must be a string" };
+  }
+  const oneLine = raw
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!oneLine) return { ok: true, value: "" };
+  if (oneLine.length > ANNOTATION_MAX) {
+    return {
+      ok: false,
+      status: 400,
+      message: `the annotation must be at most ${ANNOTATION_MAX} characters once collapsed to one line — this one is ${oneLine.length}`,
+    };
+  }
+  return { ok: true, value: oneLine };
+}
+
+// THE ID THE CALLER GETS BACK IS THE ID THE RUN WILL HAVE, and it is derived
+// from the request file's own mtime rather than from a clock read here — the
+// scheduler derives it from the very same mtime (`mv` preserves it), so the
+// two cannot disagree by a second. A run id is a UTC timestamp to the second,
+// the shape `readRunLog` validates.
+//
+// Why the request's time and not the run's start time: the console has to be
+// able to answer "which run is mine" at request time, and the request file is
+// the only thing that exists then. Ordering is unharmed because a request is
+// refused outright while a run is queued or in progress, so a request is
+// always stamped after the previous run started and before the next one does.
+function runIdFromEpochMs(ms) {
+  return new Date(Math.floor(ms / 1000) * 1000)
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}Z$/, "Z");
+}
+
+function requestRun(annotation = "") {
   const scheduler = readScheduler();
   if (fs.existsSync(REQUEST_FILE)) {
     return { ok: false, status: 409, message: "a run is already requested and waiting for the scheduler to claim it" };
@@ -112,17 +175,20 @@ function requestRun() {
       message: "the backup service is not reporting a heartbeat, so a request would sit unclaimed — start the backup service first",
     };
   }
+  let runId = null;
   try {
-    const payload = JSON.stringify({ requested_at: new Date().toISOString(), requested_by: "backup-console" });
     // tmp + rename, so the scheduler can never observe half a request file.
-    fs.writeFileSync(`${REQUEST_FILE}.tmp`, `${payload}\n`);
+    // The annotation is the entire payload; no annotation is an empty file.
+    fs.writeFileSync(`${REQUEST_FILE}.tmp`, annotation ? `${annotation}\n` : "");
     fs.renameSync(`${REQUEST_FILE}.tmp`, REQUEST_FILE);
+    runId = runIdFromEpochMs(fs.statSync(REQUEST_FILE).mtimeMs);
   } catch (err) {
     return { ok: false, status: 500, message: `could not write the request to the state volume: ${err.message}` };
   }
   return {
     ok: true,
     status: 202,
+    run: runId,
     message: `queued — the scheduler will claim it within ${scheduler.tickSeconds || 5}s and run it itself`,
   };
 }
@@ -294,8 +360,20 @@ export function createServer() {
       }
 
       if (req.method === "POST" && url.pathname === "/api/run") {
-        const result = requestRun();
-        return sendJson(res, result.status, { ok: result.ok, message: result.message });
+        // The body is OPTIONAL: the page's own button posts nothing at all,
+        // and that path must stay byte-for-byte what it was (task 1.4).
+        let input;
+        try {
+          input = JSON.parse((await readBody(req)) || "{}");
+        } catch {
+          return sendJson(res, 400, { ok: false, message: "the request body is not JSON" });
+        }
+        const annotation = sanitiseAnnotation(input.annotation);
+        if (!annotation.ok) {
+          return sendJson(res, annotation.status, { ok: false, message: annotation.message });
+        }
+        const result = requestRun(annotation.value);
+        return sendJson(res, result.status, { ok: result.ok, message: result.message, run: result.run || null });
       }
 
       if (req.method === "POST" && url.pathname === "/api/settings") {

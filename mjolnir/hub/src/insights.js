@@ -112,20 +112,66 @@ export async function buildInsights(uid, { dataDir, now = Date.now() } = {}) {
   const index = cardIndex(dataDir);
   const decks = await deckCatalogue(index);
   const byCode = new Map(decks.map((d) => [d.code, d]));
+  // Titles are not unique across the catalogue in general, so first one wins
+  // and the lookup is only ever the LAST resort below.
+  const byTitle = new Map();
+  for (const d of decks) {
+    const k = String(d.title || "").trim().toLowerCase();
+    if (k && !byTitle.has(k)) byTitle.set(k, d);
+  }
+
+  // D6. `dk` must hold the deck CODE ("C30"), never the deck TITLE ("Lexic"):
+  // downstream, `r.dk[0]` is matched against the deck families Z/A/B/C,
+  // `r.dk === d.code` builds every deck aggregate, and `dk.maxInterval`
+  // drives all ceiling logic.
+  //
+  // The comment that stood here claimed a userdata card carries `D` holding
+  // the deck code and no `DECK_ID` at all. That was measured on a 360-card
+  // account (c0823c686, 2026-11-26) and is WRONG for the real document: on
+  // the operator's 5,335-row export every row carries BOTH `D` (44 distinct
+  // deck TITLES) and `DECK_ID` (39 distinct deck CODES). Keying `byCode` on
+  // `c.D` therefore missed on every row — `mi` was null everywhere, every
+  // per-deck aggregate came out 0, and the page's panels drew nothing.
+  //
+  // Resolution order, first hit wins, because the field set the device sends
+  // has already changed under us once:
+  //   1. `c.DECK_ID`, when it names a known deck.
+  //   2. `c.ID.slice(0, 3)` — the card id's own deck prefix, structurally
+  //      guaranteed by the 6-character id scheme (docs/03-data-model.md) and
+  //      already the robust pattern in `deckPullEvidence.js`. Note this is a
+  //      FALLBACK and not the primary: 131 of the 5,335 rows legitimately
+  //      live in a deck other than their id prefix (B14's listening drills
+  //      reuse B02/B04/… cards).
+  //   3. `c.D` matched case-insensitively against known deck TITLES.
+  // A row that resolves to none of the three is counted in
+  // `meta.deckResolution.unresolved` and reported on the page — never
+  // dropped, never allowed to throw.
+  const deckResolution = { byDeckId: 0, byIdPrefix: 0, byTitle: 0, unresolved: 0 };
+  function resolveDeck(c) {
+    const viaCode = byCode.get(c.DECK_ID);
+    if (viaCode) {
+      deckResolution.byDeckId++;
+      return viaCode;
+    }
+    const viaPrefix = byCode.get(String(c.ID || "").slice(0, 3));
+    if (viaPrefix) {
+      deckResolution.byIdPrefix++;
+      return viaPrefix;
+    }
+    const viaTitle = byTitle.get(String(c.D || "").trim().toLowerCase());
+    if (viaTitle) {
+      deckResolution.byTitle++;
+      return viaTitle;
+    }
+    deckResolution.unresolved++;
+    return null;
+  }
 
   const ids = [...new Set(totalCards.map((c) => c.ID))];
   const dbContent = await resolveContent(ids);
 
   const rows = totalCards.map((c, i) => {
-    // `c.D`, NOT `c.DECK_ID` — the latter does not exist on a userdata card
-    // and never has. Measured on the operator's own account: all 360 cards
-    // carry `D` (holding the deck CODE, e.g. "C30", which is what `byCode` is
-    // keyed on and what `FAM` takes its first letter from) and NONE carry
-    // `DECK_ID`. So this lookup always missed, `dk` below was always
-    // undefined, and `r.dk[0]` threw — insights.json answered 500 and the
-    // page's charts drew nothing. That is the whole of "the diagram never
-    // worked". Found 2026-11-26 from the operator's report.
-    const dk = byCode.get(c.D) || {};
+    const dk = resolveDeck(c) || {};
     const db = dbContent.get(c.ID);
     const bundleCard = index.cardById.get(c.ID);
     const n = db?.n ?? bundleCard?.N ?? null;
@@ -137,7 +183,7 @@ export async function buildInsights(uid, { dataDir, now = Date.now() } = {}) {
       id: c.ID,
       s: c.language,
       a: c.A,
-      dk: c.D,
+      dk: dk.code ?? null,
       st: c.Stage,
       cf: c.CF,
       mi: dk.maxInterval ?? null,
@@ -394,6 +440,10 @@ export async function buildInsights(uid, { dataDir, now = Date.now() } = {}) {
     },
     todayK: rows.length ? dayKey(now) : null,
     minK,
+    // D6: which step of the deck-resolution chain answered for each row, so a
+    // future drift in the fields the device sends is visible on the page
+    // instead of silently falling through to the next step.
+    deckResolution,
     cardIndexReason: index.reason,
   };
 

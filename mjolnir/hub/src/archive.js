@@ -147,3 +147,65 @@ export async function archiveCoverage(config, uid) {
     newest,
   };
 }
+
+// ---- requesting an annotated run (rotation-restore D5) -------------------
+//
+// HUB NEVER WRITES THE CLONE. D164 gives the backup scheduler exactly one
+// writer and D167 gives it the only process that may export; so a restore
+// that wants its own distinguishable commit ASKS for a run and passes the
+// subject it would like, and the scheduler does its ordinary
+// export-and-commit with that subject. A marker file written into the backup
+// volume by hub was the obvious alternative and is forbidden by precisely
+// the rule that makes the single writer meaningful.
+//
+// OFF THE REQUEST PATH, ALWAYS. The restore is already committed to Postgres
+// before this is called; nothing here may delay the operator's response, and
+// nothing here may fail it. Like every other function in this module it
+// returns `{ok}` with a reason and never throws — backup-console being
+// unreachable is the normal condition this page is designed around, and the
+// only consequence is a Restores row that says "not yet committed".
+export async function requestBackupRun(config, annotation, { timeoutMs = 3000 } = {}) {
+  const root = config?.backupConsoleUrl || null;
+  if (!root) {
+    return { ok: false, configured: false, reason: "BACKUP_CONSOLE_URL is not configured for this service" };
+  }
+  const url = new URL("/api/run", root);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${config.internalToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ annotation }),
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        ok: false,
+        configured: true,
+        status: res.status,
+        reason: body?.message || body?.reason || `backup-console answered HTTP ${res.status}`,
+      };
+    }
+    // THE RUN ID IS READ DEFENSIVELY AND IS ADVISORY. `annotated-backup-commit`
+    // adds it to this response; a backup-console that predates that change
+    // answers the same 200 without it, and hub must behave identically either
+    // way — which it does, because the sha is resolved by matching the
+    // annotation against the archive's own commit subjects, not by the id.
+    const runId = body?.runId ?? body?.run_id ?? body?.id ?? body?.run?.id ?? null;
+    return { ok: true, configured: true, runId: runId == null ? null : String(runId), message: body?.message || null };
+  } catch (err) {
+    const aborted = err.name === "AbortError";
+    return {
+      ok: false,
+      configured: true,
+      reason: aborted ? `timed out after ${timeoutMs}ms` : `could not reach backup-console: ${err.message}`,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}

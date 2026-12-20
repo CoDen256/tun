@@ -31,18 +31,21 @@ const DAY = 86400e3;
 const NOW = Date.parse("2026-11-07T19:00:00Z");
 
 // A small, hand-built fixture bundle: one real stock deck (Z01, outside any
-// hub deck family's reserved code range) and one STALE deck (C21 — inside
+// hub deck family's reserved code range) and one STALE deck (C29 — inside
 // `practice`'s C20-C29 range per `builder/src/deckFamilies.js`, but never
-// seeded into the `decks` table) — D-IN4's stale-bundle trap.
+// seeded into the `decks` table, and never created by a rollover either;
+// C21 stood here until 2026-12-20 and made this test fail against any
+// cluster where a rollover had since minted a real C21 row) — D-IN4's
+// stale-bundle trap.
 function fixtureBundleSource() {
   return buildFixtureBundleSource({
     decks: [
       { ID: 50, Name: "Z01", Title: "Stock one", MaxInterval: 10, AutoTickStreak: 1, AutoHammerCount: 2, Cards: [{ Card: "Z01001N", P: "N" }] },
-      { ID: 51, Name: "C21", Title: "Stale practice overflow", MaxInterval: 10, AutoTickStreak: 1, AutoHammerCount: 2, Cards: [{ Card: "C21001N", P: "N" }] },
+      { ID: 51, Name: "C29", Title: "Stale practice overflow", MaxInterval: 10, AutoTickStreak: 1, AutoHammerCount: 2, Cards: [{ Card: "C29001N", P: "N" }] },
     ],
     cards: [
       { DECK_ID: "Z01", ID: "Z01001", N: "<div>stock card</div>", E: "<div>answer</div>", D: "Stock one", X: "", A: "N" },
-      { DECK_ID: "C21", ID: "C21001", N: "<div>stale card</div>", E: "<div>answer</div>", D: "Stale practice overflow", X: "", A: "N" },
+      { DECK_ID: "C29", ID: "C29001", N: "<div>stale card</div>", E: "<div>answer</div>", D: "Stale practice overflow", X: "", A: "N" },
     ],
   });
 }
@@ -83,6 +86,9 @@ describe("insights: buildInsights aggregate engine (device-insights-page)", asyn
       ID: "Z01001",
       language: "N",
       DECK_ID: "Z01",
+      // `D` is the deck TITLE, `DECK_ID` the deck CODE — the distinction the
+      // resolver exists for. Deliberately cased differently from the
+      // bundle's "Stock one" so nothing can pass by string equality.
       D: "STOCK ONE",
       Stage: 3,
       CF: 4,
@@ -111,10 +117,54 @@ describe("insights: buildInsights aggregate engine (device-insights-page)", asyn
     const uid = "uid-insights-stale";
     await merge(uid, { totalCards: [], decksStatus: [] });
     const out = await buildInsights(uid, { dataDir, now: NOW });
-    assert.ok(!out.deckSum.some((d) => d.code === "C21"), "a stale bundle-only deck must never be reported");
+    assert.ok(!out.deckSum.some((d) => d.code === "C29"), "a stale bundle-only deck must never be reported");
     assert.ok(out.deckSum.some((d) => d.code === "Z01"), "a real stock deck must still be reported");
     assert.ok(out.deckSum.some((d) => d.code === "C20" && d.managed));
     assert.ok(out.deckSum.some((d) => d.code === "C30" && d.managed));
+  });
+
+  // D6. An occurrence's deck is resolved to a deck CODE by three steps in
+  // order — stored code, card-id prefix, stored title case-insensitively —
+  // and every downstream aggregate (`r.dk === d.code`, `r.dk[0]`,
+  // `dk.maxInterval`) depends on the result being a code and never a title.
+  // The previous version of this fixture asserted nothing about any of it
+  // and agreed with the bug it was written next to.
+  await t.test("deck resolution: code, then id prefix, then title — and an unresolvable row is counted, not dropped", async () => {
+    const uid = "uid-insights-deckresolve";
+    const base = { language: "N", Stage: 3, CF: 4, Time: NOW + 4 * DAY, numberOfReschedulings: 0, AutoParkHit: 0, AutoTagHit: 0, Tag: false };
+    await merge(uid, {
+      totalCards: [
+        // 1. the stored code names a known deck — it wins even though the
+        //    id prefix would also resolve, and even though `D` is a title.
+        { ...base, ID: "Z01001", DECK_ID: "Z01", D: "STOCK ONE" },
+        // 2. no usable stored code — the card id's own deck prefix answers.
+        { ...base, ID: "Z01002", D: "Stock one" },
+        // 3. neither code nor id prefix resolves — the stored TITLE does,
+        //    matched case-insensitively against the catalogue's titles.
+        { ...base, ID: "XX9001", DECK_ID: "XX9", D: "sToCk OnE" },
+        // 4. nothing resolves: no such code, no such id prefix, no such
+        //    title. Deliberately a code no deck family can ever claim, so
+        //    this case does not depend on what `decks` happens to hold.
+        { ...base, ID: "QQ9001", DECK_ID: "QQ9", D: "no deck has this title" },
+      ],
+      decksStatus: [],
+    });
+    const out = await buildInsights(uid, { dataDir, now: NOW });
+
+    assert.deepEqual(out.meta.deckResolution, { byDeckId: 1, byIdPrefix: 1, byTitle: 1, unresolved: 1 });
+    assert.deepEqual(
+      out.rows.map((r) => r.dk),
+      ["Z01", "Z01", "Z01", null],
+      "dk must hold the deck CODE for every resolved row, and null — not a title — for an unresolvable one"
+    );
+    // The resolved rows pick up their deck's ceiling; the unresolved one
+    // neither throws nor acquires one.
+    assert.deepEqual(out.rows.map((r) => r.mi), [10, 10, 10, null]);
+    // The unresolvable row is still present and still counted account-wide,
+    // it simply belongs to no deck.
+    assert.equal(out.meta.occurrences, 4);
+    assert.equal(out.deckSum.find((d) => d.code === "Z01").held, 3);
+    assert.equal(out.deckSum.reduce((a, d) => a + d.held, 0), 3);
   });
 
   await t.test("forecast excludes archived occurrences, past- or future-dated (task 5.1's regression)", async () => {

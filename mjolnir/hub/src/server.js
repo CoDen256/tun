@@ -52,9 +52,20 @@ import {
   historyDoc,
   distinctDeckTitles,
   STATE_LABELS,
+  STATE_STAGE,
   PAGE_SIZES,
+  userdataDocSummary,
+  userdataDocSlice,
+  userdataDocText,
+  DOC_SLICE_DEFAULT,
+  previewRestore,
+  restoreToRotation,
+  listRestores,
+  recordRestoreRunRequest,
+  reconcileRestoreShas,
+  RestoreRefused,
 } from "./userdata.js";
-import { archiveHistory, archiveVersion } from "./archive.js";
+import { archiveHistory, archiveVersion, requestBackupRun } from "./archive.js";
 import { renderSyncHistoryPanel, SYNC_TIMELINE_STYLE } from "./syncTimeline.js";
 import { cardIndex } from "./cardText.js";
 import { createRequestHandler as createWorkbenchHandler } from "../../src/commands/ui.js";
@@ -140,6 +151,10 @@ const DB_BACKED = [
   // log and nothing is lost, because the dedup key is content-derived and the
   // file is re-read.
   "/mjolnir/device/pulls",
+  // rotation-restore: the preview and the write both read `userdata` and
+  // `userdata_restores`, so they degrade with the rest of the Sync page
+  // rather than throwing a driver error at a fetch() with no handler for it.
+  "/mjolnir/device/restore",
 ];
 
 function isDatabaseBacked(pathname) {
@@ -179,10 +194,26 @@ function isDatabaseBacked(pathname) {
   return false;
 }
 
+// ROUTES WHOSE ONLY LANGUAGE IS JSON, whatever their path happens to look
+// like (sync-rotation-and-insights D8). `wantsJson` decides what a database
+// outage answers with, and it decided by SHAPE — `/api/` or `.json` — which
+// is reliable for most of this service and silently wrong for these: they
+// are in DB_BACKED, they are only ever called by `fetch()`, and with Postgres
+// stopped they were answering a JSON client with the 503 HTML shell, which
+// the raw-doc expander could only render as a parse failure. Listed rather
+// than renamed: `/mjolnir/device/doc` is the url the page has been using
+// since D-UP4 and renaming it to `doc.json` would buy nothing but a
+// different spelling of the same list.
+const JSON_ONLY_ROUTES = new Set([
+  "/mjolnir/device/doc",
+  "/mjolnir/device/archive",
+  "/mjolnir/device/restore",
+]);
+
 function wantsJson(pathname) {
   // Same signal hub's auth uses, for the same reason: `Accept` is often absent
   // on a plain fetch(), while the path shape is reliable.
-  return pathname.includes("/api/") || pathname.endsWith(".json");
+  return pathname.includes("/api/") || pathname.endsWith(".json") || JSON_ONLY_ROUTES.has(pathname);
 }
 
 function sendJson(res, status, body) {
@@ -556,6 +587,63 @@ details.json-toggle pre { margin: 8px 0 0; padding: 12px 14px; background: var(-
 .pager-readout { font-size: 12px; color: var(--text-faint); margin-right: auto; }
 .pager a.btn-ghost[aria-disabled="true"] { opacity: .4; pointer-events: none; }
 .pager a.pager-current { background: var(--bg-elevated); color: var(--text); font-weight: 600; }
+/* ---- rotation-restore: selection, the bulk bar, the dialog, the banner ----
+   Taken from the accepted mockup (mockups/restore-rotation.html) rather than
+   re-invented, so what the operator signed off on is what ships. */
+th.cb, td.cb { width: 34px; padding-right: 0; }
+td.cb input[type="checkbox"], th.cb input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; margin: 0; vertical-align: middle; cursor: pointer; }
+tbody tr.row-selected { background: var(--accent-soft); }
+.select-all-strip { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 9px 14px; font-size: 12.5px; background: var(--accent-soft); color: var(--accent-text); border-bottom: 1px solid var(--border-soft); }
+.select-all-strip .link { background: none; border: none; padding: 0; font: inherit; font-weight: 700; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
+.select-all-strip.is-all { font-weight: 600; }
+.select-all-strip .muted { color: var(--text-dim); font-weight: 400; }
+.bulk-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 11px 16px; background: var(--bg-sunken); border: 1px solid var(--accent); border-radius: 10px; margin-bottom: 14px; }
+.bulk-bar .count { font-weight: 650; font-size: 13.5px; }
+.bulk-bar .count .n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.bulk-bar .scope { font-size: 12px; color: var(--text-faint); }
+.bulk-bar .grow { flex: 1; }
+/* [hidden] loses to display:flex, and both of these are flex containers —
+   without this the bulk bar sat on the page reading "0 occurrences selected"
+   with nothing selected, which is the one state the mockup says it must not
+   have. */
+.bulk-bar[hidden], .select-all-strip[hidden] { display: none; }
+.dialog-backdrop { position: fixed; inset: 0; z-index: 50; background: #00000099; padding: 26px; display: flex; align-items: flex-start; justify-content: center; overflow: auto; }
+.dialog { width: 100%; max-width: 620px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 18px 48px #0000004d; margin: auto; }
+.dialog-head { padding: 16px 20px 12px; border-bottom: 1px solid var(--border-soft); }
+.dialog-head h3 { font-size: 14.5px; }
+.dialog-head .sub { font-size: 12.5px; color: var(--text-dim); margin-top: 4px; }
+.dialog-body { padding: 16px 20px; }
+.dialog-body .label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-faint); font-weight: 600; margin-bottom: 6px; }
+.dialog-foot { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--border-soft); }
+.dialog-foot .grow { flex: 1; }
+.writes { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 14px; }
+.writes th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-faint); font-weight: 600; padding: 4px 10px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+.writes td { padding: 6px 10px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
+.writes td.k { font-family: var(--mono); font-weight: 650; color: var(--text); }
+.writes td.v { font-family: var(--mono); color: var(--text-dim); }
+.writes .from { color: var(--text-faint); text-decoration: line-through; }
+.writes .arrow { color: var(--text-faint); padding: 0 6px; }
+.writes .to { color: var(--ok); font-weight: 700; }
+.writes .removed { color: var(--err); font-weight: 700; }
+.writes tr.unchanged td.v { color: var(--text-faint); }
+.writes td.why { white-space: normal; font-family: var(--sans); color: var(--text-faint); font-size: 11.5px; }
+.consequence { border-left: 2px solid var(--border); padding: 2px 0 2px 12px; margin: 0 0 12px; font-size: 12.5px; color: var(--text-dim); display: flex; flex-direction: column; gap: 7px; }
+.consequence b { color: var(--text); font-weight: 650; }
+.consequence .mono { color: var(--text); }
+.banner-ok { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 10px; background: var(--ok-soft); border: 1px solid var(--ok); color: var(--text); font-size: 13px; margin-bottom: 16px; }
+.banner-ok .tick { color: var(--ok); font-weight: 700; }
+.banner-ok .grow { flex: 1; }
+.banner-err { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 10px; background: var(--err-soft); border: 1px solid var(--err); color: var(--text); font-size: 13px; margin-bottom: 16px; }
+.sha-chip { font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 4px; background: var(--border-soft); color: var(--text-dim); text-decoration: none; }
+.sha-chip:hover { color: var(--text); }
+td .restore-msg { font-size: 11.5px; color: var(--text-faint); }
+.doc-tree { font-size: 12.5px; }
+.doc-tree .doc-scalars { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 2px 18px; margin: 8px 0 4px; }
+.doc-tree .doc-scalars div { font-family: var(--mono); color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-tree .doc-scalars b { color: var(--text); font-weight: 650; }
+.doc-tree details { margin-top: 4px; }
+.doc-tree details > summary { cursor: pointer; font-family: var(--mono); color: var(--text-dim); padding: 3px 0; }
+.doc-tree .slice-nav { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--text-faint); }
 ${SYNC_TIMELINE_STYLE}`;
 
 function timeAgo(date) {
@@ -594,8 +682,22 @@ function flagsHtml(row) {
   return chips.join(" ");
 }
 
+// rotation-restore 6.1. The checkbox carries the row's ARRAY ORDINALITY plus
+// the identity the browser believed was at it — id, side and stage. A
+// selection of individual rows is submitted as exactly these four values and
+// the write re-verifies every one of them before touching anything, so a
+// document that changed under the page refuses instead of rewriting whatever
+// now occupies position 1427.
+//
+// A row already in rotation gets no checkbox at all: there is nothing to
+// restore, and offering the control would only invite the refusal.
 function perCardRowHtml(row) {
-  return `<tr>
+  const selectable = row.state !== "inRotation";
+  const cb = selectable
+    ? `<input type="checkbox" class="row-cb" data-idx="${row.idx}" data-id="${escapeHtml(row.id)}" data-side="${escapeHtml(row.side ?? "")}" data-stage="${row.stage ?? ""}" aria-label="select ${escapeHtml(row.id)}">`
+    : "";
+  return `<tr data-idx="${row.idx}">
+    <td class="cb">${cb}</td>
     <td class="mono">${escapeHtml(row.id)}</td>
     <td class="wrap">${row.content ? escapeHtml(stripHtml(row.content)) : ""}</td>
     <td><span class="chip">${escapeHtml(row.side ?? "")}</span></td>
@@ -658,7 +760,78 @@ function pagerHtml(selectedUid, filters, total) {
   </div>`;
 }
 
-function renderDevicePage({ accounts, selectedUid, doc, perCard, total, history, latestHistory, archive, filters, deckTitles, cardIndexInfo }) {
+// rotation-restore 6.6: the Restores panel. It sits directly BELOW the
+// per-card table rather than at the top of the page, because that is the
+// reading order of the operation itself — filter, select, restore, and then
+// the record of what was restored. Putting provenance above the thing it is
+// provenance for would push the table the operator came for off the fold.
+function restoresPanelHtml(restores) {
+  if (!restores || restores.length === 0) return "";
+  const rows = restores
+    .map((r) => {
+      const tierPills =
+        (r.tiers || [])
+          .map((t) => {
+            const label = STATE_LABELS[t.state] || `stage ${t.stage}`;
+            const cls = t.state === "retiredCeiling" ? "pill-neutral" : "pill-warn";
+            const suffix = (r.tiers || []).length > 1 ? ` ×${t.count}` : "";
+            return `<span class="pill ${cls}">${escapeHtml(label)}${suffix}</span>`;
+          })
+          .join(" ") || `<span class="pill pill-neutral">—</span>`;
+      // NULL SHA IS NOT A FAILURE. The run is requested off the request path
+      // and the commit happens whenever the scheduler gets to it, so "not yet
+      // committed" is the ordinary state of a restore that is seconds old —
+      // and the permanent state of one made while backup-console was down.
+      const commit = r.sha
+        ? `<a class="sha-chip" href="#sync-history" title="${escapeHtml(r.annotation || "")}">${escapeHtml(String(r.sha).slice(0, 7))}</a> <span class="restore-msg">${escapeHtml(r.annotation || "")}</span>`
+        : `<span class="chip">not yet committed</span> <span class="restore-msg">${escapeHtml(
+            r.runState === "unavailable"
+              ? `the backup run could not be requested: ${r.runReason || "backup-console was unreachable"}`
+              : r.annotation || ""
+          )}</span>`;
+      return `<tr>
+      <td class="mono">${escapeHtml(new Date(r.at).toISOString().slice(0, 16).replace("T", " "))}</td>
+      <td>${escapeHtml(r.deckLabel || "—")}</td>
+      <td>${tierPills}</td>
+      <td class="num">${r.rowCount}</td>
+      <td>${commit}</td>
+    </tr>`;
+    })
+    .join("\n");
+
+  return `<div class="panel" id="restores">
+  <div class="panel-head">
+    <div><h3>Restores</h3><div class="page-sub">writes this console made to the account's document — each one its own backup commit</div></div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>When</th><th>Deck</th><th>From state</th><th class="num">Rows</th><th>Backup commit</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>
+  <div class="panel-pad" style="padding-top:12px; padding-bottom:14px;">
+    <div class="inline-note">The commit message is deliberately worded so a restore is distinguishable from a nightly <code>backup &lt;timestamp&gt;</code> commit when scrolling the backup repository's log.</div>
+  </div>
+</div>`;
+}
+
+// 6.5: the one thing the operator has to do next. `totalCards` is replaced
+// wholesale in both directions with no version check anywhere (design's
+// Risks), so a phone that pushes before it pulls silently undoes this — the
+// banner is where that is said, in the words of the action that prevents it.
+function restoredBannerHtml(restored) {
+  if (!restored || !restored.count) return "";
+  const skipped = restored.skipped
+    ? ` ${restored.skipped} already in rotation were left untouched.`
+    : "";
+  return `<div class="banner-ok" id="restore-banner">
+  <span class="tick">✓</span>
+  <div><strong>${restored.count} occurrence${restored.count === 1 ? "" : "s"} returned to rotation${restored.deck ? ` — ${escapeHtml(restored.deck)}` : ""}</strong> — pull cloud progress on the phone to apply.${escapeHtml(skipped)}</div>
+  <span class="grow"></span>
+</div>`;
+}
+
+function renderDevicePage({ accounts, selectedUid, doc, perCard, total, history, latestHistory, archive, filters, deckTitles, restores, restored, cardIndexInfo }) {
   if (accounts.length === 0) {
     return renderShell({
       title: "mjolnir / hub — device sync",
@@ -720,10 +893,12 @@ function renderDevicePage({ accounts, selectedUid, doc, perCard, total, history,
 <div class="page-head">
   <div>
     <h2>Device sync</h2>
-    <div class="page-sub" title="Progress reported by the signed-in account, kept as a mirror.">Read-only mirror of the account's progress.</div>
+    <div class="page-sub" title="Progress reported by the signed-in account, kept as a mirror.">Read-only mirror of the account's progress — plus one write: bringing archived occurrences back to rotation.</div>
   </div>
   <a class="btn btn-ghost" href="${escapeHtml(deviceQueryUrl(selectedUid, filters))}">↻ Refresh</a>
 </div>
+
+${restoredBannerHtml(restored)}
 
 <form method="GET" action="/mjolnir/device">
   <div class="identity-bar">
@@ -740,7 +915,10 @@ function renderDevicePage({ accounts, selectedUid, doc, perCard, total, history,
   </div>
   <div class="panel-pad">
     ${snapGrid}
-    ${doc ? `<details class="json-toggle" style="margin-top:16px;" data-doc-url="${escapeHtml(snapshotDocUrl)}"><summary>raw doc</summary><pre>loading…</pre></details>` : ""}
+    ${doc ? `<div style="margin-top:16px; display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+      <details class="json-toggle doc-tree" id="raw-doc" style="flex:1 1 100%;" data-summary-url="${escapeHtml(`${snapshotDocUrl}&view=summary`)}" data-slice-base="${escapeHtml(snapshotDocUrl)}"><summary>raw doc</summary><div class="doc-body">loading…</div></details>
+      <a class="btn-ghost" href="${escapeHtml(`${snapshotDocUrl}&download=1`)}" download>⤓ download the complete document</a>
+    </div>` : ""}
   </div>
 </div>
 
@@ -781,11 +959,26 @@ function renderDevicePage({ accounts, selectedUid, doc, perCard, total, history,
       <button type="submit">Filter</button>
       <a class="btn-ghost" href="/mjolnir/device?uid=${encodeURIComponent(selectedUid)}">Clear</a>
     </form>
+
+    <!-- 6.3: present only while a selection exists; the client shows it. -->
+    <div class="bulk-bar" id="bulk-bar" hidden>
+      <span class="count"><span class="n" id="bulk-count">0</span> occurrences selected</span>
+      <span class="scope" id="bulk-scope"></span>
+      <span class="grow"></span>
+      <button type="button" class="btn-primary" id="bulk-restore">Bring back to rotation</button>
+      <a class="btn-ghost" href="#" id="bulk-clear">Clear</a>
+    </div>
   </div>
+
+  <!-- 6.2: the two selection states, visibly distinguished — "the 50 on this
+       page" and "all N matching this filter" are different operations and the
+       strip is where the difference is stated and switched. -->
+  <div class="select-all-strip" id="select-all-strip" hidden></div>
+
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Card</th><th title="always the card's N field, stripped of HTML — the same for every row regardless of which side was reviewed. N identifies the card; E is only ever the answer.">Content</th><th title="the stored direction letter (N/E/A), never an actual language">Side</th><th>Deck</th><th class="num">Stage</th><th>Status</th><th class="num">Interval</th><th>Next due</th><th class="num">Reschedules</th><th>Flags</th></tr></thead>
-      <tbody>${perCardRows || `<tr><td colspan="10">no per-card progress matches this filter</td></tr>`}</tbody>
+      <thead><tr><th class="cb"><input type="checkbox" id="select-page" title="select every restorable row on this page"></th><th>Card</th><th title="always the card's N field, stripped of HTML — the same for every row regardless of which side was reviewed. N identifies the card; E is only ever the answer.">Content</th><th title="the stored direction letter (N/E/A), never an actual language">Side</th><th>Deck</th><th class="num">Stage</th><th>Status</th><th class="num">Interval</th><th>Next due</th><th class="num">Reschedules</th><th>Flags</th></tr></thead>
+      <tbody>${perCardRows || `<tr><td colspan="11">no per-card progress matches this filter</td></tr>`}</tbody>
     </table>
   </div>
   <div class="panel-pad" style="padding-top:12px; padding-bottom:14px;">
@@ -794,6 +987,9 @@ function renderDevicePage({ accounts, selectedUid, doc, perCard, total, history,
     ${bundleNote}
   </div>
 </div>
+
+${restoresPanelHtml(restores)}
+
 <script>
 // D-UP4 / 6.5: nothing above is a full document until it is asked for. Two
 // kinds of expander share one handler — a JSON document (a history row's, or
@@ -802,8 +998,13 @@ function renderDevicePage({ accounts, selectedUid, doc, perCard, total, history,
 // second place for the error handling to go wrong.
 document.querySelectorAll('details.json-toggle[data-doc-url], details.json-toggle[data-diff-url]').forEach((details) => {
   details.addEventListener('toggle', async () => {
-    if (!details.open || details.dataset.loaded) return;
-    details.dataset.loaded = '1';
+    // 4.4: 'loaded' is set on SUCCESS, never before the fetch. It used to be
+    // set first and never cleared on a 2xx of unexpected shape, so a
+    // {doc: null} printed the literal text 'null' and the expander would
+    // never try again — the failure looked like data. 'loading' is the
+    // separate flag that keeps a double-toggle from firing two fetches.
+    if (!details.open || details.dataset.loaded === '1' || details.dataset.loading === '1') return;
+    details.dataset.loading = '1';
     const pre = details.querySelector('pre');
     const diffUrl = details.dataset.diffUrl;
     try {
@@ -819,24 +1020,429 @@ document.querySelectorAll('details.json-toggle[data-doc-url], details.json-toggl
           // Colour the three line kinds, nothing more: the diff itself is
           // text the backup repository produced and is inserted as text.
           pre.textContent = '';
-          for (const line of String(body.diff || '').split('\n')) {
+          // The escape is DOUBLED because this whole script is inside a
+          // template literal: a single backslash-n here would be interpolated
+          // as a real newline and the browser would receive a string literal
+          // broken across two lines. It did, until 2026-12-20 — the resulting
+          // SyntaxError killed the entire inline script, which is why the raw
+          // doc expander "never rendered" even before its payload was too big.
+          for (const line of String(body.diff || '').split('\\n')) {
             const span = document.createElement('span');
             span.className = line.startsWith('+') ? 'd-add' : line.startsWith('-') ? 'd-del' : 'd-hdr';
-            span.textContent = line + '\n';
+            span.textContent = line + '\\n';
             pre.appendChild(span);
           }
           details.closest('.tl-actions')?.parentElement?.classList?.add('has-diff');
           pre.parentElement.classList.add('diffbox');
         }
       } else {
-        pre.textContent = JSON.stringify(body.doc, null, 2);
+        // A 2xx carrying something other than a document is a FAILURE, not a
+        // document. A null 'doc' is the one legitimate null here (a deletion
+        // row records no resulting document, D-S5) and is named as such.
+        if (!body || typeof body !== 'object' || !('doc' in body)) {
+          throw new Error('the response did not carry a document');
+        }
+        pre.textContent = body.doc === null
+          ? 'this entry records a deletion — there is no resulting document.'
+          : JSON.stringify(body.doc, null, 2);
       }
+      details.dataset.loaded = '1';
     } catch (err) {
-      pre.textContent = 'failed to load: ' + err.message;
+      pre.textContent = 'failed to load: ' + err.message + ' — close and open this again to retry.';
       details.dataset.loaded = '';
+    } finally {
+      details.dataset.loading = '';
     }
   });
 });
+
+// The page's half of the selection contract: the uid, the filter the table
+// is currently showing, and how many rows that filter matches in total. The
+// browser never invents any of the three — it echoes them back, and the
+// server re-resolves the filter itself inside the write transaction.
+window.__restoreCtx = ${JSON.stringify({
+      uid: selectedUid,
+      total,
+      filter: { deck: filters.deck, side: filters.side, state: filters.state, flag: filters.flag, q: filters.q },
+    }).replace(/</g, "\\u003c")};
+
+// ---- 4.1-4.3: the raw document, bounded -----------------------------------
+// The document is 2.47 MB and 5,335 occurrence rows; the old expander
+// stringified all of it into one <pre> and the tab stopped rendering. What
+// loads now is a SUMMARY — every doc-level scalar, plus a length for each
+// array — and an array's contents are fetched one bounded slice at a time,
+// only once the operator opens that node.
+(function () {
+  var tree = document.getElementById('raw-doc');
+  if (!tree) return;
+  var out = tree.querySelector('.doc-body');
+  var SLICE = 100;
+
+  function text(el, t) { el.textContent = t; return el; }
+  function el(tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; }
+
+  function sliceNode(key, length, base) {
+    var d = el('details');
+    var sum = el('summary');
+    sum.textContent = key + ' — array · ' + length + ' entries';
+    d.appendChild(sum);
+    var pre = el('pre');
+    pre.textContent = 'not loaded';
+    var nav = el('div', 'slice-nav');
+    d.appendChild(pre);
+    d.appendChild(nav);
+    var offset = 0;
+    var loading = false;
+
+    function load(next) {
+      if (loading) return;
+      loading = true;
+      pre.textContent = 'loading…';
+      fetch(base + '&path=' + encodeURIComponent(key) + '&offset=' + next + '&limit=' + SLICE)
+        .then(function (res) { return res.json().then(function (b) { return { ok: res.ok, b: b }; }); })
+        .then(function (r) {
+          if (!r.ok || !r.b || !Array.isArray(r.b.items)) {
+            throw new Error((r.b && r.b.error) || 'the response did not carry a slice');
+          }
+          offset = r.b.offset;
+          pre.textContent = JSON.stringify(r.b.items, null, 2);
+          nav.textContent = '';
+          var from = r.b.length === 0 ? 0 : offset + 1;
+          var to = Math.min(r.b.length, offset + r.b.items.length);
+          nav.appendChild(text(el('span'), 'showing ' + from + '–' + to + ' of ' + r.b.length));
+          if (offset > 0) {
+            var prev = el('button', 'btn-ghost');
+            prev.type = 'button';
+            prev.textContent = '‹ previous ' + SLICE;
+            prev.onclick = function () { load(Math.max(0, offset - SLICE)); };
+            nav.appendChild(prev);
+          }
+          if (to < r.b.length) {
+            var nx = el('button', 'btn-ghost');
+            nx.type = 'button';
+            nx.textContent = 'next ' + SLICE + ' ›';
+            nx.onclick = function () { load(offset + SLICE); };
+            nav.appendChild(nx);
+          }
+        })
+        .catch(function (err) { pre.textContent = 'failed to load: ' + err.message; })
+        .then(function () { loading = false; });
+    }
+
+    d.addEventListener('toggle', function () { if (d.open && pre.textContent === 'not loaded') load(0); });
+    return d;
+  }
+
+  var loaded = false;
+  tree.addEventListener('toggle', function () {
+    if (!tree.open || loaded) return;
+    out.textContent = 'loading…';
+    fetch(tree.dataset.summaryUrl)
+      .then(function (res) { return res.json().then(function (b) { return { ok: res.ok, b: b }; }); })
+      .then(function (r) {
+        if (!r.ok || !r.b || !Array.isArray(r.b.fields)) {
+          throw new Error((r.b && r.b.error) || 'the response did not carry a document summary');
+        }
+        out.textContent = '';
+        var scalars = el('div', 'doc-scalars');
+        r.b.fields.forEach(function (f) {
+          if (f.expandable) {
+            out.appendChild(sliceNode(f.key, f.length, tree.dataset.sliceBase));
+            return;
+          }
+          var row = el('div');
+          var b = el('b');
+          b.textContent = f.key + ': ';
+          row.appendChild(b);
+          var v = f.value === undefined ? (f.type + (f.length === null ? '' : ' · ' + f.length + ' entries')) : JSON.stringify(f.value);
+          row.appendChild(document.createTextNode(v));
+          row.title = v;
+          scalars.appendChild(row);
+        });
+        out.insertBefore(scalars, out.firstChild);
+        loaded = true;
+      })
+      .catch(function (err) {
+        // Never latched on failure: closing and reopening retries (4.4).
+        out.textContent = 'failed to load: ' + err.message + ' — close and open this again to retry.';
+        loaded = false;
+      });
+  });
+})();
+
+// ---- 6.1-6.5: selecting archived occurrences and restoring them -----------
+// THE SELECTION IS A FILTER, NOT A LIST OF IDS (design D3) whenever it spans
+// more than the page in front of the operator: the table is server-side
+// paged at 50 and the target set is 149 rows over three pages, so "all
+// matching" travels as the filter plus the confirmed count and the server
+// re-resolves it inside the write transaction. Ticking individual rows is
+// still supported and travels as those rows' array positions, each one
+// re-verified against the id/side/stage the browser displayed.
+(function () {
+  var ctx = window.__restoreCtx;
+  if (!ctx) return;
+  var bar = document.getElementById('bulk-bar');
+  var strip = document.getElementById('select-all-strip');
+  var head = document.getElementById('select-page');
+  if (!bar || !strip) return;
+
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.row-cb'));
+  var allMatching = false; // the two states the strip switches between
+
+  function checked() { return boxes.filter(function (b) { return b.checked; }); }
+
+  function selectedCount() { return allMatching ? ctx.total : checked().length; }
+
+  function render() {
+    var n = selectedCount();
+    boxes.forEach(function (b) {
+      var tr = b.closest('tr');
+      if (tr) tr.classList.toggle('row-selected', allMatching || b.checked);
+    });
+    if (allMatching) boxes.forEach(function (b) { b.checked = true; });
+    if (head) {
+      head.checked = boxes.length > 0 && checked().length === boxes.length;
+      head.indeterminate = !head.checked && checked().length > 0;
+    }
+
+    bar.hidden = n === 0;
+    document.getElementById('bulk-count').textContent = n;
+    document.getElementById('bulk-scope').textContent = allMatching
+      ? '· everything matching this filter, not just this page'
+      : '· the rows ticked on this page';
+
+    // The strip only has something to say when the filter matches more rows
+    // than the page is showing — otherwise "all matching" and "this page"
+    // are the same set and offering the choice would be noise.
+    var moreThanPage = ctx.total > boxes.length;
+    strip.textContent = '';
+    if (!moreThanPage || n === 0) { strip.hidden = true; return; }
+    strip.hidden = false;
+    strip.classList.toggle('is-all', allMatching);
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'link';
+    if (allMatching) {
+      strip.appendChild(document.createTextNode('All '));
+      var sb = document.createElement('strong');
+      sb.textContent = ctx.total;
+      strip.appendChild(sb);
+      strip.appendChild(document.createTextNode(' occurrences matching this filter are selected. '));
+      btn.textContent = 'Select only the ' + boxes.length + ' on this page';
+      btn.onclick = function () { allMatching = false; render(); };
+    } else {
+      strip.appendChild(document.createTextNode(checked().length + ' on this page selected. '));
+      btn.textContent = 'Select all ' + ctx.total + ' matching this filter';
+      btn.onclick = function () { allMatching = true; render(); };
+    }
+    strip.appendChild(btn);
+  }
+
+  boxes.forEach(function (b) {
+    b.addEventListener('change', function () { allMatching = false; render(); });
+  });
+  if (head) {
+    head.addEventListener('change', function () {
+      allMatching = false;
+      boxes.forEach(function (b) { b.checked = head.checked; });
+      render();
+    });
+  }
+  document.getElementById('bulk-clear').addEventListener('click', function (e) {
+    e.preventDefault();
+    allMatching = false;
+    boxes.forEach(function (b) { b.checked = false; });
+    render();
+  });
+
+  function selectionBody() {
+    if (allMatching) return { scope: 'filter', filter: ctx.filter };
+    return {
+      scope: 'selection',
+      filter: ctx.filter,
+      rows: checked().map(function (b) {
+        return { idx: Number(b.dataset.idx), id: b.dataset.id, side: b.dataset.side, stage: Number(b.dataset.stage) };
+      }),
+    };
+  }
+
+  function post(body) {
+    return fetch('/mjolnir/device/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ uid: ctx.uid }, body)),
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (b) {
+        if (!res.ok) throw new Error((b && b.error) || ('HTTP ' + res.status));
+        return b;
+      });
+    });
+  }
+
+  function fmtDate(ms) {
+    if (!ms) return '—';
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+
+  // 6.4: THE CONFIRMATION. Every number in it is the server's, computed over
+  // the whole resolved set — not over the fifty rows this page is showing —
+  // and the same resolver computes the write it confirms.
+  function openDialog(p) {
+    var back = document.createElement('div');
+    back.className = 'dialog-backdrop';
+    var dlg = document.createElement('div');
+    dlg.className = 'dialog';
+    back.appendChild(dlg);
+
+    var head2 = document.createElement('div');
+    head2.className = 'dialog-head';
+    var h = document.createElement('h3');
+    h.textContent = 'Bring ' + p.eligible + ' occurrence' + (p.eligible === 1 ? '' : 's') + ' back to rotation';
+    head2.appendChild(h);
+    var sub = document.createElement('div');
+    sub.className = 'sub';
+    sub.textContent =
+      (p.deckLabel ? 'Deck ' + p.deckLabel + ' · ' : '') +
+      p.tiers.map(function (t) { return t.label + ' ×' + t.count; }).join(' · ') +
+      ' · account ' + p.uid;
+    head2.appendChild(sub);
+    dlg.appendChild(head2);
+
+    var bodyEl = document.createElement('div');
+    bodyEl.className = 'dialog-body';
+    dlg.appendChild(bodyEl);
+
+    var lbl = document.createElement('div');
+    lbl.className = 'label';
+    lbl.textContent = 'Per occurrence, this writes';
+    bodyEl.appendChild(lbl);
+
+    var tbl = document.createElement('table');
+    tbl.className = 'writes';
+    tbl.innerHTML = '<thead><tr><th>Key</th><th>Change</th><th></th></tr></thead>';
+    var tb = document.createElement('tbody');
+    var fromStage = p.tiers.length === 1 ? String(p.tiers[0].stage) : p.tiers.map(function (t) { return t.stage; }).join(' / ');
+    [
+      ['Stage', fromStage, '3', false, 'back to the in-rotation tier'],
+      ['Park', 'true', 'key removed', true, 'absent is how an unparked occurrence is stored'],
+      ['AutoParkHit', '2', '1', false, 'one hit back from the auto-park ceiling'],
+    ].forEach(function (r) {
+      var tr = document.createElement('tr');
+      var k = document.createElement('td'); k.className = 'k'; k.textContent = r[0];
+      var v = document.createElement('td'); v.className = 'v';
+      var f = document.createElement('span'); f.className = 'from'; f.textContent = r[1];
+      var a = document.createElement('span'); a.className = 'arrow'; a.textContent = '→';
+      var t2 = document.createElement('span'); t2.className = r[3] ? 'removed' : 'to'; t2.textContent = r[2];
+      v.appendChild(f); v.appendChild(a); v.appendChild(t2);
+      var w = document.createElement('td'); w.className = 'why'; w.textContent = r[4];
+      tr.appendChild(k); tr.appendChild(v); tr.appendChild(w);
+      tb.appendChild(tr);
+    });
+    p.unchangedFields.forEach(function (key) {
+      var tr = document.createElement('tr');
+      tr.className = 'unchanged';
+      var k = document.createElement('td'); k.className = 'k'; k.textContent = key;
+      var v = document.createElement('td'); v.className = 'v'; v.textContent = 'unchanged';
+      var w = document.createElement('td'); w.className = 'why';
+      if (key === 'CF') w.textContent = 'the interval it had earned is kept';
+      if (key === 'Time') w.textContent = 'the stored next-due instant is kept — see below';
+      tr.appendChild(k); tr.appendChild(v); tr.appendChild(w);
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    bodyEl.appendChild(tbl);
+
+    var cons = document.createElement('div');
+    cons.className = 'consequence';
+    function line(html) { var d = document.createElement('div'); d.innerHTML = html; cons.appendChild(d); }
+    line('Document-level counters <span class="mono">archivedCards</span> and <span class="mono">inProgressCards</span> are recomputed from the resulting array, not adjusted by hand.');
+    var dueTxt = 'Because <span class="mono">Time</span> is kept: <b>' + p.due.now + ' of these are already due</b>';
+    if (p.due.later > 0) {
+      dueTxt += '; the remaining <b>' + p.due.later + ' fall due between ' + fmtDate(p.due.from) + ' and ' + fmtDate(p.due.to) + '</b>.';
+    } else {
+      dueTxt += '.';
+    }
+    line(dueTxt);
+    line('The next successful review at the ceiling will retire the occurrence again.');
+    if (p.alreadyInRotation > 0) {
+      line('<b>' + p.alreadyInRotation + '</b> of the ' + p.matched + ' selected occurrences are already in rotation and will be left untouched.');
+    }
+    line('The phone adopts this through its existing <b>Pull cloud progress</b> button — nothing is pushed to the device.');
+    bodyEl.appendChild(cons);
+
+    if (p.example) {
+      var det = document.createElement('details');
+      det.className = 'json-toggle';
+      var sm = document.createElement('summary');
+      sm.textContent = 'one example occurrence, before → after';
+      det.appendChild(sm);
+      var pre = document.createElement('pre');
+      pre.textContent = 'before:\\n' + JSON.stringify(p.example.before, null, 2) + '\\n\\nafter:\\n' + JSON.stringify(p.example.after, null, 2);
+      det.appendChild(pre);
+      bodyEl.appendChild(det);
+    }
+
+    var err = document.createElement('div');
+    err.className = 'inline-note';
+    bodyEl.appendChild(err);
+
+    var foot = document.createElement('div');
+    foot.className = 'dialog-foot';
+    var grow = document.createElement('span'); grow.className = 'grow';
+    var cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.className = 'btn-ghost'; cancel.textContent = 'Cancel';
+    var go = document.createElement('button');
+    go.type = 'button'; go.className = 'btn-primary';
+    go.textContent = 'Restore ' + p.eligible + ' occurrence' + (p.eligible === 1 ? '' : 's');
+    foot.appendChild(grow); foot.appendChild(cancel); foot.appendChild(go);
+    dlg.appendChild(foot);
+
+    function close() { back.remove(); }
+    cancel.onclick = close;
+    back.addEventListener('click', function (e) { if (e.target === back) close(); });
+
+    go.onclick = function () {
+      go.disabled = true;
+      cancel.disabled = true;
+      err.textContent = 'writing…';
+      // The CONFIRMED COUNT travels with the write and is re-verified inside
+      // the transaction (D3). It is the number the operator was shown —
+      // matched, not eligible — so a set that changed underneath refuses.
+      post(Object.assign({ mode: 'apply', expectedCount: p.matched }, selectionBody()))
+        .then(function (r) {
+          var u = new URL(window.location.href);
+          u.searchParams.set('restored', r.restored);
+          u.searchParams.set('skipped', r.skipped || 0);
+          if (r.deckLabel) u.searchParams.set('restoredDeck', r.deckLabel);
+          window.location.href = u.toString();
+        })
+        .catch(function (e2) {
+          err.textContent = 'nothing was written: ' + e2.message;
+          go.disabled = false;
+          cancel.disabled = false;
+        });
+    };
+
+    document.body.appendChild(back);
+  }
+
+  document.getElementById('bulk-restore').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true;
+    post(Object.assign({ mode: 'preview' }, selectionBody()))
+      .then(function (p) {
+        if (!p.eligible) {
+          window.alert('Nothing to restore: every selected occurrence is already in rotation.');
+          return;
+        }
+        openDialog(p);
+      })
+      .catch(function (e) { window.alert('could not prepare the restore: ' + e.message); })
+      .then(function () { btn.disabled = false; });
+  });
+
+  render();
+})();
 </script>`,
   });
 }
@@ -1668,6 +2274,21 @@ export function createServer(pool, config, boot) {
               ])
             : [null, { rows: [], total: 0 }, [], null, [], { ok: false, reason: "no account selected" }];
 
+        // rotation-restore D5: a restore's commit sha is resolved by matching
+        // its annotation against the archived commit subjects — and those
+        // commits are ALREADY IN HAND, fetched just above for the history
+        // panel's archived tier. So reconciliation costs no extra call, and
+        // with backup-console down there is simply nothing to match and every
+        // row keeps saying "not yet committed".
+        if (selectedUid && archive?.ok) {
+          try {
+            await reconcileRestoreShas(selectedUid, archive.commits || []);
+          } catch (err) {
+            console.error(`[restore] sha reconciliation skipped: ${err.message}`);
+          }
+        }
+        const restores = selectedUid ? await listRestores(selectedUid, { limit: 20 }) : [];
+
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
         return res.end(
           renderDevicePage({
@@ -1681,6 +2302,15 @@ export function createServer(pool, config, boot) {
             archive,
             filters,
             deckTitles,
+            restores,
+            // The post-restore banner (6.5). The write answers a fetch(), the
+            // page then reloads with the outcome in the query string, so the
+            // banner survives the reload that proves the table changed.
+            restored: {
+              count: Number(url.searchParams.get("restored")) || 0,
+              skipped: Number(url.searchParams.get("skipped")) || 0,
+              deck: url.searchParams.get("restoredDeck") || "",
+            },
             cardIndexInfo: { reason: index.reason, buildId: index.buildId },
           })
         );
@@ -1700,6 +2330,49 @@ export function createServer(pool, config, boot) {
           if (doc === undefined) return sendJson(res, 404, { error: "no such history entry" });
           return sendJson(res, 200, { doc });
         }
+
+        // D8: THE COMPLETE DOCUMENT, AS A FILE. Always available, whatever
+        // the page chooses to render — the bounded view below must never be
+        // the reason something becomes unreachable. Served as the stored
+        // text, byte for byte, rather than re-serialised through JSON.
+        if (url.searchParams.get("download") === "1") {
+          const text = await userdataDocText(uid);
+          if (text === null) return sendJson(res, 404, { error: "no document for this account" });
+          const bytes = Buffer.from(text, "utf8");
+          res.writeHead(200, {
+            "Content-Type": "application/json; charset=utf-8",
+            "Content-Length": bytes.length,
+            "Content-Disposition": `attachment; filename="userdata-${uid.replace(/[^A-Za-z0-9._-]/g, "_")}.json"`,
+            "Cache-Control": "no-store",
+          });
+          return res.end(bytes);
+        }
+
+        // D8: ONE BOUNDED WINDOW into one of the document's arrays, loaded
+        // only when the operator expands that node.
+        const slicePath = url.searchParams.get("path");
+        if (slicePath) {
+          const slice = await userdataDocSlice(uid, slicePath, {
+            offset: url.searchParams.get("offset"),
+            limit: url.searchParams.get("limit") || DOC_SLICE_DEFAULT,
+          });
+          if (slice === null) return sendJson(res, 404, { error: "no document for this account" });
+          if (slice.error) return sendJson(res, 400, { error: slice.error });
+          return sendJson(res, 200, slice);
+        }
+
+        // D8: `?view=summary` — doc-level scalars plus a length for each
+        // array, and no array contents at all. ADDITIVE: the default answer
+        // is still the whole document, because the history and archived-
+        // version expanders consume that shape and this route is not the
+        // place to change what they get. The Sync page's own raw-doc
+        // expander is the one caller that asks for the summary.
+        if (url.searchParams.get("view") === "summary") {
+          const summary = await userdataDocSummary(uid);
+          if (summary === null) return sendJson(res, 404, { error: "no document for this account" });
+          return sendJson(res, 200, summary);
+        }
+
         return sendJson(res, 200, { doc: await userdataDoc(uid) });
       }
 
@@ -1739,6 +2412,80 @@ export function createServer(pool, config, boot) {
           return sendJson(res, 502, { error: `the archived version is not valid JSON: ${err.message}` });
         }
         return sendJson(res, 200, { doc: parsed });
+      }
+
+      // rotation-restore 5.5: THE ONE WRITE THIS CONSOLE MAKES.
+      //
+      // Same uid-restricted posture as every other account-scoped route on
+      // this page — the uid must be one `listAccounts()` returned, never an
+      // arbitrary parameter, so this route cannot be pointed at an account
+      // the console does not already show.
+      //
+      // ONE ROUTE, TWO MODES. `preview` resolves the submitted selection and
+      // describes what would be written (the confirmation dialog's entire
+      // contents, computed over the WHOLE set rather than the fifty rows a
+      // page happens to show); `apply` writes. They share one body shape and
+      // one resolver on purpose: a confirmation computed by different code
+      // than the write it confirms is a confirmation of nothing.
+      if (req.method === "POST" && url.pathname === "/mjolnir/device/restore") {
+        const accounts = await listAccounts();
+        let input;
+        try {
+          input = JSON.parse((await readBody(req)) || "{}");
+        } catch {
+          return sendJson(res, 400, { error: "the request body is not JSON" });
+        }
+        const uid = String(input.uid || "");
+        if (!accounts.includes(uid)) return sendJson(res, 404, { error: "no such account" });
+
+        const selection = {
+          scope: input.scope === "selection" ? "selection" : "filter",
+          rows: input.rows,
+          filter: input.filter || {},
+          // The `q` filter has a bundle-side half (content matching), so the
+          // set resolved here can only equal the set the table showed if it
+          // is resolved against the same published bundle.
+          cardIndex: cardIndex(config.dataDir),
+        };
+
+        try {
+          if (input.mode === "preview") {
+            return sendJson(res, 200, await previewRestore(uid, selection));
+          }
+
+          const expectedCount = input.expectedCount == null ? null : Number(input.expectedCount);
+          const result = await restoreToRotation(uid, selection, { expectedCount });
+
+          // ---- the annotated backup commit (task group 7) ----
+          //
+          // OFF THE REQUEST PATH. The restore is committed to Postgres by
+          // the time this line runs; the operator's answer must not wait on
+          // a cross-service call, and must not be changed by its outcome.
+          // No await, and the promise's own failure path is handled inside
+          // `requestBackupRun`, which never throws.
+          requestBackupRun(config, result.annotation)
+            .then((run) =>
+              recordRestoreRunRequest(result.restoreId, {
+                state: run.ok ? "requested" : "unavailable",
+                runId: run.runId || null,
+                reason: run.ok ? null : run.reason || null,
+              })
+            )
+            .catch((err) => {
+              // Recording the attempt is itself best-effort: the restore is
+              // already durable and a failure here must stay a log line.
+              console.error(`[restore] could not record the backup run request: ${err.message}`);
+            });
+
+          return sendJson(res, 200, result);
+        } catch (err) {
+          // A REFUSAL IS AN ANSWER, NOT A CRASH. 409: the request was
+          // well-formed and the server declined it, having written nothing.
+          if (err instanceof RestoreRefused) {
+            return sendJson(res, 409, { error: err.message, detail: err.detail || {} });
+          }
+          throw err;
+        }
       }
 
       // device-insights-page: a separate, additional tab, not a
