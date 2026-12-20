@@ -17,6 +17,8 @@ projects: mjolnir
  - examples should always start with capital letter and end with period
  - the preteritum and perfect inflections of verb: the different forms are joined with "/", so we need to catch one special case "et/a" for examle: samle: samlet/samla, har samlet/har samla, we need to always collapse the second with "a" ending to "(a)" after the "et" form, so the samle example is: samlet(-a) and har samlet(-a) this should ermove the samla. this should not touch any other inflections of preteritum and perfectum and it should detect them even if the samla appears before -et 
  - cut the number of senses per language to 1, except for nb. So for en and de, its always only the first sense
+
+### stabbur
 6. add option to reload the gate to pickup changes in the title even if i already see the suggestions. Now i have to press "continue" and then back to reload the gate for it to pickup the changes in the title, i want manual button for that.- 
 7. picking up an example from example of an expression should add example to the target examples and add the sense of that expression as the new sense to the target sense, not put it in the ()
 8. i should be able to put a note to draft by specifying the note that replaces it's place. currently i do "duplicate" -> creates draft and then delete, i want it to be possible if want to put a ready note to the draft status
@@ -27,23 +29,9 @@ projects: hover-translate, mjolnir
 9. hover translate is not working  after last changes
 10. capture not displaying anything when selected something on page (also add only one action to the context menu, remove the display audio, only capture) on selection in the context menu on right click 
 11. when pressed in the popup on "note" it just displays white box
-12. when hovered ver subtitles in youtube nothing is displayed
-add settings to disable enable some of the content that we are displaying, which the builder can use.
-
-### smia test suite safety
-projects: smia
-
-[bug] smia's pytest suite DELETES rows from the database it is pointed at,
-and smia's conftest has no guard — `tests/conftest.py`'s `clean_db` wipes
-`lookup_cache`, `tts_audio`, `dictcc_recording` and `provider_health`, and
-`test_filmot_channels.py` wipes `filmot_channel`. Inside the smia container
-`DATABASE_URL` points at the REAL `smia` database, so running the suite the
-obvious way destroys dev state silently. stabbur already solved this: its
-conftest refuses any database whose name does not end in `_test` and says
-how to override. smia should refuse the same way (a `smia_test` database
-already exists in the cluster). Found 2026-12-15 by running the suite
-during a browser test session and corrupting its state.
-
+12. when hovered over subtitles in youtube nothing is displayed
+13. can we move yt-dlp to extension instead of making yt-dlp requests on smia side. currently its very long and very difficult to do it, maybe from extension it will be much faster?
+14. also the feature with forvo when i play the sound file it does not copy anything, actually it doesn't do anything at all.
 ## Dependencies
 
 None recorded — all four packages are independently implementable.
@@ -55,4 +43,4 @@ None recorded — all four packages are independently implementable.
 | Mjolnir sync rotation & insights | pending |
 | Mjolnir builder & gate fixes | pending |
 | hover-translate & capture reliability | pending |
-| smia test suite safety | pending |
+| stabbur | pending |

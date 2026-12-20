@@ -66,6 +66,7 @@ But is it worth it? is it just trying to make everything perfect?
 
 ### Pronunciation, tonelag & minimal-pair exercise notes
 projects: stabbur, mjolnir
+add settings to disable enable some of the content that we are displaying, which the builder can use.
 
 [idea/rehaul] create pronounciatikn/audio for context of words (builder, but also kinda stabbur should allow attaching more audio per note)
 [idea] stabbur tonelag exercises and pronounciation/hear exercises(i/y, li/ly) type (that will produce special cards in mjolnir)
