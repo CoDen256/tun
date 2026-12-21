@@ -85,6 +85,8 @@ function readBody(req) {
   });
 }
 
+const isPlainObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+
 function limitFrom(url, key, fallback) {
   const n = Number.parseInt(url.searchParams.get(key) || "", 10);
   if (!Number.isFinite(n)) return fallback;
@@ -368,6 +370,12 @@ export function createServer() {
         } catch {
           return sendJson(res, 400, { ok: false, message: "the request body is not JSON" });
         }
+        // A body of literal `null`, or `3`, or `[]`, parses perfectly well and
+        // is not an object — reading `.annotation` off it throws past the
+        // parse guard and answers 500 for what is plainly a bad request.
+        if (!isPlainObject(input)) {
+          return sendJson(res, 400, { ok: false, message: "the request body must be a JSON object" });
+        }
         const annotation = sanitiseAnnotation(input.annotation);
         if (!annotation.ok) {
           return sendJson(res, annotation.status, { ok: false, message: annotation.message });
@@ -382,6 +390,9 @@ export function createServer() {
           input = JSON.parse((await readBody(req)) || "{}");
         } catch {
           return sendJson(res, 400, { ok: false, message: "the request body is not JSON" });
+        }
+        if (!isPlainObject(input)) {
+          return sendJson(res, 400, { ok: false, message: "the request body must be a JSON object" });
         }
         const result = saveSettings(input);
         return sendJson(res, result.status, { ok: result.ok, message: result.message });

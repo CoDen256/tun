@@ -227,7 +227,15 @@ describe("rotation-restore: the write, its refusals, its record (D1-D5)", async 
     assert.equal(rows[0].rowCount, 2);
     assert.equal(rows[0].deckLabel, "C30 Lexic");
     assert.equal(rows[0].sha, null, "no sha until a commit carrying the annotation exists");
-    assert.equal(rows[0].annotation, restoreAnnotation({ count: 2, deckLabel: "C30 Lexic" }));
+    assert.equal(rows[0].annotation, restoreAnnotation({ count: 2, deckLabel: "C30 Lexic", uid: UID, restoreId: r.restoreId }));
+    // The subject identifies exactly one restore: it names the row's own id
+    // and the account, so a second restore of the same deck and the same
+    // size — in this account or any other — cannot produce the same string
+    // and cannot be handed this one's commit.
+    assert.ok(rows[0].annotation.includes("#" + r.restoreId), rows[0].annotation);
+    assert.ok(rows[0].annotation.includes(UID), rows[0].annotation);
+    assert.ok(rows[0].annotation.length <= 200, "within the console's own bound");
+    assert.equal(rows[0].annotation, rows[0].annotation.replace(/\s+/g, " ").trim(), "already in the form the console sanitises to");
 
     // The history sweep is irrelevant to it: the record is its own table.
     await query("DELETE FROM userdata_history WHERE device_id = $1", [UID]);
@@ -309,7 +317,13 @@ describe("rotation-restore: the HTTP route (5.5)", async (t) => {
       assert.equal(applied.status, 200);
       const body = await applied.json();
       assert.equal(body.restored, 2);
-      assert.match(body.annotation, /^userdata: restore 2 occurrences of C30 Lexic to rotation$/);
+      assert.match(body.annotation, /^userdata: restore #\d+ uid-restore-1 — 2 occurrences of C30 Lexic to rotation$/);
+
+      // F4: the confirmed count is MANDATORY on apply. Omitting it used to
+      // skip the guard altogether and write whatever the filter matched.
+      const unguarded = await post({ uid: UID, mode: "apply", scope: "filter", filter: { deck: "Lexic" } });
+      assert.equal(unguarded.status, 400);
+      assert.match((await unguarded.json()).error, /expectedCount is required/);
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

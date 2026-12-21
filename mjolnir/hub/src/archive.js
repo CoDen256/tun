@@ -196,7 +196,13 @@ export async function requestBackupRun(config, annotation, { timeoutMs = 3000 } 
     // answers the same 200 without it, and hub must behave identically either
     // way — which it does, because the sha is resolved by matching the
     // annotation against the archive's own commit subjects, not by the id.
-    const runId = body?.runId ?? body?.run_id ?? body?.id ?? body?.run?.id ?? null;
+    // `run` IS A PLAIN STRING in backup-console's own answer
+    // (`backup/console/src/server.js`, `requestRun`: `run: runId`), and it was
+    // the one shape this chain did not accept — every row recorded an empty
+    // run id until it was added. The object forms are kept for a console that
+    // might answer either way.
+    const runId =
+      body?.runId ?? body?.run_id ?? body?.id ?? (typeof body?.run === "string" ? body.run : body?.run?.id) ?? null;
     return { ok: true, configured: true, runId: runId == null ? null : String(runId), message: body?.message || null };
   } catch (err) {
     const aborted = err.name === "AbortError";

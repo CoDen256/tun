@@ -694,7 +694,7 @@ function flagsHtml(row) {
 function perCardRowHtml(row) {
   const selectable = row.state !== "inRotation";
   const cb = selectable
-    ? `<input type="checkbox" class="row-cb" data-idx="${row.idx}" data-id="${escapeHtml(row.id)}" data-side="${escapeHtml(row.side ?? "")}" data-stage="${row.stage ?? ""}" aria-label="select ${escapeHtml(row.id)}">`
+    ? `<input type="checkbox" class="row-cb" data-idx="${row.idx}" data-id="${escapeHtml(row.id)}" data-side="${escapeHtml(row.side ?? "")}" data-stage="${escapeHtml(row.stage ?? "")}" aria-label="select ${escapeHtml(row.id)}">`
     : "";
   return `<tr data-idx="${row.idx}">
     <td class="cb">${cb}</td>
@@ -702,7 +702,7 @@ function perCardRowHtml(row) {
     <td class="wrap">${row.content ? escapeHtml(stripHtml(row.content)) : ""}</td>
     <td><span class="chip">${escapeHtml(row.side ?? "")}</span></td>
     <td>${escapeHtml(row.deckTitle || "")}</td>
-    <td class="num">${row.stage ?? ""}</td>
+    <td class="num">${escapeHtml(row.stage ?? "")}</td>
     <td>${cardStatusPill(row)}</td>
     <td class="num">${row.interval ?? ""}</td>
     <td class="dim">${row.nextDueAt ? escapeHtml(new Date(row.nextDueAt).toISOString().slice(0, 10)) : "—"}</td>
@@ -837,7 +837,7 @@ function renderDevicePage({ accounts, selectedUid, doc, perCard, total, history,
       title: "mjolnir / hub — device sync",
       activeHref: "/mjolnir/device",
       body: `<style>${DEVICE_PAGE_STYLE}</style>
-<div class="page-head"><div><h2>Device sync</h2><div class="page-sub">Progress reported by the signed-in account, kept as a mirror — this view is read-only.</div></div></div>
+<div class="page-head"><div><h2>Device sync</h2><div class="page-sub">Progress reported by the signed-in account, kept as a mirror.</div></div></div>
 <div class="panel panel-pad">No accounts have synced yet.</div>`,
     });
   }
@@ -2453,7 +2453,18 @@ export function createServer(pool, config, boot) {
             return sendJson(res, 200, await previewRestore(uid, selection));
           }
 
-          const expectedCount = input.expectedCount == null ? null : Number(input.expectedCount);
+          // THE GUARD IS NOT OPT-IN (rotation-restore: "SHALL carry the
+          // confirmed count with the request and refuse the restore if the
+          // set it resolves at write time does not match"). Omitting the
+          // field used to skip the check entirely, so a bare apply wrote
+          // whatever the filter happened to match. A request without a
+          // confirmed count is now malformed, not unguarded.
+          const expectedCount = Number(input.expectedCount);
+          if (input.expectedCount == null || !Number.isInteger(expectedCount) || expectedCount < 0) {
+            return sendJson(res, 400, {
+              error: "expectedCount is required on mode: apply — it is the row count the operator confirmed, and the restore is refused unless the server resolves exactly that many occurrences",
+            });
+          }
           const result = await restoreToRotation(uid, selection, { expectedCount });
 
           // ---- the annotated backup commit (task group 7) ----

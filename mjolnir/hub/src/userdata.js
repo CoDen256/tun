@@ -157,7 +157,11 @@ export async function remove(deviceId) {
   }
 }
 
-// ---- userdata-console: read-only queries for the Device sync page ----
+// ---- userdata-console: the queries behind the Device sync page ----
+//
+// Read-only down to `restoreToRotation` below, which is the one write this
+// console makes (rotation-restore D5 narrows the page's read-only guarantee
+// rather than dropping it).
 
 // Every distinct account (uid) ever seen — `userdata.device_id` is the uid
 // column despite its name (D-S1; never renamed, D-C1's smaller-diff
@@ -542,6 +546,17 @@ export async function sweepHistory({ coverage, retentionHours = HISTORY_RETENTIO
 const RESTORED_STAGE = STATE_STAGE.inRotation; // 3
 const RESTORED_AUTO_PARK_HIT = 1;
 
+// ELIGIBILITY IS A POSITIVE TEST, NOT `!== 3`. `Number(undefined) !== 3` is
+// true, so a card that carries no `Stage` key at all used to read as
+// "archived, restore it" and would have been rewritten to Stage 3 /
+// AutoParkHit 1 on the strength of a missing field. No such row exists in the
+// real document; the guard is here so that one appearing cannot be silently
+// adopted into rotation.
+function isArchivedCard(card) {
+  const stage = Number(card?.Stage);
+  return Number.isFinite(stage) && stage !== RESTORED_STAGE;
+}
+
 // A refusal is a FIRST-CLASS ANSWER, not a crash. Every path that declines to
 // write throws one of these from inside the transaction, so the rollback is
 // the same machinery as any other error, and the route answers 409 with the
@@ -689,13 +704,57 @@ function tiersFor(cards) {
   return tiers.sort((a, b) => b.count - a.count);
 }
 
+// ---- the annotation, which is also the sha's only join key ---------------
+//
+// The bound and the sanitiser below are HUB'S COPY OF THE CONSOLE'S CONTRACT
+// (`backup/console/src/server.js`, `ANNOTATION_MAX` / `sanitiseAnnotation`),
+// and that duplication is deliberate rather than a standards breach: the two
+// processes do not share code, and the sha is resolved by matching the string
+// hub STORED against the subject the scheduler COMMITTED. If the console's
+// sanitiser changes a single character of what hub stored — collapsing a
+// double space in a deck title, say, which `deckLabelFor` takes verbatim from
+// a device-supplied field — the two strings can never be equal again and the
+// row's sha stays null forever. So hub normalises first and stores the
+// normalised form, which the console's sanitiser then leaves untouched.
+const ANNOTATION_MAX = 200;
+
+function normalizeAnnotation(raw) {
+  return String(raw ?? "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Over-length is handled HERE, deliberately (and not left to become a 400 at
+// the console, which would leave the restore permanently "not yet committed"
+// for no better reason than a long deck title). The identifying prefix —
+// `#<id> <uid>` — is at the FRONT, so truncating the tail can never make two
+// subjects equal.
+function boundAnnotation(text) {
+  if (text.length <= ANNOTATION_MAX) return text;
+  return `${text.slice(0, ANNOTATION_MAX - 1).trimEnd()}…`;
+}
+
 // The annotation the backup commit's subject becomes (D5). Worded so that a
 // restore is distinguishable at a glance from the nightly `backup <ts>`
 // commits when scrolling the backup repository's log.
-export function restoreAnnotation({ count, deckLabel }) {
-  return deckLabel
-    ? `userdata: restore ${count} occurrences of ${deckLabel} to rotation`
-    : `userdata: restore ${count} occurrences to rotation`;
+//
+// IT MUST IDENTIFY EXACTLY ONE RESTORE. The sha is resolved by comparing this
+// string with commit subjects, and one backup run commits EVERY account's
+// export, so the same subject appears in both accounts' commit lists. Deck +
+// count alone collides in two ways that were both observed in dev: two
+// accounts restoring the same deck and count, and the same account restoring
+// the same deck and count twice. The restore's own row id makes the subject
+// unique by construction, and the uid makes it attributable by eye in
+// `git log --oneline`.
+export function restoreAnnotation({ count, deckLabel, uid = null, restoreId = null }) {
+  const who = uid ? ` ${uid}` : "";
+  const which = restoreId == null ? "" : `#${restoreId}`;
+  const head = `userdata: restore ${which}${who}`.replace(/\s+/g, " ").trim();
+  const what = deckLabel
+    ? `${count} occurrences of ${deckLabel} to rotation`
+    : `${count} occurrences to rotation`;
+  return boundAnnotation(normalizeAnnotation(`${head} — ${what}`));
 }
 
 // What the restore would do, described rather than done — the contents of
@@ -705,7 +764,7 @@ export async function previewRestore(uid, selection, { now = Date.now() } = {}) 
   const normalized = normalizeSelection(selection);
   const resolved = await resolveSelection(uid, normalized);
 
-  const eligible = resolved.filter((r) => Number(r.card.Stage) !== RESTORED_STAGE);
+  const eligible = resolved.filter((r) => isArchivedCard(r.card));
   const cards = eligible.map((r) => r.card);
   const alreadyInRotation = resolved.length - eligible.length;
   const tiers = tiersFor(cards);
@@ -728,7 +787,9 @@ export async function previewRestore(uid, selection, { now = Date.now() } = {}) 
     alreadyInRotation,
     tiers,
     deckLabel: deckLabelFor(cards),
-    annotation: restoreAnnotation({ count: eligible.length, deckLabel: deckLabelFor(cards) }),
+    // Indicative only: the real annotation carries the restore's own row id,
+    // which does not exist until the write inserts it.
+    annotation: restoreAnnotation({ count: eligible.length, deckLabel: deckLabelFor(cards), uid }),
     due: {
       now: dueNow,
       later: laterTimes.length,
@@ -763,7 +824,13 @@ export async function restoreToRotation(uid, selection, { expectedCount = null }
       // if the set this transaction resolves is a different size, the thing
       // about to be written is not the thing that was confirmed, and the
       // only safe answer is to write nothing.
-      if (expectedCount !== null && resolved.length !== Number(expectedCount)) {
+      // Required, not optional — the route rejects a missing count with a
+      // 400 before it gets here, and this is the second lock on the same
+      // door: no caller of this function may write without one.
+      if (expectedCount === null || !Number.isInteger(Number(expectedCount))) {
+        throw new RestoreRefused("a confirmed occurrence count is required — nothing was written");
+      }
+      if (resolved.length !== Number(expectedCount)) {
         throw new RestoreRefused(
           `the set changed: ${resolved.length} occurrences match now, but ${Number(expectedCount)} were confirmed — nothing was written`,
           { matched: resolved.length, confirmed: Number(expectedCount) }
@@ -775,7 +842,7 @@ export async function restoreToRotation(uid, selection, { expectedCount = null }
       // all" filter legitimately spans both — but it must never be
       // rewritten, because that would reset the `AutoParkHit` of a card that
       // is mid-rotation and move live progress backwards.
-      const eligible = resolved.filter((r) => Number(r.card.Stage) !== RESTORED_STAGE);
+      const eligible = resolved.filter((r) => isArchivedCard(r.card));
       const skipped = resolved.length - eligible.length;
       if (eligible.length === 0) {
         throw new RestoreRefused("every selected occurrence is already in rotation — nothing to restore", { matched: resolved.length });
@@ -803,7 +870,6 @@ export async function restoreToRotation(uid, selection, { expectedCount = null }
       out.matched = resolved.length;
       out.tiers = tiersFor(cards);
       out.deckLabel = deckLabelFor(cards);
-      out.annotation = restoreAnnotation({ count: eligible.length, deckLabel: out.deckLabel });
       out.counters = {
         archivedCards,
         inProgressCards,
@@ -814,7 +880,15 @@ export async function restoreToRotation(uid, selection, { expectedCount = null }
       return { totalCards: next, archivedCards, inProgressCards };
     },
     {
+      // INSERT FIRST, THEN THE ANNOTATION — the annotation has to name the
+      // restore's own row id, which only exists once the row does. Both
+      // statements are on the transaction's client, so the row is never
+      // visible to anything without its final subject.
       onWritten: async (client) => {
+        // `backup_annotation` is NOT NULL, so the insert carries the
+        // id-less form and the UPDATE two lines down replaces it with the
+        // identifying one. Nothing outside this transaction ever observes
+        // the provisional value.
         const { rows } = await client.query(
           `INSERT INTO userdata_restores (device_id, filter, deck_label, row_count, tiers, backup_annotation, backup_run_state)
            VALUES ($1, $2, $3, $4, $5, $6, 'pending') RETURNING id, at`,
@@ -824,11 +898,18 @@ export async function restoreToRotation(uid, selection, { expectedCount = null }
             out.deckLabel,
             out.restored,
             JSON.stringify(out.tiers),
-            out.annotation,
+            restoreAnnotation({ count: out.restored, deckLabel: out.deckLabel, uid }),
           ]
         );
         out.restoreId = Number(rows[0].id);
         out.at = rows[0].at;
+        out.annotation = restoreAnnotation({
+          count: out.restored,
+          deckLabel: out.deckLabel,
+          uid,
+          restoreId: out.restoreId,
+        });
+        await client.query("UPDATE userdata_restores SET backup_annotation = $2 WHERE id = $1", [out.restoreId, out.annotation]);
       },
     }
   );
@@ -882,18 +963,28 @@ export async function recordRestoreRunRequest(restoreId, { state, runId = null, 
 export async function reconcileRestoreShas(uid, commits) {
   if (!Array.isArray(commits) || commits.length === 0) return 0;
 
-  const { rows } = await query(
-    "SELECT id, at, backup_annotation FROM userdata_restores WHERE device_id = $1 AND backup_sha IS NULL ORDER BY at ASC",
+  // BOUNDED, because this runs on the Sync page's render path. An account
+  // that accumulates unresolvable rows — every restore made while the backup
+  // service was down leaves one — must not make the page slower every time
+  // one is added. A commit that captured a restore appears in the archive
+  // within minutes of it; a row still unresolved a month later never will
+  // be, so the window is both a bound and the truth.
+  const { rows: recent } = await query(
+    `SELECT id, at, backup_annotation FROM userdata_restores
+     WHERE device_id = $1 AND backup_sha IS NULL AND at > now() - interval '30 days'
+     ORDER BY at DESC LIMIT 50`,
     [uid]
   );
-  if (rows.length === 0) return 0;
+  if (recent.length === 0) return 0;
+  const rows = recent.slice().reverse(); // oldest first, as the matching below assumes
 
   // A sha already claimed by another restore of this account is not
-  // available to a second one. Two restores of the same deck and the same
-  // size produce the SAME annotation, so subject alone would hand them both
-  // the same commit — and the earlier restore's own commit would be reported
-  // as the later one's. Oldest row first, each commit used once, and never a
-  // commit made BEFORE the restore it would be claimed to capture.
+  // available to a second one. Belt and braces: since the annotation now
+  // carries the restore's own row id (`restoreAnnotation`), a subject
+  // identifies exactly one restore row and the collisions this guarded
+  // against cannot be constructed any more — but a commit is still used
+  // once, oldest row first, and never a commit made BEFORE the restore it
+  // would be claimed to capture.
   const { rows: taken } = await query(
     "SELECT backup_sha FROM userdata_restores WHERE device_id = $1 AND backup_sha IS NOT NULL",
     [uid]
@@ -908,7 +999,8 @@ export async function reconcileRestoreShas(uid, commits) {
   }
   for (const list of bySubject.values()) list.sort((a, b) => (a.epoch || 0) - (b.epoch || 0));
 
-  let updated = 0;
+  const ids = [];
+  const shas = [];
   for (const row of rows) {
     const candidates = bySubject.get(row.backup_annotation) || [];
     // A minute of slack: the run is requested the instant the restore
@@ -916,11 +1008,20 @@ export async function reconcileRestoreShas(uid, commits) {
     const floor = new Date(row.at).getTime() - 60_000;
     const hit = candidates.find((c) => !used.has(c.sha) && (c.epoch || 0) * 1000 >= floor);
     if (!hit) continue;
-    await query("UPDATE userdata_restores SET backup_sha = $2 WHERE id = $1 AND backup_sha IS NULL", [row.id, hit.sha]);
     used.add(hit.sha);
-    updated += 1;
+    ids.push(Number(row.id));
+    shas.push(hit.sha);
   }
-  return updated;
+  if (ids.length === 0) return 0;
+
+  // ONE round trip for the whole batch, not one per match.
+  const { rowCount } = await query(
+    `UPDATE userdata_restores r SET backup_sha = v.sha
+     FROM (SELECT unnest($1::bigint[]) AS id, unnest($2::text[]) AS sha) v
+     WHERE r.id = v.id AND r.backup_sha IS NULL`,
+    [ids, shas]
+  );
+  return rowCount;
 }
 
 // ---- the raw document, bounded (D8) --------------------------------------
