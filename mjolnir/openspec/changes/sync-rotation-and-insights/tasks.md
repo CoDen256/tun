@@ -95,8 +95,8 @@
 
 ## 8. Verification
 
-- [ ] 8.1 Walk every criterion in `acceptance.md` against the dev fixture with a
+- [x] 8.1 Walk every criterion in `acceptance.md` against the dev fixture with a
       browser, by a tester that did not write the code.
-- [ ] 8.2 Confirm the device plane is untouched: `mjolnir-sync`'s routes and
+- [x] 8.2 Confirm the device plane is untouched: `mjolnir-sync`'s routes and
       responses byte-identical, no change under `patches/`, no change to
       `docs/11-ota-contract.md`.
