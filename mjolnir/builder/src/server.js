@@ -305,7 +305,7 @@ export function buildAudioBody(rule) {
 </div>
 
 <div class="panel panel-pad" style="margin-top:18px">
-  <h3 style="margin-top:0">Cards already published — nothing changes until you apply</h3>
+  <h3 style="margin-top:0">Cards already published — preview only</h3>
   <div id="pre-measure">
     <p class="inline-note" style="margin:0 0 12px">Measure the audio already on the phone against the rule above, hear the difference, and decide.</p>
     <button class="btn-primary" id="measure-btn">Measure existing cards</button>
@@ -328,11 +328,7 @@ export function buildAudioBody(rule) {
     <p class="inline-note" style="margin:10px 0 0"><b>▶ original</b> is always stabbur's untouched recording, not what is on the phone — so a card the rule already lifted can still be heard against its source. <b>▶ after</b> is the clip this pass would ship.</p>
     <h4 style="margin:18px 0 8px">Not changing</h4>
     <div id="unchanged-wrap"></div>
-    <div id="apply-row" style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-      <button class="btn-primary" id="apply-btn">Apply</button>
-      <span class="inline-note" id="apply-note" style="margin:0"></span>
-    </div>
-    <div id="applied-note" style="display:none;margin-top:12px" class="inline-note"></div>
+    <p class="inline-note" style="margin:16px 0 0">Preview only — nothing here is published. The rule takes effect for these cards with your next publish; the change strip shows which cards will update.</p>
   </div>
 </div>
 <div class="panel panel-pad" id="lift-log-panel" style="margin-top:18px">
@@ -409,12 +405,6 @@ export function buildAudioBody(rule) {
       (ms != null ? ' · ' + (ms / 1000).toFixed(1) + 's' : '');
     document.getElementById('changed-wrap').innerHTML = changedTable(body.changed);
     document.getElementById('unchanged-wrap').innerHTML = unchangedTable(body.unchanged);
-    document.getElementById('apply-btn').textContent = 'Apply to these ' + body.changed.length;
-    document.getElementById('apply-btn').disabled = body.changed.length === 0;
-    document.getElementById('apply-note').textContent = body.changed.length
-      ? 'Each lifted card gets a new audio file — the device re-downloads exactly those ' + body.changed.length + ' clips on its next pull.'
-      : '';
-    document.getElementById('applied-note').style.display = 'none';
   }
   function setProgress(p) {
     var text = document.getElementById('measure-progress-text');
@@ -517,19 +507,6 @@ export function buildAudioBody(rule) {
   }
   loadLog();
 
-  document.getElementById('apply-btn').addEventListener('click', async function () {
-    if (lastChanged.length === 0) return;
-    if (!confirm('Apply the lift to ' + lastChanged.length + ' card(s)? The device will re-download exactly those clips on its next pull.')) return;
-    this.disabled = true;
-    const res = await fetch('/builder/api/audio/apply', { method: 'POST' });
-    const body = await res.json();
-    const note = document.getElementById('applied-note');
-    note.style.display = 'block';
-    note.textContent = res.ok
-      ? 'Applied — ' + (body.liftedCount != null ? body.liftedCount : lastChanged.length) + ' card(s) lifted, published as ' + (body.buildId || 'the next build') + '.'
-      : 'Apply failed: ' + (body.error || 'unknown error');
-    if (res.ok) { measure(); loadLog(); }
-  });
 })();
 </script>`;
 }
@@ -860,16 +837,6 @@ export function createServer(pool, config, boot) {
         const content = cardIds.length ? await getAllCardContent(pool) : new Map();
         for (const b of builds) for (const e of b.entries) e.noteText = stripHtml(content.get(e.cardId)?.N || "");
         return sendJson(res, 200, builds);
-      }
-      // task 6.6/AP-25: applying is just running the publish pipeline with
-      // the (already-saved) rule in effect — the SAME derivation Measure
-      // just showed, not a second mechanism that could disagree with it.
-      // Every card with audio is re-derived; only the ones below the floor
-      // actually change, which is exactly the set Measure listed.
-      if (req.method === "POST" && url.pathname === "/builder/api/audio/apply") {
-        const grammarRuleLookup = await buildGrammarRuleLookup({ baseUrl: config.stabburBaseUrl, authToken: config.internalToken });
-        const result = await runPublish(pool, { ...config, grammarRuleLookup, force: true, log: makeDbLogger(pool) });
-        return sendJson(res, 200, result);
       }
       // task 6.5/AP-23: before/after playback for the Measure listing.
       // Plain bytes, read-only — the derived "after" file already exists on

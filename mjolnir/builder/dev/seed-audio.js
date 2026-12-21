@@ -81,7 +81,7 @@ for (const id of Object.keys(prior)) {
 }
 await pool.query("TRUNCATE audio_loudness_cache, audio_derivation_memo"); // so the first Measure is genuinely cold
 
-// So "Apply" / "Publish now" work in dev: seed the same tiny fixture logic
+// So "Publish now" works in dev: seed the same tiny fixture logic
 // bundle the test suite builds on as the ACTIVE logic bundle — only when no
 // logic bundle exists yet (never replaces a real one).
 {

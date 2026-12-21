@@ -74,10 +74,12 @@ run, consistent with D-F1.
 - **THEN** the clip ships unlifted, the run records that it could not be
   measured, and the publish completes
 
-### Requirement: The operator can apply the rule to already-published cards
+### Requirement: The operator can preview the rule on already-published cards
 The system SHALL offer a retrospective pass that measures the audio of cards
-already published, reports exactly which would change and by how much, and
-applies nothing until the operator confirms.
+already published and reports exactly which would change and by how much. The
+pass is preview-only: the Audio page SHALL NOT offer any control that applies
+the rule or publishes cards. The rule reaches cards only through the normal
+publish, whose forecast and ship strips show which cards will update.
 
 The pass SHALL report its progress while it runs. It performs real I/O — a
 blob fetch and an `ffmpeg` measurement per card — over the whole corpus, so a
@@ -114,14 +116,10 @@ page and SHALL NOT be shipped.
 - **THEN** the untouched stabbur recording is heard, not the lifted clip that
   is currently published
 
-#### Scenario: Applying
-- **WHEN** the operator confirms the pass
-- **THEN** exactly the listed cards are lifted, and the operator is told that
-  those cards' audio will be re-downloaded by the device on its next pull
-
-#### Scenario: Leaving without applying
-- **WHEN** the operator measures but does not confirm
-- **THEN** no card's audio changes
+#### Scenario: No apply from the Audio page
+- **WHEN** the operator views the measure results
+- **THEN** no Apply or publish control is present, no card's audio changes, and
+  the page says the rule takes effect with the next publish
 
 ### Requirement: The rule and the retrospective pass live on one operator page
 The system SHALL present the rule and the retrospective pass on a single page
