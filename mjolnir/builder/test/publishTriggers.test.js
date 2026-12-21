@@ -134,7 +134,8 @@ describe("AP1: a publish needs a real change (design.md AP1, tasks 4.2/4.4)", as
   });
 
   await t.test("AP-02: editing an already-minted note's content (nothing newly eligible) still triggers a publish", async () => {
-    replaceNote("n1", { senses: [{ definition: { en: ["a completely different translation"] }, examples: [] }] });
+    // E is Norwegian-only, so the edit must be to an nb definition to change the card.
+    replaceNote("n1", { senses: [{ definition: { nb: ["en helt annen oversettelse"] }, examples: [] }] });
     const result = await runPublish(pool, config);
     assert.equal(result.published, true, "trigger 2: regenerating n1's card differs from what is stored");
     const jobs = await recentBuildJobs(pool);

@@ -105,7 +105,10 @@ describe("builder pipeline: forecast + publish against a fixture stabbur and an 
     "TRUNCATE card_slots, publications, build_jobs, minted_notes, decks, pending_occurrences, occurrence_shipments, job_logs, logic_bundles, card_content CASCADE"
   );
   for (const { code, title, description } of DECK_ALLOCATION) {
-    await pool.query("INSERT INTO decks (code, title, category, description) VALUES ($1, $2, $3, $4)", [
+    // managed_by_hub: migration 018 backfilled TRUE only for rows that existed
+    // at migration time; hub-seeded decks are managed, and the managed-deck
+    // presentation sync (counters, description) only reaches managed decks.
+    await pool.query("INSERT INTO decks (code, title, category, description, managed_by_hub) VALUES ($1, $2, $3, $4, TRUE)", [
       code,
       title,
       code[0],
@@ -311,7 +314,7 @@ describe("builder pipeline: forecast + publish against a fixture stabbur and an 
     // unlike the pre-consolidation suite, any new WORD note here would
     // land in the same C30 deck as n1-n4 and perturb its staged count, so
     // "elsewhere" now means a different family, not a different PoS.
-    notes[notes.findIndex((n) => n.id === "n1")] = wordNote("n1", { text: "EDITED" });
+    notes[notes.findIndex((n) => n.id === "n1")] = wordNote("n1", { text: "EDITED", headword: "EDITED" });
     addNotes(practiceNote("l0", "listening"));
     fake.addBlob(shaOf("audio for l0"), "audio for l0");
 

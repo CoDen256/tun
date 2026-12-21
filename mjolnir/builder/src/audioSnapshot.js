@@ -146,7 +146,7 @@ function transcodeToMp3(srcPath, destPath) {
 // line for clips under 400ms (computed from whatever samples it has), and
 // that line is what acceptance.md's own manual check reads too ("Measure
 // X" means this exact command).
-function measureLoudnessLufs(filePath) {
+export function measureLoudnessLufs(filePath) {
   const result = spawnSync(
     "ffmpeg",
     ["-nostats", "-i", filePath, "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
@@ -312,13 +312,59 @@ function trimToRange(srcPath, destPath, [startMs, endMs]) {
 // one measurement each card got, shared verbatim by the pipeline's skip
 // decision, the run log, the ship strips drawer and the Audio page, so none
 // of them can report a different number for the same publish.
-export async function ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalToken, dataDir, selMsByCardId = {}, rule = DEFAULT_LOUDNESS_RULE } = {}) {
+export async function ensureBlobsPresent(
+  cardAudio,
+  { stabburBaseUrl, internalToken, dataDir, selMsByCardId = {}, rule = DEFAULT_LOUDNESS_RULE, loudnessCache = null, onProgress = null } = {}
+) {
+  // Permanent sha256 -> LUFS cache (design D2): a content-addressed blob's
+  // loudness cannot change, so each blob is measured once, ever. A failed
+  // measurement is NOT cached, so a transient ffmpeg failure is retried.
+  // `loudnessCache` is `{get(sha) -> number|null, put(sha, lufs)}` (async);
+  // without one every measurement shells out, exactly as before.
+  const cacheStats = { hits: 0, fresh: 0 };
+  const measure = async (sha, filePath) => {
+    if (loudnessCache) {
+      let cached = null;
+      try {
+        cached = await loudnessCache.get(sha);
+      } catch {
+        cached = null; // a cache outage degrades to measuring, never to failing
+      }
+      if (cached != null) {
+        cacheStats.hits += 1;
+        return cached;
+      }
+    }
+    let lufs = null;
+    try {
+      lufs = measureLoudnessLufs(filePath);
+    } catch {
+      lufs = null;
+    }
+    if (lufs != null) {
+      cacheStats.fresh += 1;
+      if (loudnessCache) {
+        try {
+          await loudnessCache.put(sha, lufs);
+        } catch {
+          /* cache write failure is never fatal */
+        }
+      }
+    }
+    return lufs;
+  };
+  const progress = (info) => {
+    if (onProgress) onProgress(info);
+  };
   const blobDir = path.join(dataDir, "blob");
   fs.mkdirSync(blobDir, { recursive: true });
 
-  for (const sha256 of new Set(Object.values(cardAudio))) {
+  const uniqueShas = [...new Set(Object.values(cardAudio))];
+  let fetched = 0;
+  for (const sha256 of uniqueShas) {
     const dest = path.join(blobDir, sha256);
     if (fs.existsSync(dest)) continue;
+    progress({ phase: "fetch", done: fetched, total: uniqueShas.length });
 
     // Bounded (fetchWithTimeout.js). Blobs are megabytes and this runs in the
     // nightly pipeline rather than a page render, so the bound is BLOB_MS,
@@ -345,16 +391,32 @@ export async function ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalTo
     const tmp = `${dest}.tmp`;
     fs.writeFileSync(tmp, bytes);
     fs.renameSync(tmp, dest);
+    fetched += 1;
   }
 
   // One ffprobe per *blob*, not per card — cards routinely share a blob
   // (the same word recorded once, reused across a deck's cards), and this
   // runs over the whole bundle on every publish, not just the new cards.
   const mp3BySha = new Map();
+  const mp3Memo = new Map(); // sha -> true|false, preloaded below
   const blobIsMp3 = (sha256, filePath) => {
-    if (!mp3BySha.has(sha256)) mp3BySha.set(sha256, isMp3(filePath));
+    if (!mp3BySha.has(sha256)) {
+      const memo = mp3Memo.get(sha256);
+      mp3BySha.set(sha256, memo !== undefined ? memo : isMp3(filePath));
+      // Only a definite answer is memoised — `null` (unreadable) is retried.
+      if (memo === undefined && mp3BySha.get(sha256) !== null) newMp3Facts.set(sha256, mp3BySha.get(sha256));
+    }
     return mp3BySha.get(sha256);
   };
+  const newMp3Facts = new Map();
+  if (loudnessCache?.getMemo) {
+    for (const sha of new Set(Object.values(cardAudio))) {
+      try {
+        const v = await loudnessCache.getMemo("mp3", sha);
+        if (v === "true" || v === "false") mp3Memo.set(sha, v === "true");
+      } catch { /* a memo outage degrades to probing */ }
+    }
+  }
 
   // AP3: loudness is measured and decided per *pre-lift file*, not per card
   // — two cards sharing a blob with the same selection get the same
@@ -365,7 +427,12 @@ export async function ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalTo
 
   const finalCardAudio = {};
   const audioOutcomes = {};
+  const totalCards = Object.keys(cardAudio).length;
+  let doneCards = 0;
   for (const [cardId, originalSha] of Object.entries(cardAudio)) {
+    // `done` counts cards already FINISHED, so it is never ahead of the work.
+    progress({ phase: "measure", done: doneCards, total: totalCards, cardId });
+    doneCards += 1;
     const selMs = selMsByCardId[cardId];
     const originalPath = path.join(blobDir, originalSha);
 
@@ -397,12 +464,7 @@ export async function ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalTo
     // (task 2.5, D-F1) — `measureLoudnessLufs`/`applyGainDb` never throw out
     // of this loop uncaught.
     if (!liftDecisionByPreLiftSha.has(preLiftSha)) {
-      let loudnessLufs = null;
-      try {
-        loudnessLufs = measureLoudnessLufs(preLiftPath);
-      } catch {
-        loudnessLufs = null;
-      }
+      const loudnessLufs = await measure(preLiftSha, preLiftPath);
       liftDecisionByPreLiftSha.set(preLiftSha, { loudnessLufs, decision: decideLift(loudnessLufs, rule) });
     }
     const { loudnessLufs, decision } = liftDecisionByPreLiftSha.get(preLiftSha);
@@ -425,14 +487,29 @@ export async function ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalTo
     // produces the identical hash (AP-18), and a rerun after the rule
     // changes re-derives cleanly rather than stacking a second gain on top
     // of the first.
-    const liftedTmpName = `${preLiftSha}.lift-${Math.round(decision.gainDb * 100)}.tmp`;
+    const gainCents = Math.round(decision.gainDb * 100);
+    const liftedTmpName = `${preLiftSha}.lift-${gainCents}.tmp`;
     const liftedTmp = path.join(blobDir, liftedTmpName);
     let liftedSha = null;
-    try {
-      applyGainDb(preLiftPath, liftedTmp, decision.gainDb);
-      liftedSha = sha256OfFile(liftedTmp);
-    } catch {
-      liftedSha = null;
+    // Memoised: the same pre-lift bytes at the same gain always produce the
+    // same lifted file, so when we have already made it (and it is still on
+    // disk) there is nothing to re-derive.
+    if (loudnessCache?.getMemo) {
+      try {
+        const memo = await loudnessCache.getMemo("lift", `${preLiftSha}:${gainCents}`);
+        if (memo && fs.existsSync(path.join(blobDir, memo))) liftedSha = memo;
+      } catch { /* degrade to deriving */ }
+    }
+    if (!liftedSha) {
+      try {
+        applyGainDb(preLiftPath, liftedTmp, decision.gainDb);
+        liftedSha = sha256OfFile(liftedTmp);
+        if (loudnessCache?.putMemo) {
+          try { await loudnessCache.putMemo("lift", `${preLiftSha}:${gainCents}`, liftedSha); } catch { /* never fatal */ }
+        }
+      } catch {
+        liftedSha = null;
+      }
     }
     if (!liftedSha) {
       // The lift itself failed (ffmpeg choked on otherwise-measurable
@@ -450,7 +527,7 @@ export async function ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalTo
     }
     const liftedDest = path.join(blobDir, liftedSha);
     if (fs.existsSync(liftedDest)) {
-      fs.rmSync(liftedTmp);
+      fs.rmSync(liftedTmp, { force: true });
     } else {
       fs.renameSync(liftedTmp, liftedDest);
     }
@@ -460,12 +537,7 @@ export async function ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalTo
     // failed re-measurement (shouldn't happen for a file this function just
     // wrote) falls back to the arithmetic figure rather than reporting
     // nothing.
-    let loudnessAfter = null;
-    try {
-      loudnessAfter = measureLoudnessLufs(liftedDest);
-    } catch {
-      loudnessAfter = null;
-    }
+    const loudnessAfter = await measure(liftedSha, liftedDest);
     finalCardAudio[cardId] = liftedSha;
     audioOutcomes[cardId] = {
       loudnessBefore: loudnessLufs,
@@ -475,7 +547,13 @@ export async function ensureBlobsPresent(cardAudio, { stabburBaseUrl, internalTo
       reason: null,
     };
   }
-  return { finalCardAudio, audioOutcomes };
+  if (loudnessCache?.putMemo) {
+    for (const [sha, isMp3Fact] of newMp3Facts) {
+      try { await loudnessCache.putMemo("mp3", sha, String(isMp3Fact)); } catch { /* never fatal */ }
+    }
+  }
+  progress({ phase: "measure", done: totalCards, total: totalCards, cardId: null });
+  return { finalCardAudio, audioOutcomes, cacheStats };
 }
 
 export function writeAudioManifest(cardAudio, { dataDir, buildId }) {

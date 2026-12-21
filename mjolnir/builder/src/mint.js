@@ -107,6 +107,35 @@ export async function recordPublishedAudio(pool, cardId, { sha256, outcome, buil
   return changedThisRun;
 }
 
+// builder-audio-log-and-projector-refine (D3): the append-only lift log. One
+// row per card per publish in which the loudness rule actually lifted the
+// card's published clip. The caller decides WHAT is a lift (the published hash
+// changed AND the outcome was a lift) and calls this only AFTER the run's
+// commit, in one transaction — so a publish that failed first records nothing,
+// and the read-only measure/forecast paths never reach it at all.
+// `entries`: `[{cardId, buildId, loudnessBefore, gainDb, loudnessAfter, sourceSha256, publishedSha256}]`.
+export async function appendLiftLog(pool, entries) {
+  if (!entries.length) return 0;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    for (const e of entries) {
+      await client.query(
+        `INSERT INTO audio_lift_log (card_id, build_id, loudness_before, gain_db, loudness_after, source_sha256, published_sha256)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [e.cardId, e.buildId, e.loudnessBefore, e.gainDb, e.loudnessAfter, e.sourceSha256, e.publishedSha256]
+      );
+    }
+    await client.query("COMMIT");
+    return entries.length;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 // Ship-strips (AP5) / Audio page: every card's currently-published audio
 // state, keyed by card id. A card never published with audio (minted this
 // run, or never measured) is simply absent from the map — callers treat a

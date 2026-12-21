@@ -40,7 +40,7 @@ describe("builder's HTTP server: forecast, schedule, and run-log pages all rende
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mjolnir-builder-server-"));
   const dataDir = path.join(tmpDir, "data");
 
-  const fake = startFakeStabbur({ notes: [] });
+  const fake = startFakeStabbur({ notes: [], authToken: "secret123" });
   const stabburBaseUrl = await fake.listen();
   const config = {
     stabburBaseUrl,
@@ -112,7 +112,7 @@ describe("builder's HTTP server: forecast, schedule, and run-log pages all rende
   });
 
   await t.test("unified-auth: every route needs the gateway marker or INTERNAL_TOKEN, and there is no login page", async () => {
-    const authedServer = createServer(pool, { ...config, internalToken: "secret123" });
+    const authedServer = createServer(pool, { ...config, internalToken: fake.authToken });
     await new Promise((resolve) => authedServer.listen(0, resolve));
     const authedPort = authedServer.address().port;
     try {

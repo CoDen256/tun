@@ -9,6 +9,8 @@ import { getSchedule, setSchedule } from "./schedulerConfig.js";
 import { recentNoOpTicks } from "./noOpTicks.js";
 import { getLoudnessRule, setLoudnessRule } from "./loudnessRule.js";
 import { measureExistingCards } from "./audioRetrospective.js";
+import { readLiftLog } from "./audioLog.js";
+import { stripHtml } from "./batchHistory.js";
 import { jobLogLines, makeDbLogger } from "./jobLogs.js";
 import { getActiveMeta } from "./logicBundle.js";
 import { renderShell, escapeHtml } from "./layout.js";
@@ -307,10 +309,23 @@ export function buildAudioBody(rule) {
   <div id="pre-measure">
     <p class="inline-note" style="margin:0 0 12px">Measure the audio already on the phone against the rule above, hear the difference, and decide.</p>
     <button class="btn-primary" id="measure-btn">Measure existing cards</button>
+    <p class="inline-note" id="measure-first-note" style="margin:10px 0 0">The first pass over a card is slow — its clip is fetched and run through ffmpeg. Every measurement is remembered, so later passes are near-instant.</p>
+  </div>
+  <div id="measure-progress" style="display:none;max-width:560px;margin-top:6px" role="status" aria-live="polite">
+    <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:8px;font-weight:650">
+      <span id="measure-progress-text">Measuring…</span>
+      <span id="measure-progress-pct" class="mono" style="margin-left:auto;font-size:12px;opacity:.7"></span>
+    </div>
+    <div id="measure-bar" role="progressbar" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" aria-label="Measuring cards" style="height:10px;border-radius:6px;border:1px solid var(--border);overflow:hidden">
+      <div id="measure-bar-fill" style="height:100%;width:0%;background:var(--accent)"></div>
+    </div>
+    <div class="inline-note" id="measure-progress-now" style="margin-top:8px"></div>
   </div>
   <div id="measure-out" style="display:none">
     <p id="measure-summary" class="inline-note"></p>
+    <p id="measure-cache" class="inline-note mono" style="margin:0 0 12px"></p>
     <div id="changed-wrap"></div>
+    <p class="inline-note" style="margin:10px 0 0"><b>▶ original</b> is always stabbur's untouched recording, not what is on the phone — so a card the rule already lifted can still be heard against its source. <b>▶ after</b> is the clip this pass would ship.</p>
     <h4 style="margin:18px 0 8px">Not changing</h4>
     <div id="unchanged-wrap"></div>
     <div id="apply-row" style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
@@ -319,6 +334,10 @@ export function buildAudioBody(rule) {
     </div>
     <div id="applied-note" style="display:none;margin-top:12px" class="inline-note"></div>
   </div>
+</div>
+<div class="panel panel-pad" id="lift-log-panel" style="margin-top:18px">
+  <h3 style="margin-top:0">Audio change log <span class="inline-note" style="font-weight:400">append-only · one entry per card per lift</span></h3>
+  <div id="lift-log-body"><p class="inline-note">Loading…</p></div>
 </div>
 <audio id="audio-player" style="display:none"></audio>
 <script>
@@ -362,7 +381,7 @@ export function buildAudioBody(rule) {
         '<td class="mono">' + fmtLufs(r.loudnessBefore) + '</td>' +
         '<td class="mono">+' + fmtLufs(r.gainDb) + '</td>' +
         '<td class="mono">' + fmtLufs(r.loudnessAfter) + '</td>' +
-        '<td><button type="button" data-play="' + escapeHtml(r.beforeSha256 || '') + '">▶ before</button> ' +
+        '<td><button type="button" data-play="' + escapeHtml(r.sourceSha256 || '') + '">▶ original</button> ' +
         '<button type="button" data-play="' + escapeHtml(r.afterSha256 || '') + '">▶ after</button></td></tr>';
     }).join('');
     return '<table class="mono" style="width:100%;font-size:12.5px"><thead><tr><th>Card</th><th>Note</th><th>Now</th><th>Gain</th><th>After</th><th>Hear it</th></tr></thead><tbody>' + trs + '</tbody></table>';
@@ -371,20 +390,23 @@ export function buildAudioBody(rule) {
     if (rows.length === 0) return '<p class="inline-note">nothing else to report</p>';
     var trs = rows.map(function (r) {
       return '<tr><td class="mono">' + escapeHtml(r.cardId) + '</td><td>' + escapeHtml(r.noteText) + '</td>' +
-        '<td class="mono">' + fmtLufs(r.loudnessBefore) + '</td><td>' + escapeHtml(r.reason || '') + '</td></tr>';
+        '<td class="mono">' + fmtLufs(r.loudnessBefore) + '</td><td>' + escapeHtml(r.reason || '') + '</td><td>' +
+        (r.sourceSha256 ? '<button type="button" data-play="' + escapeHtml(r.sourceSha256) + '">▶ original</button> ' : '') +
+        (r.afterSha256 && r.afterSha256 !== r.sourceSha256 ? '<button type="button" data-play="' + escapeHtml(r.afterSha256) + '">▶ after</button>' : '') +
+        '</td></tr>';
     }).join('');
-    return '<table class="mono" style="width:100%;font-size:12.5px"><thead><tr><th>Card</th><th>Note</th><th>Now</th><th>Why</th></tr></thead><tbody>' + trs + '</tbody></table>';
+    return '<table class="mono" style="width:100%;font-size:12.5px"><thead><tr><th>Card</th><th>Note</th><th>Now</th><th>Why</th><th>Hear it</th></tr></thead><tbody>' + trs + '</tbody></table>';
   }
 
-  async function measure() {
-    const res = await fetch('/builder/api/audio/measure');
-    const body = await res.json();
-    if (!res.ok) { alert(body.error || 'measure failed'); return; }
+  function showResult(body, ms) {
     lastChanged = body.changed;
-    document.getElementById('pre-measure').style.display = 'none';
     document.getElementById('measure-out').style.display = 'block';
     document.getElementById('measure-summary').textContent =
       body.changed.length + ' of ' + body.totalWithAudio + ' cards would be lifted · ' + body.unchanged.length + ' not changing';
+    var c = body.cache || { hits: 0, fresh: 0 };
+    document.getElementById('measure-cache').textContent =
+      body.totalWithAudio + ' cards · ' + c.hits + ' from stored measurements, ' + c.fresh + ' measured afresh' +
+      (ms != null ? ' · ' + (ms / 1000).toFixed(1) + 's' : '');
     document.getElementById('changed-wrap').innerHTML = changedTable(body.changed);
     document.getElementById('unchanged-wrap').innerHTML = unchangedTable(body.unchanged);
     document.getElementById('apply-btn').textContent = 'Apply to these ' + body.changed.length;
@@ -394,7 +416,106 @@ export function buildAudioBody(rule) {
       : '';
     document.getElementById('applied-note').style.display = 'none';
   }
+  function setProgress(p) {
+    var text = document.getElementById('measure-progress-text');
+    var fill = document.getElementById('measure-bar-fill');
+    var bar = document.getElementById('measure-bar');
+    var pct = document.getElementById('measure-progress-pct');
+    var now = document.getElementById('measure-progress-now');
+    if (p.phase === 'fetch') {
+      text.textContent = 'Fetching clips from stabbur… ' + p.done + ' of ' + p.total;
+      now.textContent = 'Downloading audio blobs that are not on disk yet.';
+    } else {
+      text.textContent = 'Measuring ' + p.done + ' of ' + p.total + ' cards…';
+      now.textContent = p.cardId ? p.cardId : '';
+    }
+    var frac = p.total ? p.done / p.total : 0;
+    fill.style.width = (frac * 100).toFixed(1) + '%';
+    bar.setAttribute('aria-valuemax', String(p.total || 1));
+    bar.setAttribute('aria-valuenow', String(p.done));
+    pct.textContent = Math.round(frac * 100) + '%';
+  }
+  // The measure endpoint streams server-sent events: one "progress" record per
+  // card and a final "result" (or "error") record.
+  async function measure() {
+    var btn = document.getElementById('measure-btn');
+    btn.disabled = true;
+    btn.textContent = 'Measuring…';
+    lastChanged = [];
+    var prog = document.getElementById('measure-progress');
+    prog.style.display = 'block';
+    document.getElementById('measure-out').style.display = 'none';
+    document.getElementById('measure-first-note').style.display = 'none';
+    setProgress({ phase: 'fetch', done: 0, total: 0 });
+    var started = Date.now();
+    var finished = false;
+    try {
+      const res = await fetch('/builder/api/audio/measure');
+      if (!res.ok || !res.body) throw new Error('measure failed (' + res.status + ')');
+      var reader = res.body.getReader();
+      var decoder = new TextDecoder();
+      var buf = '';
+      function handle(rec) {
+        if (rec.type === 'progress') setProgress(rec);
+        else if (rec.type === 'result') { finished = true; showResult(rec.result, Date.now() - started); }
+        else if (rec.type === 'error') throw new Error(rec.error || 'measure failed');
+      }
+      for (;;) {
+        var chunk = await reader.read();
+        if (chunk.done) break;
+        buf += decoder.decode(chunk.value, { stream: true });
+        var parts = buf.split('\\n\\n');
+        buf = parts.pop();
+        parts.forEach(function (part) {
+          var line = part.split('\\n').filter(function (l) { return l.indexOf('data:') === 0; }).map(function (l) { return l.slice(5).trim(); }).join('');
+          if (line) handle(JSON.parse(line));
+        });
+      }
+      if (!finished) throw new Error('the measure pass ended before it reported a result');
+    } catch (err) {
+      document.getElementById('measure-progress-text').textContent = 'Measure failed: ' + err.message;
+      document.getElementById('measure-progress-now').textContent = 'Nothing was changed. You can run it again.';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = finished ? 'Measure again' : 'Measure existing cards';
+      if (finished) prog.style.display = 'none';
+    }
+  }
   document.getElementById('measure-btn').addEventListener('click', measure);
+
+  function fmtWhen(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+  function fmtTime(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour12: false }); }
+  async function loadLog() {
+    var el = document.getElementById('lift-log-body');
+    try {
+      const res = await fetch('/builder/api/audio/log');
+      const builds = await res.json();
+      if (!res.ok) throw new Error(builds.error || 'could not load the log');
+      if (builds.length === 0) {
+        el.innerHTML = '<div class="inline-note" style="border:1px dashed var(--border);border-radius:7px;padding:16px 18px;max-width:70ch">' +
+          '<b>Nothing has been lifted since this log began.</b><br>' +
+          'Lifts that publishes made before the log existed are not recorded. To hear any card against its original, ' +
+          'use <b>Measure existing cards</b> above — its <b>▶ original</b> always plays stabbur’s untouched recording.</div>';
+        return;
+      }
+      var rows = builds.map(function (b) {
+        var head = '<tr class="build-head"><td colspan="8"><b class="mono">' + escapeHtml(b.buildId) + '</b> · ' + escapeHtml(fmtWhen(b.liftedAt)) +
+          ' · ' + b.cardCount + ' card' + (b.cardCount === 1 ? '' : 's') + ' lifted</td></tr>';
+        var entries = b.entries.map(function (e) {
+          return '<tr><td class="mono">' + escapeHtml(fmtTime(e.liftedAt)) + '</td><td class="mono">' + escapeHtml(b.buildId) + '</td>' +
+            '<td class="mono">' + escapeHtml(e.cardId) + '</td><td>' + escapeHtml(e.noteText) + '</td>' +
+            '<td class="mono">' + fmtLufs(e.loudnessBefore) + '</td><td class="mono">+' + fmtLufs(e.gainDb) + '</td><td class="mono">' + fmtLufs(e.loudnessAfter) + '</td>' +
+            '<td><button type="button" data-play="' + escapeHtml(e.sourceSha256) + '">▶ original</button> ' +
+            '<button type="button" data-play="' + escapeHtml(e.publishedSha256) + '">▶ published</button></td></tr>';
+        }).join('');
+        return head + entries;
+      }).join('');
+      el.innerHTML = '<table class="mono" style="width:100%;font-size:12.5px"><thead><tr><th>When</th><th>Build</th><th>Card</th><th>Note</th><th>Before</th><th>Gain</th><th>After</th><th>Hear it</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    } catch (err) {
+      el.innerHTML = '<p class="inline-note">Could not load the change log: ' + escapeHtml(err.message) + '</p>';
+    }
+  }
+  loadLog();
 
   document.getElementById('apply-btn').addEventListener('click', async function () {
     if (lastChanged.length === 0) return;
@@ -407,7 +528,7 @@ export function buildAudioBody(rule) {
     note.textContent = res.ok
       ? 'Applied — ' + (body.liftedCount != null ? body.liftedCount : lastChanged.length) + ' card(s) lifted, published as ' + (body.buildId || 'the next build') + '.'
       : 'Apply failed: ' + (body.error || 'unknown error');
-    if (res.ok) measure();
+    if (res.ok) { measure(); loadLog(); }
   });
 })();
 </script>`;
@@ -495,6 +616,7 @@ function renderLogsPage(jobs, selectedJob, logLines, noOpTicks) {
 }
 
 export function createServer(pool, config, boot) {
+  let measureInFlight = false;
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://localhost");
@@ -689,8 +811,55 @@ export function createServer(pool, config, boot) {
       // the CURRENT stored rule and writes nothing (AP-21).
       if (req.method === "GET" && url.pathname === "/builder/api/audio/measure") {
         const rule = await getLoudnessRule(pool);
-        const result = await measureExistingCards(pool, { ...config, rule });
-        return sendJson(res, 200, result);
+        // Server-sent events, flushed BEFORE any blob work starts (design D1):
+        // a buffered response would reproduce the very "silent for minutes"
+        // symptom this fixes. `text/event-stream` is the one content type the
+        // gateway's `encode gzip` never buffers.
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          "X-Accel-Buffering": "no",
+          Connection: "keep-alive",
+        });
+        res.flushHeaders();
+        const send = (rec) => {
+          if (!res.writableEnded && !res.destroyed) res.write(`data: ${JSON.stringify(rec)}\n\n`);
+        };
+        // A client that went away stops the pass at the next card; and one
+        // pass at a time (a second request while one runs is refused).
+        let aborted = false;
+        res.on("close", () => { aborted = true; });
+        if (measureInFlight) {
+          send({ type: "error", error: "a measure pass is already running" });
+          return res.end();
+        }
+        measureInFlight = true;
+        send({ type: "progress", phase: "fetch", done: 0, total: 0 });
+        try {
+          const result = await measureExistingCards(pool, {
+            ...config,
+            rule,
+            onProgress: (p) => {
+              if (aborted) throw new Error("client disconnected");
+              send({ type: "progress", ...p });
+            },
+          });
+          send({ type: "result", result });
+        } catch (err) {
+          if (!aborted) console.error(err);
+          send({ type: "error", error: err.message });
+        } finally {
+          measureInFlight = false;
+        }
+        return res.end();
+      }
+      // The append-only lift log, grouped by build, newest build first.
+      if (req.method === "GET" && url.pathname === "/builder/api/audio/log") {
+        const builds = await readLiftLog(pool);
+        const cardIds = [...new Set(builds.flatMap((b) => b.entries.map((e) => e.cardId)))];
+        const content = cardIds.length ? await getAllCardContent(pool) : new Map();
+        for (const b of builds) for (const e of b.entries) e.noteText = stripHtml(content.get(e.cardId)?.N || "");
+        return sendJson(res, 200, builds);
       }
       // task 6.6/AP-25: applying is just running the publish pipeline with
       // the (already-saved) rule in effect — the SAME derivation Measure

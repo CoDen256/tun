@@ -172,3 +172,45 @@ cannot be deleted, D176): `3daedc8d…`, `b26225b9…`, `597d880b…`, `4e7fab8b
 
 smia was brought up into the `stabbur` Compose project so stabbur can reach it
 standalone: `cd smia && docker compose --env-file ../.env -p stabbur up -d smia-backend`.
+
+## Mjolnir builder & gate fixes
+
+(Builder part only so far: `builder-audio-log-and-projector-refine`.)
+
+1. **Expect a huge `wouldUpdate` on the first publish — that is success, not a
+   fault.** The projector now drops the participle block, shows one example per
+   sense, collapses `samlet/samla`, truncates en/de, drops empty senses and
+   capitalises sentences. Every already-minted word and expression card is
+   regenerated from the projector on each publish, so the first forecast and
+   the first publish after deploy rewrite essentially the whole lexic corpus's
+   card content, and the ship-strips show a very large "will update" set. It is
+   an ordinary content update over the existing OTA path; nothing on the phone
+   needs a migration. Sense numbers on a card can now differ from stabbur's
+   (empty senses are dropped and the rest renumber).
+2. **Audio page, first Measure is slow once.** Every card's clip is fetched and
+   run through ffmpeg the first time; a bar and `Measuring N of M cards…` run
+   while it works. Every later pass reads the stored measurements and takes
+   about a second. The change log starts empty on purpose — hear any card
+   against its source with **▶ original** in the Measure table.
+3. **Two new tables in the builder's database** (`audio_loudness_cache`,
+   `audio_lift_log`) plus a memo table (`audio_derivation_memo`), created by
+   the hub's migrations 024/025 at the next hub start. Additive; nothing is
+   altered.
+4. **First publish after deploy also logs earlier lifts.** The change log is
+   idempotent per (card, published hash): cards lifted before the log existed
+   appear under the first publish's build id. Expected, not a fault.
+5. **Known unrelated red test:** `deckConsolidationPipeline` "the next real
+   publish produces exactly the expected decks" fails with and without this
+   change (prune skips decks whose row the consolidation migration deleted).
+
+**Live flows to test (phone/browser):**
+- `/builder/audio` → *Measure existing cards*: button disables, bar and
+  `Measuring N of M cards…` advance; table appears. Run again: seconds, with
+  "from stored measurements" summary.
+- In the table (changing AND "not changing / already lifted" rows) press
+  **▶ original** vs **▶ after** — original is the quiet stabbur recording.
+- Publish with a lift → change log panel shows the build group on top with
+  before/gain/after and ▶ original / ▶ published per card.
+- Card preview of a verb like *samle*: `samlet(-a)` / `har samlet(-a)`, one
+  capitalised example with a period per sense, no participle block, empty
+  senses gone and numbering consistent between E and X, only first en/de gloss.

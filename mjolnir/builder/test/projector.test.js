@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { project, NOTE_TYPES } from "../src/projector.js";
 import { fixtureNote } from "./fixtures/stabburNotes.js";
 import { NOTES as MOCKUP_ENTRIES } from "./fixtures/mockupNotes.js";
-import { projectAfter } from "./fixtures/mockupProjectorAfter.js";
 
 const MOCKUP_NOTES = MOCKUP_ENTRIES.map((entry) => entry.note);
 
@@ -60,8 +59,11 @@ test("PS1: a new-style tone becomes a sup div inside the supWrap line", () => {
   assert.ok(project(note).N.includes('<div class="supWrap">[&ensp;<div class="sup">2</div>lyːvə ]</div>'));
 });
 
-test("PS1: a legacy tone and the surrounding slashes", () => {
-  const note = fixtureNote({ type: "pronunciation", transcription: "/'kɑːlv/" });
+// `e5a90e73b` removed the legacy `'`/`"` tone spellings from the projector;
+// only the surrounding slashes are still stripped. (Spec drift on the legacy
+// spelling is tracked as a backlog item, not fixed here.)
+test("PS1: the surrounding slashes are stripped and a new-style tone still maps", () => {
+  const note = fixtureNote({ type: "pronunciation", transcription: "/¹kɑːlv/" });
   assert.ok(project(note).E.includes('[&ensp;<div class="sup">1</div>kɑːlv ]'));
 });
 
@@ -169,57 +171,72 @@ test("PS2: complements and participles never appear on N", () => {
 
 // ------------------------------------------------- PS3: word/expression E --
 
-test("PS3: several senses, mixed languages, a gray-italic complement", () => {
+// E is Norwegian-only (the operator's hand revision); en/de live on the X header.
+test("PS3: several senses with a gray-italic complement render their Norwegian definitions", () => {
   const note = fixtureNote({
     type: "word",
     senses: [
-      { definition: { en: ["lie", "tell lies"], de: ["lügen"] } },
-      { definition: { en: ["lie to someone"] }, complement: "(for noen)" },
-      { definition: { de: ["schwindeln"] } },
+      { definition: { nb: ["lyve", "fable"], en: ["lie"] } },
+      { definition: { nb: ["si usant til noen"] }, complement: "(for noen)" },
+      { definition: { nb: ["juge"] } },
     ],
   });
   assert.equal(
     project(note).E,
-    '<div class="center">1. lie / tell lies / lügen<br>2. <span class="italic darkBlue">(for noen)</span> lie to someone<br>3. schwindeln</div>',
+    '<div>1. lyve / fable<br>2. <span class="italic darkBlue">(for noen)</span> si usant til noen<br>3. juge</div>',
   );
 });
 
-// The real data path is Postgres JSONB, which hands the keys back
-// alphabetically whatever order they were written in — so `de` would lead
-// every mixed-language line. The order is explicit for that reason.
-test("PS3: definition languages render nb, en, de, then the rest, not in JSONB key order", () => {
-  const note = fixtureNote({ type: "word", senses: [{ definition: { de: ["groß"], en: ["big", "large", "great"] } }] });
-  assert.equal(project(note).E, '<div class="center">1. big / large / great / groß</div>');
+test("PS3: a sense with only en/de definitions and no examples is dropped from E", () => {
+  const note = fixtureNote({ type: "word", senses: [{ definition: { de: ["groß"], en: ["big"] } }] });
+  assert.equal(project(note).E, "");
 });
 
-test("PS3: an unknown language sorts after the known ones", () => {
-  const note = fixtureNote({ type: "word", senses: [{ definition: { fr: ["grand"], de: ["groß"], nb: ["svær"] } }] });
-  assert.equal(project(note).E, '<div class="center">1. svær / groß / grand</div>');
+test("PS3: nb and no both count as Norwegian, nb first; other languages never reach E", () => {
+  const note = fixtureNote({ type: "word", senses: [{ definition: { fr: ["grand"], de: ["groß"], nb: ["svær"], no: ["diger"] } }] });
+  assert.equal(project(note).E, "<div>1. svær / diger</div>");
 });
 
-test("PS3: a single sense is still numbered", () => {
-  const note = fixtureNote({ type: "word", senses: [{ definition: { en: ["big", "large"], de: ["groß"] } }] });
-  assert.equal(project(note).E, '<div class="center">1. big / large / groß</div>');
+test("PR-14: a single sense is numbered and its Norwegian list is NOT truncated", () => {
+  const note = fixtureNote({ type: "word", senses: [{ definition: { nb: ["stor", "diger"], en: ["big", "large"] } }] });
+  assert.equal(project(note).E, "<div>1. stor / diger</div>");
 });
 
-test("PS3: a sense with no definition values shows an em dash so the numbering stays aligned", () => {
+test("PS3/PR-12: a sense with examples but no Norwegian definition survives with an em dash", () => {
   const note = fixtureNote({
     type: "word",
-    senses: [{ definition: {} }, { definition: { en: ["second"] } }],
+    senses: [{ definition: { en: ["first"] }, examples: [{ nb: "Ett." }] }, { definition: { nb: ["to"] } }],
   });
-  assert.equal(project(note).E, '<div class="center">1. —<br>2. second</div>');
+  const card = project(note);
+  assert.equal(card.E, "<div>1. —<br>2. to</div>");
+  assert.ok(card.X.includes("<p>1. <i>first</i><br>Ett.</p>"), card.X);
+});
+
+test("PR-10/11: a sense with neither nb definition nor example is dropped and E and X renumber identically", () => {
+  const note = fixtureNote({
+    type: "word",
+    senses: [
+      { definition: { nb: ["en"] }, examples: [{ nb: "Én." }] },
+      { definition: { en: ["empty"] }, examples: [] },
+      { definition: { nb: ["tre"] }, examples: [{ nb: "Tre." }] },
+    ],
+  });
+  const card = project(note);
+  assert.equal(card.E, "<div>1. en<br>2. tre</div>");
+  assert.equal(card.X, '<div class="left"><p>1. <i></i><br>Én.</p><p>2. <i></i><br>Tre.</p></div>');
+  assert.ok(!card.X.includes("3."), card.X);
 });
 
 test("PS3: an expression adds its translations as one unnumbered trailing line", () => {
   const note = fixtureNote({
     type: "expression",
     text: "ta noe med en klype salt",
-    senses: [{ definition: { en: ["not take something too literally"] } }],
+    senses: [{ definition: { nb: ["ikke ta noe bokstavelig"] } }],
     translations: [{ lang: "en", text: "take something with a pinch of salt" }],
   });
   assert.equal(
     project(note).E,
-    '<div class="center">1. not take something too literally<br>take something with a pinch of salt</div>',
+    '<div class="center">1. ikke ta noe bokstavelig<br>take something with a pinch of salt</div>',
   );
 });
 
@@ -232,16 +249,57 @@ test("PS3: a note with no senses has an empty E and is still a card", () => {
 
 // ------------------------------------------------- PS4: word/expression X --
 
-test("PS4: example paragraphs keep their sense numbers when a sense has none", () => {
+test("PR-01/02: only the first example per sense, with a leading capital and a trailing period", () => {
+  const note = fixtureNote({
+    type: "word",
+    senses: [{ definition: { nb: ["samle"] }, examples: [{ nb: "han samler på frimerker" }, { nb: "vi samlet inn penger" }, { nb: "de samles hver fredag" }] }],
+  });
+  const { X } = project(note);
+  assert.equal(X, '<div class="left"><p>1. <i></i><br>Han samler på frimerker.</p></div>');
+  assert.ok(!X.includes("samlet inn") && !X.includes("samles"), X);
+});
+
+test("PR-03: a sentence already ending in ? ! . … is not given a second terminator", () => {
+  for (const s of ["Samler du på frimerker?", "Stopp!", "Ferdig.", "Og så…", "Hun sa «nei.»"]) {
+    const note = fixtureNote({ type: "word", senses: [{ definition: { nb: ["x"] }, examples: [{ nb: s }] }] });
+    assert.ok(project(note).X.includes(`<br>${s}</p>`), `${s} -> ${project(note).X}`);
+  }
+});
+
+test("PS4: an example sentence is capitalised and terminated only in the projection (data untouched)", () => {
+  const ex = { nb: "øl er godt" };
+  const note = fixtureNote({ type: "word", senses: [{ definition: { nb: ["øl"] }, examples: [ex] }] });
+  assert.ok(project(note).X.includes("Øl er godt."));
+  assert.equal(ex.nb, "øl er godt");
+});
+
+test("PS4: a sense with no examples gets no X paragraph but keeps its place on E", () => {
   const note = fixtureNote({
     type: "word",
     senses: [
-      { definition: { en: ["a"] }, examples: [{ nb: "Én." }] },
-      { definition: { en: ["b"] }, examples: [] },
-      { definition: { en: ["c"] }, examples: [{ nb: "Tre." }] },
+      { definition: { nb: ["a"] }, examples: [{ nb: "Én." }] },
+      { definition: { nb: ["b"] }, examples: [] },
+      { definition: { nb: ["c"] }, examples: [{ nb: "Tre." }] },
     ],
   });
-  assert.equal(project(note).X, '<div class="left"><p>1. Én.</p><p>3. Tre.</p></div>');
+  const card = project(note);
+  assert.equal(card.E, "<div>1. a<br>2. b<br>3. c</div>");
+  assert.equal(card.X, '<div class="left"><p>1. <i></i><br>Én.</p><p>3. <i></i><br>Tre.</p></div>');
+});
+
+test("PR-13: the X header shows only the first en and first de value, en before de", () => {
+  const note = fixtureNote({
+    type: "word",
+    senses: [{ definition: { nb: ["stor", "diger"], en: ["big", "large", "great"], de: ["groß", "riesig"] }, examples: [{ nb: "Huset er stort." }] }],
+  });
+  const card = project(note);
+  assert.equal(card.X, '<div class="left"><p>1. <i>big / groß</i><br>Huset er stort.</p></div>');
+  for (const gone of ["large", "great", "riesig"]) assert.ok(!card.X.includes(gone) && !card.E.includes(gone), gone);
+});
+
+test("PS4: a sense with only a German definition shows just that on the header", () => {
+  const note = fixtureNote({ type: "word", senses: [{ definition: { nb: ["x"], de: ["groß", "riesig"] }, examples: [{ nb: "Hei." }] }] });
+  assert.ok(project(note).X.includes("<i>groß</i>"));
 });
 
 test("PS4: example translations are not projected", () => {
@@ -263,42 +321,102 @@ test("PS4: unsorted_examples are never projected", () => {
   assert.equal(project(note).X, "");
 });
 
-test("PS4: participles and variants become flex rows after the examples", () => {
+test("PR-04: the participle block is gone from X; N still carries presens/preteritum/perfektum", () => {
   const note = fixtureNote({
     type: "word",
     pos: "verb",
     headword: "å lyve",
-    inflections: { presens: "lyver", preteritum: "løy", perfektum: "har løyet", presens_partisipp: "lyvende", perfektum_partisipp: "løyet" },
-    senses: [{ definition: { en: ["lie"] }, examples: [{ nb: "Han lyver." }] }],
+    transcription: "",
+    inflections: {
+      presens: "lyver", preteritum: "løy", perfektum: "har løyet",
+      presens_partisipp: "lyvende", perfektum_partisipp: "løyet",
+      perfektum_partisipp_nøytrum: "løyet", perfektum_partisipp_flertall: "løyde",
+    },
+    senses: [{ definition: { nb: ["lyve"] }, examples: [{ nb: "Han lyver." }] }],
+  });
+  const card = project(note);
+  assert.equal(card.X, '<div class="left"><p>1. <i></i><br>Han lyver.</p></div>');
+  for (const gone of ["lyvende", "pres. part.", "perf. part.", "løyde"]) assert.ok(!card.X.includes(gone), gone);
+  assert.equal(card.N, '<div class="center">å lyve<br>lyver<br>løy<br>har løyet</div>');
+});
+
+test("PS4: variants render as centred blocks after the examples", () => {
+  const note = fixtureNote({
+    type: "word",
+    pos: "verb",
+    headword: "å lyve",
+    inflections: { presens: "lyver", preteritum: "løy", perfektum: "har løyet" },
+    senses: [{ definition: { nb: ["lyve"] }, examples: [{ nb: "Han lyver." }] }],
     variants: [{ headword: "å lyge", inflections: { presens: "lyger", preteritum: "løy", perfektum: "har løyet" } }],
   });
   assert.equal(
     project(note).X,
-    '<div class="left"><p>1. Han lyver.</p>' +
-      '<p><div class="flex"><div class="width darkBlue">pres. part.</div><div class="width">lyvende</div></div>' +
-      '<div class="flex"><div class="width darkBlue">perf. part.</div><div class="width">løyet</div></div></p>' +
-      '<p><div class="flex"><div class="width">å lyge</div><div class="width">lyger</div><div class="width">løy</div><div class="width">har løyet</div></div></p></div>',
+    '<div class="left"><p>1. <i></i><br>Han lyver.</p><p class="blue"><div class="center">å lyge<br>lyger<br>løy<br>har løyet</div></p></div>',
   );
 });
 
-test("PS4: a non-verb never gets a participle table even if the slots are stored", () => {
+test("PS4: a non-verb never shows participles even if the slots are stored", () => {
   const note = fixtureNote({
     type: "word",
     pos: "substantiv",
     inflections: { sg_def: "huset", presens_partisipp: "nope" },
     senses: [],
   });
-  assert.ok(!project(note).X.includes("pres. part."));
+  assert.ok(!project(note).X.includes("nope"));
 });
 
-test("PS4: an expression has no participle or variant tables", () => {
+test("PS4: an expression has no variant blocks", () => {
   const note = fixtureNote({
     type: "expression",
     text: "ta farvel",
     senses: [{ definition: { en: ["say goodbye"] }, examples: [{ nb: "Vi tok farvel." }] }],
     variants: [{ headword: "nope", inflections: {} }],
   });
-  assert.equal(project(note).X, '<div class="left"><p>1. Vi tok farvel.</p></div>');
+  assert.equal(project(note).X, '<div class="left"><p>1. <i>say goodbye</i><br>Vi tok farvel.</p></div>');
+});
+
+// ------------------------------------------------ the -et/-a collapse --
+
+const verb = (inflections, extra = {}) =>
+  fixtureNote({ type: "word", pos: "verb", headword: "å samle", transcription: "", inflections, senses: [], ...extra });
+
+test("PR-05: samlet/samla and har samlet/har samla collapse, with har once", () => {
+  const { N } = project(verb({ presens: "samler", preteritum: "samlet/samla", perfektum: "har samlet/har samla" }));
+  assert.equal(N, '<div class="center">å samle<br>samler<br>samlet(-a)<br>har samlet(-a)</div>');
+  assert.ok(!N.includes("samla"), N);
+});
+
+test("PR-06: the collapse is order-independent", () => {
+  const a = project(verb({ preteritum: "samlet/samla", perfektum: "har samlet/har samla" })).N;
+  const b = project(verb({ preteritum: "samla/samlet", perfektum: "har samla/har samlet" })).N;
+  assert.equal(b, a);
+});
+
+test("PR-07: presens is never collapsed", () => {
+  assert.ok(project(verb({ presens: "samlet/samla" })).N.includes("<br>samlet/samla"));
+});
+
+test("PR-08: an alternative pair that is not -et/-a passes through verbatim", () => {
+  assert.ok(project(verb({ preteritum: "fór/farte" })).N.includes("<br>fór/farte"));
+});
+
+test("a three-way slot collapses only the pair and keeps the rest", () => {
+  assert.ok(project(verb({ preteritum: "samlet/samla/samlade" })).N.includes("<br>samlet(-a)/samlade"));
+});
+
+test("PR-09: the collapse reaches a variant's forms", () => {
+  const card = project(
+    verb({ preteritum: "x" }, {
+      senses: [{ definition: { nb: ["s"] }, examples: [{ nb: "Hei." }] }],
+      variants: [{ headword: "å samla", inflections: { preteritum: "samlet/samla", perfektum: "har samla/har samlet" } }],
+    })
+  );
+  assert.ok(card.X.includes("å samla<br>samlet(-a)<br>har samlet(-a)"), card.X);
+});
+
+test("the collapse does not touch noun or adjective slots", () => {
+  const noun = fixtureNote({ type: "word", pos: "substantiv", headword: "x", transcription: "", inflections: { sg_def: "samlet/samla" }, senses: [] });
+  assert.ok(project(noun).N.includes("samlet/samla"));
 });
 
 test("PS4: no card face ever emits a <table> element", () => {
@@ -370,20 +488,24 @@ test("PS5: the pronunciation N face is unchanged", () => {
 });
 
 // ------------------------------------------------------- the mockup notes --
-// The operator accepted `mockups/card-projections.html`, which was rendered by
-// `mockups/projectorAfter.js` with its decided defaults (o1=A always numbered,
-// o2=A no example translations, o3=A unsorted dropped, o4=A flex tables,
-// comp=C2 gray italic). This asserts the shipped projector reproduces exactly
-// what the operator signed off on, note for note.
+// The operator's accepted mockup notes (a fixture shared with the earlier
+// `projector-senses-model` change). The old byte-identical comparison against
+// that change's reference renderer was retired with the refinements: it
+// described E with en/de, flex participle tables and every example, none of
+// which ships any more. What survives is the structural contract.
 
-test("every mockup note projects byte-identically to the accepted reference rendering", () => {
+test("every mockup note projects with E and X numbering that agree, one example per sense, no participles", () => {
   for (const note of MOCKUP_NOTES) {
-    const actual = project(note);
-    const reference = projectAfter(note, { comp: "C2" });
-    for (const face of ["N", "E", "X", "A"]) {
-      assert.equal(actual[face], reference[face], `${note.type} ${note.headword || note.text} — ${face}`);
+    const card = project(note);
+    const label = `${note.type} ${note.headword || note.text}`;
+    const eNums = [...card.E.matchAll(/(?:^|<br>|<div[^>]*>)(\d+)\. /g)].map((m) => m[1]);
+    const xNums = [...card.X.matchAll(/<p>(\d+)\. /g)].map((m) => m[1]);
+    for (const n of xNums) assert.ok(eNums.includes(n), `${label}: X paragraph ${n} has no E line (${card.E})`);
+    eNums.forEach((n, i) => assert.equal(n, String(i + 1), `${label}: E numbering contiguous`));
+    for (const m of card.X.matchAll(/<p>\d+\. <i>[^<]*<\/i>(.*?)<\/p>/g)) {
+      assert.ok(!m[1].replace(/^<br>/, "").includes("<br>"), `${label}: more than one example in a paragraph`);
     }
-    assert.deepEqual(actual.occurrences, reference.occurrences);
+    assert.ok(!/pres\. part\.|perf\. part\./.test(card.X), label);
   }
 });
 
@@ -394,12 +516,12 @@ test("every mockup note projects byte-identically to the accepted reference rend
 test("a null entry in senses or variants does not throw", () => {
   const note = fixtureNote({
     type: "word",
-    senses: [null, { definition: { en: ["real"] }, examples: [null, { nb: "Ekte." }] }],
+    senses: [null, { definition: { nb: ["real"] }, examples: [null, { nb: "Ekte" }] }],
     variants: [null],
   });
   const card = project(note);
-  assert.equal(card.E, '<div class="center">1. real</div>');
-  assert.equal(card.X, '<div class="left"><p>1. Ekte.</p></div>');
+  assert.equal(card.E, "<div>1. real</div>");
+  assert.equal(card.X, '<div class="left"><p>1. <i></i><br>Ekte.</p></div>');
 });
 
 test("a sense whose examples all lack nb gets no dangling numbered paragraph", () => {

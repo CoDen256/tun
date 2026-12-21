@@ -86,11 +86,32 @@ function orderedDefinitionValues(definition, order) {
   return ranked.flatMap((key) => [definition[key]].flat());
 }
 
+// Sense survival is decided ONCE and both faces are built from that one list,
+// numbered by position in it, so E and X can never disagree about a number.
+// A sense survives with at least one Norwegian definition value OR at least
+// one example carrying `nb` text; a sense with neither is dropped and the
+// rest renumber contiguously.
+const nbValues = (sense) =>
+  orderedDefinitionValues(sense.definition, ["nb", "no"]).filter((v) => v && String(v).trim());
+const nbExamples = (sense) =>
+  (Array.isArray(sense.examples) ? sense.examples : []).map((ex) => ex && ex.nb).filter(Boolean);
+const survivingSenses = (note) => senses(note).filter((s) => nbValues(s).length || nbExamples(s).length);
+
+// Presentation only: capital first letter, and a terminator unless the
+// sentence already ends in one (`.`, `!`, `?`, `…`, optionally followed by a
+// closing quote/bracket). The stored note is never touched.
+function sentenceForm(text) {
+  const t = String(text).trim();
+  if (!t) return t;
+  const cap = t.charAt(0).toUpperCase() + t.slice(1);
+  return /[.!?…]["'”»)\]]*$/.test(cap) ? cap : `${cap}.`;
+}
+
 // PS3. One line per sense, ALWAYS numbered — even with a single sense, so the
 // E numbers and the X paragraph numbers are the same numbers.
 function senseLines(note) {
-  return senses(note).map((sense, i) => {
-    const values = orderedDefinitionValues(sense.definition, ["nb", "no"]).filter((v) => v && String(v).trim());
+  return survivingSenses(note).map((sense, i) => {
+    const values = nbValues(sense);
     const complement =
       sense.complement && sense.complement.trim()
         ? `<span class="italic darkBlue">(${stripParens(sense.complement)})</span> `
@@ -101,67 +122,62 @@ function senseLines(note) {
   });
 }
 
-// PS4.1. Norwegian sentences only — the operator dropped example translations
-// from the card. A sense with no examples gets no paragraph and does NOT
-// shift the numbers of the senses after it. Each paragraph shows the sense's
-// English/German definitions right after its number, followed by the examples,
-// and for word notes appends each variant as a centered block.
+// PS4.1. Norwegian sentences only; ONLY the first example per sense. A sense
+// with no `nb` example gets no paragraph (but keeps its number on E). The
+// header shows at most the first English and first German definition value.
 function examplesBlocks(note) {
   const paragraphs = [];
-  senses(note).forEach((sense, i) => {
-    const examples = Array.isArray(sense.examples) ? sense.examples : [];
-    // The sentences are collected BEFORE the paragraph is committed, so a
-    // sense whose examples all lack `nb` is skipped rather than rendered as a
-    // bare dangling number.
-    const sentences = examples.map((ex) => ex && ex.nb).filter(Boolean);
-    if (!sentences.length) return;
-
-    const defs = orderedDefinitionValues(sense.definition, ["en", "de"]).filter(
-        (v) => v && String(v).trim()
-    );
-    const header = defs.length ? `${defs.join(" / ")}` : "";
-
-    paragraphs.push(`<p>${i + 1}. <i>${header}</i><br>${sentences.join("<br>")}</p>`);
+  survivingSenses(note).forEach((sense, i) => {
+    const [first] = nbExamples(sense);
+    if (!first) return;
+    const def = sense.definition || {};
+    const firstOf = (lang) => orderedDefinitionValues(def, [lang]).find((v) => v && String(v).trim());
+    const header = [firstOf("en"), firstOf("de")].filter(Boolean).join(" / ");
+    paragraphs.push(`<p>${i + 1}. <i>${header}</i><br>${sentenceForm(first)}</p>`);
   });
   return paragraphs;
+}
+
+// `-et`/`-a` collapse for one slot: `samlet/samla` -> `samlet(-a)`,
+// `har samlet/har samla` -> `har samlet(-a)`. Paired on the FINAL word of
+// each alternative, order-independent; anything not in a pair is verbatim.
+function collapseEtA(value) {
+  if (typeof value !== "string" || !value.includes("/")) return value;
+  const alts = value.split("/").map((a) => a.trim()).filter(Boolean);
+  const finalWord = (a) => a.split(/\s+/).pop();
+  const partnerOf = new Map(); // index of -et alternative -> index of its -a twin
+  const dropped = new Set();
+  alts.forEach((alt, i) => {
+    const w = finalWord(alt);
+    if (dropped.has(i) || partnerOf.has(i) || w.length <= 2 || !w.endsWith("et")) return;
+    const aForm = `${w.slice(0, -2)}a`;
+    const j = alts.findIndex((o, k) => k !== i && !dropped.has(k) && finalWord(o) === aForm);
+    if (j >= 0) {
+      partnerOf.set(i, j);
+      dropped.add(j);
+    }
+  });
+  if (!dropped.size) return value;
+  return alts
+    .map((alt, i) => (dropped.has(i) ? null : partnerOf.has(i) ? `${alt}(-a)` : alt))
+    .filter(Boolean)
+    .join("/");
 }
 
 // PS2.3 / PS4.3. The lines shown after the headword, per part of speech. The
 // infinitive is never repeated and `å`/`har` are never prefixed: stabbur's
 // `headword` and slot values already carry them (D173). Participles are NOT
-// here — they are their own table on X.
+// here, and no longer shown at all: the X face carries no participle block.
 function formLines(pos, inflections) {
   const inf = inflections || {};
   const join = (...xs) => xs.filter(Boolean).join(" ");
   if (pos === "substantiv") return [inf.sg_def, inf.pl_indef, inf.pl_def].filter(Boolean);
   if (pos === "adjektiv") return [join(inf.nøytrum, inf.flertall), join(inf.komparativ, inf.superlativ)].filter(Boolean);
-  if (pos === "verb") return [inf.presens, inf.preteritum, inf.perfektum].filter(Boolean);
+  if (pos === "verb") return [inf.presens, collapseEtA(inf.preteritum), collapseEtA(inf.perfektum)].filter(Boolean);
   if (pos === "adverb") return [join(inf.komparativ, inf.superlativ)].filter(Boolean);
   return [];
 }
 
-
-// PS4.2
-function participleBlock(note) {
-  if (note.pos !== "verb") return "";
-  const inf = note.inflections || {};
-
-  const singleLines = ["presens_partisipp", "perfektum_partisipp"]
-      .map((slot) => inf[slot])
-      .filter(Boolean);
-
-  const pairParts = ["perfektum_partisipp_nøytrum", "perfektum_partisipp_flertall"]
-      .map((slot) => inf[slot])
-      .filter(Boolean);
-
-  const lines = [...singleLines];
-  if (pairParts.length) {
-    lines.push(pairParts.join(" "));
-  }
-
-  if (!lines.length) return "";
-  return `<p class="darkBlue">${centerLines(lines)}</p>`;
-}
 
 function variantCenterBlock(pos, variant) {
   const forms = formLines(pos, variant.inflections);
@@ -226,7 +242,7 @@ const PROJECTORS = {
     return {
       N: centerLines(lines),
       E: leftLines(senseLines(note)),
-      X: leftBlocks([...examplesBlocks(note), participleBlock(note), variantsBlocks(note)]),
+      X: leftBlocks([...examplesBlocks(note), variantsBlocks(note)]),
       A: "N",
       occurrences: ["A", "E"],
     };

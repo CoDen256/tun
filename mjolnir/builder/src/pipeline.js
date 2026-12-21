@@ -22,6 +22,7 @@ import {
   deckDescription,
   managedDecks,
   recordPublishedAudio,
+  appendLiftLog,
 } from "./mint.js";
 import { resolveActiveDeckCode } from "./deckFamilies.js";
 import { queuePendingOccurrence, hasPendingOccurrence, drainPendingOccurrences, pendingQueueDepths, pendingByTier } from "./pendingOccurrences.js";
@@ -31,6 +32,7 @@ import { previousVersions } from "./publications.js";
 import { createConsumptionPlan, commitRun } from "./consumptionPlan.js";
 import { createBuildJob, markSucceeded, markFailed, lastBuildUnsuccessful } from "./buildJobs.js";
 import { nextBuildId } from "./buildId.js";
+import { makeLoudnessCache } from "./audioLog.js";
 import { ensureBlobsPresent, writeAudioManifest, writePublicAudioManifest } from "./audioSnapshot.js";
 import { getLoudnessRule } from "./loudnessRule.js";
 import { recordNoOpTick } from "./noOpTicks.js";
@@ -614,6 +616,7 @@ async function audioWouldChange(pool, alreadyMinted, cardIdByNoteId, { stabburBa
     dataDir,
     selMsByCardId,
     rule,
+    loudnessCache: makeLoudnessCache(pool),
   });
   const { rows } = await pool.query("SELECT id, published_audio_sha256 FROM card_slots WHERE id = ANY($1)", [
     Object.keys(finalCardAudio),
@@ -905,6 +908,7 @@ export async function runPublish(
       dataDir,
       selMsByCardId,
       rule: loudnessRule,
+      loudnessCache: makeLoudnessCache(pool),
     });
     phase = "audio";
     // AP3/task 3.2: persist what actually got published, per card — the
@@ -913,10 +917,31 @@ export async function runPublish(
     // clip. `audio_changed_at_build` only moves for a card whose resolved
     // hash is new as of THIS run (AP5's "this publish", not "ever").
     let liftedCount = 0;
+    // The lift log's rows are collected here and written only after the
+    // run's commit below (a failed publish records nothing).
+    const liftLogEntries = [];
+    // Idempotent: `published_audio_sha256` moves here, before the run
+    // commits, so a retry after a failed run sees changedThisRun=false. A
+    // lift is therefore logged whenever no log row already carries this
+    // card's new published hash, not only when the hash moved this run.
+    const alreadyLogged = new Set(
+      (await pool.query("SELECT card_id || ':' || published_sha256 AS k FROM audio_lift_log")).rows.map((r) => r.k)
+    );
     for (const [cardId, sha256] of Object.entries(finalCardAudio)) {
       const outcome = audioOutcomes[cardId] || { loudnessBefore: null, loudnessAfter: null, gainDb: 0, lifted: false };
       const changedThisRun = await recordPublishedAudio(pool, cardId, { sha256, outcome, buildId });
-      if (changedThisRun && outcome.lifted) liftedCount += 1;
+      if (outcome.lifted && (changedThisRun || !alreadyLogged.has(`${cardId}:${sha256}`))) {
+        liftedCount += 1;
+        liftLogEntries.push({
+          cardId,
+          buildId,
+          loudnessBefore: outcome.loudnessBefore,
+          gainDb: outcome.gainDb,
+          loudnessAfter: outcome.loudnessAfter,
+          sourceSha256: cardAudio[cardId],
+          publishedSha256: sha256,
+        });
+      }
     }
     await log(
       buildJobId,
@@ -1011,6 +1036,14 @@ export async function runPublish(
     // Crossing this line is irreversible in the database. Anything that
     // fails after it leaves a durable, complete record (D-FA2).
     await log(buildJobId, `commit: COMMITTED — occurrences consumed and recorded together`);
+    // The audio change log: only now that the run is committed. A failure
+    // here is logged, never allowed to fail an already-committed publish.
+    try {
+      const logged = await appendLiftLog(pool, liftLogEntries);
+      if (logged) await log(buildJobId, `audio-log: ${logged} lift(s) recorded for ${buildId}`);
+    } catch (err) {
+      await log(buildJobId, `audio-log: could not record ${liftLogEntries.length} lift(s) — ${err.message}`);
+    }
     phase = "publish";
 
     const result = publish(scratchPath, buildId, `base ${baseVersion} · logic ${patchRev} · data ${dataRev + 1}`, {

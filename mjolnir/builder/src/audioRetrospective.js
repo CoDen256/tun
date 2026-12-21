@@ -8,6 +8,7 @@ import { pullNotes } from "./stabburClient.js";
 import { getAll as getAllCardContent } from "./cardContent.js";
 import { ensureBlobsPresent } from "./audioSnapshot.js";
 import { stripHtml } from "./batchHistory.js";
+import { makeLoudnessCache } from "./audioLog.js";
 
 // Resolves each card's current trim selection from stabbur's live notes
 // where still available — same permanence rule as a real publish: a
@@ -40,18 +41,23 @@ async function resolveSelMsByCardId(pool, cardIds, { stabburBaseUrl, internalTok
 // their own content hash (the same thing a real publish would eventually
 // write), but no existing file is touched and no database row changes
 // (AP-21, AP-24).
-export async function measureExistingCards(pool, { stabburBaseUrl, internalToken, dataDir, sourceLang = "no", rule }) {
+// `onProgress({phase, done, total, cardId, noteText?})` is invoked as the pass
+// advances (phase "fetch" while blobs are downloaded, then "measure" per
+// card); the result also carries `cache: {hits, fresh}` for this pass.
+export async function measureExistingCards(pool, { stabburBaseUrl, internalToken, dataDir, sourceLang = "no", rule, onProgress = null }) {
   const cardAudio = await allCardAudio(pool);
   const cardIds = Object.keys(cardAudio);
-  if (cardIds.length === 0) return { changed: [], unchanged: [], totalWithAudio: 0 };
+  if (cardIds.length === 0) return { changed: [], unchanged: [], totalWithAudio: 0, cache: { hits: 0, fresh: 0 } };
 
   const selMsByCardId = await resolveSelMsByCardId(pool, cardIds, { stabburBaseUrl, internalToken, sourceLang });
-  const { finalCardAudio, audioOutcomes } = await ensureBlobsPresent(cardAudio, {
+  const { finalCardAudio, audioOutcomes, cacheStats } = await ensureBlobsPresent(cardAudio, {
     stabburBaseUrl,
     internalToken,
     dataDir,
     selMsByCardId,
     rule,
+    loudnessCache: makeLoudnessCache(pool),
+    onProgress,
   });
 
   const [audioState, content] = await Promise.all([getCardAudioState(pool, cardIds), getAllCardContent(pool)]);
@@ -68,11 +74,12 @@ export async function measureExistingCards(pool, { stabburBaseUrl, internalToken
       gainDb: outcome.gainDb,
       loudnessAfter: outcome.loudnessAfter,
       reason: outcome.reason,
-      // Task 6.5: "before" plays the clip currently on the device; "after"
-      // plays what this pass would ship. A card never actually published
-      // with audio yet falls back to its raw source hash for "before" —
-      // the best available stand-in for "what's out there now".
-      beforeSha256: state?.publishedSha256 || cardAudio[cardId],
+      // D4: "original" is ALWAYS stabbur's untouched recording
+      // (`card_slots.audio_sha256`), never the published clip, so a card the
+      // rule already lifted can still be heard against its source. "after"
+      // plays what this pass would ship.
+      sourceSha256: cardAudio[cardId],
+      publishedSha256: state?.publishedSha256 ?? null,
       afterSha256: finalCardAudio[cardId],
     };
     // Already published at exactly this rule's result — nothing left to
@@ -85,5 +92,5 @@ export async function measureExistingCards(pool, { stabburBaseUrl, internalToken
       unchanged.push({ ...row, reason: alreadyAtTarget && outcome.lifted ? "already lifted to target" : outcome.reason });
     }
   }
-  return { changed, unchanged, totalWithAudio: cardIds.length };
+  return { changed, unchanged, totalWithAudio: cardIds.length, cache: cacheStats };
 }
