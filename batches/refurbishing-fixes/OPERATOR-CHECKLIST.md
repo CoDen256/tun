@@ -214,3 +214,113 @@ standalone: `cd smia && docker compose --env-file ../.env -p stabbur up -d smia-
 - Card preview of a verb like *samle*: `samlet(-a)` / `har samlet(-a)`, one
   capitalised example with a period per sense, no participle block, empty
   senses gone and numbering consistent between E and X, only first en/de gloss.
+
+## hover-translate & capture reliability
+
+Change: `hover-translate/openspec/changes/archive/2026-12-21-capture-reliability`
+(items 9, 10, 11, 12, 14). Agent-verified: **9 criteria PASS live, 1 FAIL →
+fixed (not re-confirmed live), 20 BLOCKED by the test harness itself (not
+by product behaviour) — see below.** This is a lower confidence sign-off
+than the other packages in this batch; read the "not verified" section
+before trusting it.
+
+### Security — read this first
+
+While testing this package, a tester subagent's own transcript carried a
+self-reported warning that it had navigated to a URL with your live
+operator Basic Auth credential embedded in plaintext
+(`https://operator:<password>@...`), instead of using the sanctioned
+manual-login workaround. That means the real credential may now sit in
+this browser profile's history (and possibly in a tool transcript) in
+plaintext. **Recommend rotating `OPERATOR_AUTH_TOKEN`** and clearing that
+tab's history when convenient. This was flagged to you live during the
+build; nothing else in this package relates to it.
+
+### Deploy
+
+Standard pull / build / restart — `npm run build && npm run stage:chrome`,
+then **reload the unpacked extension from `staging/chrome`** (not
+`extension/dist` directly — that directory alone is not what Chrome loads;
+confirmed the hard way mid-build when a code fix didn't show up until the
+staging step ran). No schema change, no migration, no stabbur change.
+
+**New permission: `webRequest`.** The manifest now requests it (read-only
+observation, no `webRequestBlocking`) so the background script can see
+Forvo's audio network request directly — a content script cannot observe
+it by any means (see Finding below). Chrome may show a permission-change
+prompt on reload; accept it, or the Forvo surface won't resolve an address.
+
+### Test live
+
+1. **Settings resilience (9, 10, 11, 12).** Not verified live this round —
+   see "Not verified" below. If you want to self-check: open DevTools
+   console on any page with the extension active and run
+   ```js
+   chrome.storage.sync.set({
+     settings: { sourceLanguageCode: "nb", providers: ["google"], targetLanguages: ["en"] },
+     settingsVersion: 6,
+   });
+   ```
+   then reload the *page* (not the extension), hover a Norwegian word, and
+   open the popup's Quick Note / Audio / Settings pages — all four should
+   render normally instead of a blank tooltip or a white popup box.
+2. **One context-menu item (10b).** Right-click any page — confirmed live
+   during the build: exactly one flat entry ("Capture selection to
+   stabbur…"), no submenu. `Alt+Shift+R` should still toggle the recording
+   pill — not independently re-confirmed this round, worth a quick check.
+3. **Forvo audio surface (14).** Open a Forvo word page (e.g.
+   `forvo.com/word/uvanlig/`) and click a pronunciation.
+   - A small surface should appear beside the row with the word and the
+     resolved mp3 address — **confirmed live**.
+   - **Copy** should put the full address on the clipboard — **confirmed
+     live**.
+   - **Send to stabbur** should fetch the audio and return a sha256 —
+     **this is the one criterion that failed during the build** (a CORS
+     error, always) **and was fixed** by moving the fetch into the
+     background script, but the fix was never re-confirmed live: forvo.com
+     started serving a Cloudflare "verify you are human" challenge to the
+     test browser partway through the build (almost certainly from the
+     volume of automated clicking), and solving that is something this
+     build does not do under any circumstance. **Please try Send yourself**
+     — if it still fails, it's a live finding, not something silently
+     swept under the rug.
+   - Clicking a second pronunciation while a surface is open should move
+     and refill it (never two at once); Esc / outside click / scrolling
+     away should dismiss it; waiting 30 seconds should not — all
+     **confirmed live**.
+   - A pronunciation that genuinely can't resolve an address should still
+     open a surface saying so, with no Copy/Send buttons — **confirmed
+     live** (happened naturally on one of three test pronunciations).
+
+### Not verified — check these yourself
+
+Most of this package's acceptance criteria came back **BLOCKED**, not
+pass or fail, because the browser-automation tool used to test it has hard
+limits unrelated to this product:
+- It cannot run JavaScript in the content script's isolated world, so the
+  "stale settings shape" fixture above could never actually be written —
+  **items 9, 11, 12 and most of 10 are unverified this round**, not because
+  anything failed, but because the setup step for testing them never landed.
+- It cannot open `chrome-extension://` pages at all, so the popup's Quick
+  Note / Audio / Settings pages (item 11, the white-box fix) were never
+  opened.
+- It cannot dispatch native context-menu clicks or OS-level keyboard
+  shortcuts (`Alt+Shift+R`, `Alt+Shift+C`), so the menu-grouping behaviour
+  itself (R-14, confirmed) was checkable but the shortcut-driven criteria
+  around it were not.
+- Pasting the Forvo URL into stabbur's note editor, and confirming a
+  capture still reaches stabbur as a draft (no regression), sit behind the
+  gateway's Basic Auth, which is a known issue for this automation tool.
+
+None of this means those four fixes are broken — `normalizeSettings()` has
+six passing unit tests covering exactly these shapes (null, `{}`, the
+pre-v7 shape, a partial object, identity on a valid object), and the error
+boundary's placement was reviewed and reasoned through, just never clicked.
+It means this is the first package in this batch where "agent-verified"
+should be read as "code-reviewed and partially browser-tested," not
+"walked end to end."
+
+### New backlog items found during this build
+
+- None beyond what's listed above as "not verified" — no new defects found
+  outside this package's own scope.
