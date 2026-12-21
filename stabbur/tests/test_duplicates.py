@@ -200,10 +200,11 @@ def test_ready_away_without_refill_rejected(client):
     assert _snapshot(client, hus["id"], huset["id"]) == before
 
 
-def test_refill_of_another_type_rejected(client):
+def test_refill_of_another_type_keeps_the_ready_type(client):
+    # refurbishing-fixes follow-up (operator 2026-12-21): any-type refill; the
+    # ready note keeps its own type and takes the draft's content.
     hus, huset = _ready_pair(client)
     expr = _create(client, type="expression", text="ha det bra")
-    before = _snapshot(client, hus["id"], huset["id"], expr["id"])
     resp = client.post(
         "/api/notes/merge",
         json={
@@ -214,9 +215,10 @@ def test_refill_of_another_type_rejected(client):
         },
         headers=AUTH,
     )
-    assert resp.status_code == 400
-    assert "same type" in resp.get_json()["error"]
-    assert _snapshot(client, hus["id"], huset["id"], expr["id"]) == before
+    assert resp.status_code == 200, resp.get_json()
+    refilled = client.get(f"/api/notes/{huset['id']}", headers=AUTH).get_json()
+    assert refilled["text"] == "ha det bra" and refilled["type"] == huset["type"] and refilled["status"] == "ready"
+    assert client.get(f"/api/notes/{expr['id']}", headers=AUTH).status_code == 404
 
 
 def test_refill_not_draft_rejected(client):

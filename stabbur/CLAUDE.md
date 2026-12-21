@@ -142,3 +142,6 @@ resolved at commit. Both are gone; do not restore either.)*
 - **The inflection gate has a re-run** in its footer; `prefill()`'s
   `Continue first` refusal stays. **Back to draft** is `/move` with no type
   (D177) — never an un-readying (D176).
+- **A replacement draft may be of any type** (D176 amended 2026-12-21): the
+  ready note keeps its own type and takes the draft's content. Back to draft
+  is in the note and Triage `⋯` menus and leaves you on the ready note.

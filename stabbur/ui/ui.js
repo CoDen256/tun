@@ -2226,11 +2226,11 @@
       return `<div class="pop" role="dialog"><div class="q">Delete “${esc(G.rule.title)}”?<small>${G.rule.usage_count ? `${G.rule.usage_count} note${G.rule.usage_count === 1 ? '' : 's'} still use it — unlink them first.` : 'The rule is removed. This cannot be undone.'}</small></div><div class="two"><button data-act="cancel">Cancel</button><button class="danger" data-act="grdel-yes" ${G.rule.usage_count ? 'disabled' : ''}>Delete</button></div></div>`;
     }
     const forceItem = '<button data-act="prefill-force">Force prefill<small>re-asks and replaces what is already filled</small></button>';
-    if (S.menu === 'triage') return `<div class="pop" role="menu">${S.vp === 'phone' ? '<button data-act="t-skip">Skip<span class="sp"></span><kbd>S</kbd></button>' : ''}${forceItem}<button data-act="tdup">Duplicate note</button><button data-act="t-back">Send to back<span class="sp"></span><kbd>E</kbd></button><button data-act="t-save">Save<span class="sp"></span><kbd>M</kbd></button><button class="danger" data-act="t-del">Delete<span class="sp"></span><kbd>D</kbd></button></div>`;
     // stabbur-refurbishing-fixes D5/D6: Back to draft lives here, not in the
     // status control — it is a swap through /move, never an un-readying.
     const backItem = E && E.id && E.stored && E.stored.status === 'ready' && !E.stored.deleted_at
       ? '<div class="sep"></div><button data-act="n-back">Back to draft<small>replace it with another draft; this content opens as a new draft</small></button>' : '';
+    if (S.menu === 'triage') return `<div class="pop" role="menu">${S.vp === 'phone' ? '<button data-act="t-skip">Skip<span class="sp"></span><kbd>S</kbd></button>' : ''}${forceItem}<button data-act="tdup">Duplicate note</button>${backItem}<button data-act="t-back">Send to back<span class="sp"></span><kbd>E</kbd></button><button data-act="t-save">Save<span class="sp"></span><kbd>M</kbd></button><button class="danger" data-act="t-del">Delete<span class="sp"></span><kbd>D</kbd></button></div>`;
     if (S.menu === 'note') return `<div class="pop" role="menu">${forceItem}<button data-act="n-ready">Save &amp; mark ready</button><button data-act="dup">Duplicate note</button>${backItem}<button class="danger" data-act="n-del">Delete note</button></div>`;
     return '';
   }
@@ -3446,7 +3446,9 @@
   async function fetchRefill(rf, first) {
     const seq = ++rf.seq;
     const [r, all] = await Promise.all([
-      api(`/api/notes/authoring${qs({ status: 'draft', type: rf.type, source_lang: rf.lang, q: rf.q.trim(), sort: 'updated_desc', limit: 200 })}`),
+      // refurbishing-fixes follow-up: a replacement draft may be of any type —
+      // the ready note keeps its own (server `_replace_from_draft`).
+      api(`/api/notes/authoring${qs({ status: 'draft', source_lang: rf.lang, q: rf.q.trim(), sort: 'updated_desc', limit: 200 })}`),
       first ? api(`/api/notes/authoring${qs({ status: 'draft', source_lang: rf.lang, limit: 1 })}`) : null,
     ]);
     if (seq !== rf.seq) return;
@@ -3468,15 +3470,15 @@
     let rows;
     if (!rf || rf.rows === null) rows = '<div class="rfhint">Loading drafts…</div>';
     else if (!refillAny(sh, md)) {
-      rows = `<div class="rfempty"><b>No ${esc(away.type)} drafts to replace it with.</b><small>${qt(away.text)} is ready, so it can only leave by being replaced — and there is no ${esc(away.type)} draft to replace it with. Capture or create one first, or keep both notes as they are.</small></div>`;
+      rows = `<div class="rfempty"><b>No drafts to replace it with.</b><small>${qt(away.text)} is ready, so it can only leave by being replaced — and there is no draft to replace it with. Capture or create one first, or keep both notes as they are.</small></div>`;
     } else {
       const list = rf.rows.filter((o) => !md.participants.includes(o.id));
-      rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-f="rq" placeholder="Search ${esc(away.type)} drafts" aria-label="Search ${esc(away.type)} drafts" value="${esc(rf.q)}"></label></div>
-        <div class="rfhint">Only ${esc(away.type)} drafts are shown — ${qt(away.text)} is a ${esc(away.type)}.${rf.other ? ` ${rf.other} draft${rf.other === 1 ? '' : 's'} of other types hidden.` : ''}</div>
+      rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-f="rq" placeholder="Search drafts" aria-label="Search drafts" value="${esc(rf.q)}"></label></div>
+        <div class="rfhint">Drafts of every type — ${qt(away.text)} stays a ${esc(away.type)} and takes the picked draft's content.</div>
         <div class="rfl">${list.map((o) => {
     const on = !!rf.draft && rf.draft.id === o.id;
     const tr = glossOf(o) || 'no translation';
-    return `<div class="cd rf ${on ? 'sel' : ''}" data-act="pickdraft" data-v="${esc(o.id)}"><div class="v"><b>${esc(o.text)}</b><small>${esc([o.pos || '—', tr].join(' · '))}</small></div><span class="ad ${o.audio_blob ? '' : 'off'}" title="${o.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}" data-act="pickdraft" data-v="${esc(o.id)}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`;
+    return `<div class="cd rf ${on ? 'sel' : ''}" data-act="pickdraft" data-v="${esc(o.id)}"><div class="v"><b>${esc(o.text)}</b><small>${esc([o.type !== away.type ? o.type : '', o.pos || '—', tr].filter(Boolean).join(' · '))}</small></div><span class="ad ${o.audio_blob ? '' : 'off'}" title="${o.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}" data-act="pickdraft" data-v="${esc(o.id)}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`;
   }).join('') || `<div class="none">No ${esc(away.type)} draft matches “${esc(rf.q)}”</div>`}</div>`;
     }
     const C = rf && rf.draft;
@@ -3648,14 +3650,14 @@
     const empty = rf.rows !== null && !rf.baseRows.some((o) => o.id !== E.id) && rf.sameTotal <= rf.baseRows.length;
     let rows;
     if (rf.rows === null) rows = '<div class="rfhint">Loading drafts…</div>';
-    else if (empty) rows = `<div class="rfempty"><b>No ${esc(type)} drafts to replace it with.</b><small>Capture or create one first.</small></div>`;
+    else if (empty) rows = `<div class="rfempty"><b>No drafts to replace it with.</b><small>Capture or create one first.</small></div>`;
     else {
-      rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-f="rq" placeholder="Search ${esc(type)} drafts" aria-label="Search ${esc(type)} drafts" value="${esc(rf.q)}" spellcheck="false"></label></div>
-        <div class="rfhint">Only ${esc(type)} drafts are shown — ${qt(name)} is a ${esc(type)}.${rf.other ? ` ${rf.other} draft${rf.other === 1 ? '' : 's'} of other types hidden.` : ''}</div>
+      rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-f="rq" placeholder="Search drafts" aria-label="Search drafts" value="${esc(rf.q)}" spellcheck="false"></label></div>
+        <div class="rfhint">Drafts of every type — ${qt(name)} stays a ${esc(type)} and takes the picked draft's content.</div>
         <div class="rfl">${list.map((o) => {
     const on = !!C && C.id === o.id;
-    return `<div class="cd rf ${on ? 'sel' : ''}" data-act="pickdraft" data-v="${esc(o.id)}"><div class="v"><b>${esc(o.text)}</b><small>${esc([o.pos || '—', glossOf(o) || 'no translation'].join(' · '))}</small></div><span class="ad ${o.audio_blob ? '' : 'off'}" title="${o.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}" data-act="pickdraft" data-v="${esc(o.id)}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`;
-  }).join('') || `<div class="none">No ${esc(type)} draft matches “${esc(rf.q)}”</div>`}</div>`;
+    return `<div class="cd rf ${on ? 'sel' : ''}" data-act="pickdraft" data-v="${esc(o.id)}"><div class="v"><b>${esc(o.text)}</b><small>${esc([o.type !== type ? o.type : '', o.pos || '—', glossOf(o) || 'no translation'].filter(Boolean).join(' · '))}</small></div><span class="ad ${o.audio_blob ? '' : 'off'}" title="${o.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}" data-act="pickdraft" data-v="${esc(o.id)}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`;
+  }).join('') || `<div class="none">No draft matches “${esc(rf.q)}”</div>`}</div>`;
     }
     const sense = (E.f.senses || [])[0];
     const senseTxt = sense ? [Object.values(cleanDefinition(sense.definition)).map((v) => v.join(', ')).join(' · '), sense.complement || ''].filter(Boolean).join(' ') : '';
@@ -3708,23 +3710,23 @@
       body = `<div class="shb"><div class="mstep"><span class="n">2</span>What this does</div>
         <div class="halves">
           <div class="half keep"><div class="ht">${ic('phone')}the ready slot keeps its place</div>
-            <p><b>${esc(C.text)}</b> is written into the ready note's id. It stays <b>ready</b>, keeps its slot, and the card on your phone keeps its progress — it just shows ${qt(C.text)} from now on.</p></div>
-          <div class="half new"><div class="ht">${ic('plus')}a new draft opens</div>
-            <p>Everything ${qt(name)} holds now — text, headword, paradigm, senses, audio, unsaved edits included — leaves as a <b>brand-new ${esc(type)} draft</b> and opens for rework.</p></div>
+            <p><b>${esc(C.text)}</b> is written into the ready note's id. It stays a <b>ready ${esc(type)}</b>${C.type && C.type !== type ? ` (the draft is ${/^[aeiou]/.test(C.type) ? 'an' : 'a'} ${esc(C.type)})` : ''}, keeps its slot, and the card on your phone keeps its progress — it just shows ${qt(C.text)} from now on. You stay on this note.</p></div>
+          <div class="half new"><div class="ht">${ic('plus')}a new draft is created</div>
+            <p>Everything ${qt(name)} holds now — text, headword, paradigm, senses, audio, unsaved edits included — leaves as a <b>brand-new ${esc(type)} draft</b> for rework — open it from the message afterwards.</p></div>
         </div>
         <div class="halffoot">${ic('trash')}<span>The draft <b>${esc(C.text)}</b> is consumed: its own row is deleted, exactly as a replace does.</span></div></div>`;
       foot = `<div class="shfoot"><div class="fr"><button class="sec" data-act="cfno">${ic('back')}Back</button><button class="pri" data-act="rpyes" ${sh.busy ? 'disabled' : ''}>${sh.busy ? 'Working…' : 'Back to draft'}</button></div></div>`;
     } else {
       let rows;
       if (rf.rows === null) rows = '<div class="rfhint">Loading drafts…</div>';
-      else if (empty) rows = `<div class="rfempty"><b>No ${esc(type)} drafts to replace it with.</b><small>${qt(name)} is ready, so it can only leave by being replaced — and there is no ${esc(type)} draft to replace it with. Capture or create one first, or keep the note as it is.</small></div>`;
+      else if (empty) rows = `<div class="rfempty"><b>No drafts to replace it with.</b><small>${qt(name)} is ready, so it can only leave by being replaced — and there is no draft to replace it with. Capture or create one first, or keep the note as it is.</small></div>`;
       else {
-        rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-f="rq" placeholder="Search ${esc(type)} drafts" aria-label="Search ${esc(type)} drafts" value="${esc(rf.q)}" spellcheck="false"></label></div>
-        <div class="rfhint">Only ${esc(type)} drafts are shown — ${qt(name)} is a ${esc(type)}.${rf.other ? ` ${rf.other} draft${rf.other === 1 ? '' : 's'} of other types hidden.` : ''}</div>
+        rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-f="rq" placeholder="Search drafts" aria-label="Search drafts" value="${esc(rf.q)}" spellcheck="false"></label></div>
+        <div class="rfhint">Drafts of every type — ${qt(name)} stays a ${esc(type)} and takes the picked draft's content.</div>
         <div class="rfl">${list.map((o) => {
     const on = !!C && C.id === o.id;
-    return `<div class="cd rf ${on ? 'sel' : ''}" data-act="pickdraft" data-v="${esc(o.id)}"><div class="v"><b>${esc(o.text)}</b><small>${esc([o.pos || '—', glossOf(o) || 'no translation'].join(' · '))}</small></div><span class="ad ${o.audio_blob ? '' : 'off'}" title="${o.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}" data-act="pickdraft" data-v="${esc(o.id)}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`;
-  }).join('') || `<div class="none">No ${esc(type)} draft matches “${esc(rf.q)}”</div>`}</div>`;
+    return `<div class="cd rf ${on ? 'sel' : ''}" data-act="pickdraft" data-v="${esc(o.id)}"><div class="v"><b>${esc(o.text)}</b><small>${esc([o.type !== type ? o.type : '', o.pos || '—', glossOf(o) || 'no translation'].filter(Boolean).join(' · '))}</small></div><span class="ad ${o.audio_blob ? '' : 'off'}" title="${o.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}" data-act="pickdraft" data-v="${esc(o.id)}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`;
+  }).join('') || `<div class="none">No draft matches “${esc(rf.q)}”</div>`}</div>`;
       }
       body = `<div class="shb"><div class="mstep warn"><span class="n">1</span>Replace ${qt(name)}</div>
         <div class="rfwhy"><b>${qt(name)}</b> is ready — it may already be a card on your phone, so it is never un-marked. Pick the draft that takes its place; this note's content comes back out as a new draft.</div>${rows}</div>`;
@@ -3753,8 +3755,14 @@
       dropFromQueue([C.id]);
     }
     if (sh.kind === 'back') {
-      S.pendingToast = `Back to draft — the ready note now holds “${C.text}”, same id and slot`;
-      location.hash = `#/notes/${r.body.moved.id}`;
+      // refurbishing-fixes follow-up (operator): stay on the ready note, now
+      // holding the picked draft's content under its own type; the old
+      // content's new draft is one click away in the toast.
+      rebase(replaced);
+      E.sim = []; E.simLoaded = false;
+      render();
+      loadSimilar();
+      toastAct(`“${name}” now holds “${C.text}” — the old content is a new draft`, 'Open draft', 'x-open', r.body.moved.id, 'open');
       return;
     }
     if (sh.kind === 'move') {

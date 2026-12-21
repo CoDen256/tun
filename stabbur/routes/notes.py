@@ -1029,7 +1029,11 @@ def _replace_from_draft(ready: Note, draft: Note, db, now) -> None:
 
 
 def _replacement_draft_error(ready: Note, draft: Note | None, draft_id: str):
-    """Same-type, same-language, live draft — or (message, status)."""
+    """A live draft of the same language — or (message, status). Any TYPE
+    (refurbishing-fixes follow-up, operator 2026-12-21, amends D176's
+    "same-type"): the ready note keeps its own type in `_replace_from_draft`,
+    so the draft's content is shown under the ready note's type — a type
+    change hides fields, it never deletes them."""
     if draft is None:
         return f"replacement draft {draft_id} not found", 404
     if draft.id == ready.id:
@@ -1037,12 +1041,6 @@ def _replacement_draft_error(ready: Note, draft: Note | None, draft_id: str):
     if draft.status != "draft" or draft.deleted_at is not None:
         state = "deleted (a tombstone)" if draft.deleted_at is not None else f"status={draft.status!r}"
         return f"replacement note {draft_id} is {state}; only a draft can replace a ready note", 400
-    if draft.type != ready.type:
-        return (
-            f"replacement draft {draft_id} is a {draft.type!r} note but {ready.id} is a {ready.type!r} note; "
-            "a replacement must be the same type",
-            400,
-        )
     if draft.source_lang != ready.source_lang:
         return (
             f"replacement draft {draft_id} has source_lang={draft.source_lang!r} but {ready.id} has "
@@ -1173,12 +1171,12 @@ def register_notes_routes(app):
             # notes-additional-features NA6 / D176: a ready note may already
             # be a card on the phone, so it is NEVER deleted and no new
             # tombstone is ever created — it leaves only by being replaced
-            # from a same-type draft (POST /api/notes/<id>/replace). 409: the
+            # from a draft of any type (POST /api/notes/<id>/replace). 409: the
             # request conflicts with the note's state; nothing changes.
             return (
                 jsonify(
                     {
-                        "error": "a ready note cannot be deleted — replace it with a draft of the same type "
+                        "error": "a ready note cannot be deleted — replace it with a draft "
                         f"(POST /api/notes/{note.id}/replace)",
                         "status": note.status,
                     }
@@ -1749,13 +1747,13 @@ def register_notes_routes(app):
                 submitted_status = absorbed_values.get(absorbed_id, {}).get("status", absorbed.status)
                 if absorbed.status == "ready" and absorbed.deleted_at is None:
                     # stabbur-duplicates D2: never deleted — merged away only
-                    # by refilling it from a same-type draft.
+                    # by refilling it from a draft (any type; it keeps its own).
                     if absorbed_id not in refill:
                         return (
                             jsonify(
                                 {
                                     "error": f"absorbed note {absorbed_id} is ready; only draft notes can be deleted "
-                                    "by a merge — name a draft of the same type in `refill` to refill it instead"
+                                    "by a merge — name a draft in `refill` to refill it instead"
                                 }
                             ),
                             400,
@@ -1790,16 +1788,6 @@ def register_notes_routes(app):
                 if draft.status != "draft" or draft.deleted_at is not None:
                     state = "deleted (a tombstone)" if draft.deleted_at is not None else f"status={draft.status!r}"
                     return jsonify({"error": f"refill note {draft_id} is {state}; only a draft can refill"}), 400
-                if draft.type != absorbed_by_id[ready_id].type:
-                    return (
-                        jsonify(
-                            {
-                                "error": f"refill draft {draft_id} is a {draft.type!r} note but "
-                                f"{ready_id} is a {absorbed_by_id[ready_id].type!r} note; a refill must be the same type"
-                            }
-                        ),
-                        400,
-                    )
                 if draft.source_lang != absorbed_by_id[ready_id].source_lang:
                     return (
                         jsonify(
@@ -1942,7 +1930,7 @@ def register_notes_routes(app):
 
     # ----------------------------------------------------------- replace --
     # notes-additional-features NA6 / D176: Delete on a ready note. The ready
-    # note's content is overwritten from a same-type, same-language draft
+    # note's content is overwritten from a same-language draft (any type)
     # (keeping id, seq, type, `ready`), and the draft is hard-deleted — one
     # transaction. Body: {draft_id}. Response: the replaced note (authoring
     # shape) plus `deleted_ids: [draft_id]`.

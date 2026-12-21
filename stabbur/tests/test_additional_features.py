@@ -276,12 +276,16 @@ def test_replace_refuses_other_types_ready_notes_and_drafts(client):
     expr = _create(client, type="expression", text="ta det med ro")
     other_ready = _create(client, text="hus", status="ready")
     draft = _create(client, text="å skylle")
-    assert client.post(f"/api/notes/{ready['id']}/replace", json={"draft_id": expr["id"]}, headers=AUTH).status_code == 400
     assert client.post(f"/api/notes/{ready['id']}/replace", json={"draft_id": other_ready["id"]}, headers=AUTH).status_code == 400
     assert client.post(f"/api/notes/{ready['id']}/replace", json={}, headers=AUTH).status_code == 400
     assert client.post(f"/api/notes/{draft['id']}/replace", json={"draft_id": draft["id"]}, headers=AUTH).status_code == 400
     assert _get(client, ready["id"]).get_json()["text"] == "å ta farvel"
-    assert _get(client, expr["id"]).status_code == 200
+    # another type is accepted (refurbishing-fixes follow-up): the ready note keeps its type
+    resp = client.post(f"/api/notes/{ready['id']}/replace", json={"draft_id": expr["id"]}, headers=AUTH)
+    assert resp.status_code == 200, resp.get_json()
+    body = _get(client, ready["id"]).get_json()
+    assert body["text"] == "ta det med ro" and body["type"] == "word" and body["status"] == "ready"
+    assert _get(client, expr["id"]).status_code == 404
 
 
 def test_move_creates_a_draft_of_the_new_type_and_replaces_the_ready_note(client):
@@ -307,9 +311,8 @@ def test_move_with_unsaved_edits_and_refusals(client):
     ready = _create(client, text="å ta farvel", status="ready")
     draft = _create(client, text="å skylle")
     expr_draft = _create(client, type="expression", text="ta det med ro")
-    # the draft of the wrong type: refused, nothing changes
-    resp = client.post(f"/api/notes/{ready['id']}/move", json={"type": "expression", "draft_id": expr_draft["id"]}, headers=AUTH)
-    assert resp.status_code == 400
+    # a draft of another type is a valid replacement now (refurbishing-fixes follow-up)
+    assert expr_draft["type"] == "expression"
     # same type as now: accepted since stabbur-refurbishing-fixes (Back to
     # draft) — covered by the back-to-draft tests below, not here
     # a draft is not moved (it switches type in place)
@@ -475,7 +478,7 @@ def test_back_to_draft_rejections_and_d176_guard(client):
     other_ready = _create(client, text="hus", status="ready")
     # (a tombstone replacement is the shared `_replacement_draft_error`
     # guard, covered by test_duplicates; no route creates one any more)
-    for bad in (expr["id"], other_ready["id"], "no-such-id"):
+    for bad in (other_ready["id"], "no-such-id"):
         assert client.post(f"/api/notes/{ready['id']}/move", json={"draft_id": bad}, headers=AUTH).status_code in (400, 404)
     # a draft note is not the subject of a move
     assert client.post(f"/api/notes/{draft['id']}/move", json={"draft_id": draft["id"]}, headers=AUTH).status_code == 400
@@ -536,3 +539,14 @@ def test_merge_sense_lists_drops_stored_empty_senses():
     empty = {"definition": {}, "examples": []}
     blank = {"definition": {"nb": ["  "]}, "complement": "seg", "examples": []}
     assert _merge_sense_lists([keep, empty], [blank, ex_only, empty]) == [keep, ex_only]
+
+
+def test_back_to_draft_with_another_type_keeps_the_ready_type(client):
+    ready = _create(client, text="samle", status="ready")
+    expr = _create(client, type="expression", text="samle seg")
+    resp = client.post(f"/api/notes/{ready['id']}/move", json={"draft_id": expr["id"]}, headers=AUTH)
+    assert resp.status_code == 200, resp.get_json()
+    body = resp.get_json()
+    assert body["replaced"]["id"] == ready["id"] and body["replaced"]["type"] == "word"
+    assert body["replaced"]["text"] == "samle seg" and body["replaced"]["status"] == "ready"
+    assert body["moved"]["type"] == "word" and body["moved"]["text"] == "samle" and body["moved"]["status"] == "draft"
