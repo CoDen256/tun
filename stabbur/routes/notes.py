@@ -485,10 +485,26 @@ def _merge_translation_lists(existing: list | None, incoming: list | None) -> li
 # holds EXACTLY (same JSON) or this merge already brought across. A sense
 # that differs in one character is a different sense — merging two senses
 # into one is the operator's gesture in the editor (SM21), never a guess here.
+def _sense_is_empty(sense) -> bool:
+    """stabbur-refurbishing-fixes D8: no pill in any language after trimming
+    and no examples. The same rule `_clean_senses` applies on every write."""
+    if not isinstance(sense, dict):
+        return False
+    definition = sense.get("definition") or {}
+    has_pill = isinstance(definition, dict) and any(
+        isinstance(pills, list) and any(isinstance(p, str) and p.strip() for p in pills) for pills in definition.values()
+    )
+    return not has_pill and not (sense.get("examples") or [])
+
+
 def _merge_sense_lists(existing: list | None, incoming: list | None) -> list:
-    merged = [copy_value(e) for e in (existing or [])]
+    # A taken sense list can carry an empty sense stored before D8; a merge
+    # does not pass through `_clean_senses`, so it drops them here.
+    merged = [copy_value(e) for e in (existing or []) if not _sense_is_empty(e)]
     seen = {_json_key(e) for e in merged}
     for item in incoming or []:
+        if _sense_is_empty(item):
+            continue
         key = _json_key(item)
         if key in seen:
             continue
@@ -660,10 +676,13 @@ def _clean_senses(value):
                 return None, error
             if pills:
                 clean_def[lang] = pills
-        # An EMPTY definition is accepted: the senses migration (SM10) gives
-        # a note that had examples but no translations exactly that — one
-        # sense holding the examples — and a save must not refuse what the
-        # migration itself stored. The operator fills it in the editor.
+        # An EMPTY definition is accepted *with examples*: the senses
+        # migration (SM10) gives a note that had examples but no translations
+        # exactly that — one sense holding the examples — and a save must not
+        # refuse what the migration itself stored. The operator fills it in
+        # the editor. A sense empty of BOTH (no pill in any language after
+        # trimming, no examples) is dropped below, silently — a complement or
+        # a provider does not keep it alive (stabbur-refurbishing-fixes D8).
         cleaned = {"definition": clean_def}
         complement = sense.get("complement")
         if complement is not None and not isinstance(complement, str):
@@ -684,6 +703,8 @@ def _clean_senses(value):
             return None, f"{where}.provider must be a string"
         if provider:
             cleaned["provider"] = provider
+        if not clean_def and not cleaned["examples"]:
+            continue
         out.append(cleaned)
     return out, None
 
@@ -1958,17 +1979,23 @@ def register_notes_routes(app):
     # content — its stored row with `values` (the open form, unsaved edits
     # included) on top, provenance moving with the content — then the ready
     # note is replaced from `draft_id` (same rules as /replace) and that
-    # draft is deleted. Body: {type, draft_id, values?}. Response: {moved:
+    # draft is deleted. Body: {type?, draft_id, values?} — `type` omitted or
+    # equal to the note's own is Back to draft (stabbur-refurbishing-fixes). Response: {moved:
     # <new draft>, replaced: <the ready note>, deleted_ids: [draft_id]}.
     @app.route("/api/notes/<note_id>/move", methods=["POST"])
     def move_note(note_id):
         body = request.get_json(silent=True)
         if not isinstance(body, dict):
             return jsonify({"error": "JSON body required"}), 400
+        # stabbur-refurbishing-fixes D5: `type` is optional, and a type equal
+        # to the note's own is accepted — the same transaction with no type
+        # change is "Back to draft" (the ready note's content leaves as a new
+        # draft, the ready id is filled from the picked draft). D176 is
+        # untouched: the ready note is never `draft` at any point.
         new_type = body.get("type")
         draft_id = body.get("draft_id")
         values = body.get("values") or {}
-        if new_type not in NOTE_TYPES:
+        if new_type is not None and new_type not in NOTE_TYPES:
             return jsonify({"error": f"type must be one of {NOTE_TYPES}"}), 400
         if not isinstance(draft_id, str) or not draft_id:
             return jsonify({"error": "draft_id is required"}), 400
@@ -1982,8 +2009,8 @@ def register_notes_routes(app):
             if ready.status != "ready" or ready.deleted_at is not None:
                 state = "deleted (a tombstone)" if ready.deleted_at is not None else f"status={ready.status!r}"
                 return jsonify({"error": f"note {note_id} is {state}; only a live ready note is moved — a draft changes type in place"}), 400
-            if new_type == ready.type:
-                return jsonify({"error": f"note {note_id} is already a {new_type!r} note"}), 400
+            if new_type is None:
+                new_type = ready.type
             draft = db.get(Note, draft_id, with_for_update=True)
             problem = _replacement_draft_error(ready, draft, draft_id)
             if problem:

@@ -164,7 +164,7 @@ block.
 | Mjolnir builder & gate fixes | designed — `mjolnir/openspec/changes/builder-audio-log-and-projector-refine` |
 | hover-translate & capture reliability | designed — `hover-translate/openspec/changes/capture-reliability` |
 | segment recording | designed — `hover-translate/openspec/changes/segment-recording` |
-| stabbur | designed — `stabbur/openspec/changes/stabbur-refurbishing-fixes` |
+| stabbur | archived — `stabbur/openspec/changes/archive/2026-12-21-stabbur-refurbishing-fixes` |
 
 ## Design notes — stabbur (2026-12-20)
 

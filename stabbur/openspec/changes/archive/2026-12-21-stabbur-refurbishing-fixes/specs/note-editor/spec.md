@@ -216,7 +216,7 @@ rather than offering a new one. Each pull SHALL show where it went.
 - **WHEN** the operator pulls that example into a gap
 - **THEN** a new sense holds the pills `samles` and `møtes` on its nb line, `gather` on its en line, the complement `seg`, and that one example
 
-#### Scenario: No parentheses, on either gesture
+#### Scenario: A Norwegian-only sense line
 - **WHEN** a Norwegian-only drawer sense line `sterkt oppglødd` of `i fyr og flamme` is pulled into a gap
 - **THEN** a new sense holds the pill `sterkt oppglødd` with the complement from the leftover, and no example containing `(` is created anywhere
 
@@ -233,6 +233,10 @@ rather than offering a new one. Each pull SHALL show where it went.
 #### Scenario: A sense line cannot go to Unsorted
 - **WHEN** the operator opens the destination menu for a drawer sense line
 - **THEN** Unsorted is not an available destination
+
+#### Scenario: A translated sense line
+- **WHEN** dict.cc's `Har du fyr?` line (en `Have you got a light?`, de `Hast du ein Feuerzeug?`) is pulled into a gap
+- **THEN** a new sense holds `Have you got a light?` as a pill on its en line and `Hast du ein Feuerzeug?` on its de line, with no example, and nothing is added to Unsorted
 
 #### Scenario: A translated example into Unsorted
 - **WHEN** an example `{nb:"Har du fyr?", en:"Have you got a light?"}` is pulled into Unsorted

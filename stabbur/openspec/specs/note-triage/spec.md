@@ -549,7 +549,12 @@ stage 1 first:
 Stage 2 (every other kind) SHALL start only on Continue, or after the
 context's automatic-continue delay. The delay SHALL run only when Prefill
 ran on open in that context, and SHALL stop when the operator Uses another
-row or presses Edit.
+row, presses Edit, or re-asks the gate.
+
+The gate's re-run SHALL repeat stage 1 — `/inflections` and every Stage-1
+kind — against the note's text as it reads at press time, and SHALL NOT start
+stage 2. Prefill itself SHALL still be refused while the gate is open; the
+re-run is the only way back into stage 1 without continuing.
 
 With the gate off, Prefill SHALL run in one phase.
 
@@ -559,7 +564,22 @@ With the gate off, Prefill SHALL run in one phase.
 
 #### Scenario: Triage with automatic continue
 - **WHEN** Prefill on open is on for Triage and Continue automatically is 5 s
-- **THEN** stage 2 starts about 5 s after the gate appears unless the operator Uses a row or presses Edit first
+- **THEN** stage 2 starts about 5 s after the gate appears unless the operator Uses a row, presses Edit, or re-asks first
+
+#### Scenario: The re-run stops the countdown
+- **GIVEN** the gate is open in Triage with a running automatic-continue countdown
+- **WHEN** the operator presses the gate's re-run
+- **THEN** the countdown stops, does not restart, and stage 2 has not started
+
+#### Scenario: The re-run repeats stage 1 only
+- **GIVEN** the operator has moved the IPA kind to Stage 1
+- **WHEN** the operator changes the note's text and presses the gate's re-run
+- **THEN** `/inflections` and the IPA lookup are sent again with the new text, and no definitions, audio or expressions lookup is sent
+
+#### Scenario: Prefill is still refused at the gate
+- **GIVEN** the gate is open
+- **WHEN** the operator presses Prefill
+- **THEN** it is refused with the same message as before and no lookup is sent
 
 ### Requirement: Senses are prefilled from the base provider's leading group
 Senses Prefill SHALL take, from the first enabled Definitions provider that

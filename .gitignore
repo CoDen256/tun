@@ -17,3 +17,4 @@
 # It is the backup DATA repo and the backup service commits to it daily, so
 # its pinned SHA is expected to sit behind origin; .gitmodules sets
 # `ignore = all` so that does not show up as a dirty working tree here.
+.claude/settings.local.json

@@ -276,6 +276,8 @@ kbd{font:500 10.5px var(--f-mono);color:var(--faint);border:1px solid var(--line
 .prvh .n{color:var(--faint);font-variant-numeric:tabular-nums}
 .prvh .sp{flex:1}
 .prvh .c{color:var(--faint);font-weight:400;white-space:nowrap}
+.prvh .q{font:400 11.5px var(--f-mono);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.prvh .q.stale{color:var(--warn)}
 .pqb{font:11.5px var(--f-ui);color:var(--mute);display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:5px;max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pqb:hover{color:var(--accent);background:var(--accent-soft)}
 .pqb.over{color:var(--accent);font-family:var(--f-mono)}
@@ -564,6 +566,7 @@ button:disabled{cursor:default}
 
 /* D7: Force prefill states its consequence inside the tray item. */
 .pop button small{display:block;font-size:11.5px;color:var(--mute);font-weight:400;padding-top:2px}
+.pop .sep{height:1px;background:var(--line);margin:4px 0}
 .pop button{flex-wrap:wrap}
 
 /* stabbur-prefill-and-settings-fixes: inline per-section / per-list save
@@ -677,6 +680,22 @@ button:disabled{cursor:default}
 .rfempty small{display:block;font-size:12.5px;color:var(--mute);padding-top:3px;line-height:1.45}
 .shfoot .why{font-size:12px;color:var(--mute);padding-bottom:8px}
 .shfoot.col{flex-direction:column;gap:0}
+/* stabbur-refurbishing-fixes D6: Back to draft — the swap's two halves, stated separately */
+.shfoot .fr{display:flex;gap:8px}
+.shfoot .fr .pri{flex:1;width:auto}
+.halves{display:flex;flex-direction:column;gap:10px;padding-top:4px}
+.half{border:1px solid var(--line-2);border-left-width:3px;border-radius:10px;padding:11px 13px}
+.half .ht{display:flex;align-items:center;gap:8px;font:600 12px var(--f-ui);letter-spacing:.06em;text-transform:uppercase;padding-bottom:5px}
+.half .ht svg.i{width:15px;height:15px}
+.half p{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.half p b{color:var(--ink);font-weight:600}
+.half.keep{border-left-color:var(--ok);background:color-mix(in srgb,var(--ok) 7%,transparent)}
+.half.keep .ht{color:var(--ok)}
+.half.new{border-left-color:var(--accent);background:var(--accent-soft)}
+.half.new .ht{color:var(--accent)}
+.halffoot{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--mute);line-height:1.45;padding:12px 2px 0}
+.halffoot svg.i{width:14px;height:14px;margin-top:2px}
+.halffoot b{color:var(--ink-2);font-weight:600}
 .shfoot .pri{flex:none;width:100%}
 .pri:disabled{background:var(--sunk);color:var(--faint);filter:none}
 .cfw{position:absolute;inset:0;z-index:6;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -722,6 +741,11 @@ a.ob{text-decoration:none}
 .hold{height:34px;min-width:34px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);display:inline-grid;place-items:center;flex:none}
 .hold:hover{border-color:var(--ink-2);color:var(--ink)}
 .hold svg.i{width:14px;height:14px}
+/* stabbur-refurbishing-fixes D1: the gate's re-run. Quiet by default; it
+   picks up the accent only while the gate's list is older than the text. */
+.hold.rerun.sug{border-color:var(--accent);color:var(--accent)}
+.hold.rerun[disabled]{opacity:.6;border-color:var(--line-2);color:var(--mute)}
+.hold.rerun.spin svg.i{animation:rot .8s linear infinite}
 .vp-phone .gf .go{height:40px;padding:0 18px}
 .waitf{height:34px;border-bottom:1px dashed var(--line-2);color:var(--faint);display:flex;align-items:center}
 .waitf svg.i{width:14px;height:14px}
@@ -1092,6 +1116,8 @@ a.cd.lk:hover b{color:var(--accent)}
 .cd.sd.used .v{opacity:1}
 .cd.sd.used .spl{opacity:.5}
 .used>span,.xs.used .xv{opacity:.5}
+/* stabbur-refurbishing-fixes D3: a drawer sense already bound to a sense on the note */
+.xv .bnd{align-self:flex-start;margin-left:6px;font:500 9.5px/15px var(--f-mono);padding:0 5px;border-radius:3px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
 .use.mini{height:21px;padding:0 7px;border-radius:5px;font-size:11px;flex:none;display:inline-flex;align-items:center;gap:3px}
 .use.mini.done{font-family:var(--f-mono);font-size:12px;color:var(--ok);border-color:transparent;padding:0 4px}
 .use svg.i{width:13px;height:13px}

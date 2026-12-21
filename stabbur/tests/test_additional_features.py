@@ -310,9 +310,8 @@ def test_move_with_unsaved_edits_and_refusals(client):
     # the draft of the wrong type: refused, nothing changes
     resp = client.post(f"/api/notes/{ready['id']}/move", json={"type": "expression", "draft_id": expr_draft["id"]}, headers=AUTH)
     assert resp.status_code == 400
-    # same type as now: refused
-    resp = client.post(f"/api/notes/{ready['id']}/move", json={"type": "word", "draft_id": draft["id"]}, headers=AUTH)
-    assert resp.status_code == 400
+    # same type as now: accepted since stabbur-refurbishing-fixes (Back to
+    # draft) — covered by the back-to-draft tests below, not here
     # a draft is not moved (it switches type in place)
     resp = client.post(f"/api/notes/{draft['id']}/move", json={"type": "expression", "draft_id": ready["id"]}, headers=AUTH)
     assert resp.status_code == 400
@@ -437,3 +436,103 @@ def test_seed_rerun_never_deletes_a_ready_note(client, monkeypatch):
     for note_id in ready.values():
         assert _get(client, note_id).get_json()["status"] == "ready"
     assert _get(client, ready["å rengjøre"]).get_json()["text"] == "å rengjøre"
+
+
+# ------------------------------------------- refurbishing-fixes: item 8 --
+
+
+def test_back_to_draft_spills_ready_content_into_a_new_draft(client):
+    sense = {"definition": {"nb": ["sanke"]}, "examples": [{"nb": "Vi samler."}]}
+    ready = _create(client, text="samle", headword="å samle", pos="verb", status="ready", senses=[sense])
+    moved_texts = []
+    for body_type in ({}, {"type": "word"}):
+        draft = _create(client, text="å samle", headword="å samle")
+        resp = client.post(
+            f"/api/notes/{ready['id']}/move",
+            json={**body_type, "draft_id": draft["id"], "values": {} if moved_texts else {"text": "samle!"}},
+            headers=AUTH,
+        )
+        assert resp.status_code == 200, resp.get_json()
+        body = resp.get_json()
+        moved, replaced = body["moved"], body["replaced"]
+        assert moved["status"] == "draft" and moved["type"] == "word" and moved["id"] != ready["id"]
+        assert replaced["id"] == ready["id"] and replaced["status"] == "ready" and replaced["type"] == "word"
+        assert replaced["text"] == "å samle"
+        assert body["deleted_ids"] == [draft["id"]]
+        assert _get(client, draft["id"]).status_code == 404
+        assert _get(client, moved["id"]).get_json()["status"] == "draft"
+        moved_texts.append(moved["text"])
+    # first round: the stored content with the unsaved edit on top; second
+    # round: what the first round put into the ready slot
+    assert moved_texts == ["samle!", "å samle"]
+    assert _get(client, ready["id"]).get_json()["senses"] == []
+
+
+def test_back_to_draft_rejections_and_d176_guard(client):
+    ready = _create(client, text="samle", status="ready")
+    draft = _create(client, text="å samle")
+    expr = _create(client, type="expression", text="samle seg")
+    other_ready = _create(client, text="hus", status="ready")
+    # (a tombstone replacement is the shared `_replacement_draft_error`
+    # guard, covered by test_duplicates; no route creates one any more)
+    for bad in (expr["id"], other_ready["id"], "no-such-id"):
+        assert client.post(f"/api/notes/{ready['id']}/move", json={"draft_id": bad}, headers=AUTH).status_code in (400, 404)
+    # a draft note is not the subject of a move
+    assert client.post(f"/api/notes/{draft['id']}/move", json={"draft_id": draft["id"]}, headers=AUTH).status_code == 400
+    # mismatched source_lang
+    resp = client.post(f"/api/notes/{ready['id']}/move", json={"draft_id": draft["id"], "values": {"source_lang": "sv"}}, headers=AUTH)
+    assert resp.status_code == 400
+    assert _get(client, ready["id"]).get_json()["text"] == "samle"
+    assert _get(client, draft["id"]).status_code == 200
+    # D176 still armed
+    assert client.patch(f"/api/notes/{ready['id']}", json={"status": "draft"}, headers=AUTH).status_code == 409
+    assert _get(client, ready["id"]).get_json()["status"] == "ready"
+
+
+# ------------------------------------------ refurbishing-fixes: item 16 --
+
+
+def test_empty_senses_are_not_stored(client):
+    keep = {"definition": {"nb": ["samles"]}, "examples": []}
+    examples_only = {"definition": {}, "examples": [{"nb": "Vi samles."}, {"nb": "De samles."}]}
+    note = _create(
+        client,
+        text="å samle",
+        senses=[
+            {"definition": {}, "examples": []},
+            keep,
+            {"definition": {"nb": ["  "]}, "examples": []},
+            {"definition": {}, "complement": "seg", "examples": []},
+            {"definition": {"en": [""]}, "provider": "ordbokene", "examples": []},
+            examples_only,
+        ],
+    )
+    got = _get(client, note["id"]).get_json()["senses"]
+    assert got == [keep, examples_only]
+    resp = client.patch(f"/api/notes/{note['id']}", json={"senses": [{"definition": {}, "examples": []}]}, headers=AUTH)
+    assert resp.status_code == 200, resp.get_json()
+    assert _get(client, note["id"]).get_json()["senses"] == []
+
+
+def test_merge_carrying_an_empty_sense_stores_none(client):
+    a = _create(client, text="hus", senses=[{"definition": {"nb": ["bolig"]}, "examples": []}])
+    b = _create(client, text="huset")
+    resp = _merge(
+        client,
+        survivor_id=a["id"],
+        absorbed_ids=[b["id"]],
+        take={"senses": b["id"]},
+        survivor_values={"senses": [{"definition": {"nb": ["bolig"]}, "examples": []}, {"definition": {}, "complement": "seg", "examples": []}]},
+    )
+    assert resp.status_code == 200, resp.get_json()
+    assert _get(client, a["id"]).get_json()["senses"] == [{"definition": {"nb": ["bolig"]}, "examples": []}]
+
+
+def test_merge_sense_lists_drops_stored_empty_senses():
+    from routes.notes import _merge_sense_lists
+
+    keep = {"definition": {"nb": ["bolig"]}, "examples": []}
+    ex_only = {"definition": {}, "examples": [{"nb": "Huset er stort."}]}
+    empty = {"definition": {}, "examples": []}
+    blank = {"definition": {"nb": ["  "]}, "complement": "seg", "examples": []}
+    assert _merge_sense_lists([keep, empty], [blank, ex_only, empty]) == [keep, ex_only]

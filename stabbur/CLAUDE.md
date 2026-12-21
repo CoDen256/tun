@@ -114,3 +114,31 @@ Since `stabbur-senses-model` that ordering is **smia's**, not stabbur's:
 Prefill no longer takes "the first candidate of the first provider" for
 IPA and audio: it walks the configured dialect list, then providers (SM29).
 Do not turn any of this into a filter.
+
+## Senses editor rules (`stabbur-refurbishing-fixes`, 2026-12-21)
+
+*(Until this change a Related-drawer pull became a flat example — a sense
+line with only nb pills as `samle seg (samles; møtes)` — and every take was
+resolved at commit. Both are gone; do not restore either.)*
+
+- **A take resolves when the gesture starts** (`resolveTake` in `ui/ui.js`):
+  opening a destination menu or starting a drag stores the payload; the commit
+  applies it and never re-resolves. Candidate ids are positional and every
+  provider answer reassigns them. **No bail-out is silent** — every
+  `E.sx.undo.pop()` in a gesture path is paired with a toast naming what was
+  not applied.
+- **A drawer pull carries the drawer sense's pills per language and a
+  complement.** Gap → a new sense (complement = the expression's words beyond
+  the headword, else the drawer sense's own); existing sense → pill union,
+  example appended, complement untouched; Unsorted → the example only (a sense
+  line cannot go there). One drawer sense binds to one sense on the note
+  (`E.sx.bind`, editor state only): later pulls from it go there, gap drops
+  included.
+- **An empty sense is removed** — no pill in any language after trimming and
+  no examples; complement/provider do not count; an examples-only sense is
+  kept (SM10). Live in the editor except the row being worked in
+  (`E.sx.edit`, `E.sx.hold`), and silently in `_clean_senses` on every write.
+  The save toast does not mention it.
+- **The inflection gate has a re-run** in its footer; `prefill()`'s
+  `Continue first` refusal stays. **Back to draft** is `/move` with no type
+  (D177) — never an un-readying (D176).

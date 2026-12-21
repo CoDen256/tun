@@ -764,13 +764,13 @@
       // senses-editor-rehaul SR4: a capped undo/redo STACK (not a single
       // snapshot) covers every senses edit of the open note; `edit` is the
       // one pill currently being edited inline (desktop).
-      sx: { open: {}, used: {}, cg: {}, flash: null, undo: [], redo: [], edit: null },
+      sx: { open: {}, used: {}, cg: {}, flash: null, undo: [], redo: [], edit: null, bind: {}, hold: null },
     };
     clearInterval(gateTick);
     xClose();
     E.customPos = !!(E.f.pos && !POS.includes(E.f.pos));
     E.shapeSeen = E.f.pos; // the form's inflections are the stored ones
-    E.base = snapshot(E.f, ctx);
+    E.base = snapshot(E.f, ctx) + storedEmptyMark();
     if (E.f.audio_blob) loadWave(E.f.audio_blob);
     S.tab = 'word'; S.dpop = false;
     checkIdentical(true);
@@ -788,11 +788,15 @@
     E.f.senses.forEach((x, i) => { if (before[i]) x._id = before[i]._id; });
     E.customPos = !!(E.f.pos && !POS.includes(E.f.pos));
     E.shapeSeen = E.f.pos;
-    E.base = snapshot(E.f, E.ctx);
+    E.base = snapshot(E.f, E.ctx) + storedEmptyMark();
     E.dupSig = null; // re-ask: a save or merge can change who is identical
     if (E.f.audio_blob) loadWave(E.f.audio_blob);
   }
   const isDirty = () => !!E && snapshot(E.f, E.ctx) !== E.base;
+  // stabbur-refurbishing-fixes D8: a stored note still holding an empty
+  // sense (from before the rule) opens dirty — the editor's sweep has
+  // already removed it, and Save is what persists that removal.
+  const storedEmptyMark = () => (E.id && (E.f.senses || []).some((c) => senseEmpty(c)) ? '|stored-empty-sense' : '');
 
   // stabbur-duplicates D1/D4: the identical set behind the editor banner.
   // Asked by VALUE (text, type, inflections as the form holds them right
@@ -1253,7 +1257,9 @@
     if (G.mode === 'pick') {
       const own = G.cands.map((c, i) => [c, i]).filter(([c]) => c.note);
       const smia = G.cands.map((c, i) => [c, i]).filter(([c]) => !c.note);
-      const box = (name, rows, extra = '') => `<div class="prv"><div class="prvh">${name}<span class="sp"></span><span class="c">${G.loading && !own.length && name === 'smia' ? '…' : `${rows.length} result${rows.length === 1 ? '' : 's'}`}</span></div>${rows.map(([c, i]) => gateRow(c, i)).join('')}${extra}</div>`;
+      const st = gateStale();
+      const qm = (name) => (name === 'smia' && G.query ? `<span class="q${st ? ' stale' : ''}" data-gq title="${st ? 'the list is older than the text — press ↻ to re-ask' : 'the query smia answered'}">for “${esc(G.query)}”</span>` : '');
+      const box = (name, rows, extra = '') => `<div class="prv"><div class="prvh">${name}${qm(name)}<span class="sp"></span><span class="c">${G.loading && !own.length && name === 'smia' ? '…' : `${rows.length} result${rows.length === 1 ? '' : 's'}`}</span></div>${rows.map(([c, i]) => gateRow(c, i)).join('')}${extra}</div>`;
       let tail = '';
       if (G.loading) tail = '<div class="skel"></div>';
       else if (G.error && !smia.length) tail = `<div class="err">${esc(G.error)}</div>`;
@@ -1271,8 +1277,10 @@
     const side = G.mode === 'pick'
       ? `<button class="lnk" data-act="g-edit">${ic('pen')}Edit</button>`
       : `<button class="lnk" data-act="g-back">${ic('back')}smia</button>`;
+    const rr = G.mode === 'pick'
+      ? `<button class="hold rerun${G.loading ? ' spin' : ''}${gateStale() ? ' sug' : ''}" data-act="g-rerun" ${G.loading ? 'disabled' : ''} aria-label="Ask smia again for the text as it reads now" title="${G.loading ? 'asking smia…' : `ask again for “${esc(E.f.text.trim())}”`}">${ic('rerun')}</button>` : '';
     const ps = G.run ? `<button class="hold" data-act="g-stop" aria-label="Stop countdown" title="Stop countdown">${ic('pause')}</button>` : '';
-    return `<div class="gate" role="group" aria-label="Inflection gate">${body}<div class="gf">${side}<span class="sp"></span>${ps}<button class="go" data-act="g-agree">${gateRing()}Continue <kbd>↵</kbd></button></div></div>`;
+    return `<div class="gate" role="group" aria-label="Inflection gate">${body}<div class="gf">${side}<span class="sp"></span>${rr}${ps}<button class="go" data-act="g-agree">${gateRing()}Continue <kbd>↵</kbd></button></div></div>`;
   }
   const reopenBtn = () => `<button class="sg" data-act="g-reopen" aria-label="Re-open gate" title="Re-open gate">${ic('rerun')}</button>`;
 
@@ -1551,6 +1559,25 @@
   function delSense(id) {
     E.f.senses = E.f.senses.filter((c) => c._id !== id);
     Object.keys(E.sx.used).forEach((k) => { if (E.sx.used[k] === id) delete E.sx.used[k]; });
+    Object.keys(E.sx.bind).forEach((k) => { if (E.sx.bind[k] === id) delete E.sx.bind[k]; });
+  }
+  // stabbur-refurbishing-fixes D8: a sense is EMPTY when no language holds a
+  // pill (a blank pill counts as none) and it has no examples. A complement
+  // or a provider does not keep it alive; an examples-only sense (SM10) is
+  // kept. The server applies the same rule in `_clean_senses`.
+  const senseEmpty = (c) => !SENSE_LANGS.concat(Object.keys(c.definition || {})).some((l) => Array.isArray((c.definition || {})[l]) && c.definition[l].some((t) => String(t ?? '').trim()))
+    && !(c.examples || []).length;
+  // Live removal, run on every render: every empty sense goes, except the
+  // one the operator is working in — the row holding the pill editor
+  // (`E.sx.edit`) or the last pointer/focus (`E.sx.hold`), which waits until
+  // focus leaves it, so delete-then-retype a pill never loses the row. No
+  // undo step of its own: the gesture that emptied the sense took one.
+  function sSweep() {
+    if (!E || !E.sx || !Array.isArray(E.f.senses)) return false;
+    const keep = new Set([E.sx.hold, E.sx.edit && E.sx.edit.c].filter(Boolean));
+    const gone = E.f.senses.filter((c) => !keep.has(c._id) && senseEmpty(c)).map((c) => c._id);
+    gone.forEach(delSense);
+    return gone.length > 0;
   }
   const takeEx = (from, j) => (from === 'tray' ? E.f.unsorted_examples.splice(j, 1)[0] : sCard(from).examples.splice(j, 1)[0]);
   // SR4: a capped undo/redo STACK, not a single snapshot. `sSnap` pushes the
@@ -1561,10 +1588,10 @@
   // ordinary edit undo covers); a Make primary step also carries the main
   // headword and paradigm it exchanged (`word`).
   function sSnapshotNow(word) {
-    return JSON.stringify({ senses: E.f.senses, ux: E.f.unsorted_examples, used: E.sx.used, variants: E.f.variants, ...(word ? { word: { headword: E.f.headword, inflections: E.f.inflections } } : {}) });
+    return JSON.stringify({ senses: E.f.senses, ux: E.f.unsorted_examples, used: E.sx.used, bind: E.sx.bind, variants: E.f.variants, ...(word ? { word: { headword: E.f.headword, inflections: E.f.inflections } } : {}) });
   }
   function sRestore(u) {
-    E.f.senses = u.senses; E.f.unsorted_examples = u.ux; E.sx.used = u.used;
+    E.f.senses = u.senses; E.f.unsorted_examples = u.ux; E.sx.used = u.used; E.sx.bind = u.bind || {};
     if (u.variants) E.f.variants = u.variants;
     if (u.word) { E.f.headword = u.word.headword; E.f.inflections = u.word.inflections; E.shapeSeen = E.f.pos; }
   }
@@ -1609,24 +1636,26 @@
   function sPerform(d, z) {
     const cut = z.indexOf(':');
     const zk = cut < 0 ? z : z.slice(0, cut); const zv = cut < 0 ? '' : z.slice(cut + 1);
+    // D7: no abandoned gesture is silent — each says what was not applied.
+    if (zk === 'card' && !sCard(zv)) { toast('That sense no longer exists — nothing was added or moved'); return; }
+    const abandon = (msg) => { E.sx.undo.pop(); toast(msg); };
     sSnap();
     if (d.kind === 'sug') {
-      const raw = sugById(d.a);
-      if (!raw) { E.sx.undo.pop(); return; }
-      const it = keptSug(raw);
+      const it = d.pay !== undefined ? d.pay : resolveTake('sug', d.a);
+      if (!it) { abandon('That suggestion is no longer in the list — nothing added'); return; }
       if (zk === 'card') {
         const c = sCard(zv); const f = mergeInto(c, it);
-        E.sx.used[it.id] = c._id; E.sx.open[c._id] = true; sFlash(f);
+        E.sx.used[d.a] = c._id; E.sx.open[c._id] = true; sFlash(f);
         toastUndo(`Merged into ${circ(sIdx(c._id) + 1)}`);
       } else {
         const c = newSense(it, +zv);
-        E.sx.used[it.id] = c._id; sFlash({ id: c._id, langs: [], ex: 99 });
+        E.sx.used[d.a] = c._id; sFlash({ id: c._id, langs: [], ex: 99 });
         toastUndo(`Added ${circ(sIdx(c._id) + 1)}`);
       }
     } else if (d.kind === 'card') {
       const from = sIdx(d.a); let to = +zv;
       if (from < to) to -= 1;
-      if (from === to) { E.sx.undo.pop(); return; }
+      if (from === to) { abandon(`${circ(from + 1)} is already there — nothing moved`); return; }
       const [c] = E.f.senses.splice(from, 1); E.f.senses.splice(to, 0, c);
       toastUndo(`Moved to ${circ(to + 1)}`);
     } else if (d.kind === 'pill') {
@@ -1634,7 +1663,7 @@
       // the same drop zone) joins that language; into a gap splits it out.
       const src = sCard(d.c);
       const arr = src && src.definition[d.l]; const txt = arr && arr[d.i];
-      if (txt == null) { E.sx.undo.pop(); return; }
+      if (txt == null) { abandon('That pill is gone — nothing moved'); return; }
       arr.splice(d.i, 1);
       if (!arr.length) delete src.definition[d.l];
       if (zk === 'gap') {
@@ -1649,7 +1678,7 @@
       // A sense menu's "Split LANG out": every pill of one language moves to
       // a new sense (the sense menu only ever targets a gap).
       const src = sCard(d.c); const arr = src.definition[d.l];
-      if (!arr) { E.sx.undo.pop(); return; }
+      if (!arr) { abandon(`No ${String(d.l).toUpperCase()} pills to split out — nothing changed`); return; }
       delete src.definition[d.l];
       const c = newSense({ def: { [d.l]: arr } }, +zv); E.sx.open[c._id] = true; sFlash({ id: c._id, langs: [d.l], ex: 99 });
       toastUndo(`Split into ${circ(sIdx(c._id) + 1)}`);
@@ -1657,19 +1686,47 @@
       const e = takeEx(d.a, +d.b);
       const dest = placeExample(e, zk === 'tray' ? { k: 'tray' } : zk === 'gap' ? { k: 'gap', a: zv } : { k: 'card', a: zv });
       toastUndo(dest === 'tray' ? 'Example → Unsorted' : `Example → ${circ(sIdx(dest) + 1)}`);
-    } else if (d.kind === 'sugex' || d.kind === 'rl' || d.kind === 'rex') {
-      // SR5/SR6: one suggestion example, or one Related sense line/example,
-      // pulled alone.
-      const ex = pullOneItem(d.kind, d.key);
-      if (!ex) { E.sx.undo.pop(); return; }
-      const dest = placeExample(ex, zk === 'tray' ? { k: 'tray' } : zk === 'gap' ? { k: 'gap', a: zv } : { k: 'card', a: zv });
+    } else if (d.kind === 'sugex') {
+      // SR5: one suggestion example, pulled alone.
+      const it = d.pay !== undefined ? d.pay : resolveTake('sugex', d.key);
+      if (!it) { abandon('That example is no longer in the list — nothing added'); return; }
+      const dest = placeExample({ ...it.ex }, zk === 'tray' ? { k: 'tray' } : zk === 'gap' ? { k: 'gap', a: zv } : { k: 'card', a: zv });
       E.sx.used[`${d.kind}:${d.key}`] = dest;
       toastUndo(dest === 'tray' ? 'Example → Unsorted' : `Example → ${circ(sIdx(dest) + 1)}`);
+    } else if (d.kind === 'rl' || d.kind === 'rex') {
+      // D3: a Related-drawer pull carries the drawer sense's pills and a
+      // complement; the destination decides the shape.
+      const it = d.pay !== undefined ? d.pay : resolveTake(d.kind, d.key);
+      if (!it) { abandon('That expression is no longer in the list — nothing added'); return; }
+      let tk = zk; let tv = zv; let redirected = false;
+      let bound = E.sx.bind[it.bk]; if (bound && !sCard(bound)) bound = null;
+      if (tk === 'tray' && !it.ex) { abandon('A sense line has no example — nothing added to Unsorted'); return; }
+      if (!it.ex && !Object.keys(it.def).length) { abandon('That sense line has no definitions — nothing added'); return; }
+      if (tk === 'gap' && bound) { tk = 'card'; tv = bound; redirected = true; }
+      if (tk === 'card' && tv === bound) redirected = true;
+      const usedKey = `${d.kind}:${d.key}`;
+      if (tk === 'tray') {
+        E.f.unsorted_examples.push({ ...it.ex }); E.sx.used[usedKey] = 'tray';
+        toastUndo('Example → Unsorted');
+      } else if (tk === 'gap') {
+        const c = newSense({ def: it.def, complement: it.complement, examples: it.ex ? [{ ...it.ex }] : [] }, +tv);
+        E.sx.open[c._id] = true; E.sx.used[usedKey] = c._id; E.sx.bind[it.bk] = c._id;
+        sFlash({ id: c._id, langs: [], ex: 99 });
+        toastUndo(`Added ${circ(sIdx(c._id) + 1)}`);
+      } else {
+        // A merge never carries a complement across: the target keeps its own.
+        const c = sCard(tv); const f = mergeInto(c, { def: it.def, examples: it.ex ? [{ ...it.ex }] : [] });
+        E.sx.open[c._id] = true; E.sx.used[usedKey] = c._id; sFlash(f);
+        const n = circ(sIdx(c._id) + 1);
+        toastUndo(redirected ? `Appended to ${n} — the sense this expression already made` : `Merged into ${n}`);
+      }
     }
     afterEdit();
   }
   // SR5/SR6: resolve one pulled item (a suggestion's own example, or a
-  // Related candidate's sense line / example) to a plain `{nb, en?, de?}`.
+  // Related candidate's sense line / example). Superseded in part by
+  // stabbur-refurbishing-fixes: a drawer pull no longer becomes a flat
+  // `{nb, en?, de?}` example (see resolveTake).
   // `key` is the suffix carried by data-dg/data-v after the kind: `sugex`
   // is `<sugId>:<exIndex>`; `rl`/`rex` are `<rowKey>:<lineIndex>[:<exIndex>]`
   // where `rowKey` resolves through `xUnion` (xRow's own grouping key, SM36
@@ -1681,33 +1738,54 @@
     const { id, ...rest } = ex;
     return rest;
   }
-  function pullOneItem(kind, key) {
+  // stabbur-refurbishing-fixes D7: a take's payload is resolved ONCE, when
+  // the gesture begins (a destination menu opening, a drag starting), and
+  // the commit applies what was resolved. Candidate ids are positional and
+  // every provider answer reassigns them, so resolving at commit voided — or
+  // silently swapped — the take whenever a lookup landed mid-gesture. The
+  // key survives only for the `Used` mark, which may go stale.
+  //   sug   → the kept suggestion sense (def, complement, examples, …)
+  //   sugex → { ex }
+  //   rl/rex → { kind, def, complement, ex?, bk } — a drawer sense line's
+  //           pills per language (D3/D4: never a parenthesised string)
+  function resolveTake(kind, key) {
+    const clone = (v) => JSON.parse(JSON.stringify(v));
+    if (kind === 'sug') { const raw = sugById(key); return raw ? clone(keptSug(raw)) : null; }
     if (kind === 'sugex') {
       const [sid, ji] = key.split(':');
       const raw = sugById(sid); if (!raw) return null;
-      const it = keptSug(raw); const ex = (it.examples || [])[+ji];
-      return ex ? stripPullId(ex) : null;
+      const ex = (keptSug(raw).examples || [])[+ji];
+      return ex ? { ex: stripPullId(clone(ex)) } : null;
     }
-    const parts = key.split(':'); const lineIdx = +parts[parts.length - (kind === 'rex' ? 2 : 1)];
-    const rowKey = parts.slice(0, parts.length - (kind === 'rex' ? 2 : 1)).join(':');
+    if (kind !== 'rl' && kind !== 'rex') return null;
+    const n = kind === 'rex' ? 2 : 1;
+    const parts = key.split(':'); const lineIdx = +parts[parts.length - n];
+    const rowKey = parts.slice(0, parts.length - n).join(':');
     const u = xUnion(rowKey); const line = u && u.senses[lineIdx];
     if (!line) return null;
-    if (kind === 'rex') {
-      const ex = line.examples[+parts[parts.length - 1]];
-      return ex ? stripPullId(ex) : null;
-    }
-    // SR6: a pulled SENSE LINE becomes an example. nb is the expression
-    // (+ its complement); a Norwegian-only line appends its pills in
-    // brackets; an en/de line carries those pills joined with ", ".
-    const hasEn = hasL(line.def, 'en'); const hasDe = hasL(line.def, 'de'); const hasNb = hasL(line.def, 'nb');
-    let nb = u.text + (line.complement ? ` ${line.complement}` : '');
-    const ex = {};
-    if (hasNb && !hasEn && !hasDe) nb = `${nb} (${line.def.nb.join('; ')})`;
-    ex.nb = nb;
-    if (hasEn) ex.en = line.def.en.join(', ');
-    if (hasDe) ex.de = line.def.de.join(', ');
-    return ex;
+    let ex = null;
+    if (kind === 'rex') { const e = line.examples[+parts[parts.length - 1]]; if (!e) return null; ex = stripPullId(clone(e)); }
+    const def = {};
+    defLangs(line.def).forEach((l) => { if (hasL(line.def, l)) { const pl = line.def[l].map((t) => String(t).trim()).filter(Boolean); if (pl.length) def[l] = pl; } });
+    // D3: the expression's words beyond the note's headword are the form
+    // THIS note takes (`samle seg` − `å samle` → `seg`) and beat the drawer
+    // sense's own complement.
+    const lo = xLeftover(u.text);
+    return { kind, def, complement: lo || line.complement || '', ex, bk: xBindKey(u.text, line), label: ex ? ex.nb : u.text };
   }
+  function xLeftover(text) {
+    const norm = (w) => w.toLowerCase().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+    const hw = new Set(String(E.f.headword || E.f.text || '').split(/\s+/).map(norm).filter((w) => w && w !== 'å'));
+    const words = String(text || '').split(/\s+/).filter((w) => norm(w) && norm(w) !== 'å');
+    // Only a leftover AGAINST the headword: an expression sharing no word
+    // with it has none, and the drawer sense's own complement is used.
+    if (!words.some((w) => hw.has(norm(w)))) return '';
+    return words.filter((w) => !hw.has(norm(w))).join(' ');
+  }
+  // D3: one drawer sense binds to at most one sense on the note. The key is
+  // the expression plus the drawer sense's content, so it holds across the
+  // drawer's two groupings and across a refresh. Editor state only.
+  const xBindKey = (text, line) => `${identityKey(text)}|${JSON.stringify(line.def || {})}|${line.complement || ''}`;
   // SM19: the sparkle carries the number of unused candidates.
   function unusedSugs() {
     const st = defSt();
@@ -1909,7 +1987,7 @@
     const A = S.sact;
     if (A) {
       // SR5: one example alone goes to a sense or Unsorted — no "add as new".
-      if (A.kind === 'sugex') return destButtons(A.key, { allowNew: false, allowUnsorted: true });
+      if (A.kind === 'sugex') return destButtons(`sugex:${A.key}`, { allowNew: false, allowUnsorted: true });
       return destButtons(A.id, { allowNew: true, allowUnsorted: false });
     }
     const m = S.spop;
@@ -1950,9 +2028,9 @@
     if (S.vp === 'desktop' && at) return `<div class="menu" style="left:${at.x}px;top:${at.y}px;z-index:45">${items.join('')}</div>`;
     let hd = '';
     if (S.sact && !S.sact.kind) {
-      const raw = sugById(S.sact.id);
-      if (raw) {
-        const x = keptSug(raw); const t = headText(x.def);
+      const x = S.sact.pay;
+      if (x) {
+        const t = headText(x.def);
         hd = `<div class="sh" style="padding-bottom:2px"><span class="prov">${esc(x.provider)}</span><span class="sp"></span><button class="ib" data-act="s-close2" aria-label="Close">${ic('x')}</button></div><div class="asum"><b>${esc(t)}</b>${x.labels.length || x.complement ? `<small><i>${x.labels.map(esc).join(' · ')}</i>${x.complement ? ` + ${esc(x.complement)}` : ''}</small>` : ''}</div>`;
       }
     } else if (S.sact && S.sact.kind === 'sugex') {
@@ -2149,7 +2227,11 @@
     }
     const forceItem = '<button data-act="prefill-force">Force prefill<small>re-asks and replaces what is already filled</small></button>';
     if (S.menu === 'triage') return `<div class="pop" role="menu">${S.vp === 'phone' ? '<button data-act="t-skip">Skip<span class="sp"></span><kbd>S</kbd></button>' : ''}${forceItem}<button data-act="tdup">Duplicate note</button><button data-act="t-back">Send to back<span class="sp"></span><kbd>E</kbd></button><button data-act="t-save">Save<span class="sp"></span><kbd>M</kbd></button><button class="danger" data-act="t-del">Delete<span class="sp"></span><kbd>D</kbd></button></div>`;
-    if (S.menu === 'note') return `<div class="pop" role="menu">${forceItem}<button data-act="n-ready">Save &amp; mark ready</button><button data-act="dup">Duplicate note</button><button class="danger" data-act="n-del">Delete note</button></div>`;
+    // stabbur-refurbishing-fixes D5/D6: Back to draft lives here, not in the
+    // status control — it is a swap through /move, never an un-readying.
+    const backItem = E && E.id && E.stored && E.stored.status === 'ready' && !E.stored.deleted_at
+      ? '<div class="sep"></div><button data-act="n-back">Back to draft<small>replace it with another draft; this content opens as a new draft</small></button>' : '';
+    if (S.menu === 'note') return `<div class="pop" role="menu">${forceItem}<button data-act="n-ready">Save &amp; mark ready</button><button data-act="dup">Duplicate note</button>${backItem}<button class="danger" data-act="n-del">Delete note</button></div>`;
     return '';
   }
 
@@ -2274,7 +2356,7 @@
     if (k === 'similar') return simSheet();
     if (k === 'merge') return mergeSheet();
     if (k === 'mwith') return mwithSheet();
-    if (k === 'move' || k === 'replace') return rpSheet();
+    if (k === 'move' || k === 'replace' || k === 'back') return rpSheet();
     if (k === 'dups') return E.dup.length ? dupsSheet() : '';
     if (k === 'definitions') return sensesSheet();
     if (k === 'ipa') return ipaSheet();
@@ -2759,7 +2841,9 @@
         const ek = `rex:${rowKey}:${si}:${ei}`; const eu = E.sx.used[ek];
         return `<div class="xe ${eu ? 'used' : ''}" ${d ? `draggable="true" data-dg="${ek}"` : ''}><span>${esc(e.nb)}</span><button class="use mini ${eu ? 'done' : ''}" data-act="x-pull" data-v="${ek}">${eu ? `Used ${relUsedLbl(ek)}` : 'Use'}</button></div>`;
       }).join('');
-      return `<div class="xs ${lu ? 'used' : ''}" ${d ? `draggable="true" data-dg="${lk}"` : ''}>${multi ? `<span class="xn">${si + 1}</span>` : ''}<span class="xv">${xLineText(s.def)}${s.complement ? ` <span class="c">+ ${esc(s.complement)}</span>` : ''}</span><button class="use mini ${lu ? 'done' : ''}" data-act="x-pull" data-v="${lk}">${lu ? `Used ${relUsedLbl(lk)}` : 'Use'}</button></div>${exs}`;
+      const bd = E.sx.bind[xBindKey(u.text, s)];
+      const bmark = bd && sCard(bd) ? `<span class="bnd" title="pulls from this sense go to ${circ(sIdx(bd) + 1)}">→ ${circ(sIdx(bd) + 1)}</span>` : '';
+      return `<div class="xs ${lu ? 'used' : ''}" ${d ? `draggable="true" data-dg="${lk}"` : ''}>${multi ? `<span class="xn">${si + 1}</span>` : ''}<span class="xv">${xLineText(s.def)}${s.complement ? ` <span class="c">+ ${esc(s.complement)}</span>` : ''}${bmark}</span><button class="use mini ${lu ? 'done' : ''}" data-act="x-pull" data-v="${lk}">${lu ? `Used ${relUsedLbl(lk)}` : 'Use'}</button></div>${exs}`;
     }).join('');
   }
   function xRow(k, label, pos, marks) {
@@ -2881,10 +2965,22 @@
     // SR6: the pull destination picker — works with or without the create
     // popup open, since pulling an item is independent of it.
     if (m.kind === 'dest') {
-      // SR6: a pulled sense line/example goes to a sense or Unsorted only.
-      const used = E.sx.used[m.srcKey];
-      const items = E.f.senses.map((s, i) => `<button class="mi" data-act="x-destto" data-v="${s._id}" ${used === s._id ? 'disabled' : ''}><span class="nn">${i + 1}</span><span class="tx"><b>${esc(headText(s.definition) || '—')}</b>${used === s._id ? '<small>already here</small>' : ''}</span></button>`)
-        .concat([`<button class="mi" data-act="x-destto" data-v="tray" ${used === 'tray' ? 'disabled' : ''}>${ic('tray')} Unsorted${used === 'tray' ? ' <small>already here</small>' : ''}</button>`]);
+      // D3: the bound sense first (a drawer sense already made one), else a
+      // new sense; then merge targets; Unsorted only for an example.
+      const used = E.sx.used[m.srcKey]; const isEx = !!(m.pay && m.pay.ex);
+      let bound = m.pay && E.sx.bind[m.pay.bk]; if (bound && !sCard(bound)) bound = null;
+      const items = [];
+      if (bound) {
+        const bn = circ(sIdx(bound) + 1);
+        items.push(`<button class="mi act" data-act="x-destto" data-v="${bound}">${ic('into')}<span class="tx"><b>Append to ${bn}</b><small>the sense this expression already made</small></span></button>`);
+        items.push(`<button class="mi" disabled>${ic('plus')}<span class="tx"><b>New sense</b><small>already made ${bn}</small></span></button>`);
+      } else {
+        items.push(`<button class="mi act" data-act="x-destto" data-v="new">${ic('plus')}<span class="tx"><b>New sense ${circ(E.f.senses.length + 1)}</b><small>pills, complement${isEx ? ' and this example' : ''}</small></span></button>`);
+      }
+      const others = E.f.senses.filter((s2) => s2._id !== bound);
+      if (others.length) items.push('<div class="mh">Merge into</div>');
+      others.forEach((s2) => items.push(`<button class="mi" data-act="x-destto" data-v="${s2._id}" ${used === s2._id ? 'disabled' : ''}><span class="nn">${sIdx(s2._id) + 1}</span><span class="tx"><b>${esc(headText(s2.definition) || '—')}</b>${used === s2._id ? '<small>already here</small>' : ''}</span></button>`));
+      if (isEx) items.push('<div class="sep"></div>', `<button class="mi" data-act="x-destto" data-v="tray" ${used === 'tray' ? 'disabled' : ''}>${ic('tray')}<span class="tx"><b>Unsorted</b><small>${used === 'tray' ? 'already here' : 'example only, no sense data'}</small></span></button>`);
       if (S.vp === 'desktop' && m.at) return `<div class="mscrim" data-act="x-mclose"></div><div class="menu ${m.at.up ? 'up' : ''}" style="left:${m.at.x}px;top:${m.at.y}px;z-index:60">${items.join('')}</div>`;
       return `<div class="sheetwrap" style="z-index:60"><div class="scrim" data-act="x-mclose"></div><div class="sheet" role="dialog"><div class="grab"></div><div class="acts">${items.join('')}</div></div></div>`;
     }
@@ -3123,13 +3219,17 @@
       case 'x-addlang': { const x = xFind(c); if (x) x.def[b.dataset.l] = []; xRefreshSense(c); xFocusEd(`xdef:${c}:${b.dataset.l}`); return; }
       // ---- SR6/SR11: pulling a sense line or example into a sense, and the
       // drawer's own shared/per-provider query.
-      case 'x-pull': { X.menu = { kind: 'dest', srcKey: v, at: S.vp === 'desktop' ? xAnchor(b, 230, 280) : null }; renderXMenu(); return; }
+      case 'x-pull': {
+        // D7: the payload is resolved now, when the menu opens.
+        const cut = v.indexOf(':'); const pay = resolveTake(v.slice(0, cut), v.slice(cut + 1));
+        if (!pay) { toast('That expression is no longer in the list — nothing to add'); renderXList(); return; }
+        X.menu = { kind: 'dest', srcKey: v, pay, at: S.vp === 'desktop' ? xAnchor(b, 230, 280) : null }; renderXMenu(); return;
+      }
       case 'x-mclose': X.menu = null; renderXMenu(); return;
       case 'x-destto': {
         const m = X.menu; X.menu = null; renderXMenu();
         if (!m || m.kind !== 'dest') return;
-        const target = v === 'tray' ? { k: 'tray' } : v === 'new' ? { k: 'gap', a: E.f.senses.length } : { k: 'card', a: v };
-        xPerformPull(m.srcKey, target);
+        xPerformPull(m, v === 'tray' ? 'tray' : v === 'new' ? `gap:${E.f.senses.length}` : `card:${v}`);
         return;
       }
       case 'x-rerun': {
@@ -3157,16 +3257,10 @@
   }
   // SR6/SR6's pull mapping and the generic sense-drop machinery share this
   // (sPerform's `sugex`/`rl`/`rex` branch does the same for a drag).
-  function xPerformPull(key, target) {
+  function xPerformPull(m, z) {
     if (!E) return;
-    sSnap();
-    const cut = key.indexOf(':'); const kind = key.slice(0, cut); const rest = key.slice(cut + 1);
-    const ex = pullOneItem(kind, rest);
-    if (!ex) { E.sx.undo.pop(); return; }
-    const dest = placeExample(ex, target);
-    E.sx.used[key] = dest;
-    toastUndo(dest === 'tray' ? 'Example → Unsorted' : `Example → ${circ(sIdx(dest) + 1)}`);
-    afterEdit();
+    const cut = m.srcKey.indexOf(':');
+    sPerform({ kind: m.srcKey.slice(0, cut), key: m.srcKey.slice(cut + 1), pay: m.pay }, z);
     render();
     renderXList();
   }
@@ -3547,6 +3641,7 @@
   function rpSheet() {
     const sh = S.sheet; const rf = sh.rf; const st = storedOf();
     const name = st.text || E.f.text; const type = st.type;
+    if (sh.kind === 'back') return backSheet(sh, rf, name, type);
     const move = sh.kind === 'move';
     const C = rf.draft;
     const list = rf.rows === null ? null : rf.rows.filter((o) => o.id !== E.id);
@@ -3601,23 +3696,66 @@
     const foot = `<div class="shfoot col">${whyFoot ? `<div class="why">${whyFoot}</div>` : ''}<button class="pri" data-act="rpcommit" ${C && !sh.busy ? '' : 'disabled'}>${sh.busy ? (move ? 'Moving…' : 'Replacing…') : label}</button></div>`;
     return sheetShell(move ? 'Move' : 'Replace', move ? `Move to ${esc(sh.to)}` : 'Replace', inner, foot, cf);
   }
+  // stabbur-refurbishing-fixes D5/D6: Back to draft. Step 1 picks the
+  // same-type draft that takes the ready slot; step 2 states both halves
+  // separately before anything is written, and Back returns to the picker.
+  function backSheet(sh, rf, name, type) {
+    const C = rf.draft;
+    const list = rf.rows === null ? null : rf.rows.filter((o) => o.id !== E.id);
+    const empty = rf.rows !== null && !rf.baseRows.some((o) => o.id !== E.id) && rf.sameTotal <= rf.baseRows.length;
+    let body; let foot;
+    if (sh.confirm && C) {
+      body = `<div class="shb"><div class="mstep"><span class="n">2</span>What this does</div>
+        <div class="halves">
+          <div class="half keep"><div class="ht">${ic('phone')}the ready slot keeps its place</div>
+            <p><b>${esc(C.text)}</b> is written into the ready note's id. It stays <b>ready</b>, keeps its slot, and the card on your phone keeps its progress — it just shows ${qt(C.text)} from now on.</p></div>
+          <div class="half new"><div class="ht">${ic('plus')}a new draft opens</div>
+            <p>Everything ${qt(name)} holds now — text, headword, paradigm, senses, audio, unsaved edits included — leaves as a <b>brand-new ${esc(type)} draft</b> and opens for rework.</p></div>
+        </div>
+        <div class="halffoot">${ic('trash')}<span>The draft <b>${esc(C.text)}</b> is consumed: its own row is deleted, exactly as a replace does.</span></div></div>`;
+      foot = `<div class="shfoot"><div class="fr"><button class="sec" data-act="cfno">${ic('back')}Back</button><button class="pri" data-act="rpyes" ${sh.busy ? 'disabled' : ''}>${sh.busy ? 'Working…' : 'Back to draft'}</button></div></div>`;
+    } else {
+      let rows;
+      if (rf.rows === null) rows = '<div class="rfhint">Loading drafts…</div>';
+      else if (empty) rows = `<div class="rfempty"><b>No ${esc(type)} drafts to replace it with.</b><small>${qt(name)} is ready, so it can only leave by being replaced — and there is no ${esc(type)} draft to replace it with. Capture or create one first, or keep the note as it is.</small></div>`;
+      else {
+        rows = `<div class="srch" style="padding-top:2px"><label class="box">${ic('search')}<input class="in" data-f="rq" placeholder="Search ${esc(type)} drafts" aria-label="Search ${esc(type)} drafts" value="${esc(rf.q)}" spellcheck="false"></label></div>
+        <div class="rfhint">Only ${esc(type)} drafts are shown — ${qt(name)} is a ${esc(type)}.${rf.other ? ` ${rf.other} draft${rf.other === 1 ? '' : 's'} of other types hidden.` : ''}</div>
+        <div class="rfl">${list.map((o) => {
+    const on = !!C && C.id === o.id;
+    return `<div class="cd rf ${on ? 'sel' : ''}" data-act="pickdraft" data-v="${esc(o.id)}"><div class="v"><b>${esc(o.text)}</b><small>${esc([o.pos || '—', glossOf(o) || 'no translation'].join(' · '))}</small></div><span class="ad ${o.audio_blob ? '' : 'off'}" title="${o.audio_blob ? 'has audio' : 'no audio'}">${ic('snd')}</span><button class="use ${on ? 'done' : ''}" data-act="pickdraft" data-v="${esc(o.id)}">${on ? `${ic('check', 's')} Picked` : 'Pick'}</button></div>`;
+  }).join('') || `<div class="none">No ${esc(type)} draft matches “${esc(rf.q)}”</div>`}</div>`;
+      }
+      body = `<div class="shb"><div class="mstep warn"><span class="n">1</span>Replace ${qt(name)}</div>
+        <div class="rfwhy"><b>${qt(name)}</b> is ready — it may already be a card on your phone, so it is never un-marked. Pick the draft that takes its place; this note's content comes back out as a new draft.</div>${rows}</div>`;
+      const why = C ? '' : empty ? `Nothing to replace ${qt(name)} with — back to draft can't run.` : 'Pick a draft first.';
+      foot = `<div class="shfoot col">${why ? `<div class="why">${why}</div>` : ''}<div class="fr"><button class="sec" data-act="close">Cancel</button><button class="pri" data-act="rpcommit" ${C ? '' : 'disabled'}>${C ? `Review the swap · ${esc(C.text)}` : 'Review the swap'}</button></div></div>`;
+    }
+    return sheetShell('Back to draft', 'Back to draft', body, foot);
+  }
   async function runRp() {
     const sh = S.sheet;
     if (!sh || sh.busy || !sh.rf.draft) return;
     const C = sh.rf.draft; const st = storedOf(); const name = st.text || E.f.text;
     const e0 = E;
     sh.busy = true; sh.confirm = false; render();
-    const r = sh.kind === 'move'
-      ? await api(`/api/notes/${E.id}/move`, jsonReq('POST', { type: sh.to, draft_id: C.id, values: payload(E.f, false) }))
+    // stabbur-refurbishing-fixes D5: Back to draft is /move with no type.
+    const r = sh.kind === 'move' || sh.kind === 'back'
+      ? await api(`/api/notes/${E.id}/move`, jsonReq('POST', { ...(sh.kind === 'move' ? { type: sh.to } : {}), draft_id: C.id, values: payload(E.f, false) }))
       : await api(`/api/notes/${E.id}/replace`, jsonReq('POST', { draft_id: C.id }));
     if (E !== e0) return;
     sh.busy = false;
-    if (r.status !== 200) { render(); toast(errMsg(r, sh.kind === 'move' ? 'Move failed' : 'Replace failed')); return; }
-    const replaced = sh.kind === 'move' ? r.body.replaced : r.body;
+    if (r.status !== 200) { if (sh.kind === 'back') sh.confirm = true; render(); toast(errMsg(r, sh.kind === 'move' ? 'Move failed' : sh.kind === 'back' ? 'Back to draft failed' : 'Replace failed')); return; }
+    const replaced = sh.kind === 'move' || sh.kind === 'back' ? r.body.replaced : r.body;
     S.sheet = null;
     if (E.ctx === 'triage') {
       T.queue[T.index] = replaced;
       dropFromQueue([C.id]);
+    }
+    if (sh.kind === 'back') {
+      S.pendingToast = `Back to draft — the ready note now holds “${C.text}”, same id and slot`;
+      location.hash = `#/notes/${r.body.moved.id}`;
+      return;
     }
     if (sh.kind === 'move') {
       // B5: the new draft opens; the toast names the type and the replacement.
@@ -4080,6 +4218,7 @@
     requestAnimationFrame(() => { renderQueued = false; render(); });
   }
   function render(opts = {}) {
+    if (sSweep()) setTimeout(() => { if (E) afterEdit(); }, 0);
     document.documentElement.classList.toggle('vp-phone', S.vp === 'phone');
     document.documentElement.classList.toggle('vp-desktop', S.vp === 'desktop');
     const sc = mainEl.querySelector('.scroll'); const st = (!opts.top && sc) ? sc.scrollTop : 0;
@@ -4419,7 +4558,6 @@
   const gateCtx = () => (E.ctx === 'triage' ? 'triage' : 'editor');
   const formParadigm = (pos) => Object.fromEntries(shapeKeys(pos).map((k) => [k, E.f.inflections[k] || '']));
   async function openGate(force, onOpen) {
-    const e0 = E;
     const pf = settings().prefill || {};
     const ctx = gateCtx();
     // SM15: the countdown runs only where that context's Prefill on open
@@ -4429,11 +4567,21 @@
     // SM12: a stored headword + part of speech is the Used row.
     const stored = E.f.headword.trim() && E.f.pos ? { hw: E.f.headword.trim(), pos: E.f.pos, par: formParadigm(E.f.pos) } : null;
     E.gate = { open: true, force, loading: true, query: text, cands: stored ? [{ ...stored, note: true }] : [], sel: stored ? 0 : -1, mode: 'pick', edit: null, menu: false, run: secs > 0, left: secs, delay: secs, error: null };
-    E.s1q = {};
     S.tab = 'word';
     clearInterval(gateTick);
     if (secs) gateTick = setInterval(tickGate, 1000);
-    // SM13: a kind moved to Stage 1 runs now, on the text as written.
+    await gateLookup(text, force);
+  }
+  // The note's own agreed reading — the `note` box's Used row. Always rebuilt
+  // from the note, never from an answer, so a re-run cannot remove it.
+  const gateStored = () => (E.f.headword.trim() && E.f.pos ? { hw: E.f.headword.trim(), pos: E.f.pos, par: formParadigm(E.f.pos) } : null);
+  // The gate's Stage-1 work: `/inflections` across the enabled providers plus
+  // every kind moved to Stage 1 (SM13), all for `text`. Run on open and by the
+  // footer's re-run (stabbur-refurbishing-fixes D1).
+  async function gateLookup(text, force, fresh) {
+    const e0 = E;
+    const stored = gateStored();
+    E.s1q = {};
     const s1 = STAGE_KINDS.filter((k) => stageOf(k) === 1 && PREFILL_STEPS[STAGE_STEP[k]] && kindApplies(k));
     s1.forEach((k) => { E.s1q[k] = text; });
     E.prefilling = true;
@@ -4441,9 +4589,12 @@
     render();
     const lang = smiaLang(E.f.source_lang);
     const provs = kindProviders('inflections').enabled;
+    // A re-run re-sends the lookup rather than answer from the client cache.
+    if (fresh) provs.forEach((p) => lookupCache.delete(JSON.stringify(['inflections', p, { query: text, lang }])));
     const answers = await Promise.all(provs.map((p) => enrich('inflections', p, { query: text, lang }, force).then((r) => [p, r])));
     if (E !== e0 || !E.gate || !E.gate.open) return;
     const G = E.gate;
+    G.query = text;
     // ONE smia box: every enabled provider's candidates in provider order,
     // a reading another provider already gave dropped.
     const seen = new Map(); const cands = []; const errs = [];
@@ -4485,6 +4636,27 @@
     paintRing();
   }
   function stopGate() { if (E && E.gate) { E.gate.run = false; clearInterval(gateTick); } }
+  // The footer's re-run (stabbur-refurbishing-fixes D1/D2): re-ask with the
+  // note's text as it reads NOW, without leaving the gate. Stops a running
+  // countdown for good. A press while a re-ask is in flight does nothing.
+  // Not a way back into prefill() — its `Continue first` refusal stands.
+  function rerunGate() {
+    const G = E && E.gate;
+    if (!G || !G.open || G.mode !== 'pick' || G.loading) return;
+    stopGate();
+    G.loading = true; G.error = null; G.picked = false;
+    const stored = gateStored();
+    G.cands = stored ? [{ ...stored, note: true }] : []; G.sel = stored ? 0 : -1;
+    gateLookup(E.f.text.trim(), G.force, true);
+  }
+  const gateStale = () => { const G = E && E.gate; return !!(G && G.open && G.mode === 'pick' && !G.loading && E.f.text.trim() !== G.query); };
+  // The stale marks follow the text field as it is typed in, without a
+  // full render (which would steal the caret from #f_text).
+  function paintGateStale() {
+    const st = gateStale();
+    const q = app.querySelector('[data-gq]'); if (q) { q.classList.toggle('stale', st); q.title = st ? 'the list is older than the text — press ↻ to re-ask' : 'the query smia answered'; }
+    const b = app.querySelector('[data-act="g-rerun"]'); if (b) { b.classList.toggle('sug', st); if (!b.disabled) b.title = `ask again for “${E.f.text.trim()}”`; }
+  }
   // Continue: the agreed headword, part of speech and paradigm land in the
   // Word section, then Stage 2 asks every other kind for THAT headword
   // with the part of speech as smia's hint (SM14).
@@ -5192,7 +5364,8 @@
     if (d.kind === 'card') return zk === 'gap';
     if (d.kind === 'pill') return (zk === 'card' && zv !== d.c) || zk === 'gap';
     if (d.kind === 'ex') return (zk === 'card' && zv !== d.a) || zk === 'gap' || (zk === 'tray' && d.a !== 'tray');
-    if (d.kind === 'sugex' || d.kind === 'rl' || d.kind === 'rex') return zk === 'card' || zk === 'gap' || zk === 'tray';
+    if (d.kind === 'rl') return zk === 'card' || zk === 'gap';
+    if (d.kind === 'sugex' || d.kind === 'rex') return zk === 'card' || zk === 'gap' || zk === 'tray';
     return false;
   }
   const sHint = (d, id) => {
@@ -5214,6 +5387,11 @@
     if (kind === 'pill') SDR = { kind, c: p[1], l: p[2], i: +p[3] };
     else if (kind === 'sugex' || kind === 'rl' || kind === 'rex') SDR = { kind, key: p.slice(1).join(':') };
     else SDR = { kind, a: p[1], b: p[2] };
+    // D7: a take's payload is resolved when the drag starts, not on drop.
+    if (kind === 'sug') SDR.pay = resolveTake('sug', SDR.a);
+    else if (SDR.key !== undefined) SDR.pay = resolveTake(kind, SDR.key);
+    // D8: a drag is not "working in" a row — the sense it empties may go.
+    E.sx.hold = null;
     S.sact = null; S.spop = null;
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', t.dataset.dg);
@@ -5587,6 +5765,7 @@
         S.confirm = 'delete'; render(); break;
       case 'rpcommit': if (S.sheet && S.sheet.rf && S.sheet.rf.draft) { S.sheet.confirm = true; render(); } break;
       case 'rpyes': runRp(); break;
+      case 'n-back': if (E && E.id && E.stored && E.stored.status === 'ready' && !E.stored.deleted_at) openRp('back'); break;
       case 'mwith': openMwith(''); break;
       case 'mwpick': { const o = S.sheet && S.sheet.rows && S.sheet.rows.find((x) => x.id === v); if (o) openMergeWith(o); break; }
       case 'mwback':
@@ -5648,6 +5827,7 @@
       // ---- the inflection gate (Item B)
       case 'g-pick': { const Gt = E && E.gate; if (!Gt) break; const i = +v; if (Gt.sel !== i) { Gt.sel = i; Gt.picked = true; stopGate(); } render(); break; }
       case 'g-stop': stopGate(); render(); break;
+      case 'g-rerun': rerunGate(); break;
       case 'g-edit': {
         const Gt = E && E.gate; if (!Gt) break;
         const c = Gt.cands[Gt.sel] || { hw: E.f.headword, pos: E.f.pos, par: formParadigm(E.f.pos) };
@@ -5668,24 +5848,34 @@
       // ---- the senses editor (Item C)
       case 's-exp': E.sx.open[b.dataset.c] = !E.sx.open[b.dataset.c]; render(); break;
       case 's-cg': E.sx.cg[v] = b.getAttribute('aria-expanded') !== 'true'; render(); break;
-      case 's-use': S.spop = null; S.sact = { id: b.dataset.s, at: S.vp === 'desktop' ? sAnchor(b) : null }; render(); break;
+      case 's-use': {
+        const pay = resolveTake('sug', b.dataset.s);
+        if (!pay) { toast('That suggestion is no longer in the list — nothing to add'); render(); break; }
+        S.spop = null; S.sact = { id: b.dataset.s, pay, at: S.vp === 'desktop' ? sAnchor(b) : null }; render(); break;
+      }
       // SR5: one suggestion example, taken alone.
-      case 's-exuse': S.spop = null; S.sact = { kind: 'sugex', key: v, at: S.vp === 'desktop' ? sAnchor(b) : null }; render(); break;
+      case 's-exuse': {
+        // data-v is the used-mark key `sugex:<sugId>:<exIndex>`; the take key is its suffix.
+        const key = v.startsWith('sugex:') ? v.slice(6) : v;
+        const pay = resolveTake('sugex', key);
+        if (!pay) { toast('That example is no longer in the list — nothing to add'); render(); break; }
+        S.spop = null; S.sact = { kind: 'sugex', key, pay, at: S.vp === 'desktop' ? sAnchor(b) : null }; render(); break;
+      }
       case 's-new': {
         if (!sMenuWas) break;
-        if (sMenuWas.kind === 'sugex') sPerform({ kind: 'sugex', key: sMenuWas.key }, `gap:${E.f.senses.length}`);
-        else if (sMenuWas.id) sPerform({ kind: 'sug', a: sMenuWas.id }, `gap:${E.f.senses.length}`);
+        if (sMenuWas.kind === 'sugex') sPerform({ kind: 'sugex', key: sMenuWas.key, pay: sMenuWas.pay }, `gap:${E.f.senses.length}`);
+        else if (sMenuWas.id) sPerform({ kind: 'sug', a: sMenuWas.id, pay: sMenuWas.pay }, `gap:${E.f.senses.length}`);
         render(); break;
       }
       case 's-merge': {
         if (!sMenuWas) break;
         const z = v === 'tray' ? 'tray' : `card:${v}`;
-        if (sMenuWas.kind === 'sugex') sPerform({ kind: 'sugex', key: sMenuWas.key }, z);
-        else if (sMenuWas.id) sPerform({ kind: 'sug', a: sMenuWas.id }, z);
+        if (sMenuWas.kind === 'sugex') sPerform({ kind: 'sugex', key: sMenuWas.key, pay: sMenuWas.pay }, z);
+        else if (sMenuWas.id) sPerform({ kind: 'sug', a: sMenuWas.id, pay: sMenuWas.pay }, z);
         render(); break;
       }
-      case 's-undo': sUndo(); render(); afterEdit(); break;
-      case 's-redo': sRedo(); render(); afterEdit(); break;
+      case 's-undo': sUndo(); render(); renderXList(); afterEdit(); break;
+      case 's-redo': sRedo(); render(); renderXList(); afterEdit(); break;
       case 's-close2': render(); break;
       case 's-cmenu': S.sact = null; S.spop = { kind: 'card', c: b.dataset.c, at: S.vp === 'desktop' ? sAnchor(b) : null }; render(); break;
       case 's-emenu': S.sact = null; S.spop = { kind: 'ex', c: b.dataset.c, i: +b.dataset.i, at: null }; render(); break;
@@ -5786,6 +5976,22 @@
     }
   });
 
+  // stabbur-refurbishing-fixes D8: which sense row the operator is working
+  // in. A pointer or focus landing inside a row holds that row against the
+  // live empty-sense removal; landing anywhere else releases it, and the
+  // next render (or the click below) removes it if it is empty.
+  const sHoldId = (t) => { const row = t && t.closest ? t.closest('[data-card]') : null; return row ? row.dataset.card : null; };
+  const sSweepPending = () => !!(E && E.sx && Array.isArray(E.f.senses) && E.f.senses.some((c) => c._id !== E.sx.hold && !(E.sx.edit && E.sx.edit.c === c._id) && senseEmpty(c)));
+  app.addEventListener('pointerdown', (e) => { if (E && E.sx && editorCtx()) E.sx.hold = sHoldId(e.target); }, true);
+  app.addEventListener('focusin', (e) => {
+    if (!E || !E.sx || !editorCtx()) return;
+    const id = sHoldId(e.target); if (id === E.sx.hold) return;
+    E.sx.hold = id;
+    if (sSweepPending()) setTimeout(() => { if (sSweepPending()) render(); }, 0);
+  }, true);
+  // A click that renders nothing itself (into a contenteditable, onto a
+  // blank area) still lets go of the previous row.
+  document.addEventListener('click', () => { if (editorCtx() && sSweepPending()) setTimeout(() => { if (sSweepPending()) render(); }, 0); });
   // SR3: a pill's inline edit commits on blur (Enter/Esc/"," all blur it
   // first — see the keydown handler below).
   app.addEventListener('focusout', (e) => {
@@ -5849,6 +6055,7 @@
       F.text = el.value.replace(/\n/g, ' ');
       if (el.value !== F.text) el.value = F.text;
       if (!CSS.supports('field-sizing', 'content')) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }
+      if (gateOpen()) paintGateStale();
     } else if (f === 'headword') { F.headword = el.value; }
     else if (f === 'ipa') { F.transcription = el.value; }
     else if (f === 'posc') {
@@ -5938,8 +6145,8 @@
     // "not while typing" convention.
     if ((e.ctrlKey || e.metaKey) && E && !t.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
       const k = e.key.toLowerCase();
-      if (k === 'z' && !e.shiftKey) { e.preventDefault(); sUndo(); render(); afterEdit(); return; }
-      if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); sRedo(); render(); afterEdit(); return; }
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); sUndo(); render(); renderXList(); afterEdit(); return; }
+      if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); sRedo(); render(); renderXList(); afterEdit(); return; }
     }
     if (e.key === 'Enter' && t.classList && (t.classList.contains('hw') || t.classList.contains('ttl'))) { e.preventDefault(); return; }
     // A senses line is one line: Enter finishes it.

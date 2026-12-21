@@ -110,3 +110,65 @@ and the download link should give you the whole document.
   `[&ensp; 1 po:`. Pre-existing, deliberately not fixed here. Fix by decoding
   entities once in the card-content path.
 - `mjolnir/hub` tests need isolation from the live dev database (see traps).
+
+## stabbur
+
+Change: `stabbur/openspec/changes/archive/2026-12-21-stabbur-refurbishing-fixes`
+(items 6, 7, 8, 15, 16). Agent-verified headless: every criterion in
+`acceptance.md` passes after one fix round. That doesn't mean you've accepted it.
+
+### Deploy
+
+Standard pull / build / restart of `stabbur-backend`. **No schema change, no
+migration.** Stored notes that still hold an empty sense are cleaned the next
+time they are saved; opening one marks it unsaved so a Save removes it.
+
+### Test live (desktop)
+
+1. **Gate re-run (6).** Open a word note with the gate. Edit the Text to a
+   typo-fixed form: the smia box header goes amber ("for “old”") and ↻ in
+   the gate footer is highlighted. Press ↻: the list answers the new text and
+   the gate stays open. With a countdown running, ↻ stops it for good.
+2. **Drawer pulls (7).** Open Related on a verb such as `å samle`, Use an
+   example of an expression → New sense: the new sense has the definition as
+   separate pills per language, `seg`-style complement, the example, and no
+   `( … )` anywhere. Use another example of the same drawer sense: the menu
+   offers "Append to ③" and the line shows `→ ③`. Merging into an existing
+   sense never changes its complement. Undo restores the senses and the drawer marks.
+3. **Takes never silently fail (15).** Take suggestions and expressions while
+   providers are still loading (right after Continue). Whatever you opened the
+   menu on is what lands; anything that cannot be applied says so in a toast.
+4. **Empty senses (16).** Delete a sense's last pill and click elsewhere: the
+   sense disappears and the rest renumber. Delete it and retype in the same
+   row: the row survives. `+ Add sense` then click away: it disappears. A sense
+   with only examples stays. Save toast is unchanged.
+5. **Back to draft (8).** On a ready note: `⋯` → Back to draft → pick a word
+   draft → "Review the swap" shows both halves → Back to draft. The editor
+   opens a new draft holding the old content (incl. audio and unsaved edits);
+   the original id now holds the picked draft, still ready; the picked draft
+   is gone. On the phone the card keeps its progress and shows the new content.
+
+### Verified by agents, but worth your eye
+
+- Phone layout was not designed or specifically tested. The menus render as
+  action sheets and live empty-sense removal applies there too. On the phone,
+  deleting a sense's last pill from the action sheet removes the sense at once
+  (Undo brings it back).
+- A gate re-run asks the Stage-1 kinds again with the new text, but only
+  re-fills fields already filled from the old text if the gate was opened via
+  Force prefill (review finding, accepted as designed: "the same work openGate does").
+- The item-7 test data (`samle seg` with an en `gather` line) was injected by
+  the tester. Real providers did not return that exact sense. The real
+  nb-only line `gradvis bygge seg opp til en masse` was used for A7.10.
+
+### Dev database leftovers
+
+The tester left 11 **ready** test word notes in the dev database (ready notes
+cannot be deleted, D176): `3daedc8d…`, `b26225b9…`, `597d880b…`, `4e7fab8b…`,
+`2efc36a4…`, `8a8bb5e3…`, `5f03ebd5…`, `0a062583…`, `5a0be53c…`, `65aeef7f…`,
+`9207ed05…`. Dev only. Ignore them or remove them by SQL.
+
+### Dev stack note
+
+smia was brought up into the `stabbur` Compose project so stabbur can reach it
+standalone: `cd smia && docker compose --env-file ../.env -p stabbur up -d smia-backend`.
