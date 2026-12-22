@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Runs smia's tests in a throwaway container, against `smia_test` only.
+#
+#   bin/test                      the quick suite (under a minute)
+#   bin/test --all                also the tests marked `slow` (~4 min more)
+#   bin/test tests/test_lexin.py  any pytest arguments
+#
+# Needs the running stack (smia-backend and postgres). It borrows the running
+# backend's image and network and derives the test database's URL from the
+# backend's own, so no value is typed here (D151). The code under test is this
+# checkout, mounted read-only, not what the image holds.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+die() { echo "bin/test: $*" >&2; exit 2; }
+
+# One run at a time: two would empty each other's tables.
+[ -z "$(docker ps -q --filter name='^smia-test$')" ] || die "a test run is already going (container smia-test)"
+
+backend=$(docker ps -q --filter label=com.docker.compose.service=smia-backend | head -n 1)
+[ -n "$backend" ] || die "smia-backend is not running; start it with: docker compose --env-file ../.env up -d"
+
+live_url=$(docker exec "$backend" printenv DATABASE_URL)
+[ "${live_url##*/}" = smia ] || die "unexpected database '${live_url##*/}' in the backend's DATABASE_URL"
+
+args=()
+for arg in "$@"; do
+  if [ "$arg" = --all ]; then args+=(-m ""); else args+=("$arg"); fi
+done
+
+# The backend's image plus the dev-only packages; cached after the first run.
+# Compose stamps its labels on the images it builds; cleared, or the test
+# container would pass for a smia-backend replica.
+{
+  echo "FROM $(docker inspect -f '{{.Config.Image}}' "$backend")"
+  echo 'LABEL com.docker.compose.project="" com.docker.compose.service="" com.docker.compose.version=""'
+  echo "RUN pip install --no-cache-dir --root-user-action=ignore $(grep -v '^-r' requirements-dev.txt | xargs)"
+} | docker build -q -t smia-test - >/dev/null
+
+tty=(); [ -t 1 ] && tty=(-t)
+DATABASE_URL="${live_url%/*}/smia_test" exec docker run --rm --init "${tty[@]}" --name smia-test \
+  --network "container:$backend" \
+  -e DATABASE_URL -e INTERNAL_TOKEN=test-token \
+  -e PYTHONPATH=/libs -e PYTHONDONTWRITEBYTECODE=1 \
+  -v "$PWD":/app:ro -v "$PWD/../libs":/libs:ro -w /app \
+  --entrypoint sh smia-test \
+  -c 'python -m alembic upgrade head 2>/tmp/alembic.log || { cat /tmp/alembic.log >&2; exit 2; }
+      exec python -m pytest -q -p no:cacheprovider "$@"' sh "${args[@]}"

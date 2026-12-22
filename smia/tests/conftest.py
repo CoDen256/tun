@@ -4,10 +4,21 @@ registry so adapters registered by one test don't leak into another."""
 from __future__ import annotations
 
 import pytest
+from sqlalchemy.engine import make_url
 
 from db.models import Base, DictccRecording, LookupCache, ProviderHealth, TtsAudio
-from db.session import get_sessionmaker
+from db.session import DATABASE_URL, get_sessionmaker
 import registry as registry_module
+
+# `clean_db` below empties the lookup cache and the stored TTS audio before
+# every test, so refuse any database that is not a test one, before the first
+# fixture can run.
+_DATABASE = make_url(DATABASE_URL).database or ""
+if not _DATABASE.endswith("_test"):
+    pytest.exit(
+        f"refusing to run: these tests empty tables, and {_DATABASE!r} is not a "
+        "*_test database. Use bin/test."
+    )
 
 # Importing `adapters` here (once, at collection time) runs every real
 # adapter module's `registry.register(...)` call — the same side-effect

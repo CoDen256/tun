@@ -173,6 +173,7 @@ def test_bootstrap_runs_the_import_against_the_committed_manifest_only_when_empt
     assert _table_is_empty("pygmalion_audio") is False
 
 
+@pytest.mark.slow
 def test_real_committed_corpus_imports_cleanly():
     """The fetched corpus itself: every `ok` row's file exists and hashes right.
 

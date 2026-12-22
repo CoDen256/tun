@@ -36,6 +36,22 @@ in the backup set, so `providers/` is the thing to keep safe).
 `smia/.env` holds only `HF_TOKEN`, `DEEPL_TOKEN`, `ELEVENLABS_TOKEN` —
 optional; those providers fail at call time without them.
 
+## Testing it
+
+```sh
+bin/test                      # the quick suite, under a minute
+bin/test --all                # plus the slow corpus import, ~4 min more
+bin/test tests/test_lexin.py  # any pytest arguments
+```
+
+Needs the running stack; one run at a time. Tests run in a throwaway container
+against the `smia_test` database, which is migrated first; they refuse any
+database not named `*_test`, because they empty the cache and stored audio.
+
+**`smia_test` holds real provider imports, and migrating does not refresh
+them.** After changing an importer, run it against `smia_test` too, or data
+tests (`/ipa`, `nst`) fail on stale rows.
+
 ## Status
 
 Deployed in the unified stack behind `/smia/` since D119; one shared
