@@ -93,6 +93,10 @@ a) tonelag notes: i put two identically sounding words, difference only in the t
 
 
 ### /tts and /links nrk.tv 
+> Designed 2026-12-22 as the new project **kvern**: `openspec/changes/kvern`
+> (D179). The text below is the original item; where they differ, the change
+> wins. `/tts` from NRK audio is not part of it.
+
 separate service that indexes and let's search through nrk.tv corpus
 what about nrk tv only, how hard would it be to index everything?
 
