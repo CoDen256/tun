@@ -720,9 +720,11 @@
   // speech typed into the custom field whose slots were never on screen
   // (`shapeSeen`): building the paradigm from those empty slots would wipe
   // the stored inflections on Save.
-  function payload(f, withStatus) {
+  // `e` is the editor `f` belongs to: a save that waited its turn may run
+  // after another note was opened.
+  function payload(f, withStatus, e = E) {
     let inflections;
-    const unseen = E && E.shapeSeen !== f.pos;
+    const unseen = e && e.shapeSeen !== f.pos;
     if (SHAPES[f.pos] && !unseen) {
       inflections = {};
       shapeKeys(f.pos).forEach((k) => {
@@ -730,7 +732,7 @@
         if (v) inflections[k] = v;
       });
     } else {
-      inflections = (E && E.stored && E.stored.inflections) || {};
+      inflections = (e && e.stored && e.stored.inflections) || {};
     }
     const p = {
       text: f.text.trim(), type: f.type, pos: f.pos.trim() || null, headword: f.headword.trim() || null, inflections,
@@ -750,17 +752,28 @@
     if (withStatus) p.status = f.status;
     return p;
   }
-  const snapshot = (f, ctx) => JSON.stringify(payload(f, ctx === 'note'));
+  // Two payloads compare by value: the order of the inflection keys is the
+  // database's, not the operator's.
+  const canon = (p) => JSON.stringify({ ...p, inflections: Object.fromEntries(Object.entries(p.inflections || {}).sort(([a], [b]) => (a < b ? -1 : 1))) });
+  // The saved state the form is compared against: what the note holds
+  // (`baseP`), and whether it still holds an empty sense (`mark`).
+  function setBase(e) {
+    e.baseP = payload(e.f, e.ctx === 'note', e);
+    e.mark = storedEmpty(e);
+  }
 
   function newEditor(ctx, note) {
     E = {
       ctx, id: note && note.id ? note.id : null, stored: note && note.id ? note : null,
-      f: formFrom(note || {}), base: '', sim: [], simLoaded: false, dup: [], dupSig: null, dupSeq: 0,
+      f: formFrom(note || {}), baseP: null, mark: false, sim: [], simLoaded: false, dup: [], dupSig: null, dupSeq: 0,
       cands: {}, audioFrom: note && note.audio_blob ? 'stored' : '',
       customPos: false, prefilling: false, seq: (E ? E.seq : 0) + 1,
       // stabbur-senses-model: the inflection gate (Item B) and the senses
       // editor's own state (Item C: open rows, taken suggestions, flash).
       gate: null, s1q: {}, pend: {}, au: {},
+      // autosave: has the operator changed anything yet; its timer; and
+      // whether the note was deleted, merged away or refilled under it.
+      armed: false, at: 0, afrom: 0, queued: false, hold: false, dead: false, sig: null,
       // senses-editor-rehaul SR4: a capped undo/redo STACK (not a single
       // snapshot) covers every senses edit of the open note; `edit` is the
       // one pill currently being edited inline (desktop).
@@ -770,7 +783,7 @@
     xClose();
     E.customPos = !!(E.f.pos && !POS.includes(E.f.pos));
     E.shapeSeen = E.f.pos; // the form's inflections are the stored ones
-    E.base = snapshot(E.f, ctx) + storedEmptyMark();
+    setBase(E);
     if (E.f.audio_blob) loadWave(E.f.audio_blob);
     S.tab = 'word'; S.dpop = false;
     checkIdentical(true);
@@ -788,15 +801,200 @@
     E.f.senses.forEach((x, i) => { if (before[i]) x._id = before[i]._id; });
     E.customPos = !!(E.f.pos && !POS.includes(E.f.pos));
     E.shapeSeen = E.f.pos;
-    E.base = snapshot(E.f, E.ctx) + storedEmptyMark();
+    setBase(E);
+    E.dead = false;
     E.dupSig = null; // re-ask: a save or merge can change who is identical
     if (E.f.audio_blob) loadWave(E.f.audio_blob);
   }
-  const isDirty = () => !!E && snapshot(E.f, E.ctx) !== E.base;
+  const isDirty = (e = E) => !!e && (e.mark || canon(payload(e.f, e.ctx === 'note', e)) !== canon(e.baseP));
   // stabbur-refurbishing-fixes D8: a stored note still holding an empty
   // sense (from before the rule) opens dirty — the editor's sweep has
   // already removed it, and Save is what persists that removal.
-  const storedEmptyMark = () => (E.id && (E.f.senses || []).some((c) => senseEmpty(c)) ? '|stored-empty-sense' : '');
+  const storedEmpty = (e) => !!e.id && (e.f.senses || []).some((c) => senseEmpty(c));
+
+  /* -------------------------------------------------------- autosave -- */
+  // note-autosave-and-sense-layout. Every write to one note goes through
+  // that note's chain (D1), so an older payload never lands after a newer
+  // one. A save works on the editor object it was given, never on `E`: by
+  // the time it runs or answers, another note may be open.
+  const AUTO_QUIET = 1000; // after the last change
+  const AUTO_MAX = 5000; // …and at least this often while typing
+  const LEAVE_WAIT = 3000; // the longest a page waits for a save before it reads
+  const autosaveOn = () => (settings().triage_navigate_save || 'autosave') !== 'manual';
+  const CHAINS = new Map(); // note id -> { tail, busy, auto, op, failed }
+  const WAITING = new Set(); // editors whose autosave is queued, not started
+  function chain(id) {
+    if (!CHAINS.has(id)) CHAINS.set(id, { tail: Promise.resolve(), busy: 0, auto: 0, op: 0, failed: null });
+    return CHAINS.get(id);
+  }
+  function inChain(ids, job) {
+    const cs = ids.map(chain);
+    const run = Promise.all(cs.map((c) => c.tail)).then(job);
+    const tail = run.catch(() => {}).then(() => { cs.forEach((c) => { c.busy -= 1; }); });
+    cs.forEach((c) => { c.busy += 1; c.tail = tail; });
+    return run;
+  }
+  // `keepalive` lets a save outlive the page. The browser allows 64 KB of
+  // such bodies at a time; a larger one goes as a normal request.
+  let keepBytes = 0;
+  async function sendPatch(id, body) {
+    const req = jsonReq('PATCH', body); const n = new Blob([req.body]).size;
+    const keep = keepBytes + n <= 60000;
+    if (keep) { keepBytes += n; req.keepalive = true; }
+    try { return await api(`/api/notes/${id}`, req); } finally { if (keep) keepBytes -= n; }
+  }
+  // Only ever called from inside the note's chain.
+  async function patchNote(e, body) {
+    const r = await sendPatch(e.id, body);
+    if (r.status === 200) landed(e, body, r.body);
+    return r;
+  }
+  // D2: a save moves the baseline to the form AS SENT and leaves the form
+  // alone — whatever was typed meanwhile is simply still unsaved.
+  function landed(e, body, row) {
+    e.stored = row; e.mark = false;
+    const sent = {};
+    Object.keys(e.baseP).forEach((k) => { if (k in body) sent[k] = body[k]; });
+    e.baseP = { ...e.baseP, ...sent };
+    chain(e.id).failed = null; // a failed older save must not be retried over this
+    paintFailed();
+    const qi = T.queue.findIndex((n) => n.id === row.id);
+    if (qi !== -1) T.queue[qi] = row;
+    // The same note reopened before this save landed, and not touched yet:
+    // it shows the older content.
+    if (E && E !== e && E.id === e.id && !E.armed && !isDirty()) { rebase(row); render(); }
+    refreshSave();
+  }
+  // A save the operator asked for. `mk` builds the body when its turn comes;
+  // null means there turned out to be nothing to send.
+  function saveNow(e, mk) {
+    clearTimeout(e.at);
+    return inChain([e.id], () => {
+      if (e.dead) return { status: 0, body: { error: 'This note has changed — open it again' } };
+      const body = mk();
+      return body ? patchNote(e, body) : null;
+    });
+  }
+  // After such a save the form takes the server's cleaned-up version, unless
+  // more was typed while it ran.
+  function adopt(e, row) {
+    if (E !== e) return;
+    if (!isDirty()) rebase(row);
+    render();
+  }
+  // D3: never the status, and never a blank text.
+  function autoBody(e) {
+    const p = payload(e.f, false, e);
+    if (!p.text) delete p.text;
+    return p;
+  }
+  const outstanding = (e) => e.mark || canon({ ...e.baseP, ...autoBody(e) }) !== canon(e.baseP);
+  const noteName = (e) => e.f.text.trim() || (e.stored && e.stored.text) || 'This note';
+  async function sendAuto(e, body) {
+    const c = chain(e.id);
+    c.auto += 1; refreshSave();
+    let r;
+    try { r = await patchNote(e, body); } finally { c.auto -= 1; }
+    if (r.status !== 200) { c.failed = { e, body, name: noteName(e) }; paintFailed(); }
+    refreshSave();
+    return r;
+  }
+  function autoSave(e) {
+    clearTimeout(e.at); e.at = 0; e.afrom = 0;
+    if (!e.id || !e.armed || e.dead || e.queued || !autosaveOn()) return;
+    const c = chain(e.id);
+    // Failed: the server may or may not have it, so send again even if the
+    // form is back to the old content.
+    const needed = () => outstanding(e) || !!(c.failed && c.failed.e === e);
+    if (!needed() && !c.busy) return;
+    e.queued = true; WAITING.add(e);
+    inChain([e.id], () => {
+      e.queued = false; WAITING.delete(e);
+      return !e.hold && !e.dead && needed() ? sendAuto(e, autoBody(e)) : null;
+    }).catch((err) => console.error(err));
+  }
+  // Called after every edit and every render: a changed form (re)starts the
+  // clock, whatever changed it.
+  function autoWatch() {
+    const e = E;
+    if (!e || !e.id || !e.armed || e.dead || !autosaveOn()) return;
+    const sig = canon(autoBody(e));
+    if (sig === e.sig) return;
+    e.sig = sig;
+    const now = Date.now();
+    if (!e.afrom) e.afrom = now;
+    clearTimeout(e.at);
+    e.at = setTimeout(() => autoSave(e), Math.max(0, Math.min(AUTO_QUIET, e.afrom + AUTO_MAX - now)));
+  }
+  // D4: the open note is being left (or, with `stay`, may be about to be).
+  function flushOpen(stay) {
+    if (!E || !E.id || E.dead || !autosaveOn()) return;
+    foldPed(stay);
+    autoSave(E);
+  }
+  // What the next page waits for before it reads: null when nothing is
+  // being saved.
+  function settling() {
+    const tails = [...CHAINS.values()].filter((c) => c.busy).map((c) => c.tail);
+    return tails.length ? Promise.race([Promise.all(tails), new Promise((ok) => { setTimeout(ok, LEAVE_WAIT); })]) : null;
+  }
+  // D6: delete, merge, replace, move. Runs behind whatever is being saved
+  // for the notes involved; the open note's own unsent autosave is dropped.
+  // `ok(r)` says whether the notes changed — then nothing older may follow.
+  function alone(ids, op, ok) {
+    const list = [...new Set(ids.filter(Boolean))];
+    const e = E && list.includes(E.id) ? E : null;
+    if (e) { clearTimeout(e.at); e.at = 0; e.afrom = 0; e.hold = true; }
+    list.forEach((id) => { chain(id).op += 1; });
+    return inChain(list, async () => {
+      try {
+        const r = await op();
+        if (ok(r)) {
+          list.forEach((id) => { chain(id).failed = null; });
+          if (e) e.dead = true;
+          paintFailed();
+        }
+        return r;
+      } finally {
+        list.forEach((id) => { chain(id).op -= 1; });
+        if (e) { e.hold = false; e.sig = null; if (E === e) autoWatch(); }
+      }
+    });
+  }
+  // D7: one message for every save that failed, until it is retried,
+  // overtaken by a newer save of the same note, or dismissed.
+  const failEl = document.createElement('div');
+  failEl.className = 'toast act savefail';
+  failEl.id = 'savefail';
+  failEl.setAttribute('role', 'alert');
+  function paintFailed() {
+    const f = [...CHAINS.values()].map((c) => c.failed).filter(Boolean);
+    failEl.classList.toggle('on', f.length > 0);
+    if (!f.length) { failEl.innerHTML = ''; return; }
+    const more = f.length > 1 ? ` and ${f.length - 1} more were` : ' was';
+    failEl.innerHTML = `<span>“${esc(f[f.length - 1].name)}”${more} not saved</span><button data-act="save-retry">Retry</button><button data-act="save-drop" aria-label="Dismiss">${ic('x')}</button>`;
+  }
+  function retryFailed() {
+    CHAINS.forEach((c, id) => {
+      const f = c.failed;
+      if (!f) return;
+      inChain([id], async () => {
+        if (c.failed !== f) return; // a newer save got there first
+        const r = await sendAuto(f.e, E === f.e ? autoBody(f.e) : f.body);
+        toast(r.status === 200 ? `Saved “${f.name}”` : errMsg(r, 'Could not save'));
+      }).catch((err) => console.error(err));
+    });
+  }
+  // The page is going away. A save whose turn has not come may never get
+  // one, so it is sent beside the running one — but never beside an
+  // operation that is changing the note.
+  function flushPage() {
+    flushOpen(true);
+    WAITING.forEach((e) => {
+      const c = chain(e.id);
+      if (c.busy > 1 && !c.op && !e.dead && outstanding(e)) sendPatch(e.id, autoBody(e));
+    });
+  }
 
   // stabbur-duplicates D1/D4: the identical set behind the editor banner.
   // Asked by VALUE (text, type, inflections as the form holds them right
@@ -874,11 +1072,16 @@
     if (!E || E.ctx !== 'note') return;
     const b = app.querySelector('#savebtn');
     if (!b) return;
-    const d = isDirty();
-    b.classList.toggle('clean', !d);
-    b.innerHTML = d ? '<span class="dirty"></span>Save' : 'Saved';
+    b.classList.toggle('clean', !isDirty());
+    b.innerHTML = saveLabel();
   }
-  function afterEdit() { refreshMarkers(); refreshSave(); checkIdentical(); }
+  const saveLabel = () => (E.id && chain(E.id).auto ? 'Saving…' : isDirty() ? '<span class="dirty"></span>Save' : 'Saved');
+  // `auto`: not the operator's doing (the automatic Continue, the empty-sense
+  // sweep), so it does not start autosave (D5).
+  function afterEdit(auto) {
+    if (!auto && E) E.armed = true;
+    refreshMarkers(); refreshSave(); checkIdentical(); autoWatch();
+  }
 
   /* ------------------------------------------------------ suggestions -- */
   // The operator's target languages, with the same fallback the lookups and
@@ -1579,7 +1782,20 @@
     gone.forEach(delSense);
     return gone.length > 0;
   }
-  const takeEx = (from, j) => (from === 'tray' ? E.f.unsorted_examples.splice(j, 1)[0] : sCard(from).examples.splice(j, 1)[0]);
+  // The examples of one owner: a sense's id, or `tray` for Unsorted.
+  const exList = (owner) => (owner === 'tray' ? E.f.unsorted_examples : (sCard(owner) || { examples: [] }).examples);
+  const takeEx = (from, j) => exList(from).splice(j, 1)[0];
+  // note-autosave-and-sense-layout D9: an example moves within its own list.
+  // Checked before `sSnap`, so a move to where it already is costs neither
+  // an undo step nor the redo stack.
+  function moveEx(owner, from, to) {
+    const list = exList(owner);
+    if (from === to || !list[from] || to < 0 || to >= list.length) return false;
+    sSnap();
+    list.splice(to, 0, list.splice(from, 1)[0]);
+    toastUndo(to < from ? 'Moved up' : 'Moved down');
+    return true;
+  }
   // SR4: a capped undo/redo STACK, not a single snapshot. `sSnap` pushes the
   // state BEFORE a change; a gesture that turns out to be a no-op pops its
   // own snapshot back off (`E.sx.undo.pop()`) rather than leaving a dead step.
@@ -1638,6 +1854,11 @@
     const zk = cut < 0 ? z : z.slice(0, cut); const zv = cut < 0 ? '' : z.slice(cut + 1);
     // D7: no abandoned gesture is silent — each says what was not applied.
     if (zk === 'card' && !sCard(zv)) { toast('That sense no longer exists — nothing was added or moved'); return; }
+    if (zk === 'row') {
+      const [owner, j, side] = zv.split(':');
+      if (moveEx(owner, +d.b, exDropAt(+d.b, +j, side))) afterEdit();
+      return;
+    }
     const abandon = (msg) => { E.sx.undo.pop(); toast(msg); };
     sSnap();
     if (d.kind === 'sug') {
@@ -1794,12 +2015,6 @@
       .filter((x) => !E.sx.used[x.id] && sugHasDef(keptSug(x))).length), 0);
   }
   const sensesSg = () => { const n = unusedSugs(); return `<button class="sg" data-act="sheet" data-kind="definitions" aria-label="Suggest senses" title="Suggest senses">${ic('spark')}${n ? `<b>${n}</b>` : ''}</button>`; };
-  function exRow(x, owner, j, hl) {
-    const d = S.vp === 'desktop';
-    return `<div class="ex2 ${hl ? 'hl' : ''}"><span class="eg" ${d ? `draggable="true" data-dg="ex:${owner}:${j}"` : ''}>${d ? ic('drag') : ''}</span>
-    <div class="et"><span contenteditable="plaintext-only" spellcheck="false" data-ed="ex:${owner}:${j}">${esc(x.nb)}</span>${SENSE_LANGS.filter((l) => l !== 'nb' && x[l]).map((l) => `<small>${esc(x[l])}</small>`).join('')}</div>
-    ${d ? `<button class="x" data-act="s-exdel" data-c="${owner}" data-i="${j}" aria-label="Remove example">${ic('x')}</button>` : `<button class="x" data-act="s-emenu" data-c="${owner}" data-i="${j}" aria-label="Move example">${ic('more')}</button>`}</div>`;
-  }
   // SR3: a pill. Desktop: click to edit inline, drag to merge/split, hover
   // × to delete. Phone: tap opens the action sheet (Edit/Move/Delete), no
   // drag (SM20 stands).
@@ -1822,7 +2037,7 @@
   }
   function exRow(x, owner, j, hl) {
     const d = S.vp === 'desktop';
-    return `<div class="ex2 ${hl ? 'hl' : ''}"><span class="eg" ${d ? `draggable="true" data-dg="ex:${owner}:${j}"` : ''}>${d ? ic('drag') : ''}</span>
+    return `<div class="ex2 ${hl ? 'hl' : ''}" data-drop="row:${owner}:${j}"><span class="eg" ${d ? `draggable="true" data-dg="ex:${owner}:${j}"` : ''}>${d ? ic('drag') : ''}</span>
     <div class="et"><span contenteditable="plaintext-only" spellcheck="false" data-ed="ex:${owner}:${j}">${esc(x.nb)}</span>${SENSE_LANGS.filter((l) => l !== 'nb' && x[l]).map((l) => `<small>${esc(x[l])}</small>`).join('')}</div>
     ${d ? `<button class="x" data-act="s-exdel" data-c="${owner}" data-i="${j}" aria-label="Remove example">${ic('x')}</button>` : `<button class="x" data-act="s-emenu" data-c="${owner}" data-i="${j}" aria-label="Move example">${ic('more')}</button>`}</div>`;
   }
@@ -2002,7 +2217,11 @@
         '<div class="sep"></div>', `<button class="mi danger" data-act="s-cdel">${ic('trash')} Delete ${circ(i + 1)}</button>`];
     }
     if (m.kind === 'ex') {
-      return ['<div class="mh">Move to</div>',
+      const n = exList(m.c).length;
+      return [
+        `<button class="mi" data-act="s-exmv" data-v="-1" ${m.i === 0 ? 'disabled' : ''}>${ic('upa')} Move up</button>`,
+        `<button class="mi" data-act="s-exmv" data-v="1" ${m.i >= n - 1 ? 'disabled' : ''}>${ic('dna')} Move down</button>`,
+        '<div class="mh">Move to</div>',
         ...E.f.senses.filter((c) => c._id !== m.c).map((c) => `<button class="mi" data-act="s-exto" data-v="${c._id}"><span class="nn">${sIdx(c._id) + 1}</span><span class="tx"><b>${esc(headText(c.definition) || '—')}</b></span></button>`),
         m.c !== 'tray' ? `<button class="mi" data-act="s-exto" data-v="tray">${ic('tray')} Unsorted</button>` : '',
         `<button class="mi" data-act="s-exto" data-v="new">${ic('plus')} New sense</button>`,
@@ -2203,7 +2422,6 @@
       <button class="pri" data-act="t-ready">Ready &amp; next <kbd>R</kbd></button></div></div>`;
     }
     if (ctx === 'note') {
-      const dirty = isDirty();
       return `<div class="bar"><div class="bari">
       <button class="ib" data-act="go" data-v="notes" aria-label="Back to notes">${ic('back')}${d ? 'Notes' : ''}</button>
       <div class="stseg" role="group" aria-label="Status"><button data-act="status" data-v="draft" aria-pressed="${E.f.status === 'draft'}"${E.stored && E.stored.status === 'ready' ? ' disabled title="A ready note is never un-marked — replace it instead"' : ''}>Draft</button><button data-act="status" data-v="ready" aria-pressed="${E.f.status === 'ready'}">Ready</button></div>
@@ -2211,7 +2429,7 @@
       ${d ? '<span class="sp"></span>' : ''}
       <button class="ib" data-act="menu" aria-label="More actions">${ic('more')}</button>
       ${prefillBtn()}
-      <button class="pri ${dirty ? '' : 'clean'}" data-act="save" id="savebtn">${dirty ? '<span class="dirty"></span>Save' : 'Saved'}</button></div></div>`;
+      <button class="pri ${isDirty() ? '' : 'clean'}" data-act="save" id="savebtn">${saveLabel()}</button></div></div>`;
     }
     return `<div class="bar"><div class="bari">${prefillBtn()}${d ? '<span class="sp"></span>' : ''}
       <button class="sec" data-act="new-save" data-v="draft">Save draft</button>
@@ -3742,9 +3960,10 @@
     const e0 = E;
     sh.busy = true; sh.confirm = false; render();
     // stabbur-refurbishing-fixes D5: Back to draft is /move with no type.
-    const r = sh.kind === 'move' || sh.kind === 'back'
-      ? await api(`/api/notes/${E.id}/move`, jsonReq('POST', { ...(sh.kind === 'move' ? { type: sh.to } : {}), draft_id: C.id, values: payload(E.f, false) }))
-      : await api(`/api/notes/${E.id}/replace`, jsonReq('POST', { draft_id: C.id }));
+    const [path, body] = sh.kind === 'move' || sh.kind === 'back'
+      ? ['move', { ...(sh.kind === 'move' ? { type: sh.to } : {}), draft_id: C.id, values: payload(E.f, false) }]
+      : ['replace', { draft_id: C.id }];
+    const r = await alone([e0.id, C.id], () => api(`/api/notes/${e0.id}/${path}`, jsonReq('POST', body)), (x) => x.status === 200);
     if (E !== e0) return;
     sh.busy = false;
     if (r.status !== 200) { if (sh.kind === 'back') sh.confirm = true; render(); toast(errMsg(r, sh.kind === 'move' ? 'Move failed' : sh.kind === 'back' ? 'Back to draft failed' : 'Replace failed')); return; }
@@ -4076,7 +4295,7 @@
         <div class="si"><div class="t" style="flex:1 1 100%"><small>Preview</small><span style="color:var(--val);font-size:16px">komme i vei · get going</span></div></div></section>
       ${prefillSection(s)}
       <section class="sg2"><h2>Triage ${saveStatusSpan('triage')}</h2>
-        <div class="si"><div class="t">Leaving a note<small>Send to back, Skip, Previous</small></div>${seg('triage_navigate_save', [['autosave', 'Autosave'], ['manual', 'Manual']])}</div></section>
+        <div class="si"><div class="t">Leaving a note<small>Saves as you edit and when you leave</small></div>${seg('triage_navigate_save', [['autosave', 'Autosave'], ['manual', 'Manual']])}</div></section>
       ${definitionsSection(s)}
       ${ipaSection(s)}
       ${audioSection(s)}
@@ -4180,42 +4399,72 @@
   // the next pill; emptying a pill deletes it. One undo step per commit —
   // the no-op paths (empty "new" pill, unchanged text) take none.
   let pedChain = false; let pedCancel = false;
-  function commitPed(el) {
-    const [c, l, iv] = el.dataset.ped.split(':');
-    const t = el.textContent.replace(/\s+/g, ' ').trim();
-    const chain = pedChain; pedChain = false;
-    E.sx.edit = null;
-    const s = sCard(c);
-    if (!s) { render(); return; }
+  // The storing half of a commit, no rendering: what the form changed by, or
+  // null for nothing.
+  function storePed(key, raw) {
+    const [c, l, iv] = key.split(':'); const s = sCard(c);
+    const t = raw.replace(/\s+/g, ' ').trim();
+    if (!s) return null;
     if (iv === 'new') {
-      if (t) {
-        const arr = s.definition[l] || [];
-        const k = pillKey(t);
-        // SR1: an equal pill already there adds nothing — not even an
-        // undo step.
-        if (!arr.some((p) => pillKey(p) === k)) {
-          sSnap();
-          (s.definition[l] || (s.definition[l] = [])).push(t);
-          afterEdit();
-        }
-      }
-      if (t && chain) E.sx.edit = { c, l, i: 'new' };
-      render(); if (E.sx.edit) focusPed(`${c}:${l}:new`);
-      return;
+      // SR1: an equal pill already there adds nothing — not even an undo
+      // step.
+      if (!t || (s.definition[l] || []).some((p) => pillKey(p) === pillKey(t))) return null;
+      sSnap();
+      (s.definition[l] || (s.definition[l] = [])).push(t);
+      return 'added';
     }
     const i = +iv; const arr = s.definition[l]; const old = arr && arr[i];
-    if (old == null) { render(); return; }
-    if (!t) {
-      sSnap(); arr.splice(i, 1); if (!arr.length) delete s.definition[l];
-      toastUndo('Deleted'); afterEdit();
-    } else if (t !== old) {
-      sSnap();
-      const dupAt = arr.findIndex((p, j) => j !== i && pillKey(p) === pillKey(t));
-      if (dupAt >= 0) arr.splice(i, 1); else arr[i] = t;
+    if (old == null || t === old) return null;
+    sSnap();
+    if (!t) { arr.splice(i, 1); if (!arr.length) delete s.definition[l]; return 'deleted'; }
+    const dupAt = arr.findIndex((p, j) => j !== i && pillKey(p) === pillKey(t));
+    if (dupAt >= 0) arr.splice(i, 1); else arr[i] = t;
+    return 'changed';
+  }
+  function commitPed(el) {
+    const [c, l, iv] = el.dataset.ped.split(':');
+    const chained = pedChain; pedChain = false;
+    const fold = E.sx.edit && E.sx.edit.fold;
+    E.sx.edit = null;
+    const s = sCard(c);
+    if (!s || (iv !== 'new' && (s.definition[l] || [])[+iv] == null)) { render(); return; }
+    const did = storePed(el.dataset.ped, el.textContent);
+    if (did) {
+      if (fold) E.sx.undo.pop(); // the fold already took this edit's undo step
+      if (did === 'deleted') toastUndo('Deleted');
       afterEdit();
     }
-    if (chain) E.sx.edit = { c, l, i: 'new' };
+    if (chained && (iv !== 'new' || el.textContent.trim())) E.sx.edit = { c, l, i: 'new' };
     render(); if (E.sx.edit) focusPed(`${c}:${l}:new`);
+  }
+  // note-autosave-and-sense-layout D4: a pill's text reaches the form only
+  // on blur, which leaving by Back never gives it. With `stay` the page is
+  // only hidden: the pill stays open as an edit of what was just stored, and
+  // a text that is empty or equals another pill waits for the real commit.
+  function foldPed(stay) {
+    const el = mainEl.querySelector('[data-ped]'); const ed = E.sx.edit;
+    if (!el || !ed) return;
+    const key = el.dataset.ped; const [c, l, iv] = key.split(':'); const s = sCard(c);
+    if (!stay) {
+      if (storePed(key, el.textContent)) E.armed = true;
+      E.sx.edit = null;
+      return;
+    }
+    const k = pillKey(el.textContent.replace(/\s+/g, ' ').trim());
+    if (!s || !k || (s.definition[l] || []).some((p, j) => String(j) !== iv && pillKey(p) === k)) return;
+    const old = iv === 'new' ? null : (s.definition[l] || [])[+iv];
+    if (!storePed(key, el.textContent)) return;
+    if (ed.fold) E.sx.undo.pop(); else ed.fold = { old, undo: E.sx.undo.length };
+    if (iv === 'new') { ed.i = s.definition[l].length - 1; el.dataset.ped = `${c}:${l}:${ed.i}`; }
+    afterEdit();
+  }
+  // Esc after such a fold still means "as it was before I started".
+  function unfoldPed() {
+    const { c, l, i, fold } = E.sx.edit; const s = sCard(c); const arr = s && s.definition[l];
+    if (!arr) return;
+    if (fold.old == null) { arr.splice(i, 1); if (!arr.length) delete s.definition[l]; } else arr[i] = fold.old;
+    if (E.sx.undo.length === fold.undo) E.sx.undo.pop();
+    afterEdit();
   }
   let renderQueued = false;
   function scheduleRender() {
@@ -4226,7 +4475,8 @@
     requestAnimationFrame(() => { renderQueued = false; render(); });
   }
   function render(opts = {}) {
-    if (sSweep()) setTimeout(() => { if (E) afterEdit(); }, 0);
+    if (sSweep()) setTimeout(() => { if (E) afterEdit(true); }, 0);
+    autoWatch();
     document.documentElement.classList.toggle('vp-phone', S.vp === 'phone');
     document.documentElement.classList.toggle('vp-desktop', S.vp === 'desktop');
     const sc = mainEl.querySelector('.scroll'); const st = (!opts.top && sc) ? sc.scrollTop : 0;
@@ -4251,7 +4501,7 @@
     const keepDates = S.pick && menuEl.dataset.k === S.pick.k && ['f:created', 'f:updated'].includes(S.pick.k) && menuEl.querySelector('input[type="date"]');
     if (keepDates || (dateEl && menuEl.contains(dateEl) && S.pick && menuEl.dataset.k === S.pick.k)) syncDateBits();
     else { menuEl.innerHTML = menuHtml(); menuEl.dataset.k = S.pick ? S.pick.k : ''; }
-    if (toastEl.parentNode !== app) app.appendChild(toastEl);
+    if (toastEl.parentNode !== app) app.append(failEl, toastEl);
     mainEl.querySelector('.scroll').scrollTop = st;
     const nb = mainEl.querySelector('.shb');
     if (nb && S.sheet && !S.sheet.anim) nb.scrollTop = shst;
@@ -4355,6 +4605,7 @@
       E.usedSha = A.sha; E.usedBlob = r.body.sha256;
     }
     if (['pos', 'inflections', 'stt'].includes(k)) S.sheet = null;
+    E.armed = true;
     render();
     toast(msg);
   }
@@ -4640,7 +4891,7 @@
     const G = E && E.gate;
     if (!G || !G.open || !G.run) { clearInterval(gateTick); return; }
     G.left -= 1;
-    if (G.left <= 0) { clearInterval(gateTick); agreeGate(); return; }
+    if (G.left <= 0) { clearInterval(gateTick); agreeGate(true); return; }
     paintRing();
   }
   function stopGate() { if (E && E.gate) { E.gate.run = false; clearInterval(gateTick); } }
@@ -4668,7 +4919,8 @@
   // Continue: the agreed headword, part of speech and paradigm land in the
   // Word section, then Stage 2 asks every other kind for THAT headword
   // with the part of speech as smia's hint (SM14).
-  async function agreeGate() {
+  // `auto`: the countdown pressed Continue, not the operator.
+  async function agreeGate(auto) {
     const G = E && E.gate;
     if (!G || !G.open) return;
     clearInterval(gateTick);
@@ -4695,7 +4947,7 @@
     // in Settings → Prefill.
     if (S.vp === 'phone' && ((settings().prefill || {}).next_tab_after_continue || {})[ctx] !== false) S.tab = 'sound';
     render();
-    afterEdit();
+    afterEdit(auto);
     const kinds = STAGE_KINDS.filter((k) => stageOf(k) === 2);
     const filled = await runSteps(kinds.map((k) => STAGE_STEP[k]), G.force);
     if (E !== e0) return;
@@ -4744,8 +4996,10 @@
   // The belt is a queue the operator works to the end, so every page is
   // fetched; the backstop is reported, never silent.
   async function loadQueue() {
+    flushOpen(); // picking another queue leaves the note too
     T.loading = true; E = null; S.sheet = null;
     render();
+    await settling();
     const queue = activeQueue();
     const collected = []; let total = 0; let ok = true; let truncated = false;
     if (queue) {
@@ -4770,6 +5024,7 @@
   // re-run providers over it. The Prefill control still works by hand.
   async function showTriageNote(opts = {}) {
     stopAudio();
+    flushOpen(); // anything typed while the last action ran
     if (T.index >= T.queue.length) { E = null; render(); return; }
     const note = T.queue[T.index];
     // The lemma lands inside newEditor, before any provider is asked — the
@@ -4780,12 +5035,11 @@
     // stabbur-senses-model SM15: Triage's "Prefill on open".
     if (opts.prefill !== false && ((settings().prefill || {}).on_open || {}).triage !== false) prefill(false, true);
   }
-  const autosaveOnNavigate = () => (settings().triage_navigate_save || 'autosave') !== 'manual';
   async function saveTriage() {
-    if (!E || !E.id) return null;
-    const r = await api(`/api/notes/${E.id}`, jsonReq('PATCH', payload(E.f, false)));
+    const e = E;
+    if (!e || !e.id) return null;
+    const r = await saveNow(e, () => payload(e.f, false, e));
     if (r.status !== 200) { toast(errMsg(r, 'Could not save')); return null; }
-    T.queue[T.index] = r.body;
     return r.body;
   }
   async function triageAction(fn) {
@@ -4795,11 +5049,11 @@
   }
   const tActions = {
     async ready() {
-      const p = payload(E.f, false); p.status = 'ready';
-      const r = await api(`/api/notes/${E.id}`, jsonReq('PATCH', p));
+      const e0 = E;
+      const r = await saveNow(e0, () => ({ ...payload(e0.f, false, e0), status: 'ready' }));
       if (r.status !== 200) { toast(errMsg(r, 'Could not save')); return; }
+      if (E !== e0) return; // left Triage meanwhile
       const text = E.f.text;
-      T.queue[T.index] = r.body;
       T.history.push({ type: 'accept', index: T.index, noteId: E.id });
       T.index += 1;
       // PN4: closes any open suggestion sheet before the next note renders
@@ -4810,15 +5064,18 @@
       toast(`“${text}” is ready`);
     },
     async skip() {
-      if (autosaveOnNavigate() && !(await saveTriage())) return;
+      const e0 = E;
+      if (autosaveOn() && !(await saveTriage())) return;
+      if (E !== e0) return;
       T.history.push({ type: 'skip', index: T.index });
       T.index += 1;
       await showTriageNote();
       toast('Skipped');
     },
     async back() {
-      const saved = autosaveOnNavigate() ? await saveTriage() : E.stored;
-      if (!saved) return;
+      const e0 = E;
+      const saved = autosaveOn() ? await saveTriage() : E.stored;
+      if (!saved || E !== e0) return;
       T.history.push({ type: 'sendback', index: T.index, noteId: E.id });
       T.queue.splice(T.index, 1);
       T.queue.push(saved);
@@ -4826,8 +5083,9 @@
       toast('Sent to the back of the queue');
     },
     async save() {
+      const e0 = E;
       const saved = await saveTriage();
-      if (saved) { rebase(saved); render(); toast('Saved'); }
+      if (saved) { adopt(e0, saved); toast('Saved'); }
     },
     // Everything `ready` does to the NOTE, and nothing it does to the
     // queue: the operator stays on this card (operator, 2026-11-23 —
@@ -4835,31 +5093,33 @@
     // note").
     async readyHere() {
       if (!E || !E.id) return;
-      const body = payload(E.f, false); body.status = 'ready';
-      const r = await api(`/api/notes/${E.id}`, jsonReq('PATCH', body));
+      const e0 = E;
+      const r = await saveNow(e0, () => ({ ...payload(e0.f, false, e0), status: 'ready' }));
       if (r.status !== 200) { toast(errMsg(r, 'Could not save')); return; }
-      T.queue[T.index] = r.body;
-      rebase(r.body);
-      render();
+      adopt(e0, r.body);
       toast(`Saved — “${r.body.text}” is ready`);
     },
     async del() {
       const id = E.id; const text = E.f.text;
-      const r = await api(`/api/notes/${id}`, { method: 'DELETE' });
-      if (r.status !== 204 && r.status !== 200) { toast(errMsg(r, 'Delete failed')); return; }
+      const e0 = E;
+      const r = await alone([id], () => api(`/api/notes/${id}`, { method: 'DELETE' }), isDeleted);
+      if (!isDeleted(r)) { toast(errMsg(r, 'Delete failed')); return; }
       dropFromQueue([id]);
+      if (E !== e0) return;
       await showTriageNote();
       toast(`Deleted “${text}”`);
     },
     async dup() {
-      const saved = isDirty() ? await saveTriage() : E.stored;
-      if (!saved) return;
+      const e0 = E;
+      const r0 = await saveNow(e0, () => (isDirty(e0) ? payload(e0.f, false, e0) : null));
+      if (r0 && r0.status !== 200) { toast(errMsg(r0, 'Could not save')); return; }
+      const saved = e0.stored;
       const r = await api(`/api/notes/${saved.id}/duplicate`, { method: 'POST' });
       if (r.status !== 201) { toast(errMsg(r, 'Could not duplicate')); return; }
+      if (E !== e0) return;
       S.copyOf[r.body.id] = saved.text;
       T.queue.splice(T.index + 1, 0, r.body);
-      rebase(saved);
-      render();
+      adopt(e0, saved);
       toast('Duplicated — the copy is next in the queue');
     },
   };
@@ -4869,7 +5129,9 @@
   async function goPrevious() {
     const entry = T.history.pop();
     if (!entry) { toast('Nothing to go back to'); return; }
-    if (E && autosaveOnNavigate()) await saveTriage();
+    const e0 = E;
+    if (E && autosaveOn()) await saveTriage();
+    if (E !== e0 || S.page !== 'triage') return;
     if (entry.type === 'sendback') {
       const idx = T.queue.findIndex((n) => n.id === entry.noteId);
       if (idx !== -1) { const [n] = T.queue.splice(idx, 1); T.queue.splice(entry.index, 0, n); }
@@ -4912,29 +5174,30 @@
 
   /* ------------------------------------------------------ note actions -- */
   async function saveNote() {
-    if (!isDirty()) { toast('Saved'); return; }
-    const r = await api(`/api/notes/${E.id}`, jsonReq('PATCH', payload(E.f, true)));
-    if (r.status !== 200) { toast(errMsg(r, 'Could not save')); return; }
-    rebase(r.body);
-    render();
+    const e0 = E;
+    const r = await saveNow(e0, () => (isDirty(e0) ? payload(e0.f, true, e0) : null));
+    if (r && r.status !== 200) { toast(errMsg(r, 'Could not save')); return; }
+    if (r) adopt(e0, r.body);
     toast('Saved');
   }
   async function duplicateNote() {
-    if (isDirty()) {
-      const r = await api(`/api/notes/${E.id}`, jsonReq('PATCH', payload(E.f, true)));
-      if (r.status !== 200) { toast(errMsg(r, 'Could not save before duplicating')); return; }
-      rebase(r.body);
-    }
-    const r = await api(`/api/notes/${E.id}/duplicate`, { method: 'POST' });
+    const e0 = E;
+    const r0 = await saveNow(e0, () => (isDirty(e0) ? payload(e0.f, true, e0) : null));
+    if (r0 && r0.status !== 200) { toast(errMsg(r0, 'Could not save before duplicating')); return; }
+    if (r0) adopt(e0, r0.body);
+    const r = await api(`/api/notes/${e0.id}/duplicate`, { method: 'POST' });
     if (r.status !== 201) { toast(errMsg(r, 'Could not duplicate')); return; }
+    if (E !== e0) return;
     S.copyOf[r.body.id] = E.f.text;
     S.pendingToast = 'Duplicated — opened copy';
     location.hash = `#/notes/${r.body.id}`;
   }
+  const isDeleted = (r) => r.status === 204 || r.status === 200;
   async function deleteNote() {
-    const text = E.f.text;
-    const r = await api(`/api/notes/${E.id}`, { method: 'DELETE' });
-    if (r.status !== 204 && r.status !== 200) { toast(errMsg(r, 'Delete failed')); return; }
+    const e0 = E; const text = E.f.text;
+    const r = await alone([e0.id], () => api(`/api/notes/${e0.id}`, { method: 'DELETE' }), isDeleted);
+    if (!isDeleted(r)) { toast(errMsg(r, 'Delete failed')); return; }
+    if (E !== e0) { toast(`Deleted “${text}”`); return; }
     S.pendingToast = `Deleted “${text}”`;
     location.hash = '#/notes';
   }
@@ -4964,8 +5227,11 @@
     if (editorSide && md.awayId === E.id) body.absorbed_values = { [E.id]: payload(E.f, E.ctx === 'note') };
     if (md.awayReady) body.replace = { [md.awayId]: ci.C.id };
     sh.busy = true; sh.confirm = false; render();
-    const r = await api('/api/notes/merge', jsonReq('POST', body));
-    if (S.sheet !== sh) return;
+    const e0 = E;
+    const r = await alone([md.keepId, md.awayId, md.awayReady && ci.C.id], () => api('/api/notes/merge', jsonReq('POST', body)), (x) => x.status === 200);
+    // A sheet closed meanwhile does not undo the merge: the open note still
+    // has to show what it now holds.
+    if (editorSide ? E !== e0 : S.sheet !== sh) return;
     sh.busy = false;
     if (r.status !== 200) { render(); toast(errMsg(r, 'Merge failed')); return; }
     const deleted = r.body.deleted_ids || body.absorbed_ids;
@@ -5175,15 +5441,22 @@
     if (['triage', 'notes', 'dups', 'settings'].includes(parts[0])) return { page: parts[0] };
     return { page: 'notes' };
   }
+  let routeSeq = 0;
   async function router() {
+    const mine = ++routeSeq;
+    flushOpen(); // reads the open pill from the page, so before anything changes
     const r = parseHash();
     stopAudio();
     S.page = r.page; S.id = r.id || null;
     S.sheet = null; S.menu = null; S.confirm = null; S.pick = null; S.tab = 'word'; S.dpop = false; S.sact = null; S.spop = null;
     xClose(); X.fresh = null;
-    if (!editorCtx()) E = null;
+    E = null; S.notFound = false;
+    if (r.page === 'triage') T.loading = true;
     if (S.pendingToast) { toast(S.pendingToast); S.pendingToast = null; }
     render({ top: true });
+    // The page being entered may show the note just left.
+    const saves = settling();
+    if (saves) { await saves; if (mine !== routeSeq) return; }
     try {
       if (r.page === 'triage') await enterTriage();
       else if (r.page === 'note') await enterNote(r.id);
@@ -5371,11 +5644,24 @@
     if (d.kind === 'sug') return zk === 'card' || zk === 'gap';
     if (d.kind === 'card') return zk === 'gap';
     if (d.kind === 'pill') return (zk === 'card' && zv !== d.c) || zk === 'gap';
+    if (d.kind === 'ex' && zk === 'row') return zv.split(':')[0] === d.a;
     if (d.kind === 'ex') return (zk === 'card' && zv !== d.a) || zk === 'gap' || (zk === 'tray' && d.a !== 'tray');
     if (d.kind === 'rl') return zk === 'card' || zk === 'gap';
     if (d.kind === 'sugex' || d.kind === 'rex') return zk === 'card' || zk === 'gap' || zk === 'tray';
     return false;
   }
+  // The nearest zone that ACCEPTS the drag, not the nearest zone: an example
+  // row sits inside its sense, and only takes examples of its own list.
+  function sZone(t) {
+    let z = t && t.closest && t.closest('[data-drop]');
+    while (z && !sDropOk(SDR, z.dataset.drop)) z = z.parentElement && z.parentElement.closest('[data-drop]');
+    return z || null;
+  }
+  // Which half of a row the pointer is in, and the index an example taken
+  // from `from` ends up at when dropped there.
+  const rowSide = (z, y) => { const r = z.getBoundingClientRect(); return y < r.top + r.height / 2 ? 'b' : 'a'; };
+  const exDropAt = (from, j, side) => { const at = j + (side === 'a' ? 1 : 0); return from < at ? at - 1 : at; };
+  const sUnmark = (z) => { if (z) z.classList.remove('over', 'ins-b', 'ins-a'); };
   const sHint = (d, id) => {
     const n = circ(sIdx(id) + 1);
     if (d.kind === 'sug') return `Merge into ${n}`;
@@ -5409,24 +5695,33 @@
   });
   app.addEventListener('dragover', (e) => {
     if (!SDR) return;
-    const z = e.target.closest && e.target.closest('[data-drop]');
-    if (!z || !sDropOk(SDR, z.dataset.drop)) { if (sOver) { sOver.classList.remove('over'); sOver = null; } return; }
+    const z = sZone(e.target);
+    if (!z) { sUnmark(sOver); sOver = null; return; }
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
+    if (z.dataset.drop.startsWith('row:')) {
+      // No line where dropping would change nothing.
+      const side = rowSide(z, e.clientY); const j = +z.dataset.drop.split(':')[2];
+      if (sOver !== z) { sUnmark(sOver); sOver = z; }
+      const moves = exDropAt(+SDR.b, j, side) !== +SDR.b;
+      z.classList.toggle('ins-b', moves && side === 'b'); z.classList.toggle('ins-a', moves && side === 'a');
+      return;
+    }
     if (sOver !== z) {
-      if (sOver) sOver.classList.remove('over');
+      sUnmark(sOver);
       sOver = z; z.classList.add('over');
       if (z.dataset.drop.startsWith('card:')) z.dataset.hint = sHint(SDR, z.dataset.drop.slice(5));
     }
   });
   app.addEventListener('drop', (e) => {
     if (!SDR) return;
-    const z = e.target.closest && e.target.closest('[data-drop]');
-    if (!z || !sDropOk(SDR, z.dataset.drop)) return;
+    const z = sZone(e.target);
+    if (!z) return;
     e.preventDefault();
     const d = SDR;
+    const at = z.dataset.drop.startsWith('row:') ? `${z.dataset.drop}:${rowSide(z, e.clientY)}` : z.dataset.drop;
     sEndDrag();
-    sPerform(d, z.dataset.drop);
+    sPerform(d, at);
     render();
     // A Related-drawer pull's "Used" mark lives in the drawer's own DOM
     // (xLayer), which render() does not touch.
@@ -5481,7 +5776,7 @@
     if (r.status !== 200 || !r.body.sha256) { toast(errMsg(r, 'Upload failed')); return false; }
     setAudio(r.body.sha256, `upload · ${file.name}`, 'upload');
     S.sheet = null;
-    render();
+    render(); afterEdit();
     toast(`Uploaded ${file.name}`);
     return true;
   }
@@ -5572,7 +5867,7 @@
     try { const u = new URL(url); short = `${u.host}/…/${u.pathname.split('/').filter(Boolean).pop() || ''}`; } catch { /* keep */ }
     setAudio(r.body.sha256, `url · ${short}`, 'clipboard');
     S.sheet = null;
-    render();
+    render(); afterEdit();
     toast('Captured from clipboard');
   }
 
@@ -5619,7 +5914,9 @@
       case 'pick': if (S.pick && S.pick.k === b.dataset.pick) S.pick = null; else openPick(b); render(); break;
       case 'pickv': {
         const D = pickDef(S.pick.k);
+        const e0 = E; const was = E && canon(payload(E.f, false));
         if (D) D.set(v);
+        if (E && E === e0 && canon(payload(E.f, false)) !== was) E.armed = true;
         if (!D || !D.multi) S.pick = null;
         render();
         if (E && D && S.pick === null && E.customPos) app.querySelector('#f_posc')?.focus();
@@ -5652,7 +5949,7 @@
       case 'cplay': previewToggle(b.dataset.key, b.dataset.url); break;
       case 'play': playSelection(); break;
       case 'tradd': E.f.translations.push({ lang: (settings().default_target_langs || [])[0] || 'en', text: '' }); render(); { const A = app.querySelectorAll('[data-f="trt"]'); A[A.length - 1]?.focus(); } afterEdit(); break;
-      case 'trdel': E.f.translations.splice(+b.dataset.i, 1); render(); break;
+      case 'trdel': E.f.translations.splice(+b.dataset.i, 1); render(); afterEdit(); break;
       case 'clip': clipCapture(); break;
       case 'upload': document.getElementById('fileIn').click(); break;
       case 'rsearch': runReuse(); break;
@@ -5660,7 +5957,7 @@
         const n = S.sheet && S.sheet.reuse && (S.sheet.reuse.rows || []).find((x) => x.id === v);
         if (!n) break;
         setAudio(n.audio_blob, `note · ${n.text}`, `note “${n.text}”`);
-        S.sheet = null; render(); toast(`Attached the recording from “${n.text}”`);
+        S.sheet = null; render(); afterEdit(); toast(`Attached the recording from “${n.text}”`);
         break;
       }
       case 'similar': {
@@ -5792,10 +6089,12 @@
       case 't-ready-here': S.menu = null; render(); triageAction(tActions.readyHere); break;
       case 'n-ready': S.menu = null; E.f.status = 'ready'; render(); saveNote(); break;
       case 'tdup': S.menu = null; render(); triageAction(tActions.dup); break;
-      case 'prefill': prefill(); break;
-      case 'prefill-force': S.menu = null; render(); prefill(true); break;
+      case 'prefill': if (E) E.armed = true; prefill(); break;
+      case 'prefill-force': S.menu = null; if (E) E.armed = true; render(); prefill(true); break;
       case 'status': if (v !== 'ready' && E.stored && E.stored.status === 'ready') break; E.f.status = v; render(); break;
       case 'save': saveNote(); break;
+      case 'save-retry': retryFailed(); break;
+      case 'save-drop': CHAINS.forEach((c) => { c.failed = null; }); paintFailed(); break;
       case 'dup': S.menu = null; render(); duplicateNote(); break;
       case 'new-save': createNote(v); break;
       case 'open': go(`notes/${v}`); break;
@@ -5852,7 +6151,7 @@
         render(); break;
       }
       case 'g-agree': agreeGate(); break;
-      case 'g-reopen': prefill(); break;
+      case 'g-reopen': if (E) E.armed = true; prefill(); break;
       // ---- the senses editor (Item C)
       case 's-exp': E.sx.open[b.dataset.c] = !E.sx.open[b.dataset.c]; render(); break;
       case 's-cg': E.sx.cg[v] = b.getAttribute('aria-expanded') !== 'true'; render(); break;
@@ -5923,6 +6222,7 @@
         const z = v === 'tray' ? 'tray' : v === 'new' ? `gap:${E.f.senses.length}` : `card:${v}`;
         sPerform({ kind: 'ex', a: sMenuWas.c, b: sMenuWas.i }, z); render(); break;
       }
+      case 's-exmv': if (sMenuWas && moveEx(sMenuWas.c, sMenuWas.i, sMenuWas.i + Number(v))) afterEdit(); render(); break;
       case 's-exdel': sSnap(); takeEx(b.dataset.c, +b.dataset.i); toastUndo('Deleted'); render(); afterEdit(); break;
       case 's-exadd': { const c = sCard(b.dataset.c); if (!c) break; c.examples.push({ nb: '' }); render(); focusEd(`ex:${c._id}:${c.examples.length - 1}`); break; }
       case 's-ldel': { const c = sCard(b.dataset.c); if (!c) break; sSnap(); delete c.definition[b.dataset.l]; render(); afterEdit(); break; }
@@ -6009,7 +6309,7 @@
     // which the next tick's check sees as still typing).
     if (dateHold && el && el.dataset && el.dataset.in) { setTimeout(() => { if (dateHold && !typingDate()) { dateHold = false; render(); } }, 0); return; }
     if (!el || !el.dataset || el.dataset.ped == null || !E) return;
-    if (pedCancel) { pedCancel = false; E.sx.edit = null; render(); return; }
+    if (pedCancel) { pedCancel = false; if (E.sx.edit && E.sx.edit.fold) unfoldPed(); E.sx.edit = null; render(); return; }
     commitPed(el);
   });
   document.addEventListener('input', (e) => {
@@ -6256,7 +6556,16 @@
     if (X.open || X.pop) { X.menu = null; renderXSheet(); renderXPop(); renderXMenu(); }
   });
   window.addEventListener('hashchange', router);
-  window.addEventListener('beforeunload', (e) => { if (E && E.ctx !== 'triage' && isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+  // With autosave on, only what it has not stored is worth a warning: a
+  // failed save, a Ready not yet saved, a note never saved at all.
+  function unsaved() {
+    if (!autosaveOn()) return !!E && E.ctx !== 'triage' && isDirty();
+    return [...CHAINS.values()].some((c) => c.failed)
+      || (!!E && ((E.ctx === 'note' && E.f.status !== E.baseP.status) || (E.ctx === 'new' && isDirty())));
+  }
+  window.addEventListener('beforeunload', (e) => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushOpen(true); });
+  window.addEventListener('pagehide', flushPage);
 
   /* -------------------------------------------------------------- boot -- */
   loadSettings().then(router);

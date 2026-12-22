@@ -780,7 +780,7 @@ a.ob{text-decoration:none}
 .sn.open .snt .d:focus{border-bottom-color:var(--accent)}
 .snt .d:empty::before{content:"definition";color:var(--faint)}
 .snt .hl2,.hl2{font:500 9.5px var(--f-mono);text-transform:uppercase;color:var(--faint);margin-right:6px;vertical-align:1px}
-.cpx{font:12.5px var(--f-mono);color:var(--mute);margin-left:7px;outline:none;border-bottom:1px dashed var(--line-2);padding:0 2px;cursor:text;white-space:nowrap}
+.cpx{font:12.5px var(--f-mono);color:var(--mute);margin-left:7px;outline:none;border-bottom:1px dashed var(--line-2);padding:0 2px;cursor:text;max-width:100%;overflow-wrap:anywhere}
 .cpx:empty::before{content:attr(data-ph);color:var(--faint)}
 .cpx:focus{border-bottom:1px solid var(--accent);color:var(--ink-2)}
 .cpx:not(:empty){border-bottom-color:transparent}
@@ -1040,6 +1040,11 @@ a.cd.lk:hover b{color:var(--accent)}
 .toast.act:not(.on){pointer-events:none}
 .toast.act button{color:var(--bg);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .toast .sepd{opacity:.5}
+/* a failed autosave: stays until it is dealt with; a passing toast sits above it */
+.savefail span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.savefail button{flex:none}
+.savefail svg.i{display:block;width:14px;height:14px}
+.savefail.on + .toast{bottom:130px}
 .vp-desktop .drw .toast{left:calc((100% - min(460px,100%)) / 2)}
 .aud.playing .wv::after{animation-duration:var(--pd,1.3s)}
 
@@ -1072,9 +1077,11 @@ a.cd.lk:hover b{color:var(--accent)}
 .tl .lang{margin-top:3px}
 
 /* pills */
-.pls{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0;border-radius:999px;transition:background .12s,box-shadow .12s}
+.pls{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0;max-width:100%;border-radius:999px;transition:background .12s,box-shadow .12s}
 .pls.over{background:var(--accent-soft);box-shadow:0 0 0 4px var(--accent-soft)}
-.pi{position:relative;display:inline-flex;align-items:center;height:24px;padding:0 9px;border:1px solid var(--line-2);border-radius:999px;background:var(--surface);color:var(--val);font-size:14px;line-height:1;white-space:nowrap;outline:none}
+/* A long pill wraps (note-autosave-and-sense-layout D8). 18 + 2×2 + borders is
+   the 24px one-line height, and a 12px radius is that height's full round. */
+.pi{position:relative;display:inline-flex;align-items:center;min-height:24px;max-width:100%;padding:2px 9px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface);color:var(--val);font-size:14px;line-height:18px;overflow-wrap:anywhere;outline:none}
 .sn:not(.open) .pi{border-color:transparent;background:var(--sunk)}
 .sn.open .pi[data-act]{cursor:pointer}
 .vp-desktop .sn.open .pi[draggable]{cursor:grab}
@@ -1099,6 +1106,11 @@ a.cd.lk:hover b{color:var(--accent)}
 .vp-phone .ex2 .et[data-act]{cursor:pointer}
 .et small i,.xv i,.spl .hl2,.ex2 .et small i{font:500 9px var(--f-mono);font-style:normal;text-transform:uppercase;color:var(--faint);margin-right:5px;letter-spacing:.03em}
 .ex2.dragsrc{opacity:.35}
+/* where a dragged example will land within its own list */
+.ex2.ins-b,.ex2.ins-a{position:relative}
+.ex2.ins-b::before,.ex2.ins-a::after{content:"";position:absolute;left:0;right:0;height:2px;border-radius:1px;background:var(--accent);pointer-events:none}
+.ex2.ins-b::before{top:-1px}
+.ex2.ins-a::after{bottom:-1px}
 .tray.empty{display:none}
 [data-drag="ex"] .tray.empty{display:block;min-height:44px}
 .vp-phone .tray{padding-left:12px}
@@ -1108,7 +1120,7 @@ a.cd.lk:hover b{color:var(--accent)}
 
 /* suggestion sheet rows: pills + their examples */
 .spl{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:1px 0}
-.pi.sm{height:22px;padding:0 8px;font-size:13.5px;color:var(--ink);background:transparent}
+.pi.sm{min-height:22px;padding:1px 8px;font-size:13.5px;color:var(--ink);background:transparent}
 .sxl{display:flex;flex-direction:column;margin-top:5px}
 .sx,.xs,.xe{display:flex;align-items:flex-start;gap:8px;border-radius:5px;padding:2px 4px;margin:0 -4px}
 .sx{font-size:12.5px;color:var(--mute)}
