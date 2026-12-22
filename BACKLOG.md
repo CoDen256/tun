@@ -1,6 +1,7 @@
 # System-Wide Master Backlog
 
 ## Quick Log (Manual Dump)
+quick feature for  smia settings: for each user add a preview example of the audio of that user. 
 
 - mjolnir builder: `projector.js` no longer accepts the legacy `'` / `"` tone
   spellings in a note's transcription (only `¹`/`²`), but
