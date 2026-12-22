@@ -4395,10 +4395,10 @@
   }
   function focusEd(k) { const el = app.querySelector(`[data-ed="${CSS.escape(k)}"]`); if (el) { el.focus(); placeCaret(el, null); } }
   function focusPed(k) { const el = app.querySelector(`[data-ped="${CSS.escape(k)}"]`); if (el) { el.focus(); placeCaret(el, null); } }
-  // SR3: a pill's inline edit. Enter saves, Esc cancels, "," saves and opens
-  // the next pill; emptying a pill deletes it. One undo step per commit —
+  // SR3: a pill's inline edit. Enter saves, Esc cancels, "," is plain
+  // text; emptying a pill deletes it. One undo step per commit —
   // the no-op paths (empty "new" pill, unchanged text) take none.
-  let pedChain = false; let pedCancel = false;
+  let pedCancel = false;
   // The storing half of a commit, no rendering: what the form changed by, or
   // null for nothing.
   function storePed(key, raw) {
@@ -4423,7 +4423,6 @@
   }
   function commitPed(el) {
     const [c, l, iv] = el.dataset.ped.split(':');
-    const chained = pedChain; pedChain = false;
     const fold = E.sx.edit && E.sx.edit.fold;
     E.sx.edit = null;
     const s = sCard(c);
@@ -4434,8 +4433,7 @@
       if (did === 'deleted') toastUndo('Deleted');
       afterEdit();
     }
-    if (chained && (iv !== 'new' || el.textContent.trim())) E.sx.edit = { c, l, i: 'new' };
-    render(); if (E.sx.edit) focusPed(`${c}:${l}:new`);
+    render();
   }
   // note-autosave-and-sense-layout D4: a pill's text reaches the form only
   // on blur, which leaving by Back never gives it. With `stay` the page is
@@ -6440,12 +6438,10 @@
 
   document.addEventListener('keydown', (e) => {
     const t = e.target;
-    // SR3: a pill's inline edit — Enter saves, Esc cancels, "," saves and
-    // opens the next pill.
+    // SR3: a pill's inline edit — Enter saves, Esc cancels; "," is plain text.
     if (t.dataset && t.dataset.ped != null) {
       if (e.key === 'Enter') { e.preventDefault(); t.blur(); return; }
       if (e.key === 'Escape') { e.preventDefault(); pedCancel = true; t.blur(); return; }
-      if (e.key === ',') { e.preventDefault(); pedChain = true; t.blur(); return; }
       return;
     }
     // SR4: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y step through the senses undo/redo
