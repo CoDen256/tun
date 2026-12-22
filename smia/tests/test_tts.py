@@ -97,6 +97,8 @@ def test_filmot_is_a_links_provider_not_tts(monkeypatch):
     a real answer about a real word rather than a permanent property of the
     provider."""
     monkeypatch.setenv("INTERNAL_TOKEN", "test-token")
+    # forvo is on `/tts` only with an API key, whatever this machine's .env has.
+    monkeypatch.setenv("FORVO_TOKEN", "test-token")
     resp = real_app.test_client().get("/providers", headers={"Authorization": "Bearer test-token"})
     assert resp.status_code == 200
     body = resp.get_json()
