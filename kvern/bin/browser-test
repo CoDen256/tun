@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Runs kvern's browser checks — the mockup's own 72, ported (task 4.9) —
+# against a RUNNING kvern.
+#
+#   bin/browser-test                     all seven passes
+#   bin/browser-test -k funcsearch       one of them
+#   KVERN_URL=http://127.0.0.1:5059 bin/browser-test
+#
+# WHY A CONTAINER. This host has a Chrome but Playwright's bundled driver
+# does not run on it (NixOS: the driver's greenlet wants a libstdc++ that is
+# not on the default path, measured), and there is no CI to install one in
+# (D152). Microsoft's Playwright image has the browsers but NOT the Python
+# package, so this adds it — the same "borrow an image and add the dev deps"
+# shape as smia/bin/test, cached after the first run.
+#
+# THE WORLD UNDER TEST must already be the mockup's: see bin/seed-mockup-world.
+# This script does not seed, on purpose — a test harness that silently
+# reseeds hides the difference between "the UI is wrong" and "the data is".
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+URL="${KVERN_URL:-http://127.0.0.1:5059}"
+TOKEN="${INTERNAL_TOKEN:-$(grep '^INTERNAL_TOKEN=' ../.env | cut -d= -f2-)}"
+[ -n "$TOKEN" ] || { echo "bin/browser-test: no INTERNAL_TOKEN" >&2; exit 2; }
+
+curl -fsS -o /dev/null -H "Authorization: Bearer $TOKEN" "$URL/_health" \
+  || { echo "bin/browser-test: nothing healthy at $URL" >&2; exit 2; }
+
+IMAGE=kvern-browser-test
+{
+  echo "FROM mcr.microsoft.com/playwright/python:v1.49.1-noble"
+  echo "RUN pip install --no-cache-dir playwright==1.49.1 pytest==8.3.4"
+} | docker build -q -t "$IMAGE" - >/dev/null
+
+mkdir -p tests/browser/screens
+tty=(); [ -t 1 ] && tty=(-t)
+exec docker run --rm -i "${tty[@]}" --network host \
+  -v "$PWD:/kvern" -w /kvern \
+  -v "$PWD/../openspec/changes/kvern/mockups:/mockups:ro" \
+  -e "KVERN_URL=$URL" -e "KVERN_TOKEN=$TOKEN" \
+  "$IMAGE" python -m pytest tests/browser -p no:cacheprovider "$@"

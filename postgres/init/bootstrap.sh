@@ -1,6 +1,7 @@
 #!/bin/sh
-# Creates the six databases and six roles, idempotently, ON EVERY BOOT.
-# (Five until ore-calst-clone added `ore`, 2026-11-30.)
+# Creates the seven databases and seven roles, idempotently, ON EVERY BOOT.
+# (Five until ore-calst-clone added `ore`, 2026-11-30; six until the kvern
+# change added `kvern`, 2026-12-22.)
 #
 # WHY NOT /docker-entrypoint-initdb.d: Postgres runs that directory ONLY when
 # it initialises a fresh data directory. If a first attempt half-fails and the
@@ -15,7 +16,7 @@
 # running it twice — the second run must be a no-op and still exit 0.
 #
 # ROLE PASSWORDS are DERIVED, not typed: each is "<POSTGRES_PASSWORD>_<db>".
-# One value in the root .env, five distinct role passwords, and compose can
+# One value in the root .env, seven distinct role passwords, and compose can
 # build each DATABASE_URL by the same concatenation. Distinct matters: with one
 # shared password any service could authenticate as another role and reach its
 # database, since a password is what the server checks, not which container
@@ -28,7 +29,7 @@ set -eu
 export PGUSER=tunadmin
 export PGPASSWORD="$POSTGRES_PASSWORD"
 
-DATABASES="mjolnir stabbur smia phonexa shadow ore"
+DATABASES="mjolnir stabbur smia phonexa shadow ore kvern"
 CONN_LIMIT="${PG_ROLE_CONNECTION_LIMIT:-20}"
 
 log() { echo "[bootstrap] $*"; }

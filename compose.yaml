@@ -44,6 +44,12 @@ include:
   # colliding name wins, and `shadow-backend` collides with nothing.
   - ./shadow/compose.yaml
   - ./ore/compose.yaml
+  # kvern: search over NRK's subtitles. Two processes from one image — the
+  # backend serves, the crawler writes — so redeploying the UI never
+  # interrupts a two-day crawl (design K1). Neither publishes a port here;
+  # kvern/compose.override.yaml does that only for `cd kvern && docker
+  # compose up`.
+  - ./kvern/compose.yaml
   # backup owns its own compose file since `backup-console` — it was the
   # one project declared inline here, and so the one project that could
   # not be brought up standalone. The `backup-repo-clone` volume moved
@@ -66,8 +72,8 @@ services:
     restart: unless-stopped
     environment:
       # One cluster now (D155) — this is the only server there is, and all
-      # six databases (five until `ore`, D170) are reachable from it with each
-      # service's own role.
+      # seven databases (five until `ore`, D170; six until `kvern`) are
+      # reachable from it with each service's own role.
       ADMINER_DEFAULT_SERVER: postgres
     ports:
       - "127.0.0.1:8082:8080"

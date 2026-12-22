@@ -1,0 +1,106 @@
+# kvern — search over NRK's subtitles (the change `openspec/changes/kvern`).
+#
+# The shared cluster (D155). kvern runs no Postgres of its own: `include:`
+# pulls in the one cluster, where postgres/init/bootstrap.sh creates the
+# `kvern` database and role on every boot (D156). The same fragment included
+# by several projects deduplicates.
+include:
+  - ../postgres/compose.yaml
+
+# kvern's own stack — usable standalone and as one of the files the root
+# compose.yaml `include:`s. Standalone, Compose reads the .env of the
+# directory it runs in, so pass the root one:
+#
+#   cd kvern && docker compose --env-file ../.env up -d --build
+#
+# TWO PROCESSES FROM ONE IMAGE (design K1). `kvern-crawler` writes — NRK, the
+# files, the database and the search index — and `kvern-backend` serves the
+# API and the UI read-only. Redeploying the UI therefore never interrupts a
+# two-day crawl, and a stuck crawl never slows a search down. They talk
+# through the database alone: the UI writes the WANTED state (running or
+# paused, speed, order, "check now") and the crawler reads it before every
+# request, which is why a changed setting applies from the next programme
+# with no restart anywhere.
+#
+# Service names `kvern-backend` / `kvern-crawler`: <project>-<role>, so the
+# compose key and the network hostname are the same string (D152). Host port
+# publishing lives in compose.override.yaml, loaded only when you run from
+# inside this directory.
+services:
+  kvern-backend:
+    build: &kvern-build
+      # Repository root, so the Dockerfile can COPY from shared libraries;
+      # every COPY in it is therefore kvern/-prefixed.
+      context: ..
+      dockerfile: kvern/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      # Waits for the BOOTSTRAP, not merely a healthy server: without it the
+      # `kvern` database and role may not exist yet.
+      postgres-init:
+        condition: service_completed_successfully
+    environment: &kvern-env
+      # Derived, never typed: the role password is "<POSTGRES_PASSWORD>_kvern",
+      # created by postgres/init/bootstrap.sh from the same one value.
+      DATABASE_URL: postgresql+psycopg2://kvern:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the root .env}_kvern@postgres:5432/kvern
+      # kvern calls no other service, but libs/pyservice/auth.py refuses to
+      # start without the one service-to-service token (P55), and it is the
+      # second way in besides the gateway's operator marker — and the one
+      # smia will use for /api/links (design K15).
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      PYTHONPATH: /libs
+      KVERN_DATA_DIR: /data
+      # Where the read-only word-form corpus mount below lands.
+      KVERN_ORDBANK_DIR: /providers/nbno
+      # THE OPERATOR'S CLOCK. The only wall-clock schedule in the stack is
+      # kvern's nightly check, and "03:00" on the settings page has to mean
+      # three in the morning where the operator is — in UTC it fired at 04:00
+      # or 05:00 with the page still saying 03:00. One value, one file; every
+      # other time in kvern is stored and compared in UTC.
+      TZ: ${TZ:-Europe/Oslo}
+    volumes: &kvern-volumes
+      - ../libs:/libs:ro
+      # THE ORIGINALS, THE INDEX AND THE ARCHIVES (design K2). Written only
+      # by kvern-crawler; kvern-backend reads them, including the Tantivy
+      # index, which it opens read-only and reloads when the crawler commits.
+      - kvern_data:/data
+      # NORSK ORDBANK, READ-ONLY. smia owns these files and kvern derives its
+      # word-form table from them at migration time — the same precedent as
+      # ore's read-only CALST mount (D170). kvern has no runtime dependency
+      # on smia-backend.
+      - ../smia/providers/nbno:/providers/nbno:ro
+    healthcheck:
+      # /_health: 200 when the schema is ready, 503 (degraded) otherwise —
+      # scripts/bootstrap.py. Exempt from the auth gate in
+      # libs/pyservice/auth.py; python:3.12-slim has no curl.
+      test: ["CMD", "python", "/libs/pyservice/healthcheck.py", "http://localhost:5059/_health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  kvern-crawler:
+    build: *kvern-build
+    restart: unless-stopped
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *kvern-env
+      # The one process that is allowed to write. Its own health port, so the
+      # container health check is the same predicate every other service uses
+      # instead of a bespoke one.
+      KVERN_ROLE: crawler
+    volumes: *kvern-volumes
+    command: ["python", "-m", "scripts.crawler"]
+    healthcheck:
+      # Reports from its own last heartbeat: a crawler that is alive but
+      # wedged mid-request must not read as healthy.
+      test: ["CMD", "python", "/libs/pyservice/healthcheck.py", "http://localhost:5060/_health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  kvern_data:

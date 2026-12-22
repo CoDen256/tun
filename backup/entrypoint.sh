@@ -6,11 +6,13 @@
 # mounted directly (D-C2) instead of via a throwaway container. Runs its
 # own schedule internally (D-C5) — no host cron.
 #
-# Covers FOUR databases in one cluster (mjolnir, stabbur, phonexa,
-# shadow — D155) and TWO blob-like stores (stabbur's flat content-addressed
-# blob volume, and phonexa's nested audio tree). The five dumps are one
-# all-or-nothing transaction: a failure in any of them leaves every committed
-# .sql untouched and makes no commit at all.
+# Covers SIX databases in one cluster (mjolnir, stabbur, phonexa, shadow,
+# ore, kvern — D155) and TWO blob-like stores (stabbur's flat
+# content-addressed blob volume, and phonexa's nested audio tree). The six
+# dumps are one all-or-nothing transaction: a failure in any of them leaves
+# every committed .sql untouched and makes no commit at all.
+# (This header read "FOUR ... the five dumps" until 2026-12-22: ore joined in
+# November and the count was not updated with it. Corrected with kvern.)
 set -euo pipefail
 
 BACKUP_REPO="/data/tun-backup"
@@ -308,7 +310,7 @@ run_backup() {
   # failed dump leaves only a `.tmp` behind and `return`s before `git add`
   # ever runs, so the previously-committed .sql is never touched.
   #
-  # ALL-OR-NOTHING ACROSS FIVE DATABASES (D155). One cluster now, one
+  # ALL-OR-NOTHING ACROSS SIX DATABASES (D155). One cluster now, one
   # connection, one derived password per role. smia is IN THIS SET for the
   # first time — it was never backed up at all, while holding 2.7M rows of
   # imported corpora, and its volume was destroyed once during the monorepo
@@ -323,7 +325,15 @@ run_backup() {
   # the thing to keep safe, NOT this backup set. See DEPLOY.md.
   # `ore` joined with ore-calst-clone (2026-11-30): its answers and settings
   # are the operator's results, not a cache, so they are dumped like shadow's.
-  DATABASES="mjolnir stabbur phonexa shadow ore"
+  # `kvern` joined 2026-12-22 (design K14). Its catalogue is excluded below
+  # and its subtitle FILES are never in this repository at all — an estimated
+  # 1-2 GB of text that would be committed again and again. Those files have
+  # their own backup, the yearly archives written by `kvern/archive/yearly.py`
+  # into KVERN_ARCHIVE_DIR, which is a DIFFERENT kind of protection: they sit
+  # on the same server, so they cover a broken database or index and not a
+  # lost host (design "Risks", last bullet). What this dump carries for kvern
+  # is only what nothing else can recreate.
+  DATABASES="mjolnir stabbur phonexa shadow ore kvern"
 
   # Per-database table exclusions. mjolnir's job_logs/build_jobs are
   # regenerable machine output. smia's lookup_cache and tts_audio are a cache
@@ -440,9 +450,52 @@ run_backup() {
   # already written, already committed, and already demonstrated to restore.
   # A dump that still carries the data is merely large; account data excluded
   # with no archive behind it is gone.
+  # kvern (design K14, spec kvern-archive "The operator's own data is in the
+  # daily backup"). FOUR tables excluded, each with a source, and the list was
+  # decided by reading kvern/db/models.py table by table rather than by
+  # guessing from names:
+  #
+  #   shows, seasons, programmes
+  #       THE CATALOGUE. Every row is NRK's own answer about a series, a
+  #       season or an episode, and every one of them is in the yearly
+  #       archive for its year — including the derived columns, so a restore
+  #       does not have to recompute anything. Restoring is
+  #       `python -m scripts.restore_archives`. Excluded because this is the
+  #       bulk: ~200,000 programme rows for a full crawl, re-committed to a
+  #       git repository every single night for data that two other copies
+  #       already hold (the archives, and NRK itself).
+  #   word_forms
+  #       Norsk Ordbank, both written standards, flattened (design K8).
+  #       Rebuilt by `python -m scripts.import_ordbank` from the files on the
+  #       read-only providers mount — smia's own
+  #       providers/nbno/20220201_norsk_ordbank_nob_2005.tar.gz, which is
+  #       tracked in this repository, plus the Nynorsk file beside it.
+  #       Millions of rows, zero of them irreplaceable.
+  #
+  # AND EVERYTHING ELSE IS IN, DELIBERATELY. The operator's own data cannot be
+  # recreated from anything:
+  #   settings          every switch on the Settings page, the crawl's wanted
+  #                     state, and the archive bookkeeping
+  #   categories        THE TRAP. Ten rows that are mostly NRK's, but the two
+  #                     orders ("Order in results", "Order of download") and
+  #                     the two switches live on the SAME rows. Excluding the
+  #                     table to avoid committing NRK's category names would
+  #                     throw away the operator's arrangement with them — and
+  #                     ten rows cost nothing. So it is dumped whole.
+  #   saved_searches    starred searches with their filters, forms and sort
+  #   recent_searches   the last seven
+  #   ignores           keyed by NRK's own ids with no foreign key, precisely
+  #                     so they can be restored into an empty database and
+  #                     survive until the catalogue comes back
+  #   runs, run_items   the crawl history the Crawler page prints, and what
+  #                     "Try failed again" picks its failures out of
+  #   archive_years     one row per yearly archive with its content digest.
+  #                     Tiny (one per year), and losing it would make the next
+  #                     backup rewrite every archive instead of none.
   exclusions_for() {
     case "$1" in
       mjolnir) echo "--exclude-table-data=job_logs --exclude-table-data=build_jobs --exclude-table-data=userdata --exclude-table-data=userdata_history" ;;
+      kvern)   echo "--exclude-table-data=shows --exclude-table-data=seasons --exclude-table-data=programmes --exclude-table-data=word_forms" ;;
       # smia) retired - smia is no longer dumped at all (see DATABASES).
       *)       echo "" ;;
     esac
@@ -482,7 +535,7 @@ run_backup() {
     fi
   done
 
-  # All five dumps succeeded — only now do the real, previously-committed
+  # All six dumps succeeded — only now do the real, previously-committed
   # filenames ever change.
   for db in $DATABASES; do
     mv "$BACKUP_REPO/$db.sql.tmp" "$BACKUP_REPO/$db.sql" \

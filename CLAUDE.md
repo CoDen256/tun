@@ -23,7 +23,8 @@ pitfalls P41–P68, which are still live lessons).
 | `phonexa/` | phonetics lab: vowels, consonants, formants, live speech |
 | `shadow/` | shadowing: media, segments, transcription |
 | `ore/` | Øre (`ore-backend`, `/ore/`): CALST listening and pronunciation trainer. Reads smia's CALST corpus through a **read-only** mount and derives its catalogue at boot (D170); results in its own `ore` database |
-| `postgres/` | the shared database cluster: one Postgres 17, six databases, six roles |
+| `kvern/` | kvern (`/kvern/`): search over NRK's subtitles. **Two processes from one image** — `kvern-backend` serves, `kvern-crawler` is the only thing that talks to NRK and the only writer of the subtitle files and the Tantivy index. Its own `kvern` database and `kvern_data` volume; Norsk Ordbank read through a **read-only** mount of `smia/providers/nbno` |
+| `postgres/` | the shared database cluster: one Postgres 17, seven databases, seven roles |
 | `backup/` | the git-backup service |
 | `libs/` | code shared across projects: auth, prefix handling, layout, bootstrap |
 
@@ -74,7 +75,8 @@ Mjølnir app internals live in `mjolnir/docs/findings.md`, not in `docs/`.
   `cd smia && docker compose up` publish ports while the root stack publishes
   none.
 - One test layout per language (`pytest.ini` + `tests/`). **One Postgres 17
-  cluster** (`postgres/`, D155/D156): six databases, six roles (`ore` joined with D170), every role
+  cluster** (`postgres/`, D155/D156): seven databases, seven roles (`ore` joined
+  with D170, `kvern` with the kvern change), every role
   password derived from the single `POSTGRES_PASSWORD`. Every service
   **serves before it migrates** (D157) — a database outage degrades pages
   instead of preventing boot. *(Until 2026-11-14 this bullet read "four

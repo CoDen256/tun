@@ -22,10 +22,11 @@ exactly.
 | `shadow/` | shadowing: media, segments, transcription — split out of phonexa by `zone-isolation` | smia (transcription), phonexa (ingest, both optional-degrading) |
 | `ore/` | **Øre**, the CALST listening and pronunciation trainer (`ore-calst-clone`, D170): sound-map home, minimal-pair / word-accent / stress / intonation drills, self-graded Record & compare, results in its own `ore` database. Reads smia's CALST corpus through a READ-ONLY bind mount and derives its catalogue at boot | nothing at runtime (the corpus is smia's files, not smia's service) |
 | `grind/` | the gateway: TLS, path routing, the operator `basic_auth` gate, the status page, the off-disk device plane. Moved out of `mjolnir/` by `unified-auth` §1 | — |
-| `postgres/` | the one Postgres 17 cluster: six databases, six roles (`ore` joined with D170), bootstrap idempotent on every boot (D155/D156) | — |
+| `kvern/` | **kvern**, search over NRK's subtitles (the `kvern` change): crawls NRK's public TV catalogue and its WebVTT subtitle files — never video — and searches every line in all its word forms, with a library, a crawler page and yearly archives. Two processes from one image: `kvern-backend` serves, `kvern-crawler` writes. Its own `kvern` database and the `kvern_data` volume; reads Norsk Ordbank through a READ-ONLY mount of smia's `providers/nbno` | nothing at runtime (`psapi.nrk.no` is outside the stack; smia will CALL kvern, not the other way round) |
+| `postgres/` | the one Postgres 17 cluster: seven databases, seven roles (`ore` joined with D170, `kvern` with the kvern change), bootstrap idempotent on every boot (D155/D156) | — |
 | `libs/` | shared code: the one operator-auth check (D159), prefix handling, layout, serve-before-migrate bootstrap (D157) | — |
 | *(external)* `hover-translate` | capture client (fork, Chrome-only, private/unpublished — D144). **Its own repository, not a project here — D154** (checked out as a pinned submodule since 2026-11-15). Never deployed | stabbur, smia |
-| `backup/` | the git-backup service (D-C1..D-C5): a `pg_dump` per covered database (mjolnir, stabbur, phonexa, shadow, ore — smia deliberately excluded, operator decision 2026-11-14: its tables are caches and imported corpora) plus the blob and audio mirrors | the cluster |
+| `backup/` | the git-backup service (D-C1..D-C5): a `pg_dump` per covered database (mjolnir, stabbur, phonexa, shadow, ore, kvern — smia deliberately excluded, operator decision 2026-11-14: its tables are caches and imported corpora) plus the blob and audio mirrors | the cluster |
 
 `mjolnir` is **self-contained for everything Mjølnir**: bundle format knowledge,
 the JS patch set, the native patch source, the APK rebuild pipeline, the builder
@@ -72,6 +73,7 @@ and its own database but no dependency on the console.
 | `phonexa` | gateway, database | — |
 | `shadow` | gateway, database | smia → no transcription; phonexa → no ingest, no profile names |
 | `ore` | gateway, database, smia's committed `providers/` files (mounted read-only) | database → drills still play, results are not saved and the page says so |
+| `kvern` | gateway, database, the `kvern_data` volume, smia's committed `providers/nbno` (mounted read-only), and NRK itself — for the crawler only | database → every page still loads and says in one line what is unavailable; crawler stopped → the mill stands still and the page says so; nothing indexed yet → "Nothing to search yet" |
 | `hover-translate` (external) | gateway | smia → no translation; stabbur → no capture |
 
 Two shared dependencies remain — the gateway and the database cluster — and
@@ -150,7 +152,19 @@ Routes through the gateway, as served today:
 | `/phonexa/*` | phonexa-backend | Caddy `basic_auth`; `/phonexa` must redirect to `/phonexa/` |
 | `/shadow/*` | shadow-backend | `basic_auth` at the gateway (D157's split-out service) |
 | `/ore/*` | ore-backend | `basic_auth` at the gateway; `/ore` redirects to `/ore/` (D170) |
+| `/kvern/*` | kvern-backend | `basic_auth` at the gateway; `/kvern` redirects to `/kvern/`. `kvern-crawler` has no zone and no port at all |
 | `/adminer/*` | adminer | `basic_auth` at the gateway. ***Corrected***: this row said "**unauthenticated at the gateway**" until `unified-auth` 3.1 — a database-admin tool on the public origin behind nothing. It is gated now, like every other operator zone; the `127.0.0.1:8082` mapping is loopback-only and unchanged |
+
+**kvern answers one service-to-service call** (design K15): `GET
+/kvern/api/links?q=<query>&limit=<n>` returns the number of matching subtitle
+lines, the address of the full search in kvern, and up to `limit` lines from
+different shows, each with an `https://tv.nrk.no/se?v=…&t=…` address that
+opens a few seconds before the line. It is the search page — same parser,
+same ranking, same ignores and switched-off categories — so the first link is
+the line the page shows first. It takes the gateway marker or
+`Bearer INTERNAL_TOKEN`, and answers an error status, never an empty success,
+when search is unavailable. smia is the intended caller; its own
+`links-api` change is written when the operator starts that stage.
 
 **One credential for the whole operator plane, checked in the gateway**
 (D160). Username `operator`, password `OPERATOR_AUTH_TOKEN`, Caddy
@@ -228,7 +242,7 @@ caddy             TLS, path routing, the operator basic_auth gate, and STATIC
                   off disk — no application process in the path of those
                   bytes (D55). grind/'s service; the only one that publishes
                   a public port
-postgres          ONE Postgres 17 cluster (D155): six databases, six roles,
+postgres          ONE Postgres 17 cluster (D155): seven databases, seven roles,
                   each role's password derived from POSTGRES_PASSWORD
 postgres-init     the one-shot idempotent bootstrap (D156): databases, roles,
                   grants on every boot, never /docker-entrypoint-initdb.d
@@ -248,18 +262,29 @@ shadow-backend    shadowing, split out of phonexa (zone-isolation), at
 ore-backend       Øre, the CALST trainer (D170), at /ore/: catalogue
                   derived at boot from smia's corpus (read-only mount),
                   takes served off that mount, answers + settings in `ore`
+kvern-backend     kvern, at /kvern/: search over every NRK subtitle line,
+                  library, crawler page, settings. Reads the Tantivy index
+                  and the stored subtitle files; writes nothing but the
+                  operator's own rows
+kvern-crawler     the WRITE half of the same image: the only thing that
+                  talks to NRK, the only writer of the index and the
+                  subtitle files. No zone, no port, one rate limiter for
+                  every request it makes (design K1/K6)
 adminer           ONE database browser for the one cluster (D-T3): log in as
                   a service role, which sees only its own database. Loopback
                   only, 127.0.0.1:8082, and gated at /adminer/
 backup            git-backup: one `pg_dump` per covered database inside a
                   single all-or-nothing set — mjolnir, stabbur, phonexa,
-                  shadow, ore — plus the stabbur blob and phonexa audio mirrors.
+                  shadow, ore, kvern — plus the stabbur blob and phonexa
+                  audio mirrors. kvern's SUBTITLES are deliberately not in
+                  it (1-2 GB of text, re-committed daily): they have yearly
+                  archives of their own (design K14).
                   smia is DELIBERATELY not dumped (operator decision,
                   2026-11-14): caches and imported corpora only — which
                   makes smia/providers/ the thing to keep safe (DEPLOY.md §7)
 ```
 
-**One Postgres 17 cluster, six databases** (D155/D156; five until `ore` joined with D170) — the four separate
+**One Postgres 17 cluster, seven databases** (D155/D156; five until `ore` joined with D170, six until `kvern`) — the four separate
 per-project instances this section used to describe were consolidated at the
 2026-11-14 cutover, their four password keys retired (`bin/check-standards.sh`
 fails on them), and the pre-cutover volumes retired after the daily backup was

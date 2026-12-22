@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>kvern</title>
+<!-- The approved mockup (openspec/changes/kvern/mockups/kvern-mockup.html),
+     implemented 1-1: same fonts, same stylesheet, same markup. The only
+     removal is its own "Mockup. Shows, lines, pictures and numbers are
+     invented." footer, which design.md lists as a mockup-only line.
+     All URLs are RELATIVE, so the page works at /kvern/ behind the gateway
+     and at / on the standalone port. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Schibsted+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="static/app.css">
+<!-- Installable app (task 4.8), the same set of tags ore and shadow use: the
+     manifest is a route (start_url/scope = the prefix as served), fetched
+     WITH credentials because the gateway's basic_auth covers /kvern/. -->
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="kvern">
+<meta name="theme-color" content="#ffffff">
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+ <button class="wm" data-a="go" data-v="search" aria-label="kvern, search"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="kv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2bb3ad"/><stop offset="1" stop-color="#00595e"/></linearGradient></defs><circle cx="32" cy="32" r="32" fill="url(#kv)"/><g class="stone"><circle cx="32" cy="32" r="20" fill="#fff"/><g fill="none" stroke="#0a7a7c" stroke-width="3" stroke-linecap="round"><path d="M32 23Q35 18 33 14M39.8 27.5Q45.6 27.6 48 24.2M39.8 36.5Q42.6 41.6 46.7 42.2M32 41Q29 46 31 50M24.2 36.5Q18.4 36.4 16 39.8M24.2 27.5Q21.4 22.4 17.3 21.8"/></g><circle cx="32" cy="32" r="5" fill="#0a7a7c"/></g></svg>kvern</button>
+ <nav aria-label="Pages"><button data-a="go" data-v="search">Search</button><button data-a="go" data-v="library">Library</button><button data-a="go" data-v="crawler">Crawler<span class="pc num" data-pc></span></button></nav>
+ <button class="ic gear" data-a="go" data-v="options" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+</div></header>
+
+<main id="v-search" class="wrap">
+ <section class="ask">
+  <form class="qrow" id="qf" role="search">
+   <input id="q" type="search" placeholder="Search what was said" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search subtitles" enterkeyhint="search">
+   <button type="button" class="ic" id="qx" data-a="clear" aria-label="Clear"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+   <button type="button" class="ic" id="qs" data-a="star" aria-label="Save this search" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M12 4l2.5 5.1 5.6.8-4.05 3.95.95 5.55L12 16.8 7 19.4l.95-5.55L3.9 9.9l5.6-.8z"/></svg></button>
+   <button type="button" class="ic" data-a="help" aria-label="Search tips and shortcuts" aria-haspopup="true"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3.3 2.1c-.8.4-1.1.9-1.1 1.7M12 16.3v.1"/></svg></button>
+  </form>
+  <div class="forms" id="forms"></div>
+ </section>
+ <section id="start" class="start"></section>
+ <section id="found">
+  <div class="yrs" id="yrs" aria-label="Hits per year. Drag to choose years."></div>
+  <div class="tools" id="tools"></div>
+  <div class="split"><div class="hits"><div id="res" role="listbox" aria-label="Lines"></div></div><aside class="pane" id="pane" aria-label="Around this line"></aside></div>
+ </section>
+</main>
+
+<main id="v-library" class="wrap page" hidden>
+ <div class="lh"><input id="lq" type="search" placeholder="Find a show" autocomplete="off" aria-label="Find a show"><button class="plain" data-a="lcat" aria-haspopup="true" id="lcat"></button></div>
+ <div class="seg" id="lseg"></div><div class="posters" id="posters"></div>
+</main>
+<main id="v-show" class="wrap page" hidden></main>
+
+<main id="v-crawler" class="wrap page" hidden>
+ <div class="ch"><div><h1><span id="cdone"></span><small id="cof"></small></h1><p class="now"><span class="pulse"></span><span id="cnow"></span></p></div>
+  <div class="ctl"><div class="btns"><button class="btn p" data-a="pause" id="cpause"></button><button class="btn" data-a="check">Check for new</button></div>
+   <div class="sl"><label for="rps"><b class="num" id="rpsv"></b></label><span id="eta" class="num"></span></div><input type="range" id="rps" min="0" max="5" step="1"></div></div>
+ <div class="lg" id="lg"></div><div id="field"></div>
+ <section class="sec"><div class="hd"><h2>History</h2><p id="next"></p></div><div id="runs"></div></section>
+</main>
+
+<main id="v-options" class="wrap page" hidden><div class="opt" id="opt"></div></main>
+
+<nav class="dock" aria-label="Pages"><button data-a="go" data-v="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Search</button><button data-a="go" data-v="library"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="6" rx="1.5"/><rect x="3.5" y="14" width="17" height="6" rx="1.5"/></svg>Library</button><button data-a="go" data-v="crawler"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 10V3.5M13.7 13l5.7 3.2M10.3 13l-5.7 3.2"/></svg><span>Crawler<span class="pc num" data-pc></span></span></button></nav>
+<div id="drawer"></div><div id="pop" hidden></div><div id="toast" role="status"></div>
+<script src="static/app.js" type="module"></script>
+</body></html>

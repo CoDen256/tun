@@ -787,6 +787,37 @@
 		}
 	}
 
+	# ---- /kvern : search over NRK's subtitles, operator-gated here --------
+	# The kvern change. The same shape as /ore above, for the same reasons,
+	# and nothing new: handle_path strips /kvern and kvern-backend serves its
+	# own routes unprefixed; X-Forwarded-Prefix tells it where the browser
+	# sees it — the PWA manifest's start_url/scope need it, and so does the
+	# one address kvern hands to another service (`search_url` in
+	# /api/links). Every other URL in the page is relative, which is also why
+	# the /kvern -> /kvern/ redirect is load-bearing, and why it sits behind
+	# the gate inside a `route` (P56).
+	#
+	# One credential: the (operator_gate) snippet. kvern-backend's own check
+	# is the shared libs/pyservice/auth.py (gateway marker or INTERNAL_TOKEN),
+	# and INTERNAL_TOKEN is how smia will call /api/links from inside the
+	# network (design K15).
+	#
+	# `kvern-crawler` has NO zone and no port: it is the write half of the
+	# same image and talks to nothing but Postgres, the volume and NRK.
+	# Nothing here touches the device plane.
+	handle /kvern {
+		route {
+			import operator_gate
+			redir * /kvern/ 308
+		}
+	}
+	handle_path /kvern/* {
+		import operator_gate
+		reverse_proxy kvern-backend:5059 {
+			header_up X-Forwarded-Prefix /kvern
+		}
+	}
+
 	# ---- /backup : the backup console (backup-console) -------------------
 	# An ORDINARY OPERATOR ZONE, and that is the whole of its auth design: one
 	# `handle_path` importing the same (operator_gate) snippet the other seven

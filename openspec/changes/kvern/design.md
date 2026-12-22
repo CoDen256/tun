@@ -35,6 +35,24 @@ See `proposal.md` for the why. The operator settled scope, search behaviour, res
 
 This ran the exact ranking of K7, including category order and grouping. The real corpus may be 20–30 times larger.
 
+**Measured again at that size during the build** (task 3.7; 30,000,000 lines, 16 CPU, `tests/test_speed.py`). The corpus is built by sampling words from the real fixture, so the term-frequency distribution is a real Norwegian one; it is HARSHER than NRK's, with `det` on 37% of lines against the 20% of the table above.
+
+| Query | Lines found | First page | The counts | The filter counts |
+|---|---|---|---|---|
+| `det` | 11,171,522 | **92 ms** | 304 ms | 321 ms |
+| `gå`, all forms | 3,364,065 | **21 ms** | 114 ms | 117 ms |
+| `det er en`, all forms | 322,468 | **42 ms** | 95 ms | 95 ms |
+| `gikk hjem`, all forms | 4,932 | **18 ms** | 10 ms | 10 ms |
+| `*fisk*` | 1,132,608 | **31 ms** | 50 ms | 52 ms |
+| `det`, within 2018–2023 | 2,311,217 | **88 ms** | 520 ms | 251 ms |
+
+Indexing those 30 M lines took 9.3 minutes and 4.8 GB.
+
+**Two things this changed, and the risks they came from.**
+
+1. *"If counts become slow, results are shown first and counts follow"* (Risks, below) **happened**. At this size the exact total, the number of shows, the year chart and one count per show on the page were 937 ms plus forty more counts, against 92 ms for the forty lines. So `/api/search` answers with the rows and `/api/search/counts` with the numbers, which the page fills in when they arrive; and the numbers themselves are now ONE terms aggregation on `show` — its buckets sum to the total, their number is the show count, and each is that show's "N more" — instead of forty-three passes. The filter counts are batched the same way, by the query each needs rather than by the filter it leaves out: 1,562 ms to 321 ms.
+2. *A leading wildcard was 45× slower than anything else.* `*fisk*` compiles to an unanchored regex, which walks the whole term dictionary — and "Best match" runs the same query about fifty times, once per tier and category. It is resolved to the terms the index actually holds once per request and cached per index generation: 1.22 s to 21 ms on the small corpus, and 31 ms here.
+
 ## Goals / Non-Goals
 
 **Goals**

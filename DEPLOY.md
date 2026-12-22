@@ -57,7 +57,7 @@ tun/                     ← the only clone
   phonexa/     the phonetics lab
   shadow/      shadowing (split out of phonexa)
   ore/         Øre, the CALST listening trainer (D170)
-  postgres/    the one Postgres 17 cluster: six databases, six roles (D155/D156)
+  postgres/    the one Postgres 17 cluster: seven databases, seven roles (D155/D156)
   libs/        shared code: auth, prefix handling, layout, bootstrap
   backup/      the backup service's image
   batches/     the agentic batch workflow's artifacts (D161)
@@ -140,9 +140,10 @@ name always resolves.
 
 ### 3a. Steady state after the cutover — ONE key
 
-One `postgres:17-alpine` cluster (`postgres/compose.yaml`), six databases —
-`mjolnir`, `stabbur`, `smia`, `phonexa`, `shadow`, `ore` (`ore` added by
-D170, after the cutover) — one role per database
+One `postgres:17-alpine` cluster (`postgres/compose.yaml`), seven databases —
+`mjolnir`, `stabbur`, `smia`, `phonexa`, `shadow`, `ore`, `kvern` (`ore`
+added by D170 and `kvern` by the kvern change, both after the cutover) — one
+role per database
 with its own password **derived in compose** from a single key:
 
 ```sh

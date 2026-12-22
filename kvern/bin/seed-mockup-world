@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Puts the mockup's own world into a running kvern — the shows, lines and
+# pictures of `openspec/changes/kvern/mockups/kvern-mockup.html`, which is
+# what `acceptance.md` means by "the NRK stand-in serves the mockup's own
+# shows and lines".
+#
+#   bin/seed-mockup-world            the dev stack (cd kvern && docker compose up)
+#
+# It runs INSIDE the kvern image, on the compose network, because that is
+# where the database and the `kvern_data` volume are. It seeds the END state
+# (tests/fixtures.py) rather than running a ten-minute crawl; the crawl
+# itself is proven by tests/test_crawler.py, and `tests/standin/__init__.py`
+# documents the two routes as one definition.
+#
+# DESTRUCTIVE: it writes into whatever `kvern` database the stack is using.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+service=kvern-backend
+container=$(docker compose ps -q "$service" 2>/dev/null | head -n 1)
+[ -n "$container" ] || { echo "bin/seed-mockup-world: $service is not running" >&2; exit 2; }
+
+db=$(docker exec "$container" printenv DATABASE_URL)
+name="${db##*/}"
+# PRODUCTION IS `kvern`. An allow-list that includes it protects nothing
+# while reading as if it does, on a script whose own header says DESTRUCTIVE
+# — this would have poured ten invented shows, 155 programmes and 1441 index
+# lines into the operator's real catalogue. smia/bin/test's shape instead:
+# assert the live name, then refuse anything that is not plainly a test
+# database.
+case "$name" in
+  *_dev|*_test|*_crawl) ;;
+  *) echo "bin/seed-mockup-world: refusing to seed '$name' — this is DESTRUCTIVE," >&2
+     echo "  and only a database whose name ends in _dev, _test or _crawl is fair game." >&2
+     echo "  Point the stack at one of those first (DATABASE_URL)." >&2
+     exit 2 ;;
+esac
+
+docker run --rm \
+  --network "$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$container")" \
+  --volumes-from "$container" \
+  -v "$PWD:/src:ro" -w /app \
+  -e "DATABASE_URL=$db" -e PYTHONPATH=/src:/libs \
+  "$(docker inspect -f '{{.Config.Image}}' "$container")" \
+  python -m tests.seed_world "$@"

@@ -1,0 +1,5 @@
+<!-- kvern's mark: a millstone. Taken from the approved mockup's own header
+     button, so the tab, the status page, the zone switcher and the page
+     itself are one drawing and not four. The `.stone` group is what the
+     page animates while the crawler works. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="kvern"><defs><linearGradient id="kvern-mark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2bb3ad"/><stop offset="1" stop-color="#00595e"/></linearGradient></defs><circle cx="32" cy="32" r="32" fill="url(#kvern-mark)"/><g class="stone"><circle cx="32" cy="32" r="20" fill="#fff"/><g fill="none" stroke="#0a7a7c" stroke-width="3" stroke-linecap="round"><path d="M32 23Q35 18 33 14M39.8 27.5Q45.6 27.6 48 24.2M39.8 36.5Q42.6 41.6 46.7 42.2M32 41Q29 46 31 50M24.2 36.5Q18.4 36.4 16 39.8M24.2 27.5Q21.4 22.4 17.3 21.8"/></g><circle cx="32" cy="32" r="5" fill="#0a7a7c"/></g></svg>

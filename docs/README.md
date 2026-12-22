@@ -68,6 +68,7 @@ together from one `docker compose up` at the root.
 | `phonexa/` | phonetics lab: vowels, consonants, formants, live speech |
 | `shadow/` | shadowing: media, segments, transcription |
 | `ore/` | Øre: CALST listening and pronunciation trainer (sounds, word accent, stress, intonation) |
+| `kvern/` | kvern: search over NRK's subtitles — the crawler, the index, the library, the links API |
 | `postgres/` | the shared database cluster |
 | `backup/` | the git-backup service |
 | `libs/` | code shared across projects (auth, prefix handling, layout, bootstrap) |

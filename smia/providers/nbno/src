@@ -1,1 +1,25 @@
 https://www.nb.no/sprakbanken/ressurskatalog/
+
+Norsk Ordbank, both written standards. Licence on both resource pages:
+"Lisens: CC BY" — Creative Commons Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/), "Tilgjengeliggjort av
+Språkbanken". Attribution is the only condition, so redistribution is
+allowed and both archives are tracked in this repository.
+
+  20220201_norsk_ordbank_nob_2005.tar.gz   Bokmål, resource oai-nb-no-sbr-5
+  https://www.nb.no/sprakbanken/ressurskatalog/en/oai-nb-no-sbr-5/
+  https://www.nb.no/sbfil/leksikalske_databaser/ordbank/20220201_norsk_ordbank_nob_2005.tar.gz
+
+  20220201_norsk_ordbank_nno_2012.tar.gz   Nynorsk, resource oai-nb-no-sbr-41
+  https://www.nb.no/sprakbanken/ressurskatalog/en/oai-nb-no-sbr-41/
+  https://www.nb.no/sbfil/leksikalske_databaser/ordbank/20220201_norsk_ordbank_nno_2012.tar.gz
+
+The Nynorsk archive was added 2026-12-22 for kvern's word forms (design K8).
+Same nine tab-separated Latin-1 columns as the Bokmål one and the same
+header, but the full-form member is named `fullformer_2012.txt` rather than
+`fullformsliste.txt` — `kvern/scripts/import_ordbank.py` matches on the
+`fullform` prefix for exactly that reason. Both exports number their lemmas
+from 1, so kvern stores paradigms as `nb:<LEMMA_ID>` / `nn:<LEMMA_ID>`.
+
+Neither archive is required to boot: kvern reports which standards it
+imported and carries on without the other.

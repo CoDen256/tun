@@ -73,6 +73,46 @@ DECLARED_EXCLUSIONS = {
         "deliberately not archived at all — a rolling 48h window feeding the "
         "console's per-PATCH tier, superseded by userdata/<uid>.json"
     ),
+    # kvern (design K14). A THIRD category again: the source is neither a file
+    # in this repository nor an export into the backup repo, but kvern's own
+    # yearly archives on the kvern_data volume — one compressed file per
+    # programme year, written by kvern/archive/yearly.py and read back by
+    # `python -m scripts.restore_archives`. They sit on the same server, so
+    # they protect against a broken database or index and NOT against losing
+    # the host; that is a deliberate, written-down trade (design "Risks") and
+    # the reason their folder is KVERN_ARCHIVE_DIR rather than a fixed path.
+    "shows": "kvern's yearly archives, KVERN_ARCHIVE_DIR/kvern-<year>.tar.gz",
+    "seasons": "kvern's yearly archives, KVERN_ARCHIVE_DIR/kvern-<year>.tar.gz",
+    "programmes": "kvern's yearly archives, KVERN_ARCHIVE_DIR/kvern-<year>.tar.gz",
+    # Rebuilt from the read-only providers mount, like smia's own ordbank_*
+    # tables and from the very same tracked archive.
+    "word_forms": (
+        "re-imported by `python -m scripts.import_ordbank` from "
+        "smia/providers/nbno/20220201_norsk_ordbank_nob_2005.tar.gz"
+    ),
+}
+
+#: An exclusion whose source is a kvern archive is only safe BECAUSE something
+#: writes those archives. Same shape as EXPORT_BACKED above, and the same
+#: reason: a table excluded with nothing behind it is gone, and the gap would
+#: otherwise only be noticed during a restore.
+ARCHIVE_BACKED = {"shows", "seasons", "programmes"}
+ARCHIVE_WRITER = ROOT / "kvern" / "archive" / "yearly.py"
+
+KVERN_MODELS = ROOT / "kvern" / "db" / "models.py"
+#: kvern tables holding data NOTHING can recreate — not NRK, not a yearly
+#: archive, not an import (spec kvern-archive, "The operator's own data is in
+#: the daily backup"). Excluding any of them would be a total, silent loss of
+#: the operator's own work, so the set is written down and checked rather than
+#: left to the comment beside the exclusion list.
+#:
+#: `categories` is in here for a reason that is easy to get wrong: its ten
+#: rows are NRK's names, but the operator's two orders and two switches are
+#: COLUMNS ON THOSE SAME ROWS. "It is NRK data, exclude it" loses the
+#: arrangement and saves ten rows.
+KVERN_OPERATOR_TABLES = {
+    "settings", "categories", "saved_searches", "recent_searches",
+    "ignores", "runs", "run_items", "archive_years",
 }
 
 # The exclusion of `userdata` is only safe BECAUSE the exporter exists. If one
@@ -182,6 +222,53 @@ else:
                 f"backup/entrypoint.sh exports account documents but still dumps `{table}` — "
                 "harmless (the dump is merely large), and expected only mid-rollout"
             )
+    for table in sorted(ARCHIVE_BACKED):
+        if table in excluded and not ARCHIVE_WRITER.is_file():
+            problems.append(
+                f"backup/entrypoint.sh excludes `{table}` but "
+                f"{ARCHIVE_WRITER.relative_to(ROOT)} is gone — the catalogue is in neither "
+                "the dump nor a yearly archive"
+            )
+
+    # ---- check C: kvern's own exclusions name real kvern tables -----------
+    # TWO WAYS THIS GOES WRONG SILENTLY, both of them unnoticeable until a
+    # restore. pg_dump does NOT fail on an `--exclude-table-data` pattern that
+    # matches nothing, so `--exclude-table-data=programs` would read as a
+    # decision and do nothing — committing 200,000 rows a night. And an
+    # exclusion that lands on the WRONG kvern table takes the operator's own
+    # work with it, which is the one thing kvern's dump exists for.
+    #
+    # kvern's arm of `exclusions_for()` is read on its own, rather than the
+    # whole file, so these two checks are about kvern's tables and nothing
+    # else's.
+    arm = re.search(r"^\s*kvern\)\s*echo \"([^\"]*)\"", entry, re.M)
+    kvern_excluded = set(re.findall(r"--exclude-table-data=([A-Za-z0-9_]+)", arm.group(1))) if arm else set()
+    in_set = re.search(r'^\s*DATABASES="([^"]*)"', entry, re.M)
+    kvern_dumped = "kvern" in (in_set.group(1).split() if in_set else [])
+
+    if kvern_excluded and not kvern_dumped:
+        problems.append(
+            "backup/entrypoint.sh has kvern exclusions but kvern is not in DATABASES — "
+            "nothing of kvern is backed up at all"
+        )
+    if kvern_dumped and KVERN_MODELS.is_file():
+        kvern_tables = set(re.findall(r'__tablename__ = "([a-z_]+)"', KVERN_MODELS.read_text(encoding="utf-8")))
+        for table in sorted(kvern_excluded - kvern_tables):
+            problems.append(
+                f"backup/entrypoint.sh excludes `{table}` from kvern's dump but no table of "
+                "that name exists in kvern/db/models.py — pg_dump accepts a pattern that "
+                "matches nothing, so this exclusion does nothing at all"
+            )
+        for table in sorted(kvern_excluded & KVERN_OPERATOR_TABLES):
+            problems.append(
+                f"backup/entrypoint.sh excludes kvern's `{table}`, which holds the "
+                "operator's own data (spec kvern-archive) — nothing else holds it"
+            )
+    elif kvern_dumped:
+        notes.append(
+            "kvern is in DATABASES but kvern/db/models.py could not be read — its "
+            "exclusions were not checked against the real table names"
+        )
 
 print(f"SOURCES={len(paths)}")
 print(f"EXCLUSIONS={len(excluded)}")

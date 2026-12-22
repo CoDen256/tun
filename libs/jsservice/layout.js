@@ -329,6 +329,9 @@ export const ZONES = [
   // `/ore/` joined with ore-calst-clone (the CALST listening trainer), in
   // the same change as its line in grind/caddy/status/index.html.
   { href: "/ore/", label: "ore" },
+  // `/kvern/` joined with the kvern change (search over NRK's subtitles),
+  // in the same change as its line in grind/caddy/status/index.html.
+  { href: "/kvern/", label: "kvern" },
   // `/backup/` joined the list with `backup-console`: the backup service was
   // the only thing in the stack with no page at all, and the only way to
   // answer "did last night's backup work?" was `docker compose logs backup`
