@@ -703,13 +703,16 @@ For word and expression notes the projection SHALL build X as one
 1. One `<p>` per **surviving** sense that has at least one example. Each
    paragraph starts with that sense's number (`<n>. `, the same number as on
    E), followed by that sense's English and German definitions in `<i>`, a
-   `<br>`, and then the example sentence. A sense without examples gets no
+   `<br>`, and then the example sentence(s). A sense without examples gets no
    paragraph, and the surviving senses' numbers SHALL NOT shift because of it.
 
-   - **One example only.** Each sense SHALL contribute its **first** example's
-     `nb` text and no other. *(CHANGED by
-     `builder-audio-log-and-projector-refine`; previously all of a sense's
-     `nb` texts were joined by `<br>`.)*
+   - **One example, or two for a single-sense word.** Each sense SHALL
+     contribute its **first** example's `nb` text and no other, except that a
+     **word** note with exactly one surviving sense SHALL contribute that
+     sense's first **two**, joined by `<br>`. Expression notes always show
+     one. *(CHANGED 2026-12-22 at the operator's request; previously one
+     example per sense in every case, since
+     `builder-audio-log-and-projector-refine`.)*
    - **Sentence form.** Each example sentence SHALL be rendered with its
      first character upper-cased and a `.` appended. A sentence already
      ending in `.`, `!`, `?`, `…`, or a closing quote following one of those,
@@ -742,8 +745,12 @@ SHALL use no `<table>` element.
 - **WHEN** a word note has three surviving senses with examples on senses 1 and 3 only
 - **THEN** X holds two paragraphs, starting `1. ` and `3. `
 
-#### Scenario: Only the first example of a sense is shown
-- **WHEN** a sense has examples with `nb` texts `han samler på frimerker`, `vi samlet inn penger` and `de samles hver fredag`
+#### Scenario: A single-sense word shows two examples
+- **WHEN** a word note's only surviving sense has examples with `nb` texts `han samler på frimerker`, `vi samlet inn penger` and `de samles hver fredag`
+- **THEN** that sense's paragraph holds `Han samler på frimerker.<br>Vi samlet inn penger.` and not the third
+
+#### Scenario: Otherwise only the first example of a sense is shown
+- **WHEN** a sense of an expression note, or of a word note with two or more surviving senses, has examples with `nb` texts `han samler på frimerker`, `vi samlet inn penger` and `de samles hver fredag`
 - **THEN** that sense's paragraph holds exactly one sentence, `Han samler på frimerker.`
 
 #### Scenario: A sentence is capitalised and terminated

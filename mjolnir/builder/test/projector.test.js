@@ -249,14 +249,23 @@ test("PS3: a note with no senses has an empty E and is still a card", () => {
 
 // ------------------------------------------------- PS4: word/expression X --
 
-test("PR-01/02: only the first example per sense, with a leading capital and a trailing period", () => {
-  const note = fixtureNote({
-    type: "word",
-    senses: [{ definition: { nb: ["samle"] }, examples: [{ nb: "han samler på frimerker" }, { nb: "vi samlet inn penger" }, { nb: "de samles hver fredag" }] }],
-  });
-  const { X } = project(note);
+const SAMLE = { definition: { nb: ["samle"] }, examples: [{ nb: "han samler på frimerker" }, { nb: "vi samlet inn penger" }, { nb: "de samles hver fredag" }] };
+
+test("PR-01/02: a word with a single surviving sense shows its first two examples, capitalised and terminated", () => {
+  const expected = '<div class="left"><p>1. <i></i><br>Han samler på frimerker.<br>Vi samlet inn penger.</p></div>';
+  assert.equal(project(fixtureNote({ type: "word", senses: [SAMLE] })).X, expected);
+  // A sense dropped from the card does not count as a second one.
+  assert.equal(project(fixtureNote({ type: "word", senses: [SAMLE, { definition: { en: ["empty"] }, examples: [] }] })).X, expected);
+});
+
+test("PR-01: a word with two or more surviving senses shows one example per sense", () => {
+  const { X } = project(fixtureNote({ type: "word", senses: [SAMLE, { definition: { nb: ["b"] }, examples: [{ nb: "To." }, { nb: "Tre." }] }] }));
+  assert.equal(X, '<div class="left"><p>1. <i></i><br>Han samler på frimerker.</p><p>2. <i></i><br>To.</p></div>');
+});
+
+test("PR-01: an expression shows one example even with a single sense", () => {
+  const { X } = project(fixtureNote({ type: "expression", senses: [SAMLE] }));
   assert.equal(X, '<div class="left"><p>1. <i></i><br>Han samler på frimerker.</p></div>');
-  assert.ok(!X.includes("samlet inn") && !X.includes("samles"), X);
 });
 
 test("PR-03: a sentence already ending in ? ! . … is not given a second terminator", () => {
@@ -494,7 +503,7 @@ test("PS5: the pronunciation N face is unchanged", () => {
 // described E with en/de, flex participle tables and every example, none of
 // which ships any more. What survives is the structural contract.
 
-test("every mockup note projects with E and X numbering that agree, one example per sense, no participles", () => {
+test("every mockup note projects with E and X numbering that agree, within the example limit, no participles", () => {
   for (const note of MOCKUP_NOTES) {
     const card = project(note);
     const label = `${note.type} ${note.headword || note.text}`;
@@ -503,7 +512,8 @@ test("every mockup note projects with E and X numbering that agree, one example 
     for (const n of xNums) assert.ok(eNums.includes(n), `${label}: X paragraph ${n} has no E line (${card.E})`);
     eNums.forEach((n, i) => assert.equal(n, String(i + 1), `${label}: E numbering contiguous`));
     for (const m of card.X.matchAll(/<p>\d+\. <i>[^<]*<\/i>(.*?)<\/p>/g)) {
-      assert.ok(!m[1].replace(/^<br>/, "").includes("<br>"), `${label}: more than one example in a paragraph`);
+      const limit = note.type === "word" && eNums.length === 1 ? 2 : 1;
+      assert.ok(m[1].replace(/^<br>/, "").split("<br>").length <= limit, `${label}: more than ${limit} example(s) in a paragraph`);
     }
     assert.ok(!/pres\. part\.|perf\. part\./.test(card.X), label);
   }

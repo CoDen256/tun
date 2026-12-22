@@ -74,7 +74,7 @@ describe("sense examples reach the published card's X face", async (t) => {
   ];
   for (const n of notes) fake.addBlob(n.audio_blob, n._audioText);
 
-  await t.test("first mint: X carries the sense's FIRST example as a numbered paragraph", async () => {
+  await t.test("first mint: X carries a single-sense word's first two examples as a numbered paragraph", async () => {
     fake.setNotes(notes.map((n) => ({ ...n })));
     const result = await runPublish(pool, config);
     assert.equal(result.published, true);
@@ -82,7 +82,7 @@ describe("sense examples reach the published card's X face", async (t) => {
     const c1 = model.cards.find((c) => c.N.includes("word-e1"));
     const c2 = model.cards.find((c) => c.N.includes("word-e2"));
     const c3 = model.cards.find((c) => c.N.includes("komme i vei"));
-    assert.equal(c1.X, '<div class="left"><p>1. <i>x</i><br>Bilen står ute.</p></div>');
+    assert.equal(c1.X, '<div class="left"><p>1. <i>x</i><br>Bilen står ute.<br>Vi tok bilen.</p></div>');
     assert.equal(c2.X, "", "a note with only unsorted_examples has an empty X");
     assert.equal(c3.X, '<div class="left"><p>1. <i>x</i><br>Vi må komme i vei.</p></div>');
     assert.equal(await xOf(c1.ID), c1.X, "card_content holds the same X the bundle carries");

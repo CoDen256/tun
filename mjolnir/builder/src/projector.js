@@ -122,18 +122,21 @@ function senseLines(note) {
   });
 }
 
-// PS4.1. Norwegian sentences only; ONLY the first example per sense. A sense
-// with no `nb` example gets no paragraph (but keeps its number on E). The
+// PS4.1. Norwegian sentences only; the first example per sense, or the first
+// TWO when a word note has a single surviving sense. A sense with no `nb`
+// example gets no paragraph (but keeps its number on E). The
 // header shows at most the first English and first German definition value.
 function examplesBlocks(note) {
   const paragraphs = [];
-  survivingSenses(note).forEach((sense, i) => {
-    const [first] = nbExamples(sense);
-    if (!first) return;
+  const surviving = survivingSenses(note);
+  const limit = note.type === "word" && surviving.length === 1 ? 2 : 1;
+  surviving.forEach((sense, i) => {
+    const examples = nbExamples(sense).slice(0, limit);
+    if (!examples.length) return;
     const def = sense.definition || {};
     const firstOf = (lang) => orderedDefinitionValues(def, [lang]).find((v) => v && String(v).trim());
     const header = [firstOf("en"), firstOf("de")].filter(Boolean).join(" / ");
-    paragraphs.push(`<p>${i + 1}. <i>${header}</i><br>${sentenceForm(first)}</p>`);
+    paragraphs.push(`<p>${i + 1}. <i>${header}</i><br>${examples.map(sentenceForm).join("<br>")}</p>`);
   });
   return paragraphs;
 }
