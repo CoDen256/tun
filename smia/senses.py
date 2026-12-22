@@ -68,17 +68,28 @@ def split_values(text) -> list[str]:
     SY3). `text` may be one string or several (each split and the results
     flattened, in order); an empty part after trimming is dropped.
 
-    Used by ordbokene, lexin and kaikki, which print comma/semicolon lists;
-    dict.cc and google never call this — they already hold their values as a
-    list and must not split them."""
+    Used by lexin and kaikki, which print comma/semicolon lists; ordbokene
+    uses `split_semicolons`; dict.cc and google call neither — they already
+    hold their values as a list and must not split them."""
+    return _split(text, ",;")
+
+
+def split_semicolons(text) -> list[str]:
+    """`split_values` on `;` only (`ordbokene-sense-splitting` OS1): in
+    ordbokene a comma belongs to the explanation (`levende organisme med rot,
+    stengel eller stamme og blader`)."""
+    return _split(text, ";")
+
+
+def _split(text, separators: str) -> list[str]:
     texts = text if isinstance(text, list) else [text]
     out: list[str] = []
     for one in texts:
-        out.extend(_split_one(str(one or "")))
+        out.extend(_split_one(str(one or ""), separators))
     return out
 
 
-def _split_one(text: str) -> list[str]:
+def _split_one(text: str, separators: str) -> list[str]:
     depth = 0
     current: list[str] = []
     parts: list[str] = []
@@ -87,7 +98,7 @@ def _split_one(text: str) -> list[str]:
             depth += 1
         elif char in ")]":
             depth = max(0, depth - 1)
-        if char in ",;" and depth == 0:
+        if char in separators and depth == 0:
             parts.append("".join(current))
             current = []
             continue
@@ -287,10 +298,15 @@ class Groups:
     `field` is `entry` for `/definitions` and `expression` for
     `/expressions`. A group may be opened with no item at all
     (`ensure`) — a bare `/expressions` candidate — and a `/definitions`
-    group left without items is dropped by `candidates()`."""
+    group left without items is dropped by `candidates()`.
 
-    def __init__(self, field: str = "entry"):
+    `merge=False` keeps items that share a definition value apart
+    (`ordbokene-sense-splitting` OS2: an ordbokene node is a sense of its
+    own, whatever words it shares with the next one)."""
+
+    def __init__(self, field: str = "entry", *, merge: bool = True):
         self.field = field
+        self.merge = merge
         self._groups: dict[tuple, dict] = {}
 
     def ensure(self, text: str, pos: str | None = None, gender: str | None = None) -> dict:
@@ -323,7 +339,9 @@ class Groups:
             if group["items"]:
                 # One sense written twice (same value in one language) is
                 # one item (`merge_items`, operator 2026-12-09).
-                candidate["definitions"] = merge_items(group["items"])
+                candidate["definitions"] = (
+                    merge_items(group["items"]) if self.merge else list(group["items"])
+                )
             out.append(candidate)
         return out
 

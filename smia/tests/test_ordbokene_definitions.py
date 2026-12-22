@@ -1,5 +1,6 @@
 """Tests for the `ordbokene` `/definitions` and `/expressions` adapters,
-built on design OB1-OB10 and regrouped by `senses-and-expressions` SE7/SE8.
+built on design OB1-OB10, regrouped by `senses-and-expressions` SE7/SE8 and
+reworded by `ordbokene-sense-splitting` OS1-OS6.
 
 Offline by construction: `search`/`article` are served from article JSON
 recorded under `tests/fixtures/ordbokene/` (2026-12-08), and the concepts
@@ -117,8 +118,8 @@ def test_the_verb_is_one_candidate_holding_its_senses_in_order():
     verbs = [c for c in _lookup("stille")["candidates"] if c["pos"] == "verb"]
     assert len(verbs) == 1
     assert [i["definition"]["nb"] for i in verbs[0]["definitions"][:3]] == [
-        ["stanse", "stagge", "tilfredsstille"],
-        ["dempe", "lindre"],
+        ["stanse, stagge", "tilfredsstille"],
+        ["dempe, lindre"],
         ["stemme"],
     ]
 
@@ -151,43 +152,103 @@ def test_wrapper_nodes_are_not_items():
     assert all(part.strip() for part in _flat_texts("stille"))
     # A wrapper node bundling all three children's wording into one item
     # never happens — each stays its own item (previous test).
-    wrapper_words = {"stanse", "stagge", "tilfredsstille", "dempe", "lindre", "stemme"}
+    wrapper_words = {"stanse, stagge", "tilfredsstille", "dempe, lindre", "stemme"}
     assert not any(wrapper_words <= set(values) for values in _texts("stille"))
 
 
 def test_a_flat_article_works_the_same_way():
-    assert ["mann", "kar"] in _texts("fyr")
+    assert ["mann, kar"] in _texts("fyr")
 
 
-def test_a_pos_switch_sub_definition_lands_in_the_named_pos():
-    # SE7 / SX09: `brukt som adverb:` — the sub-node's examples form an item
-    # with the ENCLOSING definition, in an `adverb` candidate; the note text
-    # appears nowhere.
+def _nouns(query: str) -> list[dict]:
+    (candidate,) = [c for c in _lookup(query)["candidates"] if c["pos"] == "substantiv"]
+    return candidate["definitions"]
+
+
+def test_senses_sharing_a_word_stay_apart_and_commas_hold():
+    # OS1, OS2, OS3, OS4 on the word that started the change: both of the
+    # first two senses name `urt`.
+    assert [i["definition"]["nb"] for i in _nouns("en plante")] == [
+        ["levende organisme med rot, stengel eller stamme og blader", "urt, busk eller tre"],
+        ["mindre plante med ikke-treaktig stengel", "urt"],
+        ["ung vekst til å plante ut"],
+        ["brukt spøkefullt: avkom, pode"],
+    ]
+
+
+def _article(*nodes) -> dict:
+    return {"body": {"definitions": [
+        {"type_": "definition", "elements": [
+            {"type_": "explanation", "content": text, "items": []},
+            {"type_": "example", "quote": {"content": example, "items": []}},
+        ]} for text, example in nodes
+    ]}}
+
+
+def test_equal_values_do_not_merge(monkeypatch):
+    # OS2: nothing but the text is shared, and it is shared completely.
+    lemma = {"lemma": "x", "paradigm_info": [{"tags": ["VERB"]}]}
+    body = {**_article(("urt", "en"), ("urt", "to")), "lemmas": [lemma]}
+    monkeypatch.setattr(od, "search", lambda *a, **k: [1])
+    monkeypatch.setattr(od, "article", lambda *a: body)
+    (candidate,) = _lookup("x")["candidates"]
+    assert candidate["definitions"] == [
+        {"definition": {"nb": ["urt"]}, "examples": [{"nb": "en"}]},
+        {"definition": {"nb": ["urt"]}, "examples": [{"nb": "to"}]},
+    ]
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("prate, samtale; jamfør snakkes", ["prate, samtale"]),
+    ("Til forskjell fra tre og busk", None),
+    ("kjørebane, til forskjell fra fortau", ["kjørebane, til forskjell fra fortau"]),
+    ("dish (a; b); two", ["dish (a; b)", "two"]),
+    ("brukt som adverb:", ["brukt som adverb"]),
+    ("Se: noe", None),
+])
+def test_parts_of_one_explanation(text, expected):
+    out: list = []
+    od.walk(_article((text, "e"))["body"]["definitions"], out)
+    assert [i.get("definition", {}).get("nb") for i in out] == [expected]
+
+
+@pytest.mark.parametrize("word", ["plante", "god", "dyr", "være"])
+def test_no_comparison_pointer_survives(word):
+    # OS3, on both kinds.
+    texts = _flat_texts(word) + [
+        v for c in _expressions(word) for i in c.get("definitions", ())
+        for v in i.get("definition", {}).get("nb", [])
+    ]
+    assert texts
+    assert not any("jamfør" in t or "til forskjell fra" in t for t in texts)
+
+
+def test_jamfoer_takes_its_references_with_it():
+    assert ["brukt i hilsen eller ønske"] in _texts("god")
+    assert not any("god kveld" in t for t in _flat_texts("god"))
+
+
+def test_a_pos_note_stays_with_its_own_article():
+    # OS5: no candidate for the PoS the note names, nothing borrowed.
     candidates = _lookup("stille")["candidates"]
-    adverb = next(c for c in candidates if c["pos"] == "adverb")
+    assert {c["pos"] for c in candidates} == {"verb", "substantiv", "adjektiv"}
     adjektiv = next(c for c in candidates if c["pos"] == "adjektiv")
-    quiet = ["uten bråk og uro", "lydløs"]
-    adv_item = next(i for i in adverb["definitions"] if i["definition"]["nb"] == quiet)
-    adj_item = next(i for i in adjektiv["definitions"] if i["definition"]["nb"] == quiet)
-    assert {"nb": "snøen falt tett og stille"} in adv_item["examples"]
-    assert {"nb": "det er et stille og fredelig sted"} in adj_item["examples"]
-    assert not any("brukt" in t for t in _flat_texts("stille"))
-    assert "gender" not in adverb
+    notes = [i for i in adjektiv["definitions"] if i["definition"]["nb"] == ["brukt som adverb"]]
+    assert any({"nb": "snøen falt tett og stille"} in i["examples"] for i in notes)
+    verb = next(c for c in candidates if c["pos"] == "verb")
+    assert {"definition": {"nb": ["brukt som adjektiv"]},
+            "examples": [{"nb": "hun er godt stilt"}]} in verb["definitions"]
 
 
-def test_re_homed_items_follow_the_candidates_own_items():
-    # A `brukt som <pos>:` node lent by another article (the verb's
-    # `brukt som adjektiv:`) is appended AFTER the candidate's native items.
-    adjektiv = next(c for c in _lookup("stille")["candidates"] if c["pos"] == "adjektiv")
-    texts = [i["definition"]["nb"] for i in adjektiv["definitions"]]
-    assert texts[0] == ["som er i ro", "som ikke beveger seg", "rolig"]
-    lent = [n for n, i in enumerate(adjektiv["definitions"])
-            if {"nb": "hun er godt stilt"} in i.get("examples", [])]
-    if lent:
-        assert lent[0] == len(texts) - 1
+def test_a_grammar_placeholder_is_expanded():
+    # OS6: `brukt som $` with a `grammar` item.
+    items = [i for _c, i in _items("dyr")]
+    assert any(i["definition"]["nb"] == ["brukt som adverb"]
+               and {"nb": "bøte dyrt for noe"} in i["examples"] for i in items)
+    assert "brukt som" not in _flat_texts("dyr")
 
 
-def test_explanations_of_one_node_join_with_a_semicolon():
+def test_explanations_of_one_node_are_list_entries():
     assert ["møte opp", "innfinne seg"] in _texts("stille")
 
 
@@ -224,7 +285,7 @@ def test_an_inflected_query_finds_nothing():
 
 def test_every_homograph_contributes():
     texts = _texts("fyr")
-    assert ["mann", "kar"] in texts
+    assert ["mann, kar"] in texts
     assert ["ild"] in texts
     assert any(t[0].startswith("anlegg til å sende ut lys") for t in texts)
 
@@ -240,7 +301,7 @@ def test_sub_articles_are_not_definitions():
 
 def test_gender_comes_from_the_paradigm_tags():
     items = _items("fyr")
-    mann = next(c for c, i in items if i["definition"]["nb"] == ["mann", "kar"])
+    mann = next(c for c, i in items if i["definition"]["nb"] == ["mann, kar"])
     assert mann["gender"] == "en"
     lighthouse = next(c for c, i in items if i["definition"]["nb"][0].startswith("anlegg til"))
     assert lighthouse["gender"] == "et"
@@ -250,16 +311,23 @@ def test_two_paradigms_are_one_article_string():
     assert _lookup("bok")["candidates"][0]["gender"] == "en/ei"
 
 
-def test_a_domain_label_is_lifted_out_of_the_definition():
+def test_a_prefix_stays_in_the_definition():
+    # OS4
     candidate = _lookup("inkontinens")["candidates"][0]
     assert candidate["gender"] == "en"
-    assert candidate["definitions"][0]["definition"] == {"nb": ["svikt i evnen til å holde på urin og avføring"]}
-    assert candidate["definitions"][0]["labels"] == ["i medisin"]
+    assert candidate["definitions"][0]["definition"] == {
+        "nb": ["i medisin: svikt i evnen til å holde på urin og avføring"]}
 
 
-def test_a_resolved_entity_can_form_the_label():
-    labels = [l for _c, i in _items("bok") for l in i.get("labels", [])]
-    assert "særlig om eldre skrifter" in labels
+def test_a_resolved_entity_stays_in_the_prefix():
+    assert any(t.startswith("særlig om eldre skrifter: ") for t in _flat_texts("bok"))
+
+
+@pytest.mark.parametrize("word", ["stille", "bok", "god", "inkontinens", "være"])
+def test_no_item_carries_labels(word):
+    items = [i for _c, i in _items(word)]
+    items += [i for c in _expressions(word) for i in c.get("definitions", ())]
+    assert not any("labels" in i for i in items)
 
 
 def test_a_connective_entity_stays_in_the_text():
@@ -327,6 +395,12 @@ def test_expressions_are_the_sub_articles_of_the_words_own_articles():
     for c in candidates:
         for item in c.get("definitions", ()):
             assert not any(v.startswith("Se:") for v in item.get("definition", {}).get("nb", []))
+
+
+def test_expressions_follow_the_same_rules():
+    by_text = {c["expression"]: c for c in _expressions("være")}
+    assert ["brukt substantivisk: det å eksistere eller ikke eksistere", "livsviktig sak", "liv eller død"] in [
+        i["definition"]["nb"] for i in by_text["være eller ikke være"]["definitions"]]
 
 
 def test_a_see_reference_is_dropped_on_expressions(monkeypatch):

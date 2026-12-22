@@ -67,3 +67,9 @@ def test_an_article_reference_resolves_to_the_lemma_alone():
     item = {"type_": "article_ref", "article_id": 1, "definition_order": 2,
             "lemmas": [{"type_": "lemma", "hgno": 2, "lemma": "stanse"}]}
     assert resolve("$", [item]) == "stanse"
+
+
+@pytest.mark.parametrize("type_", ["grammar", "domain", "something_new"])
+def test_any_id_only_item_expands_by_id(type_):
+    # `ordbokene-sense-splitting` OS6
+    assert resolve("brukt som $", [{"type_": type_, "id": "adv"}]) == "brukt som adverb"

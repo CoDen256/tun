@@ -440,11 +440,6 @@ def _ob_by_pos(query):
     return out
 
 
-def _no_switch_note(candidates):
-    assert not any("brukt som adverb" in s or "brukt som adv" in s or "gradsadverb" in s
-                   for s in _strings(candidates))
-
-
 def test_banne_paa_drops_the_see_reference(recorded_ordbokene):
     (candidate,) = _ob("banne på")
     assert candidate["definitions"] == [
@@ -460,61 +455,22 @@ def test_banne_paa_stays_an_ordbokene_expression(recorded_ordbokene):
     assert item["definition"]["nb"] == ["motsi/spotte en autoritet/noe hellig"]
 
 
-def test_switch_note_without_a_colon(recorded_ordbokene):
-    by_pos = _ob_by_pos("fast")
-    assert any(
-        i["definition"]["nb"] == ["som ikke kan flyttes"] and {"nb": "det står fast"} in i.get("examples", ())
-        for i in by_pos["adverb"]
-    )
-    _no_switch_note(_ob("fast"))
-
-
-def test_switch_note_with_its_own_definition(recorded_ordbokene):
-    by_pos = _ob_by_pos("god")
-    adverbs = by_pos["adverb"]
-    i_hoy_grad = next(i for i in adverbs if i["definition"]["nb"] == ["i høy grad"])
-    assert i_hoy_grad == {
-        "definition": {"nb": ["i høy grad"]},
-        "examples": [{"nb": "da han hørte det, ble han godt forbannet"}],
-    }
-    assert any(i["definition"]["nb"] == ["vel", "gjerne"] for i in adverbs)
-    adjective_texts = [i["definition"]["nb"] for i in by_pos["adjektiv"]]
-    assert ["i høy grad"] not in adjective_texts and ["vel", "gjerne"] not in adjective_texts
-    # `brukt som $;` (no own text) borrows its enclosing definition
-    assert any({"nb": "komme godt overens"} in i.get("examples", ()) for i in by_pos["adverb"])
-    _no_switch_note(_ob("god"))
-    assert not any("brukt som" in label for c in _ob("god") for i in c["definitions"]
-                   for label in i.get("labels", ()))
-
-
-def test_hel_switches_to_adverb_and_to_noun(recorded_ordbokene):
-    by_pos = _ob_by_pos("hel")
-    assert any(i["definition"]["nb"] == ["fullt ut", "fullstendig", "aldeles"] for i in by_pos["adverb"])
-    assert any({"nb": "to halve er en hel"} in i.get("examples", ()) for i in by_pos["substantiv"])
-    assert not any("brukt som" in s for s in _strings(_ob("hel")))
-
-
-def test_rett_abbreviated_switch(recorded_ordbokene):
-    by_pos = _ob_by_pos("rett")
-    adverb_texts = [i["definition"]["nb"] for i in by_pos["adverb"]]
-    # The abbreviated switch note (`brukt som adv: svært, riktig`) shares the
-    # fragment `riktig` with the enclosing adjective item once both are
-    # split, and the two merge into one (SY2/SY3) rather than staying apart.
-    assert any("svært" in values for values in adverb_texts)
-    assert ["uten omveier eller avbrudd", "direkte"] in adverb_texts
-    assert ["like"] in adverb_texts
-    _no_switch_note(_ob("rett"))
-
-
-def test_bra_gradsadverb_is_an_adverb(recorded_ordbokene):
-    adverb_texts = [i["definition"]["nb"] for i in _ob_by_pos("bra")["adverb"]]
-    assert ["temmelig"] in adverb_texts
-    _no_switch_note(_ob("bra"))
-
-
-def test_hoy_bare_switch(recorded_ordbokene):
-    assert "adverb" in _ob_by_pos("høy")
-    _no_switch_note(_ob("høy"))
+# DA2's re-homing of `brukt som <pos>` notes is reversed by
+# `ordbokene-sense-splitting` OS5: the note is text, in its article's PoS.
+@pytest.mark.parametrize("word, texts", [
+    ("fast", [["brukt som adverb"]]),
+    ("god", [["brukt som adverb"], ["brukt som adverb: i høy grad"], ["brukt som adverb: vel", "gjerne"]]),
+    ("hel", [["brukt som adverb: fullt ut, fullstendig, aldeles"], ["brukt som substantiv"]]),
+    ("rett", [["brukt som adv: svært, riktig"], ["brukt som adverb: uten omveier eller avbrudd", "direkte"],
+              ["brukt som adverb: like"]]),
+    ("bra", [["brukt som gradsadverb: temmelig"]]),
+])
+def test_switch_notes_are_text_of_the_adjective(recorded_ordbokene, word, texts):
+    by_pos = _ob_by_pos(word)
+    adjective = [i["definition"]["nb"] for i in by_pos["adjektiv"] if "definition" in i]
+    for text in texts:
+        assert text in adjective
+    assert "adverb" not in by_pos
 
 
 def test_a_non_pos_brukt_som_is_a_definition(recorded_ordbokene):
@@ -526,20 +482,6 @@ def test_a_non_pos_brukt_som_is_a_definition(recorded_ordbokene):
              if "definition" in i]
     assert ["brukt som sarkastisk kommentar"] in texts
     assert ["brukt som velkomsthilsen"] in texts
-
-
-def test_switch_pos_reads_one_word_only():
-    from adapters._ordbokene import switch_pos
-
-    assert switch_pos("brukt som adverb") == ("adverb", "")
-    assert switch_pos("brukt som adverb;") == ("adverb", "")
-    assert switch_pos("brukt som adverb: i høy grad") == ("adverb", "i høy grad")
-    assert switch_pos("brukt som adv: svært, riktig") == ("adverb", "svært, riktig")
-    assert switch_pos("brukt som gradsadverb: temmelig") == ("adverb", "temmelig")
-    assert switch_pos("brukt som substantiv:") == ("substantiv", "")
-    assert switch_pos("brukt som sarkastisk kommentar")[0] is None
-    assert switch_pos("brukt som positivt svar på forespørsel, invitasjon eller lignende")[0] is None
-    assert switch_pos("brukt for å understreke noe")[0] is None
 
 
 def test_relations_resolve(monkeypatch):

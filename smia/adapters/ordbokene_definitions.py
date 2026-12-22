@@ -13,23 +13,24 @@ per article; everything shared lives in `adapters/_ordbokene.py`.
   explanation of its own is an item; one with none is recursed into. That
   covers the wrapper form (`stille` the verb), the flat form (`fyr¹`) and the
   nested `sub_definition` form (`stille` the adjective).
-- **The item's `definition.nb`** is the node's explanations split into a list
-  on top-level `,`/`;` (OB2: a cross-reference resolves to the referenced
-  lemma alone; OB3: a cross-reference IS a definition; `sense-synonym-lists`
-  SY3: never a joined string). Its **`labels`** are the leading `… :`
-  prefixes (OB4), and its **`examples`** are the `example` nodes directly
-  under it, placeholders filled from the quote's own items.
-- **"Used as another PoS"** (`brukt som adverb:`, and since
-  `dictionary-adapter-fixes` DA2 every other spelling: `brukt som adverb`,
-  `…;`, `…: i høy grad`, `brukt som adv: …`, `brukt som gradsadverb: …`):
-  the sub-node's examples form an item in the candidate of the named PoS.
-  Its definition is the note's own text when it has any (`i høy grad`),
-  otherwise the ENCLOSING node's. So `uten bråk og uro; lydløs` appears in
-  the `adjektiv` candidate with its own examples and in an `adverb`
-  candidate with the adverbial ones. The note text appears in no field.
+- **The item's `definition.nb`** is the node's explanations as a list, split
+  on top-level `;` only (`ordbokene-sense-splitting` OS1: a comma is part of
+  the explanation; OB2: a cross-reference resolves to the referenced lemma
+  alone; OB3: a cross-reference IS a definition). Its **`examples`** are the
+  `example` nodes directly under it, placeholders filled from the quote's own
+  items.
+- **Items never merge** (OS2): two senses that share a word are two senses.
+- **`jamfør …` and `til forskjell fra …`** parts are dropped whole (OS3):
+  they point at other words and say nothing about this one.
+- **A `… :` prefix stays in the text** (OS4: `brukt spøkefullt: avkom,
+  pode`), and there are no `labels`: stabbur does not store them, so the
+  prefix would be lost there.
+- **"Used as another PoS"** (`brukt som adverb`, `brukt som adverb: i høy
+  grad`) is text like any other (OS5). The item stays in its own article's
+  PoS and borrows nothing from the enclosing node.
 - **"Se: …"** is navigation, not a meaning, and is dropped on both kinds
-  (DA1.7; it used to leak into `/definitions` as a label `Se`).
-- **Homographs** with the same lemma, PoS and gender merge into one
+  (DA1.7).
+- **Homographs** with the same lemma, PoS and gender share one
   candidate (SE2), article order kept. `gender` comes off the paradigm tags
   (OB5), on nouns only.
 - **Exact headword** (OB6) and **no sub-articles** (OB7) — those are
@@ -56,7 +57,7 @@ import re
 from norwegian import parse_query, provider_headword
 from ordering import make_definition_blocks_contiguous
 from registry import registry
-from senses import Groups, make_item, require_nb, split_values
+from senses import Groups, make_item, require_nb, split_semicolons
 
 from adapters._ordbokene import (
     PARADIGM_GENDER,
@@ -65,40 +66,19 @@ from adapters._ordbokene import (
     collapse,
     resolve,
     search,
-    switch_pos,
 )
 
 _DICT_CODE = "bm"  # OB6: the nynorsk dictionary is never reached
 
 _SEE_RE = re.compile(r"^se\s*:", re.IGNORECASE)
+_COMPARISON_RE = re.compile(r"^(?:jamfør|til forskjell fra)\b", re.IGNORECASE)  # OS3
 _SLOT_RE = re.compile(r"\[([^\]]*)\]")
 
 
-def _split_label(text: str) -> tuple[str | None, str]:
-    """`"i medisin: svikt i evnen til …"` → `("i medisin", "svikt i evnen
-    til …")` (OB4).
-
-    Split on the FIRST colon only, and only when both sides are non-empty.
-    Measured over 373 explanations across 25 words, all 34 colons found were
-    label prefixes; the cost of a misread is a label's position, never an
-    item."""
-    if ":" not in text:
-        return None, text
-    head, tail = text.split(":", 1)
-    head, tail = head.strip(), tail.strip()
-    if head and tail:
-        return head, tail
-    return None, tail
-
-
-def _node_text(elements) -> tuple[list[str], list[str], str | None]:
-    """`(definition parts, labels, switch pos)` from the explanations
-    directly under a node — this node's own, never a child's. `switch pos`
-    is the PoS a `brukt som …` note names, when the node has one; the
-    note's own text, if any, is one of the parts (DA2.2)."""
+def _node_text(elements) -> list[str]:
+    """The definition parts from the explanations directly under a node —
+    this node's own, never a child's."""
     parts: list[str] = []
-    labels: list[str] = []
-    switch = None
     for element in elements or ():
         if element.get("type_") != "explanation":
             continue
@@ -106,22 +86,13 @@ def _node_text(elements) -> tuple[list[str], list[str], str | None]:
         if resolved is None:
             continue  # OB2 — a count mismatch drops the explanation
         resolved = collapse(resolved)
-        if not resolved or resolved == "$":
-            continue
-        pos, own = switch_pos(resolved)
-        if pos is not None:
-            switch = pos
-            if not own:
-                continue
-            resolved = own
-        if _SEE_RE.match(resolved):
+        if resolved == "$" or _SEE_RE.match(resolved):
             continue  # SE8, DA1.7: "Se: …" is navigation, not a meaning
-        label, text = _split_label(resolved)
-        if label:
-            labels.append(label)
-        if text:
-            parts.append(text)
-    return parts, labels, switch
+        for part in split_semicolons(resolved):
+            part = part.rstrip(": ")  # OS5: `brukt som adverb:` with nothing after it
+            if part and not _COMPARISON_RE.match(part):
+                parts.append(part)
+    return parts
 
 
 def _examples(elements) -> list[str]:
@@ -141,38 +112,16 @@ def _examples(elements) -> list[str]:
     return out
 
 
-def walk(elements, out: list, *, enclosing=None) -> None:
-    """Collects `(switch pos or None, item)` in document order (OB1, SE7).
-
-    `enclosing` is the nearest ancestor's `(parts, labels)`, which a
-    PoS-switch sub-node with no text of its own borrows as its definition.
-    A switch note WITH text of its own (`brukt som adverb: i høy grad`) is
-    that text's item, in the named PoS (DA2.2)."""
+def walk(elements, out: list) -> None:
+    """Collects the items in document order (OB1, SE7)."""
     for element in elements or ():
         if element.get("type_") != "definition":
             continue
         own = element.get("elements") or []
-        parts, labels, switch = _node_text(own)
-        examples = _examples(own)
-        if parts:
-            item = make_item({"nb": split_values(parts)}, labels=labels, examples=examples)
-            if item is not None:
-                out.append((switch, item))
-            walk(own, out, enclosing=(parts, labels))
-        elif switch:
-            if enclosing is not None and examples:
-                item = make_item(
-                    {"nb": split_values(enclosing[0])}, labels=enclosing[1], examples=examples
-                )
-                if item is not None:
-                    out.append((switch, item))
-            walk(own, out, enclosing=enclosing)
-        else:
-            if examples:
-                item = make_item(None, examples=examples)
-                if item is not None:
-                    out.append((None, item))
-            walk(own, out, enclosing=enclosing)
+        item = make_item({"nb": _node_text(own)}, examples=_examples(own))
+        if item is not None:
+            out.append(item)
+        walk(own, out)
 
 
 def _matching_lemma(article_body: dict, wanted: str) -> dict | None:
@@ -271,14 +220,7 @@ class OrdbokeneDefinitionsAdapter:
         require_nb("ordbokene", input_dict)
         base, articles = _own_articles(input_dict["query"])
 
-        groups = Groups("entry")
-        # Re-homed items (a `brukt som <pos>:` node, SE7) are added only
-        # AFTER every article's native items: a candidate lists its own
-        # senses first, in article order, then what other articles lend it.
-        # Otherwise the verb `stille`'s `brukt som adjektiv:` node
-        # (`hun er godt stilt`) would lead the adjektiv candidate, because
-        # the verb article comes first.
-        rehomed: list = []
+        groups = Groups("entry", merge=False)
         # QF4: `(entry, pos, gender)` -> the spelling variants of the
         # article(s) that candidate came from. Data only: never changes
         # matching, ordering or which candidates are returned (QF4.4).
@@ -292,18 +234,11 @@ class OrdbokeneDefinitionsAdapter:
             pos = article_pos(body)
             entry = lemma.get("lemma") or base
             gender = _article_of(lemma) if pos == "substantiv" else None
-            own_variants = article_variants(body, lemma)
-            note_variants((entry, pos, gender), own_variants)
+            note_variants((entry, pos, gender), article_variants(body, lemma))
             collected: list = []
             walk((body.get("body") or {}).get("definitions") or [], collected)
-            for switch, item in collected:
-                if switch and switch != pos:
-                    rehomed.append((entry, switch, item, own_variants))
-                else:
-                    groups.add(entry, pos, gender, item)
-        for entry, switch, item, own_variants in rehomed:
-            groups.add(entry, switch, None, item)
-            note_variants((entry, switch, None), own_variants)
+            for item in collected:
+                groups.add(entry, pos, gender, item)
 
         candidates = [
             _with_variants(c, variants.get((c["entry"], c.get("pos"), c.get("gender"))) or [])
@@ -318,7 +253,7 @@ class OrdbokeneExpressionsAdapter:
         require_nb("ordbokene", input_dict)
         _base, articles = _own_articles(input_dict["query"])
 
-        groups = Groups("expression")
+        groups = Groups("expression", merge=False)
         for body, _lemma in articles:
             subs: list = []
             _sub_articles(body.get("body") or {}, subs)
@@ -333,7 +268,7 @@ class OrdbokeneExpressionsAdapter:
                 collected: list = []
                 walk(sub_body.get("definitions") or [], collected)
                 groups.ensure(expression)
-                for _switch, item in collected:
+                for item in collected:
                     groups.add(expression, None, None, item)
 
         return {"candidates": groups.candidates(keep_bare=True)}
