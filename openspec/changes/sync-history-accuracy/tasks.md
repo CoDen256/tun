@@ -15,7 +15,7 @@
 
 ## 3. Integration
 
-- [ ] 3.1 Run the hub suite, the new backup-console suite and `bin/check-standards.sh`; all pass.
-  - 2026-12-22: backup-console suite and standards check pass. Hub: 141 of 146 pass (serial, `INTERNAL_TOKEN` set). The three failing subtests (`hub.test.js` 18 and 21, `userdata.test.js` 5; five counting their parents) fail identically without this change. Left open until they are fixed or accepted.
+- [x] 3.1 Run the hub suite, the new backup-console suite and `bin/check-standards.sh`; all pass.
+  - 2026-12-22: all pass; hub 146 of 146, run with `--test-concurrency=1` and `INTERNAL_TOKEN` set. Three subtests that failed before this change were stale (Cards page rewrite, userdata route moved to `mjolnir-sync`) and were updated; no product code changed for them.
 - [ ] 3.2 With the stack running, open `/mjolnir/device` → Sync twice. Verify that the archived tier renders both times, the second no slower than the first, and that no entry claims the whole deck as its change.
   - 2026-12-22: passed with the two real services run as local processes on scratch data (60 versions, 5,350 cards): first view 0.61 s, second 0.04 s. Still to be done on the real stack.

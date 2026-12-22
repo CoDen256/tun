@@ -16,6 +16,7 @@ import {
   historyDoc,
 } from "../src/userdata.js";
 import { createServer } from "../src/server.js";
+import { createServer as createSyncServer } from "../../sync/src/server.js";
 
 // unified-auth 4.1: every route in this service now requires the
 // gateway-verified `X-Tun-Operator` marker or INTERNAL_TOKEN — the old
@@ -94,8 +95,12 @@ describe("userdata + userdata-console: getOrCreate/merge/replace/remove/listAcco
     assert.equal(rows[0].doc, null); // deletion's history row records the removal
   });
 
+  // The route is served by `mjolnir-sync` (zone-isolation), over the functions
+  // this file tests. It is driven from here because it needs the same tables
+  // this block truncates, and a second file would race that truncate.
   await t.test("HTTP: GET/PATCH/POST/DELETE /mjolnir/userdata/:uid; stray deviceId/device-status fields from an older build are stripped, not merged into the doc", async () => {
-    const server = createServer(pool, { dataDir: ".", publicBase: "http://localhost:8080", workbenchPatchesDir: "." });
+    const boot = { dbReady: () => true, status: () => "ready", noteError() {}, isConnectionError: () => false };
+    const server = createSyncServer({ internalToken: "test" }, boot);
     await new Promise((resolve) => server.listen(0, resolve));
     const port = server.address().port;
     try {
@@ -103,6 +108,7 @@ describe("userdata + userdata-console: getOrCreate/merge/replace/remove/listAcco
       assert.equal(getRes.status, 200);
       const getDoc = await getRes.json();
       assert.equal(getDoc.completedSessions, 0);
+      assert.equal(getDoc._justCreated, true); // D-S4
 
       const patchRes = await fetch(`http://localhost:${port}/mjolnir/userdata/${encodeURIComponent("uid-http-1")}`, {
         method: "PATCH",

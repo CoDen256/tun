@@ -26,6 +26,14 @@ globalThis.fetch = (input, init = {}) =>
 // point DATABASE_URL at a throwaway database to run these. Skipped, not
 // failed, when none is configured, since this is a solo-dev repo with no CI.
 const DATABASE_URL = process.env.DATABASE_URL;
+
+// The Cards page renders its table and preview in the browser from this
+// embedded JSON, so the row data is what the server is answerable for.
+function cardRow(cardsHtml, id) {
+  const [, json] = cardsHtml.match(/<script type="application\/json" id="cards-page-data">(.*?)<\/script>/s);
+  return JSON.parse(json).rows.find((row) => row.id === id);
+}
+
 const describe = DATABASE_URL ? test : test.skip;
 
 describe("hub: migrate, seed, publications, cards, ota, server", async (t) => {
@@ -355,10 +363,10 @@ describe("hub: migrate, seed, publications, cards, ota, server", async (t) => {
       assert.equal(downloadRes.status, 200);
       assert.match(downloadRes.headers.get("content-disposition"), /filename="b900002-renamed\.js"/);
 
-      // card-preview (D109): inline, expandable under the card's own row —
-      // styled with the extracted stock-app DARK-theme emphasis classes
-      // (not light), vertically stacked faces, audio face flagged, static
-      // badge when no blob is on disk. No longer a separate page.
+      // card-preview-popup: a row carries the card's faces and whether its
+      // audio can be played. Theme colours, and what a tap does when the clip
+      // is missing, are covered by mjolnir/test/unit/cardRenderer.test.js and
+      // cardPreviewEngine.test.js.
       await pool.query(
         "INSERT INTO card_slots (id, deck_code, card_no, note_id, audio_sha256) VALUES ('C20099', 'C20', 99, 'n99', 'nosuchsha')"
       );
@@ -366,15 +374,14 @@ describe("hub: migrate, seed, publications, cards, ota, server", async (t) => {
         "INSERT INTO card_content (card_id, n, e, x, a) VALUES ('C20099', '<b class=\"bold teal\">en</b>: hus', '<span class=\"red\">rød</span>', '', 'N')"
       );
       const cardsHtml = await (await fetch(`http://localhost:${port}/mjolnir/cards`)).text();
-      assert.match(cardsHtml, /bold teal/);
-      assert.match(cardsHtml, /#00A4BF/); // the stock "teal" color, same in both themes
-      assert.match(cardsHtml, /#3F8CFF/, "the stock DARK-theme bold/heading-accent color, not the light one (#246BFD)");
-      assert.doesNotMatch(cardsHtml, /#246BFD/, "the light-theme accent color must not appear — dark theme only");
-      assert.match(cardsHtml, /card-preview-toggle/, "an inline toggle button, not a link to a separate page");
-      assert.match(cardsHtml, /card-preview-row/, "a hidden row holding the preview, not a standalone page");
-      assert.match(cardsHtml, /card-preview-faces.*flex-direction: column/s, "faces stack vertically");
-      assert.match(cardsHtml, /🔊/, "the N face (card_content.a) is flagged");
-      assert.match(cardsHtml, /card-preview-audio-badge/, "no blob on disk for 'nosuchsha' — static badge, not a broken player");
+      const row = cardRow(cardsHtml, "C20099");
+      assert.equal(row.N, '<b class="bold teal">en</b>: hus');
+      assert.equal(row.E, '<span class="red">rød</span>');
+      assert.equal(row.A, "N", "the face that carries the audio");
+      assert.equal(row.audioUrl, "/mjolnir/cards/C20099/audio");
+      assert.equal(row.hasAudio, true, "the card expects a clip...");
+      assert.equal(row.audioAvailable, false, "...but no blob is on disk for 'nosuchsha'");
+      assert.equal(row.audioMissing, true);
       assert.doesNotMatch(cardsHtml, /\/mjolnir\/cards\/C20099\/preview/, "the old standalone preview route/link is gone");
 
       const missingAudioRes = await fetch(`http://localhost:${port}/mjolnir/cards/C20099/audio`);
@@ -486,7 +493,7 @@ describe("hub: migrate, seed, publications, cards, ota, server", async (t) => {
     }
   });
 
-  await t.test("card-preview: a real blob on disk gets a working audio player, not a static badge", async () => {
+  await t.test("card-preview: a real blob on disk is offered as playable, and its audio is served", async () => {
     const sha = "realaudiosha";
     fs.mkdirSync(path.join(dataDir, "blob"), { recursive: true });
     fs.writeFileSync(path.join(dataDir, "blob", sha), "fake mp3 bytes");
@@ -500,13 +507,10 @@ describe("hub: migrate, seed, publications, cards, ota, server", async (t) => {
     await new Promise((resolve) => server.listen(0, resolve));
     const port = server.address().port;
     try {
-      // card-preview is an inline expandable row within /mjolnir/cards
-      // itself (task 8.2) — there is no separate /preview page/route to
-      // fetch; the audio tag for this card is already server-rendered,
-      // just hidden (`style="display:none;"`) until the operator clicks
-      // "preview".
-      const cardsHtml = await (await fetch(`http://localhost:${port}/mjolnir/cards`)).text();
-      assert.match(cardsHtml, /<audio controls src="\/mjolnir\/cards\/C20098\/audio">/);
+      const row = cardRow(await (await fetch(`http://localhost:${port}/mjolnir/cards`)).text(), "C20098");
+      assert.equal(row.audioAvailable, true);
+      assert.equal(row.audioMissing, false);
+      assert.equal(row.audioUrl, "/mjolnir/cards/C20098/audio");
 
       const audioRes = await fetch(`http://localhost:${port}/mjolnir/cards/C20098/audio`);
       assert.equal(audioRes.status, 200);
