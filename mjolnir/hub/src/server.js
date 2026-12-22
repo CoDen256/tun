@@ -831,6 +831,10 @@ function restoredBannerHtml(restored) {
 </div>`;
 }
 
+// How many syncs the recent tier lists. The renderer needs it too: a list this
+// long may have been cut short, which makes its merge counts minimums.
+const RECENT_SYNC_LIMIT = 50;
+
 function renderDevicePage({ accounts, selectedUid, doc, perCard, total, history, latestHistory, archive, filters, deckTitles, restores, restored, cardIndexInfo }) {
   if (accounts.length === 0) {
     return renderShell({
@@ -863,6 +867,7 @@ function renderDevicePage({ accounts, selectedUid, doc, perCard, total, history,
   const historyPanel = renderSyncHistoryPanel({
     uid: selectedUid,
     recent: history,
+    recentLimit: RECENT_SYNC_LIMIT,
     latestAt: latestHistory,
     archive,
     retentionHours: HISTORY_RETENTION_HOURS,
@@ -2267,7 +2272,7 @@ export function createServer(pool, config, boot) {
             ? await Promise.all([
                 userdataDoc(selectedUid),
                 perCardProgress(selectedUid, { ...filters, cardIndex: index }),
-                historyDeltas(selectedUid, { limit: 50, sinceHours: HISTORY_RETENTION_HOURS }),
+                historyDeltas(selectedUid, { limit: RECENT_SYNC_LIMIT, sinceHours: HISTORY_RETENTION_HOURS }),
                 latestHistoryAt(selectedUid),
                 distinctDeckTitles(selectedUid),
                 archiveHistory(config, selectedUid, { limit: 60 }),

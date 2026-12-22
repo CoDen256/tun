@@ -88,6 +88,9 @@ async function git(args) {
   return run("git", ["--no-optional-locks", "-C", CLONE_DIR, ...args]);
 }
 
+const SEP = "\x1f"; // unit separator — cannot occur in a sha, date or subject
+const REC = "\x1e"; // record separator — one per commit
+
 export function cloneExists() {
   try {
     return fs.statSync(path.join(CLONE_DIR, ".git")).isDirectory()
@@ -219,8 +222,6 @@ export async function gitInfo() {
 // than printed as zero.
 export async function commitHistory(limit = 6) {
   if (!cloneExists()) return { total: 0, commits: [] };
-  const SEP = "\x1f"; // unit separator — cannot occur in a sha, date or subject
-  const REC = "\x1e"; // record separator — one per commit
   const [count, log, onRemote] = await Promise.all([
     git(["rev-list", "--count", "HEAD"]),
     git([
@@ -285,8 +286,6 @@ export async function exportArchive() {
     return { present: false, files: [], total: 0, truncated: false };
   }
 
-  const SEP = "\x1f";
-  const REC = "\x1e";
   const log = await git(["log", `-n${EXPORT_LOG_LIMIT}`, "--name-only", `--format=${REC}%h${SEP}%ct`, "--", "userdata"]);
   const facts = new Map();
   let scanned = 0;
@@ -407,42 +406,110 @@ function summarizePatch(lines) {
   return { added, deleted, cardsAdded, cardsRemoved, fields, created };
 }
 
+// ---- per-commit summaries, remembered -------------------------------------
+//
+// Diffing every listed version on every page view made the listing's cost grow
+// with the archive. A commit is immutable, so its summary is computed once and
+// kept, keyed by uid and sha; an entry can be evicted but never goes stale.
+//
+// In memory only: the clone is mounted read-only here, and refilling costs one
+// slow listing per restart. Bounded, least recently used out first. The bound
+// must exceed ARCHIVE_LIMIT, or one long listing would evict itself.
+const SUMMARY_CACHE_MAX = 1000;
+const summaryCache = new Map(); // "<uid> <sha>" -> summary, oldest use first
+const summariesInFlight = new Map(); // same key -> promise of the batch computing it
+
+// One git call for exactly these commits: `--no-walk` visits only the shas
+// named, and `--unified=0` leaves only the lines that changed. That stays small
+// because `jsonb_pretty` puts one scalar on each line of the export.
+//
+// Never rejects. A failed batch is not cached, so the next listing retries it.
+async function computeSummaries(uid, file, shas) {
+  const log = await git([
+    "log", "--no-walk", "--unified=0", "--no-color", "-p", `--format=${REC}%H`, ...shas, "--", file,
+  ]);
+  for (const sha of shas) summariesInFlight.delete(`${uid} ${sha}`);
+  if (!log.ok) return { ok: false, reason: log.stderr || "git log failed" };
+
+  const bySha = new Map();
+  for (const chunk of log.stdout.split(REC).slice(1)) {
+    const [sha, ...lines] = chunk.split("\n");
+    const summary = summarizePatch(lines);
+    bySha.set(sha, summary);
+    summaryCache.set(`${uid} ${sha}`, summary);
+  }
+  while (summaryCache.size > SUMMARY_CACHE_MAX) summaryCache.delete(summaryCache.keys().next().value);
+  return { ok: true, bySha };
+}
+
+// Summaries for these commits, computing only what is neither remembered nor
+// already being computed by a simultaneous listing. The computation belongs to
+// no request, so it finishes even if hub stops waiting, and a retry finds it.
+async function summariesFor(uid, file, shas) {
+  const found = new Map();
+  const batches = new Set();
+  const missing = [];
+  for (const sha of shas) {
+    const key = `${uid} ${sha}`;
+    const cached = summaryCache.get(key);
+    if (cached) {
+      summaryCache.delete(key); // re-inserted as the most recently used
+      summaryCache.set(key, cached);
+      found.set(sha, cached);
+    } else if (summariesInFlight.has(key)) {
+      batches.add(summariesInFlight.get(key));
+    } else {
+      missing.push(sha);
+    }
+  }
+  if (missing.length) {
+    const batch = computeSummaries(uid, file, missing);
+    for (const sha of missing) summariesInFlight.set(`${uid} ${sha}`, batch);
+    batches.add(batch);
+  }
+  // Read from the batches rather than back out of the cache, which may have
+  // evicted an entry by the time a slow batch resolves.
+  for (const result of await Promise.all(batches)) {
+    if (!result.ok) return result;
+    for (const [sha, summary] of result.bySha) found.set(sha, summary);
+  }
+  const absent = shas.find((sha) => !found.has(sha));
+  if (absent) return { ok: false, reason: `git log returned no entry for ${absent}` };
+  return { ok: true, bySha: found };
+}
+
 // The commits that touched one account's export, newest first. `--follow` is
 // deliberately NOT used: the file is never renamed, and --follow's rename
 // detection would make a deleted-then-recreated account look continuous.
-export async function accountHistory(uid, { limit = 50 } = {}) {
+//
+// The listing itself carries no patch, so it stays cheap however long the
+// archive gets; what each commit changed is joined on from the summaries above.
+// `summaries: false` skips that half for a caller that needs only the commits.
+export async function accountHistory(uid, { limit = 50, summaries = true } = {}) {
   const file = archivePathFor(uid);
   if (!file) return { ok: false, reason: "not a uid", uid, commits: [] };
   if (!cloneExists()) {
     return { ok: false, reason: `no clone at ${CLONE_DIR} — the backup service has never cloned the remote`, uid, commits: [] };
   }
-  const SEP = "\x1f";
-  const REC = "\x1e";
   const capped = Math.min(Math.max(1, limit), ARCHIVE_LIMIT);
-  // ONE call for the whole tier, patches included — `--unified=0` so each
-  // commit carries only the lines that actually changed.
-  //
-  // THIS IS AFFORDABLE ONLY BECAUSE OF THE SERIALIZATION. A version of this
-  // archive that stored one opaque blob per commit would make `-p` mean "ship
-  // every byte of every version", and the alternative (`git show` once per
-  // commit) is one process spawn per row. Because `jsonb_pretty` expands the
-  // document one scalar per line, a day's change is a handful of lines, so
-  // the whole tier's deltas come back in a single, small call.
   const log = await git([
-    "log", `-n${capped}`, "--unified=0", "--no-color", "-p",
-    `--format=${REC}%H${SEP}%h${SEP}%ct${SEP}%s`, "--", file,
+    "log", `-n${capped}`, `--format=${REC}%H${SEP}%h${SEP}%ct${SEP}%s`, "--", file,
   ]);
   if (!log.ok) {
     return { ok: false, reason: log.stderr || "git log failed", uid, commits: [] };
   }
-  const commits = log.stdout
+  let commits = log.stdout
     .split(REC)
     .slice(1)
     .map((chunk) => {
-      const [header, ...bodyLines] = chunk.split("\n");
-      const [sha, short, ct, ...rest] = header.split(SEP);
-      return { sha, short, epoch: Number(ct), subject: rest.join(SEP), ...summarizePatch(bodyLines) };
+      const [sha, short, ct, ...rest] = chunk.split("\n")[0].split(SEP);
+      return { sha, short, epoch: Number(ct), subject: rest.join(SEP) };
     });
+  if (summaries) {
+    const result = await summariesFor(uid, file, commits.map((c) => c.sha));
+    if (!result.ok) return { ok: false, reason: result.reason, uid, commits: [] };
+    commits = commits.map((c) => ({ ...c, ...result.bySha.get(c.sha) }));
+  }
   // `present` is about the FILE, not about the commits: an account exported
   // for the first time between two runs has a file and no history yet, and
   // "nothing archived yet" has to be distinguishable from "cannot read".

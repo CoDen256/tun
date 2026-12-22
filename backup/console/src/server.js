@@ -349,7 +349,12 @@ export function createServer() {
       // per-PATCH tier down with it.
       if (req.method === "GET" && url.pathname === "/api/exports/history") {
         const uid = url.searchParams.get("uid") || "";
-        const result = await accountHistory(uid, { limit: limitFrom(url, "limit", 50) });
+        // `summaries=0`: the commits alone, with no diff computed. The sweep's
+        // coverage check needs only the epochs.
+        const result = await accountHistory(uid, {
+          limit: limitFrom(url, "limit", 50),
+          summaries: url.searchParams.get("summaries") !== "0",
+        });
         return sendJson(res, result.ok ? 200 : 404, result);
       }
 

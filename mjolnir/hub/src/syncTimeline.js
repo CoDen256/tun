@@ -110,7 +110,7 @@ function deltaHtml(detail) {
   return detail
     .map((d) =>
       d.up === null
-        ? `<span>${escapeHtml(d.label)} <span class="tl-delta flat">${escapeHtml(d.text)}</span></span>`
+        ? `<span>${escapeHtml(d.label)}${d.text ? ` <span class="tl-delta flat">${escapeHtml(d.text)}</span>` : ""}</span>`
         : `<span>${escapeHtml(d.label)} <span class="tl-delta ${d.up ? "up" : "flat"}">${escapeHtml(d.text)}</span></span>`
     )
     .join(" &nbsp; ");
@@ -184,7 +184,15 @@ function archivedBy(atMs, commitsAscending) {
   return null;
 }
 
-function patchRowHtml(entry, uid, commitsAscending, recentEntries) {
+// Whether the recent list can show EVERY sync a commit absorbed. A commit's
+// period starts at the commit before it, so the count is exact only when that
+// commit is listed and is no older than the oldest moment the list covers.
+function periodFullyVisible(commit, commitsAscending, coveredFromMs) {
+  const prev = commitsAscending[commitsAscending.indexOf(commit) - 1];
+  return !!prev && prev.epoch * 1000 >= coveredFromMs;
+}
+
+function patchRowHtml(entry, uid, commitsAscending, recentEntries, coveredFromMs) {
   const atMs = new Date(entry.at).getTime();
   const dot = entry.title === "Account deleted" ? "warn" : entry.title === "Synced" ? "" : "ok";
   const commit = archivedBy(atMs, commitsAscending);
@@ -202,10 +210,11 @@ function patchRowHtml(entry, uid, commitsAscending, recentEntries) {
       const by = archivedBy(t, commitsAscending);
       return by && by.sha === commit.sha;
     });
+    const atLeast = periodFullyVisible(commit, commitsAscending, coveredFromMs) ? "" : "at least ";
     const summary = summarizeCommit(commit);
     chip = `<span class="arch-chip" title="see this same change at the archived tier's resolution">⇣ archived · ${escapeHtml(commit.short)}</span>`;
     box = `<details class="arch-box"><summary class="ab-head" title="the same change as the archived tier recorded it">one tier down</summary>
-      <div>Commit <b>${escapeHtml(commit.short)}</b> (${escapeHtml(isoMinute(commitMs))} backup run) merged <b>${covered.length} PATCH${covered.length === 1 ? "" : "es"}</b> into one entry titled <b>${escapeHtml(summary.title)}</b>${summary.detail.length ? ` — ${deltaHtml(summary.detail)}` : ""}.</div>
+      <div>Commit <b>${escapeHtml(commit.short)}</b> (${escapeHtml(isoMinute(commitMs))} backup run) merged <b>${atLeast}${covered.length} PATCH${covered.length === 1 ? "" : "es"}</b> into one entry titled <b>${escapeHtml(summary.title)}</b>${summary.detail.length ? ` — ${deltaHtml(summary.detail)}` : ""}.</div>
       <ul>${covered
         .map((r) => `<li><span class="mono">${escapeHtml(new Date(r.at).toISOString().slice(0, 16).replace("T", " "))}</span> · ${escapeHtml(r.title)} ${deltaHtml(r.detail)}</li>`)
         .join("")}</ul>
@@ -236,7 +245,7 @@ function patchRowHtml(entry, uid, commitsAscending, recentEntries) {
 // safety net. What matters for criterion 43 is the consequence, and it holds:
 // that page says the database is unavailable and makes no claim about the
 // archive at all.
-function recentTierHtml({ uid, recent, latestAt, retentionHours, commitsAscending }) {
+function recentTierHtml({ uid, recent, latestAt, retentionHours, commitsAscending, coveredFromMs }) {
   const head = `<div class="tier-head">
     <span class="tier-name">Last ${retentionHours} hours</span>
     <span class="fid-badge patch" title="full fidelity: one row per PATCH the device sent">per-PATCH</span>
@@ -250,7 +259,7 @@ function recentTierHtml({ uid, recent, latestAt, retentionHours, commitsAscendin
     </div></div>`;
   }
 
-  return head + recent.map((e) => patchRowHtml(e, uid, commitsAscending, recent)).join("\n");
+  return head + recent.map((e) => patchRowHtml(e, uid, commitsAscending, recent, coveredFromMs)).join("\n");
 }
 
 // ---- the archived tier ----------------------------------------------------
@@ -275,6 +284,12 @@ function gitRowHtml(commit, prev, uid) {
   </div>`;
 }
 
+const ARCHIVE_FAILURE_TEXT = {
+  timeout: "the backup service timed out",
+  unreachable: "the backup service could not be reached",
+  error: "the backup service reported an error",
+};
+
 function archiveTierHtml({ uid, archive, horizonMs, retentionHours }) {
   const divider = `<div class="tier-div"><div class="td-label">
       <span>Older than ${retentionHours} h — archived only</span>
@@ -282,12 +297,12 @@ function archiveTierHtml({ uid, archive, horizonMs, retentionHours }) {
       <span class="td-when">horizon ${escapeHtml(isoMinute(horizonMs))}</span>
     </div></div>`;
 
-  // UNREACHABLE. Named, with a retry, and with an explicit statement that the
-  // other tier is unaffected — because the failure mode this guards against
+  // UNAVAILABLE. Named for what actually happened (`archive.failure`), with a
+  // retry, and with an explicit statement that the other tier is unaffected — because the failure mode this guards against
   // is a page-wide error that makes a backup outage look like data loss.
   if (!archive.ok) {
     return `${divider}<div class="state-box err"><span class="sb-icon" style="color:var(--err)">⚠</span><div>
-      <b>Archived tier unavailable — ${archive.configured === false ? "no archive service is configured for this deployment" : "the backup service could not be reached"}.</b>
+      <b>Archived tier unavailable — ${archive.configured === false ? "no archive service is configured for this deployment" : ARCHIVE_FAILURE_TEXT[archive.failure] || ARCHIVE_FAILURE_TEXT.unreachable}.</b>
       ${escapeHtml(archive.reason || "no reason given")}${archive.url ? ` <code>${escapeHtml(archive.url)}</code>` : ""}.
       <div style="margin-top:6px" title="A backup outage degrades this half of the panel, never the page (D157). The commits still exist in the backup repository; they just cannot be listed right now.">The ${retentionHours}h tier above is unaffected, and nothing is lost.</div>
       <div style="margin-top:10px"><a class="btn" href="/mjolnir/device?uid=${encodeURIComponent(uid)}#sync-history">↻ Retry archived tier</a></div>
@@ -338,8 +353,14 @@ function archiveTierHtml({ uid, archive, horizonMs, retentionHours }) {
 
 // ---- the panel ------------------------------------------------------------
 
-export function renderSyncHistoryPanel({ uid, recent = [], latestAt = null, archive, retentionHours }) {
+// `recentLimit` is the row limit `recent` was read with. A list that filled it
+// may have been cut short, so it only vouches for the time back to its own
+// oldest row; otherwise it covers everything back to the horizon.
+export function renderSyncHistoryPanel({ uid, recent = [], recentLimit = Infinity, latestAt = null, archive, retentionHours }) {
   const horizonMs = Date.now() - retentionHours * 3600 * 1000;
+  const coveredFromMs = recent.length > 0 && recent.length >= recentLimit
+    ? Math.max(horizonMs, Math.min(...recent.map((r) => new Date(r.at).getTime())))
+    : horizonMs;
   // Ascending, because "which commit first captured this PATCH" is a
   // forward-looking question.
   const commitsAscending = archive.ok ? [...(archive.commits || [])].sort((a, b) => a.epoch - b.epoch) : [];
@@ -356,7 +377,7 @@ export function renderSyncHistoryPanel({ uid, recent = [], latestAt = null, arch
   </details>`;
 
   return `${banner}<div class="timeline">
-${recentTierHtml({ uid, recent, latestAt, retentionHours, commitsAscending })}
+${recentTierHtml({ uid, recent, latestAt, retentionHours, commitsAscending, coveredFromMs })}
 ${archiveTierHtml({ uid, archive, horizonMs, retentionHours })}
 </div>`;
 }

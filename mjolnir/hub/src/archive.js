@@ -25,11 +25,13 @@
 // and a module that reached for its own copy would be a second loader with a
 // second set of defaults.
 
-// Short on purpose. This call sits in the render path of a page whose other
-// half is local, and a backup service that is wedged rather than stopped must
-// not hold the Sync page open for the operator. Two seconds is long enough
-// for `git log` over a local clone by a wide margin.
-const TIMEOUT_MS = 2000;
+// Bounded because the listing sits in the render path of a page whose other
+// half is local: a backup service that is wedged rather than stopped may hold
+// the Sync page for this long and no longer. Five seconds covers the slow
+// case, the first listing after backup-console restarts, when it has to diff
+// every version; later listings reuse those summaries. A stopped service is
+// refused at once and never waits.
+const TIMEOUT_MS = 5000;
 
 async function call(config, path, params, { timeoutMs = TIMEOUT_MS } = {}) {
   const root = config?.backupConsoleUrl || null;
@@ -47,15 +49,22 @@ async function call(config, path, params, { timeoutMs = TIMEOUT_MS } = {}) {
       signal: controller.signal,
       headers: { Authorization: `Bearer ${config.internalToken}` },
     });
-    const body = await res.json().catch(() => null);
-    if (!res.ok) {
+    const body = await res.json().catch((err) => {
+      // Running out of time halfway through the body is still a timeout, not
+      // an empty answer.
+      if (err.name === "AbortError") throw err;
+      return null;
+    });
+    if (!res.ok || body === null) {
       return {
         ok: false,
         configured: true,
+        failure: "error",
         status: res.status,
+        tookMs: Date.now() - started,
         // The console's own reason when it gave one — it knows things hub
         // cannot, such as "the backup service has never cloned the remote".
-        reason: body?.reason || `backup-console answered HTTP ${res.status}`,
+        reason: body?.reason || `backup-console answered HTTP ${res.status}${res.ok ? " without valid JSON" : ""}`,
         url: `${url.pathname}${url.search}`,
       };
     }
@@ -67,9 +76,11 @@ async function call(config, path, params, { timeoutMs = TIMEOUT_MS } = {}) {
     return {
       ok: false,
       configured: true,
+      failure: aborted ? "timeout" : "unreachable",
+      tookMs: Date.now() - started,
       reason: aborted
         ? `timed out after ${timeoutMs}ms`
-        : `could not reach backup-console: ${err.message}`,
+        : `could not reach backup-console: ${err.message}${err.cause?.code ? ` (${err.cause.code})` : ""}`,
       url: `${url.pathname}${url.search}`,
     };
   } finally {
@@ -80,16 +91,27 @@ async function call(config, path, params, { timeoutMs = TIMEOUT_MS } = {}) {
 // The commits that touched one account's export, newest first. Carries NO
 // document — one account's document is ~110 KB and D-UP4 keeps full documents
 // out of any listing, on either side of a service boundary.
-export async function archiveHistory(config, uid, { limit = 50 } = {}) {
-  return call(config, "/api/exports/history", { uid, limit });
+//
+// `summaries: false` asks for the commits alone, without what each changed,
+// which spares backup-console every diff. One that predates the parameter
+// ignores it and answers in full.
+//
+// A FAILURE IS LOGGED HERE as well as returned: the page shows it only to
+// whoever is looking at that moment, and the sweep's callers show it to nobody.
+export async function archiveHistory(config, uid, { limit = 50, summaries = true } = {}) {
+  const result = await call(config, "/api/exports/history", { uid, limit, ...(summaries ? {} : { summaries: "0" }) });
+  if (!result.ok) {
+    console.error(
+      `[mjolnir-workbench] archive listing failed (${result.failure || "not configured"}) after ${result.tookMs ?? 0}ms: ${result.reason}`
+    );
+  }
+  return result;
 }
 
 // One version's document, and optionally its diff against the preceding
 // commit. Called only when the operator opens that entry.
 export async function archiveVersion(config, uid, sha, { diff = false } = {}) {
-  // A document read is allowed longer than the listing: it is a deliberate
-  // click, not something standing between the operator and the page.
-  return call(config, "/api/exports/version", { uid, sha, diff: diff ? "1" : "0" }, { timeoutMs: 5000 });
+  return call(config, "/api/exports/version", { uid, sha, diff: diff ? "1" : "0" });
 }
 
 // How far the committed archive actually covers this account — the epoch of
@@ -114,7 +136,7 @@ export async function archiveCoverage(config, uid) {
   // must be the LATEST moment the archive represents. Taking the first row
   // would under-report coverage on any repo whose history is not perfectly
   // linear in time — which held the sweep back on real data here.
-  const result = await archiveHistory(config, uid, { limit: 200 });
+  const result = await archiveHistory(config, uid, { limit: 200, summaries: false });
   if (!result.ok) return { ok: false, reason: result.reason, coveredThroughEpoch: null };
   const commits = result.commits || [];
   if (!commits.length) {

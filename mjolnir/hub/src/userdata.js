@@ -384,8 +384,18 @@ export async function historyDoc(uid, historyId) {
 // tag (D-S5 only ever records the resulting document, not which mod 2080
 // method produced it), so the title is inferred from what actually changed,
 // not a literal replay of which screen caused it.
+//
+// `undefined` AND `null` ARE DIFFERENT PREDECESSORS. `undefined` means no
+// earlier row is stored — swept, or this is the account's very first sync,
+// which cannot be told apart — so there is nothing to measure against, and
+// reporting the document's totals as this sync's change would be false.
+// `null` is a stored deletion: the account really was empty, so comparing
+// with an empty document is true.
 function summarizeDelta(doc, prevDoc) {
   if (doc === null) return { title: "Account deleted", detail: [] };
+  if (prevDoc === undefined) {
+    return { title: "Synced", detail: [{ label: "no earlier sync to compare with", text: "", up: null }] };
+  }
   const prev = prevDoc || {};
   const detail = [];
 
@@ -426,18 +436,18 @@ function summarizeDelta(doc, prevDoc) {
 // and the console tier that renders inside it must mean the same thing by it.
 export const HISTORY_RETENTION_HOURS = 48;
 
-// `limit + 1` rows are fetched so the oldest row returned still has a real
-// predecessor to diff against; that extra row is used only for the diff,
-// never returned itself.
+// `limit + 1` rows are fetched so the oldest row returned still has its real
+// predecessor to diff against, when one is stored; that extra row is used
+// only for the diff, never returned itself.
 //
-// `sinceHours` bounds the RECENT TIER to the retention window. The extra
+// `sinceHours` bounds the RECENT TIER to the retention window. The
 // predecessor row is deliberately allowed to fall OUTSIDE the window: the
-// oldest in-window entry still needs something to be a delta against, and
-// using it only as a diff baseline neither renders it nor implies it is
-// still retained.
+// oldest in-window entry still needs something to be a delta against.
+// `sweepHistory` keeps exactly that row (the newest one past its cutoff) for
+// this purpose; it is a baseline and is never listed.
 export async function historyDeltas(uid, { limit = 20, sinceHours = null } = {}) {
   const { rows } = await query(
-    "SELECT id, doc, at FROM userdata_history WHERE device_id = $1 ORDER BY at DESC LIMIT $2",
+    "SELECT id, doc, at FROM userdata_history WHERE device_id = $1 ORDER BY at DESC, id DESC LIMIT $2",
     [uid, limit + 1]
   );
   const cutoff = sinceHours === null ? null : Date.now() - sinceHours * 3600 * 1000;
@@ -471,19 +481,23 @@ export async function latestHistoryAt(uid) {
 // un-excluded dump is merely large. Everything below is written from that
 // asymmetry.
 //
-// THE RULE: delete a row only when BOTH are true — it is older than the
-// retention window, AND the committed archive already covers its period. The
-// second half is what stops the sweep outrunning the archive, and it is
-// deliberately written so that every uncertain answer means "delete nothing":
+// THE RULE: delete a row only when ALL THREE are true — it is older than the
+// retention window, the committed archive already covers its period, AND it is
+// not the account's newest row past that cutoff.
+//
+// The third keeps one row per account as the baseline `historyDeltas`
+// compares the oldest visible sync with. The second is what stops the sweep
+// outrunning the archive, and it is deliberately written so that every uncertain answer means "delete nothing":
 // `coverage(uid)` returns null when the archive is unreachable, when nothing
 // has been archived for that account, and when it cannot be parsed. A backup
 // service that has been down for a week therefore holds the sweep off for a
 // week, and the table grows — which is the correct failure, because the
 // alternative is deleting the only copy of a period nothing archived.
 //
-// IDEMPOTENT BY CONSTRUCTION: the predicate is absolute (a timestamp bound),
-// not relative to what a previous run did, so a second run over unchanged
-// data matches no rows and deletes nothing.
+// IDEMPOTENT BY CONSTRUCTION: the predicate depends only on the cutoff and
+// the stored rows, and the baseline it spares is still the newest row past the
+// cutoff after the delete. So a second run with no new syncs and no row
+// crossing the cutoff deletes nothing.
 export async function sweepHistory({ coverage, retentionHours = HISTORY_RETENTION_HOURS } = {}) {
   if (typeof coverage !== "function") {
     // Refused rather than defaulted. A sweep with no way to ask what the
@@ -510,7 +524,11 @@ export async function sweepHistory({ coverage, retentionHours = HISTORY_RETENTIO
     const archiveCutoff = new Date(covered * 1000);
     const cutoff = archiveCutoff < windowCutoff ? archiveCutoff : windowCutoff;
     const { rowCount } = await query(
-      "DELETE FROM userdata_history WHERE device_id = $1 AND at < $2",
+      `DELETE FROM userdata_history
+        WHERE device_id = $1 AND at < $2
+          AND id <> (SELECT id FROM userdata_history
+                      WHERE device_id = $1 AND at < $2
+                      ORDER BY at DESC, id DESC LIMIT 1)`,
       [uid, cutoff]
     );
     deleted += rowCount || 0;

@@ -11,6 +11,7 @@ import {
   listAccounts,
   perCardProgress,
   historyDeltas,
+  sweepHistory,
   userdataDoc,
   historyDoc,
 } from "../src/userdata.js";
@@ -323,6 +324,94 @@ describe("userdata + userdata-console: getOrCreate/merge/replace/remove/listAcco
     // diffed against in this test (nothing written before it) — still gets
     // a sensible summary, not a crash.
     assert.ok(oldest.title);
+  });
+
+  // Rows with a chosen age, which `merge` cannot write.
+  async function seedHistory(uid, rows) {
+    await pool.query("DELETE FROM userdata_history WHERE device_id = $1", [uid]);
+    for (const [hoursAgo, doc] of rows) {
+      await pool.query(
+        "INSERT INTO userdata_history (device_id, doc, at) VALUES ($1, $2, now() - make_interval(hours => $3))",
+        [uid, doc === null ? null : JSON.stringify(doc), hoursAgo]
+      );
+    }
+  }
+  async function agesLeft(uid) {
+    const { rows } = await pool.query(
+      "SELECT round(extract(epoch FROM now() - at) / 3600)::int AS h FROM userdata_history WHERE device_id = $1 ORDER BY at",
+      [uid]
+    );
+    return rows.map((r) => r.h);
+  }
+  const deck = (n) => Array.from({ length: n }, (_, i) => ({ ID: `C${i}` }));
+  const hoursAgoEpoch = (h) => Math.floor(Date.now() / 1000 - h * 3600);
+  // Every other account in this shared database is reported as uncovered, so
+  // a sweep here can only ever touch the account under test.
+  const covering = (uid, epoch) => async (u) => (u === uid ? epoch : null);
+
+  await t.test("sweepHistory keeps the newest row past the cutoff as a baseline, and a second run deletes nothing", async () => {
+    const uid = "uid-sweep-window";
+    await seedHistory(uid, [60, 55, 50, 10].map((h) => [h, { completedSessions: h }]));
+    const coverage = covering(uid, hoursAgoEpoch(0));
+
+    assert.equal((await sweepHistory({ coverage })).deleted, 2);
+    assert.deepEqual(await agesLeft(uid), [50, 10]);
+    assert.equal((await sweepHistory({ coverage })).deleted, 0);
+    assert.deepEqual(await agesLeft(uid), [50, 10]);
+  });
+
+  await t.test("sweepHistory: rows sharing one timestamp leave exactly one baseline, the latest written", async () => {
+    const uid = "uid-sweep-tie";
+    await pool.query(
+      `INSERT INTO userdata_history (device_id, doc, at)
+       SELECT $1, jsonb_build_object('completedSessions', n), date_trunc('hour', now()) - interval '60 hours' FROM generate_series(1, 3) n ORDER BY n`,
+      [uid]
+    );
+    assert.equal((await sweepHistory({ coverage: covering(uid, hoursAgoEpoch(0)) })).deleted, 2);
+    const { rows } = await pool.query("SELECT doc FROM userdata_history WHERE device_id = $1", [uid]);
+    assert.deepEqual(rows.map((r) => r.doc.completedSessions), [3]);
+  });
+
+  await t.test("sweepHistory: an archive-bounded cutoff keeps the newest row before that cutoff; an uncovered account loses nothing", async () => {
+    const uid = "uid-sweep-archive";
+    const ages = [80, 75, 70, 60, 10];
+    await seedHistory(uid, ages.map((h) => [h, {}]));
+
+    const held = await sweepHistory({ coverage: async () => null });
+    assert.equal(held.deleted, 0);
+    assert.deepEqual(await agesLeft(uid), ages);
+
+    const swept = await sweepHistory({ coverage: covering(uid, hoursAgoEpoch(65)) });
+    assert.equal(swept.accounts.find((a) => a.uid === uid).boundedBy, "archive");
+    assert.deepEqual(await agesLeft(uid), [70, 60, 10]);
+  });
+
+  await t.test("historyDeltas measures the oldest visible sync against a predecessor outside the window, which it does not list", async () => {
+    const uid = "uid-delta-baseline";
+    await seedHistory(uid, [
+      [50, { completedSessions: 98, totalCards: deck(5342) }],
+      [10, { completedSessions: 99, totalCards: deck(5350) }],
+    ]);
+    const history = await historyDeltas(uid, { limit: 50, sinceHours: 48 });
+    assert.equal(history.length, 1);
+    assert.deepEqual(history[0].detail.map((d) => `${d.label} ${d.text}`), ["completedSessions 98 → 99", "totalCards +8"]);
+  });
+
+  await t.test("historyDeltas: with no stored predecessor it says so instead of reporting the whole document", async () => {
+    const uid = "uid-delta-none";
+    await seedHistory(uid, [[10, { completedSessions: 99, totalCards: deck(5350) }]]);
+    const [only] = await historyDeltas(uid, { limit: 50, sinceHours: 48 });
+    assert.equal(only.title, "Synced");
+    assert.deepEqual(only.detail.map((d) => d.label), ["no earlier sync to compare with"]);
+    assert.doesNotMatch(JSON.stringify(only), /→ 99|5350/);
+  });
+
+  await t.test("historyDeltas: an account recreated after a deletion is compared with an empty one", async () => {
+    const uid = "uid-delta-recreated";
+    await seedHistory(uid, [[12, null], [10, { completedSessions: 2, totalCards: deck(3) }]]);
+    const [recreated, deletion] = await historyDeltas(uid, { limit: 50, sinceHours: 48 });
+    assert.deepEqual(recreated.detail.map((d) => `${d.label} ${d.text}`), ["completedSessions — → 2", "totalCards +3"]);
+    assert.equal(deletion.title, "Account deleted");
   });
 
   await t.test("HTTP: /mjolnir/device renders the progress snapshot for the selected account", async () => {
