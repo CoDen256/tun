@@ -1137,6 +1137,10 @@ def test_a_trial_crawls_n_programmes_spread_over_the_categories(kvern, nrk):
     counted = trial.detail["sub"] + trial.detail["none"] + trial.detail["geo"]
     assert counted >= 1
     assert trial.note and "subtitled" in trial.note
+    from db.models import RunItem
+
+    top = min(rows(RunItem, RunItem.run_id == trial.id), key=lambda i: i.position)
+    assert (top.label, top.value) == ("Trial result", trial.note)
 
     # Spread: the finished programmes are not all from one category.
     with session_scope() as session:
@@ -1159,6 +1163,133 @@ def test_a_trial_crawls_n_programmes_spread_over_the_categories(kvern, nrk):
     run_until_idle(crawler)
     for path in subtitle_requests(nrk):
         assert not any(p in path for p in finished if one(Programme, p).last_run_id == trial.id)
+
+
+def add_unread_shows(count):
+    """Series NRK's listing would name but nobody has read, sorted first."""
+    from db.models import Category, Show
+    from db.session import session_scope
+
+    with session_scope() as session:
+        cats = [c.id for c in session.scalars(select(Category))]
+        for cat in cats:
+            for i in range(count):
+                session.add(Show(id=f"0-{cat}-{i:03}", title=f"{cat} {i}", kind="series",
+                                 category_id=cat))
+        return len(cats)
+
+
+def test_a_trial_samples_shows_instead_of_reading_the_catalogue(kvern, nrk):
+    """It read every show of a category before its first programme: hours of
+    show pages against the real NRK. The stand-in is too small to show it, so
+    the catalogue is padded here."""
+    from crawl.checks import TRIAL_SHOWS
+    from db.models import Run, Show
+
+    crawler, _ = build(nrk, kvern)
+    start(running=False, trial_requested=4)
+    while not (full := rows(Run, Run.kind == "full")) or not (full[0].detail or {}).get("cats"):
+        crawler.step()
+    cats = add_unread_shows(60)
+    for _ in range(400):
+        if crawler.step() is None:
+            break
+    trial = rows(Run, Run.kind == "trial")[0]
+    assert trial.status == "done" and trial.programmes_done == 4
+    read = rows(Show, Show.id.like("0-%"), Show.last_checked_at.isnot(None))
+    # The padding does not exist at the stand-in, so a category may have to
+    # read on past it to find a programme; without the cap it is all of them.
+    assert len(read) < cats * 60, len(read)
+    assert TRIAL_SHOWS < 60
+
+
+def test_a_stopped_trial_closes_its_row_and_makes_no_more_requests(kvern, nrk):
+    from db.models import Run
+
+    crawler, _ = build(nrk, kvern)
+    start(running=False, trial_requested=50)
+    while not rows(Run, Run.kind == "trial", Run.programmes_done >= 2):
+        assert crawler.step() is not None
+    before = len(nrk.log())
+
+    start(running=False, trial_requested=None)  # Stop trial
+    for _ in range(3):
+        assert crawler.step() is None
+    assert len(nrk.log()) == before
+    trial = rows(Run, Run.kind == "trial")[0]
+    assert trial.status == "stopped" and trial.finished_at is not None
+    assert "subtitled" in trial.note
+
+
+def test_an_unreadable_title_list_stops_the_trial_and_says_why(kvern, nrk, monkeypatch):
+    """The operator's first trial, 2026-12-23: the same request every ten
+    seconds for ever, and nothing on the page."""
+    from db.models import Run, RunItem, Setting
+    from nrk import shapes
+
+    crawler, _ = build(nrk, kvern)
+    start(running=False, trial_requested=5)
+
+    def unreadable(letter):
+        raise shapes.ShapeError("title listing is not an array: it has error")
+
+    monkeypatch.setattr(crawler.client, "letter", unreadable)
+    assert "stopped" in crawler.step()
+    assert crawler.step() is None
+    trial = rows(Run, Run.kind == "trial")[0]
+    assert (trial.status, trial.failures) == ("failed", 1)
+    assert "it has error" in rows(RunItem, RunItem.run_id == trial.id)[0].value
+    assert rows(Setting)[0].trial_requested is None
+
+
+def test_a_letter_nrk_does_not_know_is_skipped(kvern, nrk, monkeypatch):
+    from db.models import Run
+    from nrk.client import FetchError
+
+    crawler, _ = build(nrk, kvern)
+    start(running=False, trial_requested=3)
+    real = crawler.client.letter
+
+    def letter(key):
+        if key == "0-9":
+            raise FetchError("NRK answered 404", status=404)
+        return real(key)
+
+    monkeypatch.setattr(crawler.client, "letter", letter)
+    run_until_idle(crawler)
+    assert rows(Run, Run.kind == "trial")[0].status == "done"
+
+
+def test_a_trial_without_category_lists_still_samples(kvern, nrk, monkeypatch):
+    from db.models import Run
+    from nrk.client import FetchError
+
+    crawler, _ = build(nrk, kvern)
+    start(running=False, trial_requested=6)
+
+    def gone():
+        raise FetchError("NRK answered 404", status=404)
+
+    monkeypatch.setattr(crawler.client, "categories", gone)
+    run_until_idle(crawler)
+    trial = rows(Run, Run.kind == "trial")[0]
+    assert (trial.status, trial.programmes_done) == ("done", 6)
+
+
+def test_a_restart_continues_the_trial(kvern, nrk):
+    from db.models import Run
+
+    crawler, _ = build(nrk, kvern)
+    start(running=False, trial_requested=5)
+    while not rows(Run, Run.kind == "trial", Run.programmes_done >= 2):
+        assert crawler.step() is not None
+    crawler.close()
+
+    again, _ = build(nrk, kvern)
+    again.adopt()
+    run_until_idle(again)
+    trials = rows(Run, Run.kind == "trial")
+    assert [(r.status, r.programmes_done) for r in trials] == [("done", 5)]
 
 
 # --------------------------------------------------------------------------

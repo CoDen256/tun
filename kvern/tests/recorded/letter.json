@@ -1,0 +1,166 @@
+[
+ {
+  "id": "FUHA66001466",
+  "title": "\"Wives and Lovers\"",
+  "sortLetter": "W",
+  "hasOndemandRights": true,
+  "sourceMedium": 1,
+  "image": {
+   "imageInfo": {
+    "id": "Dfx0qmp1UEokyLdMwWLzZg",
+    "cropInfo": {
+     "x": 0,
+     "y": 0.06953265,
+     "width": 1,
+     "height": 0.695326447
+    }
+   },
+   "imageWidthCropInfo": "Dfx0qmp1UEokyLdMwWLzZg?x=0.00000000000000000&y=0.06953264758497317&w=1.00000000000000000&h=0.69532647584973160",
+   "webImages": [
+    {
+     "imageUrl": "https://gfx.nrk.no/Dfx0qmp1UEokyLdMwWLzZgx7uk4aalTn3s8s3aM6r9Wg",
+     "pixelWidth": 300
+    },
+    {
+     "imageUrl": "https://gfx.nrk.no/Dfx0qmp1UEokyLdMwWLzZg6uKDpeZMdmns8s3aM6r9Wg",
+     "pixelWidth": 600
+    },
+    {
+     "imageUrl": "https://gfx.nrk.no/Dfx0qmp1UEokyLdMwWLzZgK1xgTPf6k73s8s3aM6r9Wg",
+     "pixelWidth": 960
+    },
+    {
+     "imageUrl": "https://gfx.nrk.no/Dfx0qmp1UEokyLdMwWLzZgqkuDjEi08Mns8s3aM6r9Wg",
+     "pixelWidth": 1920
+    }
+   ],
+   "isDefaultImage": false
+  },
+  "type": "programme",
+  "description": "Vokalgruppen Gals And Pals synger komposisjoner av Burt Bacharach. Presentert av Ola Neegaard og Harald Heide-Steen jr.",
+  "isGeoBlocked": false
+ },
+ {
+  "id": "FREP44002475",
+  "title": "Waldzell - et småsamfunn i Østerrike",
+  "sortLetter": "W",
+  "hasOndemandRights": true,
+  "sourceMedium": 1,
+  "image": {
+   "imageInfo": {
+    "id": "pspy_BYp7VWPgzKGPJMqiQ",
+    "cropInfo": {
+     "x": 0,
+     "y": 0.170540363,
+     "width": 1,
+     "height": 0.7871094
+    }
+   },
+   "imageWidthCropInfo": "pspy_BYp7VWPgzKGPJMqiQ?x=0.00000000000000000&y=0.17054036458333333&w=1.00000000000000000&h=0.78710937499999990",
+   "webImages": [
+    {
+     "imageUrl": "https://gfx.nrk.no/pspy_BYp7VWPgzKGPJMqiQclMqZYeiiL_GJZ-1zNxT9g",
+     "pixelWidth": 300
+    },
+    {
+     "imageUrl": "https://gfx.nrk.no/pspy_BYp7VWPgzKGPJMqiQ0_w1bC-go7TGJZ-1zNxT9g",
+     "pixelWidth": 600
+    },
+    {
+     "imageUrl": "https://gfx.nrk.no/pspy_BYp7VWPgzKGPJMqiQHgVlbYi2Eg_GJZ-1zNxT9g",
+     "pixelWidth": 960
+    },
+    {
+     "imageUrl": "https://gfx.nrk.no/pspy_BYp7VWPgzKGPJMqiQ3_iIj_6bLiLGJZ-1zNxT9g",
+     "pixelWidth": 1920
+    }
+   ],
+   "isDefaultImage": false
+  },
+  "type": "programme",
+  "description": "Et besøk i Waldzell i Ried-distriktet i Oberösterreich. Ved Hans Christian Alsvik.",
+  "isGeoBlocked": false
+ },
+ {
+  "id": "wah-wah",
+  "title": "Wah-Wah",
+  "sortLetter": "W",
+  "hasOndemandRights": true,
+  "sourceMedium": 1,
+  "image": {
+   "imageInfo": {
+    "id": "8nb95_8Dn1hbtEDrkOj0Aw",
+    "cropInfo": {
+     "x": 0,
+     "y": 0.0948079452,
+     "width": 1,
+     "height": 0.6826172
+    }
+   },
+   "imageWidthCropInfo": "8nb95_8Dn1hbtEDrkOj0Aw?x=0.00000000000000000&y=0.09480794270833334&w=1.00000000000000000&h=0.68261718750000000",
+   "webImages": [
+    {
+     "imageUrl": "https://gfx.nrk.no/8nb95_8Dn1hbtEDrkOj0AwSCYxYA5sVkiha_qTfQ34vA",
+     "pixelWidth": 300
+    },
+    {
+     "imageUrl": "https://gfx.nrk.no/8nb95_8Dn1hbtEDrkOj0Awo3PDbR3HPwmha_qTfQ34vA",
+     "pixelWidth": 600
+    },
+    {
+     "imageUrl": "https://gfx.nrk.no/8nb95_8Dn1hbtEDrkOj0AwaA2sue_TCLWha_qTfQ34vA",
+     "pixelWidth": 960
+    },
+    {
+     "imageUrl": "https://gfx.nrk.no/8nb95_8Dn1hbtEDrkOj0AwUWmqYN4VIOqha_qTfQ34vA",
+     "pixelWidth": 1920
+    }
+   ],
+   "isDefaultImage": false
+  },
+  "type": "series",
+  "description": "Hva er hipt? Hva er nytt? Hva er sprøtt? Robert Stoltenberg og Wah-Wah-gjengen gir deg høydepunkter fra musikk, ungdomskultur og populærkultur.",
+  "isGeoBlocked": false
+ },
+ {
+  "id": "waiko",
+  "title": "Waiko",
+  "sortLetter": "W",
+  "hasOndemandRights": true,
+  "sourceMedium": 1,
+  "image": {
+   "imageInfo": {
+    "id": "SDF5c8SsW0yoD6bO-NhWQA",
+    "cropInfo": {
+     "x": 0,
+     "y": 0,
+     "width": 1,
+     "height": 1
+    }
+   },
+   "imageWidthCropInfo": "SDF5c8SsW0yoD6bO-NhWQA?x=0.00000000000000000&y=0.00000000000000000&w=1.00000000000000000&h=1.00000000000000000",
+   "webImages": [
+    {
+     "imageUrl": "https://gfx.nrk.no/SDF5c8SsW0yoD6bO-NhWQA0NQtXzdf4hrkwPNImgXK6Q",
+     "pixelWidth": 300
+    },
+    {
+     "imageUrl": "https://gfx.nrk.no/SDF5c8SsW0yoD6bO-NhWQANX_PUXNBV4nkwPNImgXK6Q",
+     "pixelWidth": 600
+    },
+    {
+     "imageUrl": "https://gfx.nrk.no/SDF5c8SsW0yoD6bO-NhWQA3kNk_uuIa1XkwPNImgXK6Q",
+     "pixelWidth": 960
+    },
+    {
+     "imageUrl": "https://gfx.nrk.no/SDF5c8SsW0yoD6bO-NhWQASb_dEsv_xx_kwPNImgXK6Q",
+     "pixelWidth": 1920
+    }
+   ],
+   "isDefaultImage": false
+  },
+  "type": "series",
+  "description": "På et koselig tivoli må Nova og vennene skjule romvesener som skaper kaos, mens de finner en løsning for hvordan de kan sendes trygt videre.",
+  "isGeoBlocked": true
+ }
+]

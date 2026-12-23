@@ -1,0 +1,113 @@
+{
+ "programInformation": {
+  "image": [
+   {
+    "url": "https://gfx.nrk.no/wULfAtmAnmj-Pijpzw7ogQSroPWRNDgikeV4Imb5XHFw",
+    "width": 300
+   },
+   {
+    "url": "https://gfx.nrk.no/wULfAtmAnmj-Pijpzw7ogQq63CN32bK1weV4Imb5XHFw",
+    "width": 600
+   },
+   {
+    "url": "https://gfx.nrk.no/wULfAtmAnmj-Pijpzw7ogQquUjVFfSNxoeV4Imb5XHFw",
+    "width": 960
+   }
+  ],
+  "titles": {
+   "title": "Vi som overlevde atombombene",
+   "subtitle": "De var bare barn da USA bombet byene deres. Sterke arkivbilder og vitnesbyrd fra noen av de få gjenlevende etter Hiroshima og Nagasaki, 80 år senere."
+  },
+  "availability": {
+   "status": "available",
+   "label": null,
+   "hasLabel": false
+  },
+  "details": {
+   "displayValue": "2024 · 1 t 29 min",
+   "accessibilityValue": "2024. 1 time og 29 minutter"
+  }
+ },
+ "moreInformation": {
+  "category": {
+   "id": "dokumentar",
+   "displayValue": "Dokumentar"
+  },
+  "ageRestriction": {
+   "access": "Allowed",
+   "forCode": "None"
+  },
+  "usageRights": {
+   "from": {
+    "date": "2024-12-10T06:00:00+01:00",
+    "displayValue": "10. desember 2024 kl. 06:00"
+   },
+   "to": {
+    "date": "2026-11-30T06:00:00+01:00",
+    "displayValue": "30. november 2026 kl. 06:00"
+   },
+   "geoBlock": {
+    "isGeoBlocked": true,
+    "displayValue": "Norge"
+   },
+   "offline": false
+  },
+  "releaseDateOnDemand": "2024-12-10T06:00:00+01:00",
+  "productionYear": 2024,
+  "duration": {
+   "seconds": 5359,
+   "iso8601": "PT1H29M18.76S",
+   "displayValue": "1 t 29 min"
+  },
+  "originalTitle": "Atomic People",
+  "transmissions": {
+   "first": {
+    "displayValue": "NRK1 · tirsdag 10. desember 2024 kl. 21:15"
+   },
+   "last": {
+    "displayValue": "NRK2 · onsdag 6. august 2025 kl. 21:15"
+   }
+  }
+ },
+ "backdropImage": [
+  {
+   "url": "https://gfx.nrk.no/jjBcC7exw2-Gv4nwkJdONgmSD2beGOmmr2OFOT3fPXCQ",
+   "width": 600
+  },
+  {
+   "url": "https://gfx.nrk.no/jjBcC7exw2-Gv4nwkJdONghf_HEgTzCjX2OFOT3fPXCQ",
+   "width": 960
+  },
+  {
+   "url": "https://gfx.nrk.no/jjBcC7exw2-Gv4nwkJdONgjZ8ZJIvCdzj2OFOT3fPXCQ",
+   "width": 1600
+  }
+ ],
+ "_links": {
+  "self": {
+   "href": "/tv/catalog/programs/KOID22002624"
+  },
+  "playbackmetadata": {
+   "href": "/playback/metadata/program/KOID22002624"
+  },
+  "pageViewsGa": {
+   "href": "/tv/programs/pageviews/ga/KOID22002624"
+  },
+  "share": {
+   "href": "https://tv.nrk.no/se?v=KOID22002624{&autoplay,t}",
+   "templated": true
+  },
+  "fargerik": {
+   "href": "https://fargerik-psapi.nrk.no/tv/program/KOID22002624"
+  },
+  "progress": {
+   "href": "/tv/userdata/{userId}/progress/programs/KOID22002624",
+   "templated": true
+  },
+  "favourite": {
+   "href": "/tv/userdata/{userId}/favourites/programs/KOID22002624",
+   "templated": true
+  }
+ },
+ "_embedded": {}
+}

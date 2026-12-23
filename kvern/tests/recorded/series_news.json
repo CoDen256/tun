@@ -1,0 +1,402 @@
+{
+ "news": {
+  "id": "7ae1e72992402bb5d48bb653795480ba",
+  "urlFriendlySeriesId": "distriktsnyheter-oestfold",
+  "highlightedInstalment": "90e8c4a24c64010e964ced0b034221c0",
+  "titles": {
+   "title": "Distriktsnyheter Østfold",
+   "subtitle": "Denne siden er nå lagt ned. Nyheter fra ditt distrikt finner du nå på Distriktsnyheter Oslo og Viken."
+  },
+  "category": {
+   "id": "nyheter",
+   "name": "Nyheter"
+  },
+  "image": [
+   {
+    "url": "https://gfx.nrk.no/xhINZJ41HfV4wYncIPXqVw9mL_8zN0uY02S4pdG84oug",
+    "width": 300
+   },
+   {
+    "url": "https://gfx.nrk.no/xhINZJ41HfV4wYncIPXqVwMIaJNgycUn02S4pdG84oug",
+    "width": 600
+   },
+   {
+    "url": "https://gfx.nrk.no/xhINZJ41HfV4wYncIPXqVwMrNxLcIR2sk2S4pdG84oug",
+    "width": 960
+   }
+  ],
+  "backdropImage": [
+   {
+    "url": "https://gfx.nrk.no/ErOGsogaMnsxYIo-w0e1WQf07tEGJH9PqdMvkT2BHDgg",
+    "width": 600
+   },
+   {
+    "url": "https://gfx.nrk.no/ErOGsogaMnsxYIo-w0e1WQh1SYgzDKj4qdMvkT2BHDgg",
+    "width": 960
+   },
+   {
+    "url": "https://gfx.nrk.no/ErOGsogaMnsxYIo-w0e1WQf5LD80wLWZGdMvkT2BHDgg",
+    "width": 1600
+   }
+  ]
+ },
+ "_links": {
+  "self": {
+   "href": "/tv/catalog/series/distriktsnyheter-oestfold"
+  },
+  "seasons": [
+   {
+    "href": "/tv/catalog/series/distriktsnyheter-oestfold/seasons/201912",
+    "name": "201912",
+    "title": "Desember 2019"
+   },
+   {
+    "href": "/tv/catalog/series/distriktsnyheter-oestfold/seasons/201911",
+    "name": "201911",
+    "title": "November 2019"
+   },
+   {
+    "href": "/tv/catalog/series/distriktsnyheter-oestfold/seasons/201910",
+    "name": "201910",
+    "title": "Oktober 2019"
+   }
+  ],
+  "userData": {
+   "href": "/tv/userdata/series/distriktsnyheter-oestfold/{userId}",
+   "templated": true
+  },
+  "highlightedProgram": {
+   "href": "/tv/userdata/{userId}/progress/series/distriktsnyheter-oestfold/highlightedProgram",
+   "templated": true
+  },
+  "instalments": {
+   "href": "/tv/catalog/series/distriktsnyheter-oestfold/instalments"
+  },
+  "favourite": {
+   "href": "/tv/userdata/{userId}/favourites/series/distriktsnyheter-oestfold",
+   "templated": true
+  },
+  "share": {
+   "href": "https://tv.nrk.no/se?s=distriktsnyheter-oestfold{&autoplay}",
+   "templated": true
+  },
+  "fargerik": {
+   "href": "https://fargerik-psapi.nrk.no/tv/series/distriktsnyheter-oestfold"
+  },
+  "defaultHighlightedEpisode": {
+   "href": "/tv/catalog/programs/DKOS99123019",
+   "name": "DKOS99123019"
+  },
+  "defaultHighlightedSeason": {
+   "href": "/tv/catalog/series/distriktsnyheter-oestfold/instalments",
+   "name": "201912",
+   "title": "Desember 2019"
+  }
+ },
+ "_embedded": {
+  "instalments": {
+   "_links": {
+    "self": {
+     "href": "/tv/catalog/series/distriktsnyheter-oestfold/instalments?page=201911&pageSize=94"
+    },
+    "next": {
+     "href": "/tv/catalog/series/distriktsnyheter-oestfold/instalments?page=201910&pageSize=94"
+    },
+    "prev": {
+     "href": "/tv/catalog/series/distriktsnyheter-oestfold/instalments?page=201912&pageSize=94"
+    }
+   },
+   "_embedded": {
+    "instalments": [
+     {
+      "id": "90e8c4a24c64010e964ced0b034221c0",
+      "prfId": "DKOS99123019",
+      "titles": {
+       "title": "30. desember 2019",
+       "subtitle": ""
+      },
+      "details": {
+       "displayValue": "9 min",
+       "accessibilityValue": "9 minutter."
+      },
+      "image": [
+       {
+        "url": "https://gfx.nrk.no/xhINZJ41HfV4wYncIPXqVw9mL_8zN0uY02S4pdG84oug",
+        "width": 300
+       },
+       {
+        "url": "https://gfx.nrk.no/xhINZJ41HfV4wYncIPXqVwMIaJNgycUn02S4pdG84oug",
+        "width": 600
+       },
+       {
+        "url": "https://gfx.nrk.no/xhINZJ41HfV4wYncIPXqVwMrNxLcIR2sk2S4pdG84oug",
+        "width": 960
+       }
+      ],
+      "duration": "PT9M",
+      "durationDisplayValue": "9 min",
+      "durationInSeconds": 540,
+      "usageRights": {
+       "from": {
+        "date": "2019-12-30T18:50:00+01:00",
+        "displayValue": "30. desember 2019 kl. 18:50"
+       },
+       "to": {
+        "date": null,
+        "displayValue": "Alltid tilgjengelig"
+       },
+       "geoBlock": {
+        "isGeoBlocked": false,
+        "displayValue": "Verden"
+       },
+       "offline": false
+      },
+      "releaseDateOnDemand": "2019-12-30T18:50:00+01:00",
+      "productionYear": 2019,
+      "availability": {
+       "status": "available",
+       "label": null,
+       "hasLabel": false
+      },
+      "ageRestriction": {
+       "access": "Allowed",
+       "forCode": "None"
+      },
+      "firstTransmissionDateDisplayValue": "30.12.2019",
+      "_links": {
+       "self": {
+        "href": "/tv/catalog/programs/DKOS99123019"
+       },
+       "playbackmetadata": {
+        "href": "/playback/metadata/program/DKOS99123019"
+       },
+       "playback": {
+        "href": "/mediaelement/program/DKOS99123019"
+       },
+       "season": {
+        "href": "/tv/catalog/series/distriktsnyheter-oestfold/seasons/201912",
+        "name": "201912",
+        "title": "Desember 2019"
+       },
+       "share": {
+        "href": "https://tv.nrk.no/se?v=DKOS99123019{&autoplay,t}",
+        "templated": true
+       },
+       "fargerik": {
+        "href": "https://fargerik-psapi.nrk.no/tv/series/distriktsnyheter-oestfold"
+       }
+      },
+      "_embedded": {}
+     },
+     {
+      "id": "713fa21503a2f2e1494635a92afa1db1",
+      "prfId": "DKOS99122719",
+      "titles": {
+       "title": "27. desember 2019",
+       "subtitle": ""
+      },
+      "details": {
+       "displayValue": "9 min",
+       "accessibilityValue": "9 minutter."
+      },
+      "image": [
+       {
+        "url": "https://gfx.nrk.no/xhINZJ41HfV4wYncIPXqVw9mL_8zN0uY02S4pdG84oug",
+        "width": 300
+       },
+       {
+        "url": "https://gfx.nrk.no/xhINZJ41HfV4wYncIPXqVwMIaJNgycUn02S4pdG84oug",
+        "width": 600
+       },
+       {
+        "url": "https://gfx.nrk.no/xhINZJ41HfV4wYncIPXqVwMrNxLcIR2sk2S4pdG84oug",
+        "width": 960
+       }
+      ],
+      "duration": "PT9M",
+      "durationDisplayValue": "9 min",
+      "durationInSeconds": 540,
+      "usageRights": {
+       "from": {
+        "date": "2019-12-27T18:50:00+01:00",
+        "displayValue": "27. desember 2019 kl. 18:50"
+       },
+       "to": {
+        "date": null,
+        "displayValue": "Alltid tilgjengelig"
+       },
+       "geoBlock": {
+        "isGeoBlocked": false,
+        "displayValue": "Verden"
+       },
+       "offline": false
+      },
+      "releaseDateOnDemand": "2019-12-27T18:50:00+01:00",
+      "productionYear": 2019,
+      "availability": {
+       "status": "available",
+       "label": null,
+       "hasLabel": false
+      },
+      "ageRestriction": {
+       "access": "Allowed",
+       "forCode": "None"
+      },
+      "firstTransmissionDateDisplayValue": "27.12.2019",
+      "_links": {
+       "self": {
+        "href": "/tv/catalog/programs/DKOS99122719"
+       },
+       "playbackmetadata": {
+        "href": "/playback/metadata/program/DKOS99122719"
+       },
+       "playback": {
+        "href": "/mediaelement/program/DKOS99122719"
+       },
+       "season": {
+        "href": "/tv/catalog/series/distriktsnyheter-oestfold/seasons/201912",
+        "name": "201912",
+        "title": "Desember 2019"
+       },
+       "share": {
+        "href": "https://tv.nrk.no/se?v=DKOS99122719{&autoplay,t}",
+        "templated": true
+       },
+       "fargerik": {
+        "href": "https://fargerik-psapi.nrk.no/tv/series/distriktsnyheter-oestfold"
+       }
+      },
+      "_embedded": {}
+     },
+     {
+      "id": "645aaafb6922e65d61efe69ee742b14f",
+      "prfId": "DKOS99122319",
+      "titles": {
+       "title": "23. desember 2019",
+       "subtitle": ""
+      },
+      "details": {
+       "displayValue": "9 min",
+       "accessibilityValue": "9 minutter."
+      },
+      "image": [
+       {
+        "url": "https://gfx.nrk.no/xhINZJ41HfV4wYncIPXqVw9mL_8zN0uY02S4pdG84oug",
+        "width": 300
+       },
+       {
+        "url": "https://gfx.nrk.no/xhINZJ41HfV4wYncIPXqVwMIaJNgycUn02S4pdG84oug",
+        "width": 600
+       },
+       {
+        "url": "https://gfx.nrk.no/xhINZJ41HfV4wYncIPXqVwMrNxLcIR2sk2S4pdG84oug",
+        "width": 960
+       }
+      ],
+      "duration": "PT9M",
+      "durationDisplayValue": "9 min",
+      "durationInSeconds": 540,
+      "usageRights": {
+       "from": {
+        "date": "2019-12-23T18:50:00+01:00",
+        "displayValue": "23. desember 2019 kl. 18:50"
+       },
+       "to": {
+        "date": null,
+        "displayValue": "Alltid tilgjengelig"
+       },
+       "geoBlock": {
+        "isGeoBlocked": false,
+        "displayValue": "Verden"
+       },
+       "offline": false
+      },
+      "releaseDateOnDemand": "2019-12-23T18:50:00+01:00",
+      "productionYear": 2019,
+      "availability": {
+       "status": "available",
+       "label": null,
+       "hasLabel": false
+      },
+      "ageRestriction": {
+       "access": "Allowed",
+       "forCode": "None"
+      },
+      "firstTransmissionDateDisplayValue": "23.12.2019",
+      "_links": {
+       "self": {
+        "href": "/tv/catalog/programs/DKOS99122319"
+       },
+       "playbackmetadata": {
+        "href": "/playback/metadata/program/DKOS99122319"
+       },
+       "playback": {
+        "href": "/mediaelement/program/DKOS99122319"
+       },
+       "season": {
+        "href": "/tv/catalog/series/distriktsnyheter-oestfold/seasons/201912",
+        "name": "201912",
+        "title": "Desember 2019"
+       },
+       "share": {
+        "href": "https://tv.nrk.no/se?v=DKOS99122319{&autoplay,t}",
+        "templated": true
+       },
+       "fargerik": {
+        "href": "https://fargerik-psapi.nrk.no/tv/series/distriktsnyheter-oestfold"
+       }
+      },
+      "_embedded": {}
+     }
+    ]
+   },
+   "seriesType": "news",
+   "seasonType": "latest"
+  },
+  "seasons": [
+   {
+    "hasAvailableInstalments": true,
+    "_links": {
+     "self": {
+      "href": "/tv/catalog/series/distriktsnyheter-oestfold/seasons/201912",
+      "name": "201912",
+      "title": "Desember 2019"
+     }
+    },
+    "titles": {
+     "title": "Desember 2019",
+     "subtitle": null
+    }
+   },
+   {
+    "hasAvailableInstalments": true,
+    "_links": {
+     "self": {
+      "href": "/tv/catalog/series/distriktsnyheter-oestfold/seasons/201911",
+      "name": "201911",
+      "title": "November 2019"
+     }
+    },
+    "titles": {
+     "title": "November 2019",
+     "subtitle": null
+    }
+   },
+   {
+    "hasAvailableInstalments": true,
+    "_links": {
+     "self": {
+      "href": "/tv/catalog/series/distriktsnyheter-oestfold/seasons/201910",
+      "name": "201910",
+      "title": "Oktober 2019"
+     }
+    },
+    "titles": {
+     "title": "Oktober 2019",
+     "subtitle": null
+    }
+   }
+  ]
+ },
+ "seriesType": "news"
+}

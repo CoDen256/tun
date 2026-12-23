@@ -556,19 +556,21 @@ function drawNums() {
   $('#cdone').innerHTML = nf(CR.done).split(' ').join('<span class="tg"></span>');
   $('#cof').textContent = `of ${CR.approx ? 'about ' : ''}${nf(CR.total)} programmes`;
   $('#cnow').textContent =
-    !CR.started ? 'Not started yet'
+    !CR.started && !CR.trial ? 'Not started yet'
       : CR.throttled_until ? `NRK asked to slow down, continues at ${hhmm(CR.throttled_until)}`
         : !CR.alive ? 'Crawler is not running'
+          : CR.trial ? `Trial, ${nf(CR.trial.done)} of ${nf(CR.trial.n)}${CR.now ? ' · ' + CR.now : ''}`
           : !CR.working ? (CR.eta_seconds ? 'Paused' : 'Everything is in')
             : (CR.now || 'Working');
   $('#rpsv').textContent = `${CR.rps} request${CR.rps === 1 ? '' : 's'} a second`;
-  $('#eta').textContent = etaText(CR.eta_seconds, CR.approx);
+  /* The time left is the full crawl's, not the trial's. */
+  $('#eta').textContent = CR.trial ? '' : etaText(CR.eta_seconds, CR.approx);
   const r = $('#rps'), at = RP.indexOf(CR.rps);
   if (at >= 0) { r.value = at; r.style.setProperty('--p', at / (RP.length - 1) * 100 + '%') }
   /* Start / Pause / Resume — and nothing to press once it is all in. The
      button used to read "Pause" over a finished crawl, which did nothing. */
-  const done = CR.started && !CR.eta_seconds;
-  $('#cpause').textContent = !CR.started ? 'Start' : done ? '' : CR.working ? 'Pause' : 'Resume';
+  const done = !CR.trial && CR.started && !CR.eta_seconds;
+  $('#cpause').textContent = CR.trial ? 'Stop trial' : !CR.started ? 'Start' : done ? '' : CR.working ? 'Pause' : 'Resume';
   $('#cpause').hidden = done;
   millTurns(!!CR.working && CR.alive);
   $$('[data-pc]').forEach(e => e.textContent = CR.percent === null ? '' : CR.percent + '%');
@@ -1005,7 +1007,7 @@ const A = {
     b.disabled = false;
   },
   async pause() {
-    const action = !CR || !CR.started ? 'start' : CR.working ? 'pause' : 'resume';
+    const action = CR && CR.trial ? 'trial/stop' : !CR || !CR.started ? 'start' : CR.working ? 'pause' : 'resume';
     try { await send(`api/crawler/${action}`, 'POST') }
     catch (err) { toast(err.down ? DOWN : 'The crawler did not hear that'); return }
     await drawCrawl();

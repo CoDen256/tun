@@ -46,9 +46,9 @@ from sqlalchemy import delete, func, or_, select
 
 import settings as settings_mod
 from crawl.runner import (
+    OTHER_CATEGORY_ID,
     SPREAD_DAYS,
     Crawler,
-    RunLog,
     Wanted,
     close_run,
     log_item,
@@ -559,6 +559,11 @@ def retry_failures(crawler: Crawler, run_id: int) -> str:
 # --------------------------------------------------------------------------
 
 
+#: Series a trial reads per category before it takes programmes. Five is
+#: enough variety for twenty programmes and about a hundred requests in all.
+TRIAL_SHOWS = 5
+
+
 def trial(crawler: Crawler, n: int) -> str:
     """One unit of the N-programme trial, spread over all categories.
 
@@ -609,13 +614,12 @@ def trial(crawler: Crawler, n: int) -> str:
     if category is not None:
         return "trial: " + crawler._do_category(full_id, category)
 
-    # Round-robin over the categories, so 200 programmes are 20 from each of
-    # ten rather than 200 from Drama.
-    unit = crawler._next_unit(wanted, rotate=done)
+    unit = _next_trial_unit(crawler, wanted, run_id, done)
     if unit is None:
         return _close_trial(crawler, run_id, n)
     kind, ident = unit
     if kind == "show":
+        _count_trial_show(crawler, run_id, ident)
         return "trial: " + crawler._do_show(run_id, ident)
 
     before = _state_of(crawler, ident)
@@ -624,6 +628,97 @@ def trial(crawler: Crawler, n: int) -> str:
     if after != before or after != "waiting":
         _tally(crawler, run_id, after)
     return "trial: " + result
+
+
+def _next_trial_unit(crawler: Crawler, wanted: Wanted, run_id: int,
+                     done: int) -> tuple[str, str] | None:
+    """What the trial fetches next: a sample, not the catalogue.
+
+    NOT `Crawler._next_unit`. That one reads EVERY show of a category before
+    its first programme, which is right for a crawl that wants an honest
+    total and wrong here: against NRK's ~12,000 titles, a 200-programme trial
+    spent hours on show pages before it fetched one subtitle.
+
+    Round-robin over the categories, so 200 programmes are 20 from each of
+    ten rather than 200 from Drama. In each: read up to `TRIAL_SHOWS` series,
+    one season apiece, then take programmes from whichever show has given the
+    fewest. Only when no category has anything waiting does it read further.
+
+    THE SHOWS READ ARE COUNTED ON THE RUN, not in the `shows` table: with no
+    category endpoint every title starts under "Other" and leaves it the
+    moment it is read, so a count of read shows there would stay at zero and
+    the limit would never bite. "Other" gets a larger share for the same
+    reason: it is then the only way to reach any other category.
+    """
+    order = list(wanted.crawl_order)
+    if order:
+        order = order[done % len(order):] + order[: done % len(order)]
+    with crawler._scope() as session:
+        run = session.get(Run, run_id)
+        counted = dict((run.detail or {}).get("shows") or {}) if run is not None else {}
+        for category_id in order:
+            limit = TRIAL_SHOWS * (10 if category_id == OTHER_CATEGORY_ID else 1)
+            here = (Show.category_id == category_id, Show.ignored.is_(False))
+            has_programmes = select(Programme.id).where(Programme.show_id == Show.id).exists()
+
+            # Read, but its episodes are listed per season: read one season.
+            show_id = session.scalar(
+                select(Show.id)
+                .where(*here, Show.last_checked_at.isnot(None),
+                       Show.seasons_pending > 0, ~has_programmes)
+                .order_by(Show.id).limit(1)
+            )
+            if show_id is not None:
+                return ("show", show_id)
+
+            unread = session.scalar(
+                select(Show.id).where(*here, Show.last_checked_at.is_(None))
+                .order_by(Show.id).limit(1)
+            )
+            if unread is not None and int(counted.get(category_id, 0)) < limit:
+                return ("show", unread)
+
+            taken = (
+                select(Programme.show_id, func.count().label("n"))
+                .where(Programme.last_run_id == run_id)
+                .group_by(Programme.show_id)
+                .subquery()
+            )
+            programme_id = session.scalar(
+                select(Programme.id)
+                .join(Show, Show.id == Programme.show_id)
+                .outerjoin(taken, taken.c.show_id == Show.id)
+                .where(*here, Programme.ignored.is_(False), Programme.state == "waiting")
+                # Series before standalone titles on a tie: they are the few
+                # this trial paid a request to read.
+                .order_by(func.coalesce(taken.c.n, 0), Show.kind.desc(), Show.id, Programme.id)
+                .limit(1)
+            )
+            if programme_id is not None:
+                return ("programme", programme_id)
+        # The sample ran dry: go on as the full crawl would.
+    return crawler._next_unit(wanted, rotate=done)
+
+
+def _count_trial_show(crawler: Crawler, run_id: int, show_id: str) -> None:
+    with crawler._scope() as session:
+        run, show = session.get(Run, run_id), session.get(Show, show_id)
+        if run is None or show is None or show.last_checked_at is not None:
+            return
+        detail = dict(run.detail or {})
+        counted = dict(detail.get("shows") or {})
+        counted[show.category_id] = int(counted.get(show.category_id, 0)) + 1
+        detail["shows"] = counted
+        run.detail = detail
+
+
+def end_stopped_trial(crawler: Crawler, session) -> None:
+    """Close the row of a trial the operator has withdrawn."""
+    for run in session.scalars(
+        select(Run).where(Run.kind == "trial", Run.status == "running")
+    ):
+        _report_trial(session, run, f"Stopped after {run.programmes_done}")
+        close_run(session, run.id, status="stopped", now=crawler._now())
 
 
 def _wanted(session, crawler: Crawler) -> Wanted:
@@ -652,17 +747,23 @@ def _tally(crawler: Crawler, run_id: int, state: str) -> None:
         run.detail = detail
 
 
+def _report_trial(session, run: Run, label: str) -> None:
+    detail = dict(run.detail or {})
+    counts = (
+        f"{detail.get('sub', 0)} subtitled, {detail.get('none', 0)} no subtitles, "
+        f"{detail.get('geo', 0)} Norway only"
+    )
+    run.note = counts
+    # Written directly, first in the list: `RunLog` caps a run's lines, and by
+    # now it is full, so the trial's whole result became part of "33 more".
+    session.add(RunItem(run_id=run.id, label=label, value=counts, kind="ok", position=-1))
+
+
 def _close_trial(crawler: Crawler, run_id: int, n: int) -> str:
     with crawler._scope() as session:
         settings_mod.get_settings(session).trial_requested = None
         run = session.get(Run, run_id)
-        detail = dict((run.detail if run else None) or {})
         if run is not None:
-            counts = (
-                f"{detail.get('sub', 0)} subtitled, {detail.get('none', 0)} no subtitles, "
-                f"{detail.get('geo', 0)} Norway only"
-            )
-            run.note = counts
-            RunLog(session, run_id).add("Trial result", counts, lines=0)
+            _report_trial(session, run, "Trial result")
         close_run(session, run_id, now=crawler._now())
     return f"trial of {n} finished"

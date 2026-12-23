@@ -463,6 +463,8 @@ class Crawler:
         with self._scope() as session:
             wanted = read_wanted(session, self._now())
             self._beat(session, wanted)
+            if not wanted.trial:
+                checks.end_stopped_trial(self, session)
 
         if wanted.throttled_until and wanted.throttled_until > wanted.now:
             # Nothing to do but wait, and the limiter is what waits. Returning
@@ -563,7 +565,12 @@ class Crawler:
         it produced, so a kill in between re-reads one listing — which is
         idempotent, and is not a subtitle file.
         """
-        elements = self.client.letter(letter)
+        try:
+            elements = self.client.letter(letter)
+        except Stopped:
+            raise
+        except (FetchError, shapes.ShapeError) as exc:
+            return self._letter_failed(run_id, letter, exc)
         with self._scope() as session:
             new = sum(1 for element in elements if self._upsert_title(session, element))
             run = session.get(Run, run_id) if run_id is not None else None
@@ -574,6 +581,44 @@ class Crawler:
                 run.detail = detail
             settings_mod.get_settings(session).now_label = f"Titles under {letter.upper()}"
         return f"letter {letter}: {len(elements)} titles, {new} new"
+
+    def _letter_failed(self, run_id: int | None, letter: str, exc: Exception) -> str:
+        """A listing that could not be read: SAY SO, and do not spin on it.
+
+        This used to escape to the loop's backstop, which logged it and asked
+        NRK the same question again every ten seconds for ever, while the page
+        showed nothing at all (the operator's first trial, 2026-12-23).
+
+        A 4xx means NRK has no such letter: recorded, and the crawl moves on.
+        Anything else stops the work. Without the titles there is nothing to
+        crawl, and Start, Resume or a new trial continues at this letter.
+        """
+        status = getattr(exc, "status", None)
+        skip = status is not None and 400 <= status < 500 and status != 429
+        with self._scope() as session:
+            wanted = settings_mod.get_settings(session)
+            targets = [session.get(Run, run_id)] if run_id is not None else []
+            if wanted.trial_requested:
+                targets.append(session.scalar(
+                    select(Run).where(Run.kind == "trial", Run.status == "running").limit(1)))
+            for run in filter(None, targets):
+                log_item(session, run.id, f"Titles under {letter.upper()}", str(exc), kind="fail")
+                run.failures += 1
+                if not skip and run.kind == "trial":
+                    close_run(session, run.id, status="failed", now=self._now())
+            if skip:
+                run = targets[0] if targets else None
+                if run is not None:
+                    detail = dict(run.detail or {})
+                    detail["letters"] = sorted(set(detail.get("letters") or ()) | {letter})
+                    run.detail = detail
+            else:
+                if wanted.trial_requested:
+                    wanted.trial_requested = None
+                else:
+                    wanted.crawl_running = False
+                wanted.now_label = None
+        return f"letter {letter} unavailable: {exc}" + ("" if skip else " (stopped)")
 
     def _upsert_title(self, session, element: shapes.IndexElement) -> bool:
         """A listing entry, as a `Show` (and, for a standalone title, the one
@@ -1402,12 +1447,13 @@ class Crawler:
 
         A run left `running` by a SIGKILL would print "running" in the history
         for ever (`api/crawler_api.py` prints exactly that for a run with no
-        `finished_at`). The full crawl is the one exception: it is resumable,
-        and is adopted rather than closed.
+        `finished_at`). The two exceptions are resumable and are adopted
+        rather than closed: the full crawl, and a trial that is still wanted.
         """
         with self._scope() as session:
+            trial_wanted = settings_mod.get_settings(session).trial_requested
             for run in session.scalars(select(Run).where(Run.status == "running")):
-                if run.kind == "full":
+                if run.kind == "full" or (run.kind == "trial" and trial_wanted):
                     continue
                 run.status = "stopped"
                 run.finished_at = self._now()

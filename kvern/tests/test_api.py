@@ -269,6 +269,43 @@ def test_the_operators_wishes_are_written_not_acted_on(seeded):
     assert body["runs"] == []
 
 
+def test_a_trial_is_shown_while_it_runs_and_can_be_stopped(seeded):
+    """The page judged a trial by the full crawl's switch and said
+    "Everything is in" over a working crawler."""
+    from db.models import Run
+    from db.session import get_sessionmaker
+
+    seeded.post("/api/crawler/trial", json={"n": 200}, headers=AUTH)
+    with get_sessionmaker()() as session:
+        session.add(Run(kind="trial", status="running", programmes_done=12,
+                        detail={"programmes": 200}))
+        session.commit()
+
+    body = get(seeded, "/api/crawler").get_json()
+    assert body["trial"] == {"done": 12, "n": 200}
+    assert body["working"] is True
+    # The full crawl is a separate decision and has not been made.
+    assert body["started"] is False and body["running"] is False
+
+    seeded.post("/api/crawler/trial/stop", headers=AUTH)
+    body = get(seeded, "/api/crawler").get_json()
+    assert body["trial"] is None and body["working"] is False
+
+
+def test_the_catalogue_a_trial_read_is_not_called_running_afterwards(seeded):
+    from db.models import Run
+    from db.session import get_sessionmaker
+
+    with get_sessionmaker()() as session:
+        session.add(Run(kind="full", status="running", detail={"letters": []}))
+        session.commit()
+    row = get(seeded, "/api/crawler").get_json()["runs"][0]
+    assert (row["k"], row["m"]) == ("Catalogue, read for the trial", "ready")
+    seeded.post("/api/crawler/start", headers=AUTH)
+    row = get(seeded, "/api/crawler").get_json()["runs"][0]
+    assert (row["k"], row["m"]) == ("Full crawl started", "running")
+
+
 def test_check_again_asks_and_waits(seeded):
     posted = seeded.post("/api/episode/cupen-2026-1/check-again", headers=AUTH)
     assert posted.status_code == 202 and posted.get_json()["state"] == "checking"

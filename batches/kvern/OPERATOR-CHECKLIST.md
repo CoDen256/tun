@@ -71,13 +71,31 @@ Each of these should load and say in one line what is unavailable, not break:
 This is the first time anything in the stack contacts NRK. `tasks.md` 8.1–8.3
 require your explicit go-ahead, so they were NOT run.
 
+> **2026-12-23: your first trial failed** on its first request: NRK's title
+> list has a different shape than kvern expected. That and four more wrong
+> guesses are fixed against recorded NRK answers (`kvern/tests/recorded/`).
+> Deploy the fix before running this again.
+
 ```sh
 # 200 programmes spread over the categories, at 1 request a second
-curl -s -X POST -u operator:<token> https://<site>/kvern/api/crawler/trial \
+# <site> is the real hostname, on the VPS too: the gateway does not answer to
+# `localhost`. It must print {"ok":true}.
+curl -sS --fail-with-body -X POST -u operator:<token> \
+     https://<site>/kvern/api/crawler/trial \
      -H 'Content-Type: application/json' -d '{"n": 200}'
 ```
 
-Then open the Crawler page and watch. When it finishes, check in the history
+Then open the Crawler page and watch: it says **"Trial, 12 of 200"** with the
+current title, the mill turns, and **Stop trial** ends it (what it fetched is
+kept). It reads the title lists first, so the count stays at 0 for the first
+minute. To follow the log on the VPS:
+
+```sh
+docker compose logs -f --tail 100 kvern-crawler | grep -v _health
+```
+
+If a title list cannot be read, the trial stops and its history row says why.
+When it finishes, check in the history
 row "Trial, 200 programmes":
 
 - the three counts (subtitled / no subtitles / Norway only) look plausible;

@@ -1,0 +1,830 @@
+{
+ "sequential": {
+  "id": "20191db328ba97a18ae429dae49759e1",
+  "urlFriendlySeriesId": "hei-kembo",
+  "highlightedEpisode": "43ee0a08e38111710ef0380b4cc58af1",
+  "titles": {
+   "title": "Hei Kembo",
+   "subtitle": "Kembo og flokken leker seg til nye morsomme merker"
+  },
+  "category": {
+   "id": "barn",
+   "name": "Barn"
+  },
+  "image": [
+   {
+    "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwRRz4XoS8XrC_1E6ByfvTDQ",
+    "width": 300
+   },
+   {
+    "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwPkSFzXquQma_1E6ByfvTDQ",
+    "width": 600
+   },
+   {
+    "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwV2oVRKEl8US_1E6ByfvTDQ",
+    "width": 960
+   }
+  ]
+ },
+ "_links": {
+  "self": {
+   "href": "/tv/catalog/series/hei-kembo"
+  },
+  "userdata": {
+   "href": "/tv/userdata/series/hei-kembo/{userId}",
+   "templated": true
+  },
+  "highlightedEpisode": {
+   "href": "/tv/userdata/{userId}/progress/series/hei-kembo/highlightedProgram",
+   "templated": true
+  },
+  "seasons": [
+   {
+    "href": "/tv/catalog/series/hei-kembo/seasons/1",
+    "name": "1",
+    "title": "Sesong 1"
+   },
+   {
+    "href": "/tv/catalog/series/hei-kembo/seasons/2",
+    "name": "2",
+    "title": "Sesong 2"
+   }
+  ],
+  "favourite": {
+   "href": "/tv/userdata/{userId}/favourites/series/hei-kembo",
+   "templated": true
+  },
+  "share": {
+   "href": "https://tv.nrk.no/se?s=hei-kembo{&autoplay}",
+   "templated": true
+  },
+  "fargerik": {
+   "href": "https://fargerik-psapi.nrk.no/tv/series/hei-kembo"
+  },
+  "defaultHighlightedSeason": {
+   "href": "/tv/catalog/series/hei-kembo/seasons/1",
+   "name": "1",
+   "title": "Sesong 1"
+  },
+  "defaultHighlightedEpisode": {
+   "href": "/tv/catalog/programs/MSUI43000114",
+   "name": "MSUI43000114"
+  },
+  "extramaterial": {
+   "href": "/tv/catalog/series/hei-kembo/extramaterial",
+   "name": "extramaterial",
+   "title": "Ekstramateriale"
+  }
+ },
+ "_embedded": {
+  "seasons": [
+   {
+    "sequenceNumber": 1,
+    "titles": {
+     "title": "Sesong 1",
+     "subtitle": null
+    },
+    "image": [
+     {
+      "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwRRz4XoS8XrC_1E6ByfvTDQ",
+      "width": 300
+     },
+     {
+      "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwPkSFzXquQma_1E6ByfvTDQ",
+      "width": 600
+     },
+     {
+      "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwV2oVRKEl8US_1E6ByfvTDQ",
+      "width": 960
+     }
+    ],
+    "backdropImage": [
+     {
+      "url": "https://gfx.nrk.no/FLkEI29vBH9vZL3P5GRtUwfWGgd2hvRo5Na926zpWpzw",
+      "width": 600
+     },
+     {
+      "url": "https://gfx.nrk.no/FLkEI29vBH9vZL3P5GRtUwPP94UHEiS_xNa926zpWpzw",
+      "width": 960
+     },
+     {
+      "url": "https://gfx.nrk.no/FLkEI29vBH9vZL3P5GRtUw1Ew9z7Pz7OJNa926zpWpzw",
+      "width": 1600
+     }
+    ],
+    "hasAvailableEpisodes": true,
+    "_links": {
+     "self": {
+      "href": "/tv/catalog/series/hei-kembo/seasons/1"
+     },
+     "series": {
+      "href": "/tv/catalog/series/hei-kembo",
+      "name": "sequential",
+      "title": "Hei Kembo"
+     },
+     "share": {
+      "href": "https://tv.nrk.no/se?s=hei-kembo&ss=1{&autoplay}",
+      "templated": true
+     },
+     "defaultHighlightedEpisode": {
+      "href": "/tv/catalog/programs/MSUI43000114",
+      "name": "MSUI43000114"
+     }
+    },
+    "_embedded": {
+     "episodes": [
+      {
+       "id": "43ee0a08e38111710ef0380b4cc58af1",
+       "prfId": "MSUI43000114",
+       "titles": {
+        "title": "1. Tegnemerket",
+        "subtitle": "Det regner, så Kembo og småtrollene holder seg innendørs og tegner. Britisk animasjon."
+       },
+       "details": {
+        "displayValue": "Tillatt for alle   ·   7 min",
+        "accessibilityValue": "Tillatt for alle. 7 minutter."
+       },
+       "releaseDateOnDemand": "2015-08-01T06:31:43+02:00",
+       "originalTitle": "The Drawing Badge",
+       "image": [
+        {
+         "url": "https://gfx.nrk.no/rZMzv-hcMl4XaoAzCie5Nw0_ytdXsm-LQvJxaRs1RaNQ",
+         "width": 300
+        },
+        {
+         "url": "https://gfx.nrk.no/rZMzv-hcMl4XaoAzCie5NwomIH1Mq7w3MvJxaRs1RaNQ",
+         "width": 600
+        },
+        {
+         "url": "https://gfx.nrk.no/rZMzv-hcMl4XaoAzCie5NwjuC2gYyUuv0vJxaRs1RaNQ",
+         "width": 960
+        }
+       ],
+       "duration": "PT7M2.84S",
+       "durationDisplayValue": "7 min",
+       "durationInSeconds": 423,
+       "usageRights": {
+        "from": {
+         "date": "2025-10-01T05:00:00+02:00",
+         "displayValue": "1. oktober 2025 kl. 05:00"
+        },
+        "to": {
+         "date": "2028-09-30T23:59:59+02:00",
+         "displayValue": "30. september 2028 kl. 23:59"
+        },
+        "geoBlock": {
+         "isGeoBlocked": true,
+         "displayValue": "Norge"
+        },
+        "offline": false
+       },
+       "productionYear": 2014,
+       "sequenceNumber": 1,
+       "availability": {
+        "status": "available",
+        "label": null,
+        "hasLabel": false
+       },
+       "ageRestriction": {
+        "access": "Allowed",
+        "forCode": "None"
+       },
+       "transmissions": {
+        "first": {
+         "displayValue": "NRK Super · lørdag 1. august 2015 kl. 06:30"
+        },
+        "last": {
+         "displayValue": "NRK Super · torsdag 16. oktober 2025 kl. 17:45"
+        }
+       },
+       "_links": {
+        "self": {
+         "href": "/tv/catalog/programs/MSUI43000114"
+        },
+        "playbackmetadata": {
+         "href": "/playback/metadata/program/MSUI43000114"
+        },
+        "playback": {
+         "href": "/mediaelement/program/MSUI43000114"
+        },
+        "share": {
+         "href": "https://tv.nrk.no/se?v=MSUI43000114{&autoplay,t}",
+         "templated": true
+        },
+        "fargerik": {
+         "href": "https://fargerik-psapi.nrk.no/tv/series/hei-kembo"
+        }
+       },
+       "_embedded": {}
+      },
+      {
+       "id": "93d24a87550c20274d920b82bfcb2b6c",
+       "prfId": "MSUI43000214",
+       "titles": {
+        "title": "2. Kakemerket",
+        "subtitle": "Munter finner en kake ute og bestemmer seg for å spise den. Men hvem sin kake er det? Britisk animasjon."
+       },
+       "details": {
+        "displayValue": "Tillatt for alle   ·   7 min",
+        "accessibilityValue": "Tillatt for alle. 7 minutter."
+       },
+       "releaseDateOnDemand": "2015-08-02T06:31:34+02:00",
+       "originalTitle": "The Cake Badge",
+       "image": [
+        {
+         "url": "https://gfx.nrk.no/gq1zdbqmHOVrci3VihBZTwAZbXZ-3S3hP9YHcPejc47w",
+         "width": 300
+        },
+        {
+         "url": "https://gfx.nrk.no/gq1zdbqmHOVrci3VihBZTw3mlvB9w2R8j9YHcPejc47w",
+         "width": 600
+        },
+        {
+         "url": "https://gfx.nrk.no/gq1zdbqmHOVrci3VihBZTwfWFyxN5RLwL9YHcPejc47w",
+         "width": 960
+        }
+       ],
+       "duration": "PT7M2.84S",
+       "durationDisplayValue": "7 min",
+       "durationInSeconds": 423,
+       "usageRights": {
+        "from": {
+         "date": "2025-10-01T05:00:00+02:00",
+         "displayValue": "1. oktober 2025 kl. 05:00"
+        },
+        "to": {
+         "date": "2028-09-30T23:59:59+02:00",
+         "displayValue": "30. september 2028 kl. 23:59"
+        },
+        "geoBlock": {
+         "isGeoBlocked": true,
+         "displayValue": "Norge"
+        },
+        "offline": false
+       },
+       "productionYear": 2014,
+       "sequenceNumber": 2,
+       "availability": {
+        "status": "available",
+        "label": null,
+        "hasLabel": false
+       },
+       "ageRestriction": {
+        "access": "Allowed",
+        "forCode": "None"
+       },
+       "transmissions": {
+        "first": {
+         "displayValue": "NRK Super · søndag 2. august 2015 kl. 06:30"
+        },
+        "last": {
+         "displayValue": "NRK Super · fredag 17. oktober 2025 kl. 17:45"
+        }
+       },
+       "_links": {
+        "self": {
+         "href": "/tv/catalog/programs/MSUI43000214"
+        },
+        "playbackmetadata": {
+         "href": "/playback/metadata/program/MSUI43000214"
+        },
+        "playback": {
+         "href": "/mediaelement/program/MSUI43000214"
+        },
+        "share": {
+         "href": "https://tv.nrk.no/se?v=MSUI43000214{&autoplay,t}",
+         "templated": true
+        },
+        "fargerik": {
+         "href": "https://fargerik-psapi.nrk.no/tv/series/hei-kembo"
+        }
+       },
+       "_embedded": {}
+      },
+      {
+       "id": "b386b963142e586a41e4a2ac6f37d750",
+       "prfId": "MSUI43000314",
+       "titles": {
+        "title": "3. Hårmerket",
+        "subtitle": "Kembo er ikke så fin på håret i dag. Kan småtrollene hjelpe ham? Britisk animasjon."
+       },
+       "details": {
+        "displayValue": "Tillatt for alle   ·   7 min",
+        "accessibilityValue": "Tillatt for alle. 7 minutter."
+       },
+       "releaseDateOnDemand": "2015-08-04T06:31:31+02:00",
+       "originalTitle": "The Hair Badge",
+       "image": [
+        {
+         "url": "https://gfx.nrk.no/YqutGnG5UTdkxJGW3ZO_yQmS-iBbzMV3Y5nUcgq6Bfcw",
+         "width": 300
+        },
+        {
+         "url": "https://gfx.nrk.no/YqutGnG5UTdkxJGW3ZO_yQ4qORCMlvGd05nUcgq6Bfcw",
+         "width": 600
+        },
+        {
+         "url": "https://gfx.nrk.no/YqutGnG5UTdkxJGW3ZO_yQ_qA1-SepKmM5nUcgq6Bfcw",
+         "width": 960
+        }
+       ],
+       "duration": "PT7M2.84S",
+       "durationDisplayValue": "7 min",
+       "durationInSeconds": 423,
+       "usageRights": {
+        "from": {
+         "date": "2025-10-01T05:00:00+02:00",
+         "displayValue": "1. oktober 2025 kl. 05:00"
+        },
+        "to": {
+         "date": "2028-09-30T23:59:59+02:00",
+         "displayValue": "30. september 2028 kl. 23:59"
+        },
+        "geoBlock": {
+         "isGeoBlocked": true,
+         "displayValue": "Norge"
+        },
+        "offline": false
+       },
+       "productionYear": 2014,
+       "sequenceNumber": 3,
+       "availability": {
+        "status": "available",
+        "label": null,
+        "hasLabel": false
+       },
+       "ageRestriction": {
+        "access": "Allowed",
+        "forCode": "None"
+       },
+       "transmissions": {
+        "first": {
+         "displayValue": "NRK Super · tirsdag 4. august 2015 kl. 06:30"
+        },
+        "last": {
+         "displayValue": "NRK Super · lørdag 18. oktober 2025 kl. 17:45"
+        }
+       },
+       "_links": {
+        "self": {
+         "href": "/tv/catalog/programs/MSUI43000314"
+        },
+        "playbackmetadata": {
+         "href": "/playback/metadata/program/MSUI43000314"
+        },
+        "playback": {
+         "href": "/mediaelement/program/MSUI43000314"
+        },
+        "share": {
+         "href": "https://tv.nrk.no/se?v=MSUI43000314{&autoplay,t}",
+         "templated": true
+        },
+        "fargerik": {
+         "href": "https://fargerik-psapi.nrk.no/tv/series/hei-kembo"
+        }
+       },
+       "_embedded": {}
+      }
+     ]
+    },
+    "seriesType": "sequential",
+    "seasonType": "season"
+   },
+   {
+    "sequenceNumber": 2,
+    "titles": {
+     "title": "Sesong 2",
+     "subtitle": null
+    },
+    "image": [
+     {
+      "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwRRz4XoS8XrC_1E6ByfvTDQ",
+      "width": 300
+     },
+     {
+      "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwPkSFzXquQma_1E6ByfvTDQ",
+      "width": 600
+     },
+     {
+      "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwV2oVRKEl8US_1E6ByfvTDQ",
+      "width": 960
+     }
+    ],
+    "backdropImage": [
+     {
+      "url": "https://gfx.nrk.no/fkIH1VR6WSpPBYxBbi4JLwoU3CGV49VqSkGt1tYbhEJQ",
+      "width": 600
+     },
+     {
+      "url": "https://gfx.nrk.no/fkIH1VR6WSpPBYxBbi4JLw_qqbCkRzPUOkGt1tYbhEJQ",
+      "width": 960
+     },
+     {
+      "url": "https://gfx.nrk.no/fkIH1VR6WSpPBYxBbi4JLwI0dNR7_xlkqkGt1tYbhEJQ",
+      "width": 1600
+     }
+    ],
+    "hasAvailableEpisodes": true,
+    "_links": {
+     "self": {
+      "href": "/tv/catalog/series/hei-kembo/seasons/2"
+     },
+     "series": {
+      "href": "/tv/catalog/series/hei-kembo",
+      "name": "sequential",
+      "title": "Hei Kembo"
+     },
+     "share": {
+      "href": "https://tv.nrk.no/se?s=hei-kembo&ss=2{&autoplay}",
+      "templated": true
+     },
+     "defaultHighlightedEpisode": {
+      "href": "/tv/catalog/programs/MSUI33000122",
+      "name": "MSUI33000122"
+     }
+    },
+    "_embedded": {
+     "episodes": [
+      {
+       "id": "5d703de237deff61c2154b6a0713ce6d",
+       "prfId": "MSUI33000122",
+       "titles": {
+        "title": "1. Musikkmerket",
+        "subtitle": "Kembo og flokken leker seg til nye morsomme merker"
+       },
+       "details": {
+        "displayValue": "Tillatt for alle   ·   7 min",
+        "accessibilityValue": "Tillatt for alle. 7 minutter."
+       },
+       "releaseDateOnDemand": "2023-06-02T01:00:00+02:00",
+       "originalTitle": "Hey Duggee",
+       "image": [
+        {
+         "url": "https://gfx.nrk.no/uQnGuLzViL9FYMWGTHtxQgijKwAs0UQfWsbWsqJVRqrw",
+         "width": 300
+        },
+        {
+         "url": "https://gfx.nrk.no/uQnGuLzViL9FYMWGTHtxQgekHDWIkW54ysbWsqJVRqrw",
+         "width": 600
+        },
+        {
+         "url": "https://gfx.nrk.no/uQnGuLzViL9FYMWGTHtxQgJjLs05UwsBasbWsqJVRqrw",
+         "width": 960
+        }
+       ],
+       "duration": "PT7M",
+       "durationDisplayValue": "7 min",
+       "durationInSeconds": 420,
+       "usageRights": {
+        "from": {
+         "date": "2026-07-03T04:00:00+02:00",
+         "displayValue": "3. juli 2026 kl. 04:00"
+        },
+        "to": {
+         "date": "2029-06-30T23:59:59+02:00",
+         "displayValue": "30. juni 2029 kl. 23:59"
+        },
+        "geoBlock": {
+         "isGeoBlocked": true,
+         "displayValue": "Norge"
+        },
+        "offline": false
+       },
+       "productionYear": 2020,
+       "sequenceNumber": 1,
+       "availability": {
+        "status": "available",
+        "label": null,
+        "hasLabel": false
+       },
+       "ageRestriction": {
+        "access": "Allowed",
+        "forCode": "None"
+       },
+       "transmissions": {
+        "first": {
+         "displayValue": "NRK Super · fredag 7. juli 2023 kl. 06:40"
+        },
+        "last": {
+         "displayValue": "NRK3 · tirsdag 14. april 2026 kl. 17:45"
+        }
+       },
+       "_links": {
+        "self": {
+         "href": "/tv/catalog/programs/MSUI33000122"
+        },
+        "playbackmetadata": {
+         "href": "/playback/metadata/program/MSUI33000122"
+        },
+        "playback": {
+         "href": "/mediaelement/program/MSUI33000122"
+        },
+        "share": {
+         "href": "https://tv.nrk.no/se?v=MSUI33000122{&autoplay,t}",
+         "templated": true
+        },
+        "fargerik": {
+         "href": "https://fargerik-psapi.nrk.no/tv/series/hei-kembo"
+        }
+       },
+       "_embedded": {}
+      },
+      {
+       "id": "0a91b8e2c98ec6d1ef7300a1489955b7",
+       "prfId": "MSUI33000222",
+       "titles": {
+        "title": "2. Plystremerket",
+        "subtitle": "Kembo og flokken leker seg til nye morsomme merker"
+       },
+       "details": {
+        "displayValue": "Tillatt for alle   ·   7 min",
+        "accessibilityValue": "Tillatt for alle. 7 minutter."
+       },
+       "releaseDateOnDemand": "2023-06-02T01:01:00+02:00",
+       "originalTitle": "Hey Duggee",
+       "image": [
+        {
+         "url": "https://gfx.nrk.no/5-kJZuso2CYgo35kGJBF4AR2avwmIkPuPCdqt_Q8X1MQ",
+         "width": 300
+        },
+        {
+         "url": "https://gfx.nrk.no/5-kJZuso2CYgo35kGJBF4ABzPdis9xYarCdqt_Q8X1MQ",
+         "width": 600
+        },
+        {
+         "url": "https://gfx.nrk.no/5-kJZuso2CYgo35kGJBF4AilYBkQbYeuvCdqt_Q8X1MQ",
+         "width": 960
+        }
+       ],
+       "duration": "PT7M",
+       "durationDisplayValue": "7 min",
+       "durationInSeconds": 420,
+       "usageRights": {
+        "from": {
+         "date": "2026-07-03T04:00:00+02:00",
+         "displayValue": "3. juli 2026 kl. 04:00"
+        },
+        "to": {
+         "date": "2029-06-30T23:59:59+02:00",
+         "displayValue": "30. juni 2029 kl. 23:59"
+        },
+        "geoBlock": {
+         "isGeoBlocked": true,
+         "displayValue": "Norge"
+        },
+        "offline": false
+       },
+       "productionYear": 2020,
+       "sequenceNumber": 2,
+       "availability": {
+        "status": "available",
+        "label": null,
+        "hasLabel": false
+       },
+       "ageRestriction": {
+        "access": "Allowed",
+        "forCode": "None"
+       },
+       "transmissions": {
+        "first": {
+         "displayValue": "NRK Super · lørdag 8. juli 2023 kl. 06:40"
+        },
+        "last": {
+         "displayValue": "NRK Super · onsdag 15. april 2026 kl. 17:45"
+        }
+       },
+       "_links": {
+        "self": {
+         "href": "/tv/catalog/programs/MSUI33000222"
+        },
+        "playbackmetadata": {
+         "href": "/playback/metadata/program/MSUI33000222"
+        },
+        "playback": {
+         "href": "/mediaelement/program/MSUI33000222"
+        },
+        "share": {
+         "href": "https://tv.nrk.no/se?v=MSUI33000222{&autoplay,t}",
+         "templated": true
+        },
+        "fargerik": {
+         "href": "https://fargerik-psapi.nrk.no/tv/series/hei-kembo"
+        }
+       },
+       "_embedded": {}
+      },
+      {
+       "id": "244e02ea2e4a0a7fd7a3550af13ce5c2",
+       "prfId": "MSUI33000322",
+       "titles": {
+        "title": "3. Formmerket",
+        "subtitle": "Kembo og flokken leker seg til nye morsomme merker"
+       },
+       "details": {
+        "displayValue": "Tillatt for alle   ·   7 min",
+        "accessibilityValue": "Tillatt for alle. 7 minutter."
+       },
+       "releaseDateOnDemand": "2023-06-02T01:02:00+02:00",
+       "originalTitle": "Hey Duggee",
+       "image": [
+        {
+         "url": "https://gfx.nrk.no/JWFqVlyjzolP8Ir2Aywgiwy-oFvlKg7HEoQbPTecNAaw",
+         "width": 300
+        },
+        {
+         "url": "https://gfx.nrk.no/JWFqVlyjzolP8Ir2AywgiwPLR7QMvTuiwoQbPTecNAaw",
+         "width": 600
+        },
+        {
+         "url": "https://gfx.nrk.no/JWFqVlyjzolP8Ir2Aywgiww1_e_8OfDaQoQbPTecNAaw",
+         "width": 960
+        }
+       ],
+       "duration": "PT7M",
+       "durationDisplayValue": "7 min",
+       "durationInSeconds": 420,
+       "usageRights": {
+        "from": {
+         "date": "2026-07-03T04:00:00+02:00",
+         "displayValue": "3. juli 2026 kl. 04:00"
+        },
+        "to": {
+         "date": "2029-06-30T23:59:59+02:00",
+         "displayValue": "30. juni 2029 kl. 23:59"
+        },
+        "geoBlock": {
+         "isGeoBlocked": true,
+         "displayValue": "Norge"
+        },
+        "offline": false
+       },
+       "productionYear": 2020,
+       "sequenceNumber": 3,
+       "availability": {
+        "status": "available",
+        "label": null,
+        "hasLabel": false
+       },
+       "ageRestriction": {
+        "access": "Allowed",
+        "forCode": "None"
+       },
+       "transmissions": {
+        "first": {
+         "displayValue": "NRK Super · søndag 9. juli 2023 kl. 06:40"
+        },
+        "last": {
+         "displayValue": "NRK Super · torsdag 16. april 2026 kl. 17:45"
+        }
+       },
+       "_links": {
+        "self": {
+         "href": "/tv/catalog/programs/MSUI33000322"
+        },
+        "playbackmetadata": {
+         "href": "/playback/metadata/program/MSUI33000322"
+        },
+        "playback": {
+         "href": "/mediaelement/program/MSUI33000322"
+        },
+        "share": {
+         "href": "https://tv.nrk.no/se?v=MSUI33000322{&autoplay,t}",
+         "templated": true
+        },
+        "fargerik": {
+         "href": "https://fargerik-psapi.nrk.no/tv/series/hei-kembo"
+        }
+       },
+       "_embedded": {}
+      }
+     ]
+    },
+    "seriesType": "sequential",
+    "seasonType": "season"
+   }
+  ],
+  "extraMaterial": {
+   "titles": {
+    "title": "Ekstramateriale",
+    "subtitle": null
+   },
+   "seriesType": "sequential",
+   "image": [
+    {
+     "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwRRz4XoS8XrC_1E6ByfvTDQ",
+     "width": 300
+    },
+    {
+     "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwPkSFzXquQma_1E6ByfvTDQ",
+     "width": 600
+    },
+    {
+     "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwV2oVRKEl8US_1E6ByfvTDQ",
+     "width": 960
+    }
+   ],
+   "backdropImage": [
+    {
+     "url": "https://gfx.nrk.no/fkIH1VR6WSpPBYxBbi4JLwoU3CGV49VqSkGt1tYbhEJQ",
+     "width": 600
+    },
+    {
+     "url": "https://gfx.nrk.no/fkIH1VR6WSpPBYxBbi4JLw_qqbCkRzPUOkGt1tYbhEJQ",
+     "width": 960
+    },
+    {
+     "url": "https://gfx.nrk.no/fkIH1VR6WSpPBYxBbi4JLwI0dNR7_xlkqkGt1tYbhEJQ",
+     "width": 1600
+    }
+   ],
+   "hasAvailableEpisodes": false,
+   "_links": {
+    "self": {
+     "href": "/tv/catalog/series/hei-kembo/extramaterial"
+    }
+   },
+   "_embedded": {
+    "episodes": [
+     {
+      "id": "75b775a3ea30ec7ecc99b788b6e02341",
+      "prfId": "MSUP10000824",
+      "titles": {
+       "title": "TRAILER: Hei Kembo",
+       "subtitle": ""
+      },
+      "details": {
+       "displayValue": "Tillatt for alle   ·   1 min 48 sek",
+       "accessibilityValue": "Tillatt for alle. 1 minutt og 48 sekunder."
+      },
+      "releaseDateOnDemand": "2024-02-29T16:30:00+01:00",
+      "originalTitle": null,
+      "image": [
+       {
+        "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwRRz4XoS8XrC_1E6ByfvTDQ",
+        "width": 300
+       },
+       {
+        "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwPkSFzXquQma_1E6ByfvTDQ",
+        "width": 600
+       },
+       {
+        "url": "https://gfx.nrk.no/A1hD8ndmmDDyNdgFHm4txwV2oVRKEl8US_1E6ByfvTDQ",
+        "width": 960
+       }
+      ],
+      "duration": "PT1M48.72S",
+      "durationDisplayValue": "1 min 48 sek",
+      "durationInSeconds": 109,
+      "usageRights": {
+       "from": {
+        "date": "2024-02-29T16:30:00+01:00",
+        "displayValue": "29. februar 2024 kl. 16:30"
+       },
+       "to": {
+        "date": "2026-06-30T16:30:00+02:00",
+        "displayValue": "30. juni 2026 kl. 16:30"
+       },
+       "geoBlock": {
+        "isGeoBlocked": true,
+        "displayValue": "Norge"
+       },
+       "offline": false
+      },
+      "productionYear": null,
+      "sequenceNumber": null,
+      "availability": {
+       "status": "expired",
+       "label": "Ikke tilgjengelig lenger",
+       "hasLabel": true
+      },
+      "ageRestriction": {
+       "access": "Allowed",
+       "forCode": "None"
+      },
+      "_links": {
+       "self": {
+        "href": "/tv/catalog/programs/MSUP10000824"
+       },
+       "playbackmetadata": {
+        "href": "/playback/metadata/program/MSUP10000824"
+       },
+       "playback": {
+        "href": "/mediaelement/program/MSUP10000824"
+       },
+       "share": {
+        "href": "https://tv.nrk.no/se?v=MSUP10000824{&autoplay,t}",
+        "templated": true
+       },
+       "fargerik": {
+        "href": "https://fargerik-psapi.nrk.no/tv/series/hei-kembo"
+       }
+      },
+      "_embedded": {}
+     }
+    ]
+   },
+   "seasonType": "extramaterial"
+  }
+ },
+ "seriesType": "sequential"
+}

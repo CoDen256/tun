@@ -105,3 +105,15 @@ The system SHALL be able to crawl a given number of programmes spread over all c
 #### Scenario: Trial of 200
 - **WHEN** a trial of 200 programmes runs
 - **THEN** the history shows "Trial, 200 programmes" with the three counts, and the full crawl later skips those programmes
+
+#### Scenario: Watching and stopping a trial
+- **WHEN** a trial is running
+- **THEN** the crawler page shows how many of its programmes are done and offers "Stop trial", which keeps what was fetched and does not start the full crawl
+
+#### Scenario: A sample, not the catalogue
+- **WHEN** a trial runs against a catalogue of thousands of shows
+- **THEN** it reads only a few shows per category before fetching programmes
+
+#### Scenario: Title list cannot be read
+- **WHEN** a title list has an unexpected shape
+- **THEN** the trial or crawl stops, and its history row gives the reason

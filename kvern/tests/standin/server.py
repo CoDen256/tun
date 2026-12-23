@@ -707,9 +707,7 @@ class _Handler(BaseHTTPRequestHandler):
             if category_id(show["cat"]) != category:
                 continue
             items.extend(self._index_items(base, show_id, explicit_type=True))
-        # The category listing names the array at the top level; the letter
-        # listing wraps it in `_embedded`. `shapes.parse_index_elements` reads
-        # both, and NRK's own answers differ this way between the two.
+        # GUESS: nobody has recorded a category listing.
         self.send_json({"categoryId": category, "indexElements": items})
 
     def _letter_index(self, letter: str) -> None:
@@ -723,7 +721,7 @@ class _Handler(BaseHTTPRequestHandler):
             if letter_bucket(show["title"]) != letter:
                 continue
             items.extend(self._index_items(base, show_id, explicit_type=False))
-        self.send_json({"letter": letter, "_embedded": {"indexElements": items}})
+        self.send_json(items)  # a bare array, as recorded from NRK
 
     def _index_items(self, base: str, show_id: str, explicit_type: bool) -> list[dict]:
         show = self.world.shows[show_id]
@@ -739,9 +737,11 @@ class _Handler(BaseHTTPRequestHandler):
                 item["id"] = el["id"]
                 item["type"] = el["kind"]
             else:
-                # No `type`: the kind has to be read off which id field is
-                # present, which is `shapes.parse_index_elements`' fallback.
-                item["seriesId" if el["kind"] == "series" else "programId"] = el["id"]
+                # The A–Z listing as recorded from NRK (tests/recorded/).
+                item["id"] = el["id"]
+                item["type"] = "series" if el["kind"] == "series" else "programme"
+                item["image"] = {"webImages": [
+                    {"imageUrl": i["uri"], "pixelWidth": i["width"]} for i in item["image"]]}
             out.append(item)
         return out
 

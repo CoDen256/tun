@@ -23,3 +23,6 @@ already settled is absent from this list by definition.
 - [kvern] chose to keep the tester's criterion checks as `tests/browser/test_acceptance.py` rather than delete them as throwaways — because they are `acceptance.md` written as something that runs.
 - [kvern] chose to re-read the saved searches before the star acts — because they are shared with the phone, and acting on a stale list meant deleting a row that was already gone.
 - [kvern] chose to leave an ignored show's programmes out of the crawler's counts, time left and percentage — because the crawl will never fetch them, and counting them promised a finish that never came.
+- [kvern] chose "Stop trial" over a pausable trial — because Pause belongs to the full crawl, and a new trial skips what the stopped one finished.
+- [kvern] chose to stop the crawl when a title list is unreadable, and only skip the letter on a 4xx — because retrying asked NRK the same question every ten seconds with nothing on the page.
+- [kvern] chose trimmed nrk-klient recordings as parser tests — because the stand-in shares kvern's guesses and could not show they were wrong.

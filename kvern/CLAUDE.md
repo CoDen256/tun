@@ -85,5 +85,7 @@ tests/standin/      NRK, for tests: the mockup's own shows and lines, served
 `nrk/shapes.py` was written WITHOUT contacting NRK — robots.txt blocks AI
 agents by name, so the shapes come from yt-dlp, `davidtoska/nrk-klient` and
 an old Kodi add-on. Task 8.2 of the change (the operator-authorised trial)
-exists to check them against the real thing. Until then every parser treats
+exists to check them against the real thing. Since 2026-12-23 the parsers are
+also tested on answers recorded by nrk-klient (`tests/recorded/`); the category
+endpoints are still a guess. Until the trial has passed, every parser treats
 an unexpected shape as a failure to record, never as "no subtitles".

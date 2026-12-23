@@ -129,13 +129,17 @@ def crawler():
         # left either (spec "Switched off for the crawl only").
         off = {c.id for c in cats if not c.crawl_on}
         pending = sum(b["w"] for cid, b in per_cat.items() if cid not in off)
+        # A TRIAL RUNS WHETHER OR NOT THE CRAWL DOES, so it is reported on its
+        # own. Judging it by `crawl_running` made the page say "Everything is
+        # in" over a crawler that was busy talking to NRK.
+        trial = _trial(session, s)
         eta = int(pending * REQUESTS_PER_PROGRAMME / max(s.rps, 0.1)) if pending else None
 
         body = {
             "started": s.crawl_started,
             "running": running,
             "alive": alive,
-            "now": s.now_label if running and alive else None,
+            "now": s.now_label if (running or trial) and alive else None,
             "done": done,
             "total": max(total, done),
             "approx": approx,
@@ -147,13 +151,14 @@ def crawler():
             # Running means "there is something to do and we are doing it".
             # With nothing left, `running: true` made the page offer Pause
             # for a crawl that had finished.
-            "working": running and bool(pending),
+            "working": bool(trial) or (running and bool(pending)),
+            "trial": trial,
             "rps": s.rps,
             "eta_seconds": eta,
             "throttled_until": _iso(s.throttled_until) if _future(s.throttled_until, now) else None,
             "counts": counts,
             "field": field,
-            "runs": _runs(session),
+            "runs": _runs(session, s),
             "next": _next_check(s, now),
         }
     return jsonify(body)
@@ -174,7 +179,20 @@ def _estimate(session, known: int):
     return int(known + unread * average), True
 
 
-def _runs(session):
+def _trial(session, s: Setting) -> dict | None:
+    """`{done, n}` while a trial is asked for or running, else None."""
+    if not s.trial_requested:
+        return None
+    done = session.scalar(
+        select(Run.programmes_done)
+        .where(Run.kind == "trial", Run.status == "running")
+        .order_by(Run.started_at.desc())
+        .limit(1)
+    )
+    return {"done": min(done or 0, s.trial_requested), "n": s.trial_requested}
+
+
+def _runs(session, s: Setting):
     runs = list(session.scalars(select(Run).order_by(Run.started_at.desc()).limit(RUNS_SHOWN)))
     if not runs:
         return []
@@ -189,9 +207,9 @@ def _runs(session):
             {
                 "id": run.id,
                 "d": _when(run.started_at),
-                "k": _kind(run),
+                "k": _kind(run, s),
                 "n": run.lines_added,
-                "m": _duration(run),
+                "m": _duration(run, s),
                 "bad": run.failures,
                 "note": bool(run.note),
                 "items": items.get(run.id, []),
@@ -200,7 +218,11 @@ def _runs(session):
     return out
 
 
-def _kind(run: Run) -> str:
+def _kind(run: Run, s: Setting) -> str:
+    if run.kind == "full" and not s.crawl_started:
+        # The trial reads the catalogue into the full crawl's own row, so the
+        # crawl does not read it twice. Nobody has pressed Start yet.
+        return "Catalogue, read for the trial"
     if run.kind == "trial":
         n = (run.detail or {}).get("programmes", "")
         return f"Trial, {n} programmes" if n else "Trial"
@@ -213,8 +235,10 @@ def _kind(run: Run) -> str:
     }.get(run.kind, run.kind)
 
 
-def _duration(run: Run) -> str:
+def _duration(run: Run, s: Setting) -> str:
     if run.finished_at is None:
+        if run.kind == "full" and not s.crawl_started and not s.trial_requested:
+            return "ready"  # read for a trial that is over, kept for the crawl
         return "running"
     seconds = max(0, int((run.finished_at - run.started_at).total_seconds()))
     if seconds < 90:
@@ -307,6 +331,16 @@ def trial():
         return jsonify({"error": "n must be a number"}), 400
 
     def go(session, s):
+        # NOT `crawl_started`: the full crawl is a separate decision, and its
+        # button must still read "Start" once the trial is over.
         s.trial_requested = n
-        s.crawl_started = True
+    return _wish(go)
+
+
+@bp.post("/api/crawler/trial/stop")
+def stop_trial():
+    """Withdraw the trial. The crawler finishes the unit it is on, closes the
+    history row with the counts so far, and keeps everything it fetched."""
+    def go(session, s):
+        s.trial_requested = None
     return _wish(go)

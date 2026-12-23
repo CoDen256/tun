@@ -6,6 +6,16 @@ ONE DEFINITION, TWO USERS: `nrk/client.py` parses real answers with it, and
 every test would pass against a stand-in that agrees with the parser about a
 shape neither has ever seen.
 
+CORRECTED 2026-12-23. The operator's first trial failed on its first request:
+the A–Z listing is a BARE ARRAY, not an object with `indexElements`. Checking
+this file against the responses `davidtoska/nrk-klient` recorded from NRK
+showed four more wrong guesses (the series body sits under its own type, a
+programme's fields under `programInformation`/`moreInformation`, the geo block
+under `usageRights`, and a blocked programme's reason in `messageType`). Those
+recordings, trimmed, are now `tests/recorded/` and `tests/test_recorded.py`
+runs every parser over them. STILL UNCONFIRMED: the category endpoints, and
+whether "0-9" is a letter NRK knows.
+
 PROVENANCE, AND THE LIMIT OF IT. **No request has been made to NRK** while
 this was written (design.md, "Context"): robots.txt blocks AI agents by name,
 so these shapes come from yt-dlp's NRK extractor, the community client
@@ -251,17 +261,19 @@ def best_image(images) -> str | None:
     `960 > 2000` is false. NRK's image arrays are not promised to be sorted,
     so the preference has to be expressed rather than assumed.
     """
+    if isinstance(images, dict):  # the A–Z listing's own form
+        images = images.get("webImages")
     if not isinstance(images, list):
         return None
     candidates = []
     for item in images:
         if not isinstance(item, dict):
             continue
-        uri = item.get("uri") or item.get("url")
+        uri = item.get("url") or item.get("imageUrl") or item.get("uri")
         if not uri:
             continue
         try:
-            width = int(item.get("width") or 0)
+            width = int(item.get("width") or item.get("pixelWidth") or 0)
         except (TypeError, ValueError):
             width = 0
         candidates.append((width, uri))
@@ -281,12 +293,29 @@ def best_image(images) -> str | None:
     return min(candidates, key=lambda c: c[0])[1]
 
 
-def parse_index_elements(payload: dict) -> list[IndexElement]:
-    items = _dig(payload, "indexElements")
+def _keys(payload) -> str:
+    """What an unreadable answer DID contain, so its history row is enough to
+    fix the parser from."""
+    if isinstance(payload, dict):
+        return "it has " + (", ".join(list(payload)[:8]) or "no fields")
+    return f"it is a {type(payload).__name__}"
+
+
+def _href_tail(node) -> str | None:
+    """The last path segment of `_links.self`, where NRK names things that
+    carry no id of their own."""
+    href = _dig(node, "_links", "self", "href")
+    return str(href).split("?")[0].rstrip("/").rsplit("/", 1)[-1] or None if href else None
+
+
+def parse_index_elements(payload) -> list[IndexElement]:
+    # The letters answer is the array itself (recorded). The two wrapped forms
+    # are kept for the category listings, which nobody has recorded.
+    items = payload if isinstance(payload, list) else _dig(payload, "indexElements")
     if items is None:
         items = _dig(payload, "_embedded", "indexElements")
     if not isinstance(items, list):
-        raise ShapeError("index listing has no indexElements array")
+        raise ShapeError(f"title listing is not an array: {_keys(payload)}")
     out = []
     for item in items:
         if not isinstance(item, dict):
@@ -295,6 +324,8 @@ def parse_index_elements(payload: dict) -> list[IndexElement]:
         if not ident:
             raise ShapeError("index element has no id")
         kind = item.get("type") or ("series" if item.get("seriesId") else "program")
+        if kind == "programme":
+            kind = "program"
         if kind not in ("series", "program"):
             raise ShapeError(f"unknown index element type {kind!r}")
         out.append(
@@ -313,7 +344,7 @@ def parse_index_elements(payload: dict) -> list[IndexElement]:
 def parse_categories(payload: dict) -> list[tuple[str, str]]:
     items = payload.get("categories") if isinstance(payload, dict) else None
     if not isinstance(items, list):
-        raise ShapeError("category listing has no categories array")
+        raise ShapeError(f"category listing has no categories array: {_keys(payload)}")
     out = []
     for item in items:
         ident = _dig(item, "id")
@@ -323,6 +354,13 @@ def parse_categories(payload: dict) -> list[tuple[str, str]]:
     return out
 
 
+def _geo_blocked(item: dict) -> bool:
+    return bool(
+        _dig(item, "usageRights", "geoBlock", "isGeoBlocked", default=False)
+        or item.get("isGeoBlocked", False)
+    )
+
+
 def _availability(item: dict) -> tuple[str, datetime | None, datetime | None]:
     """The one field whose absence is fatal (see the module docstring)."""
     av = item.get("availability")
@@ -330,12 +368,17 @@ def _availability(item: dict) -> tuple[str, datetime | None, datetime | None]:
         raise ShapeError("episode has no availability")
     status = str(av.get("status") or "")
     on_demand = av.get("onDemand") if isinstance(av.get("onDemand"), dict) else {}
-    frm = parse_datetime(on_demand.get("from"))
-    to = parse_datetime(on_demand.get("to"))
+    rights = item.get("usageRights") if isinstance(item.get("usageRights"), dict) else {}
+    frm = parse_datetime(on_demand.get("from") or rights.get("from"))
+    to = parse_datetime(on_demand.get("to") or rights.get("to"))
     mapped = {
         "available": "available",
         "expired": "expired",
+        # Still playable, and leaving soon.
+        "expires": "available",
+        "coming": "upcoming",
         "comingSoon": "upcoming",
+        "notAvailableOnline": "none",
         "notAvailable": "none",
         "hasRights": "available",
     }.get(status)
@@ -345,7 +388,7 @@ def _availability(item: dict) -> tuple[str, datetime | None, datetime | None]:
     # gone for everyone, and calling it "Norway only" would put it on the
     # monthly recheck list for ever (K13) asking NRK about something that is
     # never coming back.
-    if mapped == "available" and bool(item.get("isGeoBlocked", False)):
+    if mapped == "available" and _geo_blocked(item):
         return "geo", frm, to
     return mapped, frm, to
 
@@ -358,14 +401,20 @@ def parse_episode(item: dict, season_id: str | None = None) -> EpisodeInfo:
         raise ShapeError("episode has no programme id")
     status, frm, to = _availability(item)
     aired = parse_datetime(item.get("firstTransmissionDate") or item.get("releaseDateOnDemand"))
-    episode_number = _int(item.get("episodeNumber"), "episodeNumber")
+    number = item.get("episodeNumber")
+    if number is None:
+        number = item.get("sequenceNumber")
+    episode_number = _int(number, "episode number")
+    season_number = _int(item.get("seasonNumber"), "seasonNumber")
+    if season_number is None and str(season_id or "").isdigit():
+        season_number = int(season_id)  # NRK names seasons "1", "2008", "201912"
     dated = episode_number is None and aired is not None
     year = aired.year if aired else _int(item.get("productionYear"), "productionYear")
     return EpisodeInfo(
         id=str(ident),
         title=str(_dig(item, "titles", "title") or item.get("title") or ident),
         season_id=season_id,
-        season_number=_int(item.get("seasonNumber"), "seasonNumber"),
+        season_number=season_number,
         episode_number=episode_number,
         dated=dated,
         aired_on=aired.date() if aired else None,
@@ -373,7 +422,7 @@ def parse_episode(item: dict, season_id: str | None = None) -> EpisodeInfo:
         duration_seconds=duration_seconds(item.get("durationInSeconds") or item.get("duration")),
         original_title=item.get("originalTitle") or None,
         image_url=best_image(item.get("image")),
-        geo_blocked=bool(item.get("isGeoBlocked", False)),
+        geo_blocked=_geo_blocked(item),
         availability=status,
         available_from=frm,
         available_to=to,
@@ -383,11 +432,17 @@ def parse_episode(item: dict, season_id: str | None = None) -> EpisodeInfo:
 def parse_series(payload: dict) -> SeriesInfo:
     if not isinstance(payload, dict):
         raise ShapeError("series answer is not an object")
-    ident = _require(payload.get("id"), "series id")
     series_type = payload.get("seriesType")
     if series_type not in ("sequential", "standard", "news"):
         raise ShapeError(f"unknown seriesType {series_type!r}")
-    body = payload.get("series") if isinstance(payload.get("series"), dict) else payload
+    # The body sits under its own type. ITS `id` IS A HASH, not the id every
+    # other endpoint takes; that one is `urlFriendlySeriesId`.
+    body = payload
+    for key in (series_type, "series"):
+        if isinstance(payload.get(key), dict):
+            body = payload[key]
+            break
+    ident = _require(body.get("urlFriendlySeriesId") or payload.get("id"), "series id")
 
     seasons: list[SeasonRef] = []
     links = _dig(payload, "_links", "seasons")
@@ -423,7 +478,7 @@ def parse_series(payload: dict) -> SeriesInfo:
         if not isinstance(embedded, list):
             raise ShapeError("a sequential series has no _embedded.seasons array")
         for season in embedded:
-            sid = str(_dig(season, "name") or _dig(season, "id") or "")
+            sid = str(_dig(season, "name") or _href_tail(season) or _dig(season, "id") or "")
             found = _dig(season, "_embedded", "episodes")
             if found is None:
                 found = _dig(season, "_embedded", "instalments")
@@ -439,7 +494,7 @@ def parse_series(payload: dict) -> SeriesInfo:
         category_id=(_dig(body, "category", "id") or None),
         category_name=(_dig(body, "category", "name") or None),
         description=str(_dig(body, "titles", "subtitle") or body.get("description") or ""),
-        image_url=best_image(body.get("image")),
+        image_url=best_image(body.get("image") or body.get("backdropImage")),
         original_title=body.get("originalTitle") or None,
         seasons=seasons,
         episodes=episodes,
@@ -463,16 +518,25 @@ def parse_program(payload: dict) -> tuple[EpisodeInfo, str | None, str | None, s
     and the description a one-programme show is built from."""
     if not isinstance(payload, dict):
         raise ShapeError("programme answer is not an object")
-    ident = payload.get("programId") or payload.get("prfId") or payload.get("id")
+    ident = (payload.get("programId") or payload.get("prfId") or payload.get("id")
+             or _href_tail(payload))
     if not ident:
-        raise ShapeError("programme has no id")
+        raise ShapeError(f"programme has no id: {_keys(payload)}")
+    # Two halves, flattened into the shape an episode has. `payload` may still
+    # be flat already, which is what the stand-in serves.
     item = dict(payload)
+    for half in ("moreInformation", "programInformation"):
+        if isinstance(payload.get(half), dict):
+            item.update(payload[half])
+    if isinstance(item.get("duration"), dict):
+        item["duration"] = item["duration"].get("seconds")
+    payload = item
     item.setdefault("prfId", ident)
     episode = parse_episode(item)
     return (
         episode,
         _dig(payload, "category", "id") or None,
-        _dig(payload, "category", "name") or None,
+        _dig(payload, "category", "name") or _dig(payload, "category", "displayValue") or None,
         str(_dig(payload, "titles", "subtitle") or payload.get("description") or ""),
     )
 
@@ -486,6 +550,16 @@ _NON_PLAYABLE = {
     "comingsoon": "upcoming",
     "norights": "none",
     "notavailable": "none",
+    # NRK's own vocabulary: `reason` is only ever "blocked", and `messageType`
+    # says why.
+    "programisgeoblocked": "geo",
+    "programrightshasexpired": "expired",
+    "programrightshasnotstarted": "upcoming",
+    # Exists, but the video is not ready. `upcoming` is what keeps the nightly
+    # check asking; "no subtitles" would be a guess stored as a fact.
+    "programisnottranscoded": "upcoming",
+    "programisinlivebuffer": "upcoming",
+    "programunavailable": "none",
 }
 
 
@@ -503,8 +577,13 @@ def parse_manifest(payload: dict) -> Manifest:
         raise ShapeError("manifest has no programme id")
 
     if playability == "nonPlayable":
-        reason = str(_dig(payload, "nonPlayable", "reason") or "")
-        mapped = _NON_PLAYABLE.get(reason.replace("-", "").replace("_", "").lower())
+        mapped = None
+        reason = ""
+        for key in ("messageType", "reason"):
+            said = str(_dig(payload, "nonPlayable", key) or "")
+            reason = reason or said
+            mapped = mapped or _NON_PLAYABLE.get(
+                said.replace("-", "").replace("_", "").lower())
         if mapped is None:
             # An unknown block is an unknown state. Mapping it to "no
             # subtitles" would record a guess as a fact and stop kvern ever
