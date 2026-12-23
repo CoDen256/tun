@@ -324,3 +324,65 @@ should be read as "code-reviewed and partially browser-tested," not
 
 - None beyond what's listed above as "not verified" — no new defects found
   outside this package's own scope.
+
+## segment recording
+
+Change: `hover-translate/openspec/changes/archive/2026-12-23-segment-recording`
+(item 13). The final build was tested in a throwaway Chrome with a stand-in
+YouTube page and stabbur. **It has not run on real YouTube yet**: that, and
+listening with your own ears, is what this list is for.
+
+### Deploy
+
+No migration, no schema change, no server change. `staging/chrome` is already
+built.
+
+1. `chrome://extensions` → reload hover-translate (from `staging/chrome`).
+2. Reload the YouTube tab.
+3. Click the extension's toolbar icon once on that tab. Chrome only allows tab
+   recording after that; without it you get "Extension has not been invoked".
+4. Popup → Settings: **check the backend host.** It was switched to
+   `http://localhost:8080` for testing on 2026-12-21. Set it back to your
+   production host for real use, or every capture goes to the dev stack.
+
+### Test live (about 10 minutes)
+
+Use a video with real Norwegian subtitles, and one with auto-generated ones.
+
+1. **Main flow.** Let a few lines play, go back to one, click a word, press
+   *Record segment*. The video jumps, plays the line, stops by itself, and
+   returns to where it was. *Play selection*: is it exactly that line, with
+   no clipped first or last sound?
+2. **Send it**, open the note in stabbur, play the audio there. Same line?
+3. **Adjust.** `add next` (needs the next line watched once), drag a handle,
+   `Reset to cue`. The time, the cost and the mark on YouTube's bar move
+   together. Then try the same in fullscreen: is the mark visible there?
+4. **Widen after recording.** Drag a handle outward: longer, no new recording.
+5. **Cancel** a take, and press **Esc** during another. The video returns to
+   where it was both times.
+6. **Speed.** Set 1.5x and record: the clip is normal speed, and the video
+   goes back to 1.5x.
+7. **Offline.** With stabbur unreachable, send one with audio: the toast says
+   "queued, will retry". Bring stabbur back and send another: both arrive.
+8. **Recording pill.** `Alt+Shift+R`, record, stop: still lands in the Audio
+   tab.
+9. **A protected site** (Netflix, or NRK if it refuses): the panel gives a
+   reason, and *Send capture* still works without audio.
+
+### Verified by agents, but worth your eye
+
+- Auto-generated captions type out word by word and are now treated as one
+  line. Tested on simulated captions only.
+- The panel now also appears on the other supported subtitle sites.
+- If the page keeps stuttering, a take fails with "the video stalled" rather
+  than giving you a clip with a hole in it.
+
+### Dev leftovers
+
+Two test drafts in the **dev** stabbur, safe to delete: `qa-r4-2023kontinent…`
+and `qa-r4-race-Asolnedgangen`.
+
+### New backlog item found during this build
+
+- Clearing the source on the capture surface and sending queues a capture that
+  stabbur rejects on every retry (by code reading; it predates this package).

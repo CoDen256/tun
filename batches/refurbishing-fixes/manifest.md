@@ -163,7 +163,7 @@ block.
 | Mjolnir sync rotation & insights | building — `mjolnir/openspec/changes/sync-rotation-and-insights` + `openspec/changes/annotated-backup-commit` |
 | Mjolnir builder & gate fixes | archived — `mjolnir/openspec/changes/archive/2026-12-21-builder-audio-log-and-projector-refine` |
 | hover-translate & capture reliability | archived — `hover-translate/openspec/changes/archive/2026-12-21-capture-reliability` |
-| segment recording | building — `hover-translate/openspec/changes/segment-recording` |
+| segment recording | archived — `hover-translate/openspec/changes/archive/2026-12-23-segment-recording` |
 | stabbur | archived — `stabbur/openspec/changes/archive/2026-12-21-stabbur-refurbishing-fixes` |
 
 ## Design notes — stabbur (2026-12-20)
