@@ -26,6 +26,7 @@ import importlib
 import json
 import os
 import random
+import re
 import signal
 import subprocess
 import sys
@@ -597,18 +598,24 @@ def _category_of(path: str, shows: dict) -> str | None:
 def test_reordering_mid_crawl_changes_what_is_next(kvern, nrk):
     """Criterion 30 and the spec's "the next programme fetched is from
     News"."""
-    from db.models import Category, Show
+    from db.models import Category, Programme, Show
     from db.session import session_scope
 
     crawler, _ = build(nrk, kvern)
     start()
-    # Past the letters and the category lists, into pass 3.
-    for _ in range(60):
-        crawler.step()
+    # Past the letters, the lists and the opening of every series, into the
+    # downloads. By an event and not by a number of steps, which goes stale.
+    while not any("/manifest/" in r["path"] for r in nrk.log()):
+        assert crawler.step() is not None
 
     with session_scope() as session:
         shows = {s.id: s.category_id for s in session.scalars(select(Show))}
-        assert any(c == "lifestyle" for c in shows.values())
+        lifestyle = [i for i, c in shows.items() if c == "lifestyle"]
+        # There must be some left, or the next step proves nothing.
+        assert session.scalar(select(func.count()).select_from(Show).where(
+            Show.id.in_(lifestyle), Show.seasons_pending > 0)) or session.scalar(
+            select(func.count()).select_from(Programme).where(
+                Programme.show_id.in_(lifestyle), Programme.state == "waiting"))
         # "Move Lifestyle to the top of Order of download."
         for row in session.scalars(select(Category)):
             row.crawl_pos = -1 if row.id == "lifestyle" else row.crawl_pos + 10
@@ -1188,7 +1195,7 @@ def test_a_trial_samples_shows_instead_of_reading_the_catalogue(kvern, nrk):
 
     crawler, _ = build(nrk, kvern)
     start(running=False, trial_requested=4)
-    while not (full := rows(Run, Run.kind == "full")) or not (full[0].detail or {}).get("cats"):
+    while not (full := rows(Run, Run.kind == "full")) or not (full[0].detail or {}).get("all_titles"):
         crawler.step()
     cats = add_unread_shows(60)
     for _ in range(400):
@@ -1285,7 +1292,7 @@ def test_a_trial_stopped_at_the_digit_bucket_continues_after_it(kvern, nrk):
     start(running=False, trial_requested=2)
     run_until_idle(crawler)
     assert not any("/letters/" in r["path"] for r in nrk.log())
-    assert [r.status for r in rows(Run, Run.kind == "trial")] == ["stopped", "done"]
+    assert sorted(r.status for r in rows(Run, Run.kind == "trial")) == ["done", "stopped"]
     with session_scope() as session:
         assert session.scalar(select(func.count()).select_from(Run).where(Run.kind == "full")) == 1
 
@@ -1326,6 +1333,115 @@ def test_a_restart_asks_again_for_category_lists_it_could_not_read(kvern, monkey
     assert not any("/letters/" in p for p in paths_)
     assert not rows(Show, Show.category_id == "other")
     assert not rows(Programme, Programme.state.in_(("waiting", "failed")))
+
+
+def right_categories():
+    from standin.server import category_id
+
+    return {s["id"]: category_id(s["cat"]) for s in trimmed()["shows"] if s["id"] != "vinteren"}
+
+
+def test_the_category_listing_is_read_once_and_sets_no_category(kvern, nrk):
+    from db.models import Show
+
+    crawler, _ = build(nrk, kvern)
+    start()
+    run_until_idle(crawler)
+    listings = [r["path"] for r in nrk.log() if "/categories/" in r["path"]]
+    assert len(listings) == 1
+    got = {s.id: s.category_id for s in rows(Show)}
+    assert {k: got[k] for k in right_categories()} == right_categories()
+
+
+def test_series_are_opened_before_anything_is_downloaded(kvern, nrk):
+    """Or the operator's download order has nothing to act on."""
+    crawler, _ = build(nrk, kvern)
+    start()
+    run_until_idle(crawler)
+    asked = [r["path"] for r in nrk.log()]
+    opened = [i for i, p in enumerate(asked) if re.fullmatch("/tv/catalog/series/[^/]+", p)]
+    assert max(opened) < min(i for i, p in enumerate(asked) if "/manifest/" in p)
+
+
+def test_wrong_categories_are_repaired_at_boot_without_losing_subtitles(kvern, nrk):
+    """The VPS on 2026-12-23: every show moved into one category."""
+    from db.models import Category, Programme, Run, Show
+    from db.session import session_scope
+    from search.index_store import SearchIndex
+
+    crawler, _ = build(nrk, kvern)
+    start()
+    run_until_idle(crawler)
+    crawler.close()
+    # `run_until_idle` closed the run; the numbers to come back to:
+    before = {p.id: (p.state, p.line_count, p.language, p.translated, p.subtitle_sha256)
+              for p in rows(Programme)}
+    docs = SearchIndex(kvern.index).num_docs()
+    with session_scope() as session:
+        for show in session.scalars(select(Show)):
+            show.category_id = "culture"
+        full = session.scalar(select(Run).where(Run.kind == "full"))
+        full.detail = {"letters": full.detail["letters"], "cats": ["culture"]}
+        session.get(Category, "other").crawl_pos = -1
+
+    again, _ = build(nrk, kvern)
+    again.adopt()
+    assert {s.category_id for s in rows(Show)} == {"other"}
+    assert max(rows(Category), key=lambda c: c.crawl_pos).id == "other"
+    nrk.reset()
+    again.adopt()  # a second restart must not start over
+    run_until_idle(again)
+
+    got = {s.id: s.category_id for s in rows(Show)}
+    assert {k: got[k] for k in right_categories()} == right_categories()
+    assert "other" not in got.values()
+    assert {p.id: (p.state, p.line_count, p.language, p.translated, p.subtitle_sha256)
+            for p in rows(Programme)} == before
+    assert SearchIndex(kvern.index).num_docs() == docs
+    asked = [r["path"] for r in nrk.log()]
+    assert not any("/subtitles/" in p or "/medium/" in p for p in asked), asked
+    # Opening a series again asks once more about the episodes that had no
+    # subtitles, as every check does; never about one kvern holds.
+    held = {i for i, row in before.items() if row[1]}
+    assert not any(p.rsplit("/", 1)[-1] in held for p in asked if "/manifest/" in p)
+
+
+def test_checking_a_single_programme_again_keeps_its_lines(kvern):
+    from db.models import Programme, Show
+
+    world = trimmed()
+    lines = next(e["lines"] for e in world["episodes"] if e["lines"])
+    world["episodes"] = [{**e, "state": "sub", "lines": lines} if e["show"] == "vinteren" else e
+                         for e in world["episodes"]]
+    with StandIn(fixture=world) as nrk:
+        crawler, _ = build(nrk, kvern)
+        start()
+        run_until_idle(crawler)
+        single = {s.id for s in rows(Show, Show.kind == "program")}
+        held = rows(Programme, Programme.show_id.in_(single), Programme.line_count > 0)[0]
+        crawler.do_programme(None, held.id, force=True)
+        after = one(Programme, held.id)
+    assert (after.state, after.line_count) == ("subtitled", held.line_count)
+
+
+def test_a_new_single_programme_without_a_category_is_fetched(kvern, nrk):
+    """The nightly check stored it with none, and nothing without a category
+    is ever fetched."""
+    from crawl.checks import _read_titles
+    from db.models import Programme, Show
+    from db.session import session_scope
+
+    crawler, _ = build(nrk, kvern)
+    start()
+    run_until_idle(crawler)
+    with session_scope() as session:
+        for programme in session.scalars(select(Programme).join(Show).where(Show.kind == "program")):
+            session.delete(programme)
+        session.flush()
+        for show in session.scalars(select(Show).where(Show.kind == "program")):
+            session.delete(show)
+    assert _read_titles(crawler, None) > 0
+    assert all(s.category_id for s in rows(Show))
 
 
 def test_a_trial_without_category_lists_still_samples(kvern, nrk, monkeypatch):

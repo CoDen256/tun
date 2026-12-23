@@ -28,7 +28,7 @@ Pause, resume, speed, category order and category switches SHALL take effect fro
 
 ### Requirement: Crawl order is the operator's own list
 
-The crawl SHALL work through categories in the "Order of download" list. A category switched off there SHALL NOT be downloaded; what was already downloaded stays searchable. This list SHALL be independent of the results list.
+The crawl SHALL work through categories in the "Order of download" list. A category switched off there SHALL NOT be downloaded; what was already downloaded stays searchable. This list SHALL be independent of the results list. A title's category SHALL come only from its own page; until that is read it is under "Other", and series there are opened before anything is downloaded.
 
 #### Scenario: Reorder during the crawl
 - **WHEN** the operator moves News to the top while Culture is being downloaded

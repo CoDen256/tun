@@ -321,7 +321,7 @@ def test_nothing_read_yet_is_not_everything_is_in(seeded):
 
     with get_sessionmaker()() as session:
         session.add(Run(kind="full", status="done",
-                        detail={"letters": list(LETTER_KEYS), "cats": []}))
+                        detail={"letters": list(LETTER_KEYS), "cats": [], "all_titles": True}))
         for show in session.query(Show):
             show.last_checked_at, show.seasons_pending = datetime.now(timezone.utc), 0
         session.commit()

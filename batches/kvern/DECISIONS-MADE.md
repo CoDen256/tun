@@ -26,3 +26,5 @@ already settled is absent from this list by definition.
 - [kvern] chose "Stop trial" over a pausable trial — because Pause belongs to the full crawl, and a new trial skips what the stopped one finished.
 - [kvern] chose to stop the crawl when a title list is unreadable, and only skip the letter on a 4xx — because retrying asked NRK the same question every ten seconds with nothing on the page.
 - [kvern] chose trimmed nrk-klient recordings as parser tests — because the stand-in shares kvern's guesses and could not show they were wrong.
+- [kvern] chose to take a category only from a title's own page and to open every series before downloading — because NRK's category listings all return the whole catalogue, and the download order needs categories to act on.
+- [kvern] chose to repair the mislabelled categories at boot rather than with a script — because the state is recognisable from the run row, and it then cannot be forgotten.

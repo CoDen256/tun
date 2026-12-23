@@ -128,15 +128,12 @@ def test_categories_parse(nrk):
     assert all(ident and ident == ident.lower() for ident, _ in cats)
 
 
-def test_category_listings_cover_every_show_once(nrk):
+def test_every_category_listing_is_the_whole_catalogue(nrk):
     cats = shapes.parse_categories(get_json(nrk.url(shapes.CATEGORIES)))
-    seen = Counter()
     for ident, _ in cats:
         url = nrk.url(shapes.CATEGORY_ELEMENTS.format(category=ident))
-        for el in shapes.parse_index_elements(get_json(url)):
-            seen[el.id] += 1
-    assert set(seen) == expected_index_ids(nrk.fixture)
-    assert all(n == 1 for n in seen.values()), seen
+        ids = [el.id for el in shapes.parse_index_elements(get_json(url))]
+        assert len(ids) == len(set(ids)) and set(ids) == expected_index_ids(nrk.fixture)
 
 
 # --- the A-Z listing ---------------------------------------------------------

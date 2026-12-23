@@ -199,10 +199,20 @@ def _read_titles(crawler: Crawler, run_id: int) -> int:
                 if run is not None:
                     run.failures += 1
             continue
-        with crawler._scope() as session:
-            for element in elements:
-                if crawler._upsert_title(session, element):
-                    new += 1
+        new += crawler.store_titles(elements)
+    # The titles no letter has (`Crawler._do_full_listing`).
+    with crawler._scope() as session:
+        category = crawler._next_listing(session, {})
+    if category is not None and not crawler.paused():
+        try:
+            new += crawler.store_titles(crawler.client.category_elements(category), only_new=True)
+        except (FetchError, shapes.ShapeError) as exc:
+            with crawler._scope() as session:
+                log_item(session, run_id, "The full title list", str(exc), kind="fail")
+    with crawler._scope() as session:
+        # A new single programme has no category until it is fetched, and
+        # nothing without a category is ever fetched.
+        crawler._ensure_other(session)
     return new
 
 
@@ -602,8 +612,8 @@ def trial(crawler: Crawler, n: int) -> str:
         letter = crawler._next_letter(detail)
         need_categories = "cats" not in detail
         category = None
-        if letter is None and not need_categories and detail.get("cats") != "gone":
-            category = crawler._next_category(session, detail)
+        if letter is None and not need_categories:
+            category = crawler._next_listing(session, detail)
         if full_id is None and (letter is not None or need_categories
                                 or category is not None):
             full_id, detail = crawler._full_run(session, create=True)
@@ -612,7 +622,7 @@ def trial(crawler: Crawler, n: int) -> str:
     if need_categories:
         return "trial: " + crawler._do_category_list(full_id)
     if category is not None:
-        return "trial: " + crawler._do_category(full_id, category)
+        return "trial: " + crawler._do_full_listing(full_id, category)
 
     unit = _next_trial_unit(crawler, wanted, run_id, done)
     if unit is None:

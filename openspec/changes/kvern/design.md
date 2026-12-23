@@ -11,7 +11,7 @@ See `proposal.md` for the why. The operator settled scope, search behaviour, res
 | What | Where | Notes |
 |---|---|---|
 | All titles | `psapi.nrk.no/medium/tv/letters/{letter}/indexelements` | 29 requests, one per letter (no digit list: "0-9" answers 500), about 12,000 titles, with `isGeoBlocked` and `hasOndemandRights` |
-| Titles of one category | `/medium/tv/categories/{id}/indexelements` | a bare array like the letters; the list itself is `/medium/tv/categories`, a bare array of `{id, displayValue}`; see K5 |
+| All titles again (not one category's) | `/medium/tv/categories/{id}/indexelements` | a bare array like the letters; the list itself is `/medium/tv/categories`, a bare array of `{id, displayValue}`. **Whichever category is asked for, the answer is the whole catalogue** (trial, 2026-12-23), including the titles that start with a digit, which no letter has; see K5 |
 | A show | `/tv/catalog/series/{id}` | category `{id, name}`, artwork, season links. `sequential` shows carry all their episodes in this one response; `standard` and `news` shows need one request per season |
 | A season | `/tv/catalog/series/{id}/seasons/{sid}` | per episode: rights, geo block, availability, duration, original title |
 | A single programme | `/tv/catalog/programs/{id}` | the same fields, for titles that are not series |
@@ -117,10 +117,10 @@ A "line" is one WebVTT cue with its text rows joined, markup removed. It carries
 
 ### K5. Crawl in three passes, shared by one limiter
 1. **Titles:** the letter lists. Minutes.
-2. **Categories:** the category lists, so each title's category is known early. If that endpoint is gone, the category comes with pass 3 and unread titles wait under "Other".
-3. **Per category, in the operator's crawl order:** read each show and its seasons, then for each available episode fetch the track list and the subtitle file.
+2. **Categories:** the category lists, for the names, and one category's listing for the titles no letter has. *Corrected 2026-12-23:* the listings do not say which category a title is in, so the category always comes with pass 3 and unread titles wait under "Other".
+3. **Series first, then per category.** Every series is opened once, which gives its category (one request each). Then, in the operator's crawl order: read each show and its seasons, then for each available episode fetch the track list and the subtitle file.
 
-This keeps "drama is searchable within the first hours". The price is that the total is not known until every category has been read, so it is estimated (titles × average programmes per title so far) and labelled "about".
+This keeps "drama is searchable within the first hours", after the hour or more it takes to open the series. Single programmes learn their category only when they are fetched, so they come when "Other" does. The price is that the total is not known until every category has been read, so it is estimated (titles × average programmes per title so far) and labelled "about".
 
 Norway-only and expired episodes are recognised in the catalogue and cost no further request.
 

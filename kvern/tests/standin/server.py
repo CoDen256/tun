@@ -705,8 +705,8 @@ class _Handler(BaseHTTPRequestHandler):
         base = self.base()
         items = []
         for show_id, show in world.shows.items():
-            if category_id(show["cat"]) != category:
-                continue
+            # THE WHOLE CATALOGUE, whichever category was asked for. That is
+            # what NRK does, and what a filter here once hid.
             items.extend(self._index_items(base, show_id, explicit_type=True))
         # A bare array like the letters', which is how the Kodi add-on reads it.
         self.send_json(items)

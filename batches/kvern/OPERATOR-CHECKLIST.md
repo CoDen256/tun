@@ -85,10 +85,13 @@ require your explicit go-ahead, so they were NOT run.
 > **The third trial worked** (2026-12-23, at 4 requests a second): 200
 > programmes, 82 subtitled, 118 without, 18 074 lines, no failures, no 429.
 > Sampled transcripts, the Nynorsk tag and search were right. Nothing marked
-> "Translated" turned up, so that rule is still unchecked. **NRK's category
-> list was misread** and is fixed; the crawler asks for it again after the
-> deploy. No digit titles were in the letters; look again once the category
-> lists have been read.
+> "Translated" turned up, so that rule is still unchecked.
+>
+> **The fourth trial put every show into one category**: NRK answers each
+> category's list with the whole catalogue, and kvern believed it. Fixed, and
+> repaired by itself on the first start after the deploy: everything goes to
+> "Other" and gets its category back from its own page. Subtitles are kept.
+> 105 shows starting with a digit came in with that list.
 >
 > **Disk:** 832 KB of originals and 2.6 MB of index for those 18 074 lines,
 > about 200 bytes a line. The 30 million lines `design.md` plans for would be
@@ -138,6 +141,10 @@ and it becomes a backlog item.
 
 Only after the trial looks right:
 
+- For the first hour or more the crawl only opens series pages, to learn their
+  categories, and few or no subtitles come in. After that your order applies.
+  "Other" holds the ~7,500 single programmes; leave it last unless you want
+  those first.
 - Settings → put the categories in the order you want them **downloaded**
   (that list is independent of the results order).
 - Crawler → **Start** (it says **Resume** if you ran a trial before

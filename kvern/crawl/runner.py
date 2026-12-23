@@ -103,6 +103,10 @@ THIN_SPACE = " "
 #: fallback). A real row rather than a NULL `category_id`, because the crawler
 #: page draws one line per Category and a NULL has no line to be drawn on.
 OTHER_CATEGORY_ID = "other"
+
+#: Titles stored per transaction; a few seconds on the VPS, well inside the
+#: 30 s after which the page calls the crawler not running.
+TITLES_PER_COMMIT = 200
 OTHER_CATEGORY_NAME = "Other"
 
 #: What the history prints for a programme that added no lines.
@@ -518,8 +522,8 @@ class Crawler:
             letter = self._next_letter(detail)
             need_category_list = "cats" not in detail
             category = None
-            if letter is None and not need_category_list and detail.get("cats") != "gone":
-                category = self._next_category(session, detail)
+            if letter is None and not need_category_list:
+                category = self._next_listing(session, detail)
             if run_id is None and (letter is not None or need_category_list
                                    or category is not None):
                 run_id, detail = self._full_run(session, create=True)
@@ -529,7 +533,7 @@ class Crawler:
         if need_category_list:
             return self._do_category_list(run_id)
         if category is not None:
-            return self._do_category(run_id, category)
+            return self._do_full_listing(run_id, category)
 
         unit = self._next_unit(wanted)
         if unit is None:
@@ -559,11 +563,11 @@ class Crawler:
         return None
 
     def _do_letter(self, run_id: int | None, letter: str) -> str:
-        """One bucket of the A–Z listing: one request, one transaction.
+        """One bucket of the A–Z listing: one request.
 
-        The letter is recorded as done in the SAME transaction as the titles
-        it produced, so a kill in between re-reads one listing — which is
-        idempotent, and is not a subtitle file.
+        The letter is recorded as done AFTER the titles it produced, so a kill
+        in between re-reads one listing — which is idempotent, and is not a
+        subtitle file.
         """
         try:
             elements = self.client.letter(letter)
@@ -571,8 +575,8 @@ class Crawler:
             raise
         except (FetchError, shapes.ShapeError) as exc:
             return self._letter_failed(run_id, letter, exc)
+        new = self.store_titles(elements)
         with self._scope() as session:
-            new = sum(1 for element in elements if self._upsert_title(session, element))
             run = session.get(Run, run_id) if run_id is not None else None
             if run is not None:
                 detail = dict(run.detail or {})
@@ -741,65 +745,109 @@ class Crawler:
         )
 
     @staticmethod
-    def _next_category(session, detail: dict) -> str | None:
-        done = set(detail.get("cats") or ())
-        for row in settings_mod.categories(session, "crawl"):
-            if row.id == OTHER_CATEGORY_ID or row.id in done:
-                continue
-            return row.id
-        return None
+    def _next_listing(session, detail: dict) -> str | None:
+        """Any one category's id, while the full listing is unread. All of
+        them give the same answer; see `_do_full_listing`."""
+        if detail.get("all_titles") or detail.get("cats") == "gone":
+            return None
+        return session.scalar(
+            select(Category.id).where(Category.id != OTHER_CATEGORY_ID).order_by(Category.id).limit(1)
+        )
 
-    def _do_category(self, run_id: int | None, category_id: str) -> str:
+    def _do_full_listing(self, run_id: int | None, category_id: str) -> str:
+        """The titles the letters do not have, read ONCE.
+
+        A CATEGORY LISTING IS NOT ABOUT ITS CATEGORY. NRK answers
+        `/medium/tv/categories/{id}/indexelements` with the whole catalogue
+        whichever id is asked for. Believing it moved all 12,316 shows into
+        whatever category was read last (the VPS, 2026-12-23). So nothing here
+        sets a category; that comes from each title's own page, in pass 3.
+
+        It is still worth its one request: titles that start with a digit are
+        in no letter, and they are in here.
+        """
         try:
             elements = self.client.category_elements(category_id)
         except (FetchError, shapes.ShapeError) as exc:
-            # One category's listing missing is not the endpoint being gone:
-            # it is recorded and the crawl moves on, and the rest still buys
-            # an early order.
             with self._scope() as session:
-                self._mark_category_done(session, run_id, category_id)
-                log_item(session, run_id, f"Category {category_id}",
-                         f"unavailable: {exc}", kind="fail")
-            return f"category {category_id} unavailable: {exc}"
-
+                self._listing_read(session, run_id)
+                log_item(session, run_id, "The full title list", f"unavailable: {exc}", kind="fail")
+            return f"full listing unavailable: {exc}"
+        new = self.store_titles(elements, only_new=True)
         with self._scope() as session:
-            placed = 0
-            for element in elements:
-                show = self._show_of(session, element)
-                if show is None:
-                    self._upsert_title(session, element)
-                    session.flush()
-                    show = self._show_of(session, element)
-                if show is not None and show.category_id != category_id:
-                    show.category_id = category_id
-                    placed += 1
-            self._mark_category_done(session, run_id, category_id)
-            if self._next_category(session, _detail_of(session, run_id)) is None:
-                # Every category read: a title still without one has no
-                # category at NRK, and waits under "Other" rather than being
-                # invisible to a crawl that works through categories.
-                self._ensure_other(session)
-            settings_mod.get_settings(session).now_label = f"Category {category_id}"
-        return f"category {category_id}: {len(elements)} titles, {placed} placed"
+            self._listing_read(session, run_id)
+            settings_mod.get_settings(session).now_label = "The full title list"
+        return f"full listing: {len(elements)} titles, {new} new"
 
-    @staticmethod
-    def _mark_category_done(session, run_id: int | None, category_id: str) -> None:
+    def _listing_read(self, session, run_id: int | None) -> None:
         run = session.get(Run, run_id) if run_id is not None else None
-        if run is None:
-            return
-        detail = dict(run.detail or {})
-        done = list(detail.get("cats") or ())
-        if category_id not in done:
-            done.append(category_id)
-        detail["cats"] = done
-        run.detail = detail
+        if run is not None:
+            run.detail = {**(run.detail or {}), "all_titles": True}
+        # A title whose page is unread has no category yet, and waits under
+        # "Other" rather than being invisible to a crawl that works through
+        # categories.
+        self._ensure_other(session)
 
-    @staticmethod
-    def _show_of(session, element: shapes.IndexElement) -> Show | None:
-        if element.kind == "series":
-            return session.get(Show, element.id)
-        programme = session.get(Programme, element.id)
-        return session.get(Show, programme.show_id) if programme is not None else None
+    def store_titles(self, elements, *, only_new: bool = False) -> int:
+        """A listing's titles, in several transactions.
+
+        ONE TRANSACTION TOOK TWO MINUTES on the VPS, and with no heartbeat in
+        that time the page said "Crawler is not running". A kill in between
+        re-reads one listing, which is idempotent.
+        """
+        if only_new:
+            with self._scope() as session:
+                known = set(session.scalars(select(Show.id))) | set(session.scalars(select(Programme.id)))
+            elements = [e for e in elements if e.id not in known]
+        new = 0
+        for at in range(0, len(elements), TITLES_PER_COMMIT):
+            with self._scope() as session:
+                new += sum(1 for element in elements[at:at + TITLES_PER_COMMIT]
+                           if self._upsert_title(session, element))
+            self.beat()
+        return new
+
+    def _repair_categories(self, session, run: Run) -> None:
+        """Undo what believing the category listings did, once, at boot.
+
+        Recognised by `cats` being a list with ids in it, which only that
+        version wrote. Every category is suspect, so all go back to "Other"
+        and are read again from the title's own page: a series by opening it
+        again, a single programme by finishing it again, which takes its
+        subtitles from disk and costs one request. No subtitle is lost and
+        search keeps working meanwhile.
+        """
+        self._ensure_other(session)
+        session.execute(update(Show).values(category_id=OTHER_CATEGORY_ID))
+        session.execute(update(Show).where(Show.kind == "series").values(last_checked_at=None))
+        single = select(Show.id).where(Show.kind == "program")
+        session.execute(
+            update(Programme)
+            .where(Programme.show_id.in_(single), Programme.last_checked_at.isnot(None))
+            .values(state="waiting", last_checked_at=None)
+            .execution_options(synchronize_session=False)
+        )
+        # "Other" was made first on a crawl with no category list, so it stood
+        # above every real category in both orders.
+        other = session.get(Category, OTHER_CATEGORY_ID)
+        other.crawl_pos = (session.scalar(select(func.max(Category.crawl_pos))) or 0) + 1
+        other.search_pos = (session.scalar(select(func.max(Category.search_pos))) or 0) + 1
+        run.detail = {**(run.detail or {}), "cats": [], "all_titles": True}
+        log_item(session, run.id, "Categories", "were wrong, read again from each title's page")
+
+    def _set_category(self, session, show: Show, category_id: str | None, name: str | None) -> None:
+        """From the title's own page. The index carries the category, so lines
+        already in it move along (design K4)."""
+        if not category_id:
+            return
+        self._ensure_category(session, category_id, name)
+        moved = show.category_id not in (None, category_id)
+        show.category_id = category_id
+        if moved:
+            for programme in session.scalars(
+                select(Programme).where(Programme.show_id == show.id, Programme.line_count > 0)
+            ).all():
+                self._reindex_from_disk(programme, show)
 
     # -- pass 3: shows, seasons, programmes ---------------------------------
     def _next_unit(self, wanted: Wanted, rotate: int = 0) -> tuple[str, str] | None:
@@ -819,6 +867,19 @@ class Crawler:
         if rotate and order:
             order = order[rotate % len(order):] + order[: rotate % len(order)]
         with self._scope() as session:
+            # SERIES OF UNKNOWN CATEGORY ARE OPENED FIRST. No listing says
+            # which category a title is in, so until its page is read the
+            # operator's order has nothing to act on. One request each; its
+            # seasons and episodes then wait for their category's turn.
+            if OTHER_CATEGORY_ID in order:
+                show_id = session.scalar(
+                    select(Show.id)
+                    .where(Show.category_id == OTHER_CATEGORY_ID, Show.kind == "series",
+                           Show.ignored.is_(False), Show.last_checked_at.is_(None))
+                    .order_by(Show.id).limit(1)
+                )
+                if show_id is not None:
+                    return ("show", show_id)
             for category_id in order:
                 show_id = session.scalar(
                     select(Show.id)
@@ -905,9 +966,7 @@ class Crawler:
             show.description = info.description or show.description
             show.image_url = info.image_url or show.image_url
             show.original_title = info.original_title or show.original_title
-            if info.category_id:
-                self._ensure_category(session, info.category_id, info.category_name)
-                show.category_id = info.category_id
+            self._set_category(session, show, info.category_id, info.category_name)
 
             known = {
                 s.nrk_id: s
@@ -1129,16 +1188,17 @@ class Crawler:
             with self._scope() as session:
                 programme = session.get(Programme, programme_id)
                 show = session.get(Show, programme.show_id)
-                if category_id:
-                    self._ensure_category(session, category_id, category_name)
-                    show.category_id = category_id
+                self._set_category(session, show, category_id, category_name)
                 show.description = description or show.description
                 self._upsert_programme(session, show, episode, None)
                 settled = programme.state
                 title = programme.title or title
                 original = programme.original_title or show.original_title or original
                 recompute_show(session, show)
-            if settled != "waiting":
+            # `subtitled` here only means "kvern already holds lines", which
+            # is not an answer to finish with: doing so wrote a line count of
+            # 0 over a good programme on every "Check again".
+            if settled not in ("waiting", "subtitled"):
                 return self._finish(run_id, programme_id, label, settled, 0)
 
         raw = store.read_tracks(programme_id) if reuse else None
@@ -1464,6 +1524,12 @@ class Crawler:
                     continue
                 run.status = "stopped"
                 run.finished_at = self._now()
+            newest = session.scalar(
+                select(Run).where(Run.kind == "full").order_by(Run.started_at.desc()).limit(1)
+            )
+            cats = (newest.detail or {}).get("cats") if newest is not None else None
+            if isinstance(cats, list) and cats:
+                self._repair_categories(session, newest)
             settings_mod.get_settings(session).now_label = None
 
 

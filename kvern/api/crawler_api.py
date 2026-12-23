@@ -204,7 +204,8 @@ def _catalogue_read(session) -> bool:
     detail = session.scalar(
         select(Run.detail).where(Run.kind == "full").order_by(Run.started_at.desc()).limit(1)
     ) or {}
-    return "cats" in detail and set(shapes.LETTER_KEYS) <= set(detail.get("letters") or ())
+    listed = detail.get("cats") == "gone" or detail.get("all_titles")
+    return bool(listed) and set(shapes.LETTER_KEYS) <= set(detail.get("letters") or ())
 
 
 def _trial(session, s: Setting) -> dict | None:
