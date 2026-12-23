@@ -77,8 +77,9 @@ def run_lookup(
     ihash = input_hash(input_dict)
     rid = resource_id(kind, provider, ihash)
     health.record_request(db, kind, provider)
+    cached = registry.is_cached(kind, provider)
 
-    if not force_refresh:
+    if cached and not force_refresh:
         row = db.get(LookupCache, rid)
         if row is not None:
             return row.payload, rid, True
@@ -97,6 +98,8 @@ def run_lookup(
     payload = {"provider": provider, **result}
     if canonical_payload is not None:
         payload = canonical_payload(payload, input_dict)
+    if not cached:
+        return payload, rid, False
 
     # UPSERT, not check-then-insert. The previous shape was
     # `db.get(...)` -> `db.add(...)`, which is a race with a loud failure

@@ -20,6 +20,7 @@ matches" — and smia would then quietly drop the link for ever.
 
 from __future__ import annotations
 
+import os
 from urllib.parse import urlencode
 
 from flask import Blueprint, current_app, jsonify, request
@@ -125,7 +126,12 @@ def _episode_label(programme) -> str | None:
 
 
 def _search_url(query: str) -> str:
-    """The address of the full search in kvern, AS THE BROWSER SEES IT — the
-    gateway's prefix, not this process's root, because the person who clicks
-    it is outside."""
-    return f"{forwarded_prefix()}/?{urlencode({'q': query})}"
+    """The address of the full search in kvern, AS THE BROWSER SEES IT.
+
+    `KVERN_PUBLIC_URL` (kvern/compose.yaml) makes it absolute for every
+    caller: smia calls from inside the stack, with no gateway and so no
+    forwarded prefix, and hands this address to a browser
+    (kvern-link-provider KL7). Without it, the gateway's prefix is all this
+    process knows."""
+    base = os.environ.get("KVERN_PUBLIC_URL", "").strip().rstrip("/") or forwarded_prefix()
+    return f"{base}/?{urlencode({'q': query})}"

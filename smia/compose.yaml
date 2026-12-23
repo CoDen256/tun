@@ -71,6 +71,10 @@ services:
       # and a publicly-known fallback is the opposite of that.
       INTERNAL_TOKEN: ${INTERNAL_TOKEN}
       FLASK_DEBUG: "0"
+      # Where the `kvern` link provider asks (kvern-link-provider KL8). Without
+      # it the provider is absent. Deliberately no `depends_on`: smia boots and
+      # works without kvern.
+      KVERN_BASE_URL: http://kvern-backend:5059
       # Python's answer to jsservice's /libs mount: shared code goes on the
       # import path, since Python has no file-relative import. /libs (not
       # /app/libs) keeps the one spelling `pyservice.bootstrap` working in the

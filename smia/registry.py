@@ -21,7 +21,12 @@ from __future__ import annotations
 #   contributors and downloadable audio (measured), so `forvo` IS now a
 #   `/tts` provider (`adapters/forvo.py`) as well as a `links` one — a name
 #   serving two kinds costs nothing here, since adapters are keyed on
-#   `(kind, name)`. For filmot the claim still holds: `filmot` and
+#   `(kind, name)`.
+#   AMENDED 2026-12-23 (`kvern-link-provider` KL1): a `links` provider is no
+#   longer always a URL built blind. `kvern` (`adapters/kvern_link.py`) asks
+#   kvern, inside the stack, whether the phrase occurs, and is the one named
+#   exception to "a link provider makes no network call".
+#   For filmot the claim still holds: `filmot` and
 #   `filmot_channels` are link-only, and `/tts` still means "audio bytes
 #   exist".
 # `definitions` (definitions-split DF1) is dictionary lookup, split off
@@ -63,8 +68,11 @@ class ProviderRegistry:
         self._adapters: dict[str, dict[str, object]] = {}
         self._available: dict[tuple[str, str], object] = {}
         self._count: dict[tuple[str, str], object] = {}
+        self._uncached: set[tuple[str, str]] = set()
 
-    def register(self, kind: str, name: str, adapter, *, available=None, count=None) -> None:
+    def register(
+        self, kind: str, name: str, adapter, *, available=None, count=None, uncached=False
+    ) -> None:
         """`available`, if given, is a zero-arg callable re-checked on every
         listing/resolution (not just at import time) — e.g. `lambda:
         bool(os.environ.get("X_TOKEN"))` — so a provider whose required
@@ -78,12 +86,24 @@ class ProviderRegistry:
         from a local, importable table, this reports how many rows currently
         back it, so a configured-but-not-yet-imported provider is
         distinguishable from a populated one. Omit for providers with no
-        meaningful record count (live API calls, manual-link adapters)."""
+        meaningful record count (live API calls, manual-link adapters).
+
+        `uncached` is for a provider whose answer can change while its input
+        does not, and for which a stale answer is wrong rather than merely
+        old (kvern-link-provider KL5): `cache.run_lookup` then neither reads
+        nor writes a row."""
         self._adapters.setdefault(kind, {})[name] = adapter
         if available is not None:
             self._available[(kind, name)] = available
         if count is not None:
             self._count[(kind, name)] = count
+        if uncached:
+            self._uncached.add((kind, name))
+        else:
+            self._uncached.discard((kind, name))
+
+    def is_cached(self, kind: str, name: str) -> bool:
+        return (kind, name) not in self._uncached
 
     def providers_for(self, kind: str) -> list[str]:
         return sorted(

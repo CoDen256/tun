@@ -36,6 +36,10 @@ in the backup set, so `providers/` is the thing to keep safe).
 `smia/.env` holds only `HF_TOKEN`, `DEEPL_TOKEN`, `ELEVENLABS_TOKEN` —
 optional; those providers fail at call time without them.
 
+`KVERN_BASE_URL` (set in `compose.yaml`) turns on the `kvern` link provider:
+`/links` then offers kvern's search page for a word NRK's subtitles hold. It
+is optional; a stopped kvern costs only that one link.
+
 ## Testing it
 
 ```sh

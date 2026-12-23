@@ -17,12 +17,12 @@ exactly.
 | `openspec/` | ecosystem-level OpenSpec changes; each project keeps its own `openspec/` for implementation-scoped ones | — |
 | `mjolnir/` | `docs/findings.md`, `tool/` (bundle-tool, Node — D76), `patches/js/`, `patches/native/`, `apk/`, `builder/` (Node, imports `tool/` as a library), `hub/`, `sync/`, and `bin/ota-publish.sh`/`ota-verify.sh`. ***The gateway is no longer here***: `caddy/` moved to `grind/caddy/Caddyfile` with `unified-auth` section 1, superseding D84 | stabbur |
 | `stabbur/` | captures, notes, enrichment orchestration, triage UI, audio blobs | smia |
-| `smia/` | `/inflect` `/ipa` `/tts` `/stt` `/translate`, provider chains, and its UI at the prefix root `/smia/` (D46's `/ui` is superseded — D159) | nothing |
+| `smia/` | `/inflect` `/ipa` `/tts` `/stt` `/translate`, provider chains, and its UI at the prefix root `/smia/` (D46's `/ui` is superseded — D159) | kvern (optional, the `kvern` link only) |
 | `phonexa/` | phonetics lab; deployed as part of the unified stack at the authenticated `/phonexa/` path (D147/D149) | smia (optional), stabbur (optional import) |
 | `shadow/` | shadowing: media, segments, transcription — split out of phonexa by `zone-isolation` | smia (transcription), phonexa (ingest, both optional-degrading) |
 | `ore/` | **Øre**, the CALST listening and pronunciation trainer (`ore-calst-clone`, D170): sound-map home, minimal-pair / word-accent / stress / intonation drills, self-graded Record & compare, results in its own `ore` database. Reads smia's CALST corpus through a READ-ONLY bind mount and derives its catalogue at boot | nothing at runtime (the corpus is smia's files, not smia's service) |
 | `grind/` | the gateway: TLS, path routing, the operator `basic_auth` gate, the status page, the off-disk device plane. Moved out of `mjolnir/` by `unified-auth` §1 | — |
-| `kvern/` | **kvern**, search over NRK's subtitles (the `kvern` change): crawls NRK's public TV catalogue and its WebVTT subtitle files — never video — and searches every line in all its word forms, with a library, a crawler page and yearly archives. Two processes from one image: `kvern-backend` serves, `kvern-crawler` writes. Its own `kvern` database and the `kvern_data` volume; reads Norsk Ordbank through a READ-ONLY mount of smia's `providers/nbno` | nothing at runtime (`psapi.nrk.no` is outside the stack; smia will CALL kvern, not the other way round) |
+| `kvern/` | **kvern**, search over NRK's subtitles (the `kvern` change): crawls NRK's public TV catalogue and its WebVTT subtitle files — never video — and searches every line in all its word forms, with a library, a crawler page and yearly archives. Two processes from one image: `kvern-backend` serves, `kvern-crawler` writes. Its own `kvern` database and the `kvern_data` volume; reads Norsk Ordbank through a READ-ONLY mount of smia's `providers/nbno` | nothing at runtime (`psapi.nrk.no` is outside the stack; smia CALLS kvern, not the other way round) |
 | `postgres/` | the one Postgres 17 cluster: seven databases, seven roles (`ore` joined with D170, `kvern` with the kvern change), bootstrap idempotent on every boot (D155/D156) | — |
 | `libs/` | shared code: the one operator-auth check (D159), prefix handling, layout, serve-before-migrate bootstrap (D157) | — |
 | *(external)* `hover-translate` | capture client (fork, Chrome-only, private/unpublished — D144). **Its own repository, not a project here — D154** (checked out as a pinned submodule since 2026-11-15). Never deployed | stabbur, smia |
@@ -69,7 +69,7 @@ and its own database but no dependency on the console.
 | `mjolnir-workbench` | gateway | db → 503 on data views, console and workbench keep serving; stabbur → no note links |
 | `mjolnir-builder` | database, stabbur | gateway → **only its UI**; builds keep running |
 | `stabbur` | gateway, database | smia → no suggestions |
-| `smia` | gateway, database | `providers/` → empty candidates |
+| `smia` | gateway, database | `providers/` → empty candidates; kvern → `/links` leaves out the `kvern` entry |
 | `phonexa` | gateway, database | — |
 | `shadow` | gateway, database | smia → no transcription; phonexa → no ingest, no profile names |
 | `ore` | gateway, database, smia's committed `providers/` files (mounted read-only) | database → drills still play, results are not saved and the page says so |
@@ -163,8 +163,11 @@ opens a few seconds before the line. It is the search page — same parser,
 same ranking, same ignores and switched-off categories — so the first link is
 the line the page shows first. It takes the gateway marker or
 `Bearer INTERNAL_TOKEN`, and answers an error status, never an empty success,
-when search is unavailable. smia is the intended caller; its own
-`links-api` change is written when the operator starts that stage.
+when search is unavailable. smia is the caller (`kvern-link-provider`, D180):
+its `/links` asks with `limit=1`, waits at most 1 second, caches nothing, and
+offers the search address only when there are hits. That address is public
+(`KVERN_PUBLIC_URL`, derived from `TUN_PUBLIC_BASE`), since an internal
+caller sends no gateway prefix.
 
 **One credential for the whole operator plane, checked in the gateway**
 (D160). Username `operator`, password `OPERATOR_AUTH_TOKEN`, Caddy

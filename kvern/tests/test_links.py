@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from tests.conftest import AUTH
 
 Q = "gå på trynet"
@@ -80,11 +82,28 @@ def test_without_a_credential_it_is_refused(seeded):
     assert seeded.get("/api/links", query_string={"q": Q}).status_code == 401
 
 
-def test_the_search_address_carries_the_prefix_the_browser_sees(seeded):
+def test_the_search_address_carries_the_prefix_the_browser_sees(seeded, monkeypatch):
+    """With no public address configured, the gateway's prefix is used."""
+    monkeypatch.delenv("KVERN_PUBLIC_URL", raising=False)
     body = seeded.get(
         "/api/links", query_string={"q": Q}, headers={**AUTH, "X-Forwarded-Prefix": "/kvern"}
     ).get_json()
     assert body["search_url"].startswith("/kvern/?q=")
+
+
+def test_the_search_address_is_public_for_an_internal_caller(seeded, monkeypatch):
+    """No gateway header, as smia calls it: the address is still absolute."""
+    monkeypatch.setenv("KVERN_PUBLIC_URL", "https://tun.example.net/kvern/")
+    for query, encoded in ((Q, "g%C3%A5+p%C3%A5+trynet"), ("kvernkvernkvern", "kvernkvernkvern")):
+        assert links(seeded, query).get_json()["search_url"] == (
+            f"https://tun.example.net/kvern/?q={encoded}"
+        )
+
+
+@pytest.mark.parametrize("query", ["a|b", "gå*", '"gå', "-gå", "|", "*", '"', "-"])
+def test_operator_characters_never_fail(seeded, query):
+    """smia passes a looked-up word through as it is."""
+    assert links(seeded, query).status_code == 200
 
 
 def test_a_switched_off_category_is_absent_from_links(seeded):

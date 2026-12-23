@@ -295,7 +295,8 @@ def put_speaker(provider, speaker):
 # function of the stored list as well as of `(query, lang)`.
 #
 # This is smia's OWN configuration, so reading it on a lookup is not a
-# network call and `/links`'s no-network guarantee is intact. The one
+# network call and `/links`'s no-network guarantee is intact (its one
+# exception is `kvern`, see the /links section below). The one
 # outbound request lives here, on ADD only (the og:title name resolution).
 def _drop_links_cache(db) -> None:
     from sqlalchemy import text as sa_text
@@ -441,6 +442,10 @@ def reorder_filmot_channels():
 # open, not an answer to choose between, so there is nothing to select. A
 # named exception to "the caller names exactly one provider per call"
 # (smia/CLAUDE.md), and NOT a precedent for any kind that returns data.
+#
+# Every link provider builds its URL with no network call, except `kvern`,
+# which asks kvern whether the phrase occurs and is uncached
+# (`kvern-link-provider` KL1, adapters/kvern_link.py).
 @app.route("/links", methods=["POST"])
 def post_links():
     from registry import registry
@@ -467,9 +472,9 @@ def post_links():
                     db, "links", name, input_dict, force_refresh=force_refresh
                 )
             except cache.ProviderLookupError:
-                # A link is a pure function of (query, lang) and makes no
-                # network call, so this cannot really fail — but one broken
-                # provider must never cost the others their URL.
+                # Most links are a pure function of (query, lang) and cannot
+                # really fail; `kvern` calls kvern and can. Either way one
+                # broken provider must never cost the others their URL.
                 continue
             url = payload.get("url")
             if url:

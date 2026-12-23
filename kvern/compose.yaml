@@ -52,6 +52,11 @@ services:
       KVERN_DATA_DIR: /data
       # Where the read-only word-form corpus mount below lands.
       KVERN_ORDBANK_DIR: /providers/nbno
+      # THE ADDRESS A BROWSER REACHES KVERN AT, for `/api/links`' search_url:
+      # smia calls from inside the stack and sends no gateway prefix. Derived
+      # from the root .env's one public base (kvern-link-provider KL7); only
+      # kvern-backend reads it.
+      KVERN_PUBLIC_URL: ${TUN_PUBLIC_BASE:-}/kvern
       # THE OPERATOR'S CLOCK. The only wall-clock schedule in the stack is
       # kvern's nightly check, and "03:00" on the settings page has to mean
       # three in the morning where the operator is — in UTC it fired at 04:00

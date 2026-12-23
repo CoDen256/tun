@@ -26,6 +26,9 @@ in the project README.**
 
 - **Depends on nothing.** It is a leaf service. hover-translate calls it
   directly; stabbur calls it; neither is a dependency of smia.
+  *Amended 2026-12-23 (`kvern-link-provider`): one **optional** runtime call —
+  the `kvern` link provider asks `kvern-backend` whether a phrase occurs.
+  No `depends_on`; without kvern, smia boots and answers as before.*
 - **Stateless with respect to canonical storage.** `/tts` returns bytes. The
   private cache keyed on `(kind, provider, sha256(input))` is an optimisation,
   not a store of record — stabbur owns canonical audio.
@@ -35,7 +38,11 @@ in the project README.**
   `POST /links`** (`tts-afterfixes` TA13) takes no `provider` and answers for
   every link provider at once, because it returns places for a human to open
   rather than an answer to choose between. It is not a precedent for any kind
-  that returns data.
+  that returns data. **A link provider makes no network call, except
+  `kvern`** (`kvern-link-provider` KL1): it asks kvern, inside the stack, so
+  its link appears only when there are hits. It is uncached
+  (`register(..., uncached=True)`), gets 1 second with no retry, is offered
+  for `nb` only, and is absent without `KVERN_BASE_URL`.
 - **`/inflections` returns candidates, never one answer.** Norwegian surface
   forms are ambiguous (`skinner` = verb or noun plural); triage picks.
 - Always record **which provider answered**; quality varies a lot — a

@@ -153,6 +153,11 @@ GET /api/links?q=&limit=      limit 1..50, default 5
 -> { q, total, search_url, links:[{t, show, episode, date, ms, lang, url}] }
 ```
 
+`search_url` is the PUBLIC address of the search page
+(`KVERN_PUBLIC_URL`, i.e. `$TUN_PUBLIC_BASE/kvern/?q=…`), for internal callers
+too: they send no gateway header and hand the address to a browser. Without
+the value it falls back to the forwarded prefix.
+
 Same search, same defaults, same ignores as the page. Different shows while
 there are enough. 503 within a second when search is unavailable — never an
 empty success.

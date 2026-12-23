@@ -14,6 +14,14 @@ Another service in tun, first of all smia, can ask kvern where a word or phrase 
 - **WHEN** `/api/links?q=gå på trynet` is called
 - **THEN** each returned line carries an address that opens NRK at that line
 
+### Requirement: The search address is public
+
+The address of the full search SHALL be the site's public, absolute address of kvern's search page for the query, for every caller, internal ones included. Without a configured public address it SHALL be built from the gateway's forwarded prefix. *(Added by `smia/openspec/changes/kvern-link-provider` task 1.3.)*
+
+#### Scenario: An internal caller
+- **WHEN** `/api/links` is called with the internal credential and no gateway header
+- **THEN** `search_url` starts with the public address and opens the search for the query
+
 ### Requirement: Links follow the search page
 
 The query language, default filters, ranking, category switches and ignores SHALL be those of the search page. Lines SHALL come from different shows as long as there are enough.

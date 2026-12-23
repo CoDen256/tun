@@ -18,7 +18,9 @@ pre-filled, for the caller to open and check by hand. They moved off `/tts`
 onto their own `/links` kind in `tts-afterfixes` (TA13).
 This is cached normally per `lookup-cache` like any other result, since the
 URL is a pure function of `(text, lang)` — no network call happens here at
-all.
+all. *(That is true of THIS module's providers. It was also true of every
+`links` provider until 2026-12-23: `kvern` calls kvern, the one named
+exception — `adapters/kvern_link.py`, `kvern-link-provider` KL1.)*
 
 ## URL shapes (tasks 3.1/3.2)
 
