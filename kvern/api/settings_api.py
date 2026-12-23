@@ -15,10 +15,11 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 from sqlalchemy import func, select
 
 import settings as settings_mod
+from archive.bundle import Bundle
 from db.models import Category, Ignore, Programme, Show
 from db.session import get_sessionmaker
 
@@ -230,3 +231,22 @@ def backup_now():
         s.archive_state = "working"
         session.commit()
         return jsonify({"state": "working"}), 202
+
+
+@bp.get("/api/backup/download")
+def download_backup():
+    """Every yearly archive in one file, for the operator to keep elsewhere.
+
+    READS ONLY, so it needs neither the crawler nor the database: the copy
+    can still be taken when either of them is the thing that broke.
+    """
+    bundle = Bundle()
+    if not len(bundle):
+        return jsonify({"error": "nothing is archived yet"}), 404
+    response = Response(bundle, mimetype="application/x-tar")
+    response.content_length = bundle.size
+    response.headers["Content-Disposition"] = f'attachment; filename="{bundle.filename}"'
+    response.headers["Cache-Control"] = "no-store"
+    # Also when the browser gives up, or asked with HEAD and nothing was sent.
+    response.call_on_close(bundle.close)
+    return response

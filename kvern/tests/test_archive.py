@@ -26,7 +26,9 @@ import hashlib
 import importlib
 import importlib.machinery
 import inspect
+import io
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -652,6 +654,69 @@ def test_restoring_an_empty_kvern_gives_the_same_results(world, empty_world, no_
     subs_store._parsed.cache_clear()
     for query in QUERIES:
         assert target.results(query) == before[query], f"{query} answers differently after a restore"
+
+
+def _download():
+    import app as app_module
+    from tests.conftest import AUTH
+
+    return app_module.app.test_client().get("/api/backup/download", headers=AUTH)
+
+
+def test_the_download_restores_an_empty_kvern(world, empty_world, tmp_path, no_network):
+    """The whole point of the copy: from the file in the operator's Downloads
+    folder back to the same search results."""
+    yearly.run_backup(world.session, log=lambda *a: None)
+    before = {q: world.results(q) for q in QUERIES}
+    originals = {p.name: p.read_bytes() for p in yearly.existing()}
+
+    response = _download()
+    assert response.status_code == 200
+    assert len(response.data) == int(response.headers["Content-Length"])
+    assert re.search(r'filename="kvern-archive-\d{4}-\d\d-\d\d\.tar"',
+                     response.headers["Content-Disposition"])
+    saved = tmp_path / "Downloads"
+    saved.mkdir()
+    # The system's own tar, not Python's: the operator unpacks it with that.
+    subprocess.run(["tar", "-xf", "-", "-C", str(saved)], input=response.data, check=True)
+    unpacked = saved / "kvern-archive"
+    assert {p.name: p.read_bytes() for p in unpacked.iterdir()} == originals
+
+    dump = take_daily_dump(world)
+    target = empty_world(tmp_path / "nothing-here")
+    restore_daily_dump(target, dump)
+    result = restore_archives.run(directory=unpacked, session=target.session, log=lambda *a: None)
+    assert result["ok"], result["problems"]
+    subs_store._parsed.cache_clear()
+    for query in QUERIES:
+        assert target.results(query) == before[query]
+
+
+def test_there_is_nothing_to_download_before_the_first_backup(world):
+    assert _download().status_code == 404
+
+
+def test_a_backup_during_the_download_does_not_mix_into_it(world):
+    from archive.bundle import Bundle
+
+    yearly.run_backup(world.session, log=lambda *a: None)
+    path = yearly.existing()[-1]
+    was = path.read_bytes()
+    bundle = Bundle()
+    fresh = path.with_name(".new")
+    fresh.write_bytes(b"a newer and much longer archive" * 1000)
+    os.replace(fresh, path)
+    sent = b"".join(bundle)
+    assert len(sent) == bundle.size
+    with tarfile.open(fileobj=io.BytesIO(sent)) as tar:
+        assert tar.extractfile(f"kvern-archive/{path.name}").read() == was
+
+
+def test_the_download_needs_the_operator(world):
+    import app as app_module
+
+    yearly.run_backup(world.session, log=lambda *a: None)
+    assert app_module.app.test_client().get("/api/backup/download").status_code == 401
 
 
 def test_restoring_is_safe_to_run_twice(world, empty_world, monkeypatch, no_network):

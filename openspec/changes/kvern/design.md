@@ -205,4 +205,4 @@ The UI is plain HTML, CSS and JavaScript, like the other projects, and is built 
 
 ## Open Questions
 
-- Where should the yearly archives be copied to, off the server? The folder is configurable, so this can be answered after the first full crawl.
+- Where should the yearly archives be copied to, off the server? *Answered 2026-12-23:* the operator downloads them from Settings now and then.

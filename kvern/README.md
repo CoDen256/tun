@@ -81,6 +81,7 @@ docker compose exec kvern-crawler python -m scripts.backup
 
 docker compose exec kvern-crawler python -m scripts.restore_archives
 #   Import the yearly archives into an empty kvern and rebuild the index.
+#   Refuses to rebuild while the crawler runs; see "Backup and restore".
 ```
 
 ## Backup and restore
@@ -100,6 +101,18 @@ Two backups, because the two halves have different shapes (design K14):
 To restore from nothing: restore the database dump as the `kvern` role, then
 `python -m scripts.restore_archives`, which puts the original files back and
 rebuilds the index. Ignores are keyed by NRK's own ids, so they survive.
+
+**A copy off the server.** Settings → **Download** saves every yearly archive
+as one `kvern-archive-<date>.tar`. Press **Back up now** first: the download is
+what was last archived. To restore from it, from the repository root:
+
+```sh
+tar -xf kvern-archive-2026-12-23.tar
+docker compose stop kvern-crawler        # the index rebuild refuses to run beside it
+docker compose run --rm -v "$PWD/kvern-archive:/restore:ro" kvern-crawler \
+    python -m scripts.restore_archives --dir /restore
+docker compose start kvern-crawler
+```
 
 ## Tests
 

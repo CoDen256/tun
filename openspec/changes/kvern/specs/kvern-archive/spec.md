@@ -34,6 +34,18 @@ The system SHALL keep one compressed archive per programme year containing that 
 - **WHEN** an empty kvern is restored from the archives
 - **THEN** all archived programmes are searchable without a request to NRK
 
+### Requirement: The archives can be downloaded
+
+The system SHALL offer every yearly archive as one file to download from Settings. An interrupted download SHALL be recognisable as failed.
+
+#### Scenario: A copy off the server
+- **WHEN** the operator downloads the archives and an empty kvern is restored from that file
+- **THEN** all archived programmes are searchable without a request to NRK
+
+#### Scenario: Nothing archived yet
+- **WHEN** no archive has been written
+- **THEN** Settings offers no download
+
 ### Requirement: The operator's own data is in the daily backup
 
 Settings, both category lists, saved and recent searches, ignores and the crawl history SHALL be part of the daily database backup. Rebuildable data (catalogue, programmes, word forms) SHALL be left out of it, with its source recorded.

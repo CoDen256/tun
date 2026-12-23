@@ -142,6 +142,7 @@ PUT  /api/settings/categories {list:"search"|"crawl", order:[str]}
 PUT  /api/settings/categories/<c> {list, on}
 POST /api/settings/reshuffle -> {seed}   # choosing Shuffle again really re-shuffles
 POST /api/backup  -> 202 {state:"working"}   # the crawler writes; poll /api/settings
+GET  /api/backup/download -> kvern-archive-<date>.tar, every yearly archive; 404 when there is none
 GET  /api/boot    -> { settings, span:[y0,y1], index_ready:bool, lines:int }
     Everything the page needs before it can draw anything, in one request.
 ```

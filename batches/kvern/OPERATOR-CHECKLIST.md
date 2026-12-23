@@ -180,7 +180,8 @@ From `acceptance.md`, phrased for a person:
    stand-in's own log and they never go under the chosen speed, including
    while "Check again" is pressed.
 8. Settings → **Back up now**. It writes one file per year; press it again
-   with nothing changed and it rewrites none.
+   with nothing changed and it rewrites none. Then **Download**: it saves
+   all of them as one `kvern-archive-<date>.tar`. Keep it off the server.
 
 ### 7. Two things you may notice, and why
 
@@ -199,8 +200,8 @@ From `acceptance.md`, phrased for a person:
   `/kvern/api/links` and offers kvern's search address when there are hits.
   It is written when you want that stage, and it amends `links-api`'s "no
   network call" promise.
-- **Where the yearly archives are copied to, off the server.** The folder is
-  `KVERN_ARCHIVE_DIR`; the design's one open question.
+- ~~Where the yearly archives are copied to, off the server.~~ Settled
+  2026-12-23: you download them now and then (Settings → **Download**).
 
 ### 9. What the build measured, so you know what to expect
 

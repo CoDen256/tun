@@ -28,3 +28,4 @@ already settled is absent from this list by definition.
 - [kvern] chose trimmed nrk-klient recordings as parser tests — because the stand-in shares kvern's guesses and could not show they were wrong.
 - [kvern] chose to take a category only from a title's own page and to open every series before downloading — because NRK's category listings all return the whole catalogue, and the download order needs categories to act on.
 - [kvern] chose to repair the mislabelled categories at boot rather than with a script — because the state is recognisable from the run row, and it then cannot be forgotten.
+- [kvern] chose to stream the archives as one plain `.tar` with a known length — because they are already compressed, a temporary copy would need their size again on disk, and without a length a broken download looks finished.
