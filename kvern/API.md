@@ -119,7 +119,7 @@ DELETE /api/ignore    {scope, id}
 GET /api/crawler
 -> { started:bool, running:bool, alive:bool, now:str|null,
      done:int, total:int, approx:bool, percent:int|null,
-     trial:{done:int, n:int}|null,
+     trial:{done:int, n:int}|null, working:bool, finished:bool,
      rps:float, eta_seconds:int|null, throttled_until:str|null,
      counts:{s,n,g,f,w}, field:[{c, on, done, total, cells:[str], pct}],
      runs:[{id,d,k,n,m,bad,note,items:[[label,value]]}], next:str|null }

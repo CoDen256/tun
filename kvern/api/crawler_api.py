@@ -19,11 +19,12 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, jsonify, request
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 import settings as settings_mod
 from db.models import Category, Programme, Run, RunItem, Setting, Show
 from db.session import get_sessionmaker
+from nrk import shapes
 
 bp = Blueprint("crawler_api", __name__)
 
@@ -135,6 +136,14 @@ def crawler():
         trial = _trial(session, s)
         eta = int(pending * REQUESTS_PER_PROGRAMME / max(s.rps, 0.1)) if pending else None
 
+        # FINISHED IS NOT "NOTHING IS WAITING". Before the title lists are read
+        # nothing waits either, and the page then said "Everything is in" and
+        # hid the button over an empty kvern.
+        finished = (
+            bool(s.crawl_started) and not pending
+            and not _unread_shows(session, off) and _catalogue_read(session)
+        )
+
         body = {
             "started": s.crawl_started,
             "running": running,
@@ -151,7 +160,8 @@ def crawler():
             # Running means "there is something to do and we are doing it".
             # With nothing left, `running: true` made the page offer Pause
             # for a crawl that had finished.
-            "working": bool(trial) or (running and bool(pending)),
+            "working": bool(trial) or (running and not finished),
+            "finished": finished,
             "trial": trial,
             "rps": s.rps,
             "eta_seconds": eta,
@@ -177,6 +187,24 @@ def _estimate(session, known: int):
         return known, False
     average = (known / read_shows) if read_shows else 8.0
     return int(known + unread * average), True
+
+
+def _unread_shows(session, off: set) -> bool:
+    """Is there a show the crawl would still open?"""
+    where = [Show.ignored.is_(False), Show.category_id.isnot(None),
+             or_(Show.last_checked_at.is_(None), Show.seasons_pending > 0)]
+    if off:
+        where.append(Show.category_id.notin_(off))
+    return session.scalar(select(Show.id).where(*where).limit(1)) is not None
+
+
+def _catalogue_read(session) -> bool:
+    """Passes 1 and 2, from where the crawler records them: the newest full
+    run (`Crawler._full_run`)."""
+    detail = session.scalar(
+        select(Run.detail).where(Run.kind == "full").order_by(Run.started_at.desc()).limit(1)
+    ) or {}
+    return "cats" in detail and set(shapes.LETTER_KEYS) <= set(detail.get("letters") or ())
 
 
 def _trial(session, s: Setting) -> dict | None:
@@ -219,10 +247,8 @@ def _runs(session, s: Setting):
 
 
 def _kind(run: Run, s: Setting) -> str:
-    if run.kind == "full" and not s.crawl_started:
-        # The trial reads the catalogue into the full crawl's own row, so the
-        # crawl does not read it twice. Nobody has pressed Start yet.
-        return "Catalogue, read for the trial"
+    if _only_titles(run, s):
+        return "Titles, read for the full crawl"
     if run.kind == "trial":
         n = (run.detail or {}).get("programmes", "")
         return f"Trial, {n} programmes" if n else "Trial"
@@ -235,10 +261,23 @@ def _kind(run: Run, s: Setting) -> str:
     }.get(run.kind, run.kind)
 
 
+def _only_titles(run: Run, s: Setting) -> bool:
+    """A trial reads the title lists into the full crawl's own row, so the
+    crawl need not read them again. Until that crawl has fetched a programme
+    or is switched on, calling the row "Full crawl started, running" says
+    something is happening that is not.
+
+    Judged by what the row HOLDS, not by `crawl_started`: a trial asked for
+    before 2026-12-23 set that flag too.
+    """
+    return (run.kind == "full" and run.finished_at is None
+            and not run.programmes_done and not s.crawl_running)
+
+
 def _duration(run: Run, s: Setting) -> str:
     if run.finished_at is None:
-        if run.kind == "full" and not s.crawl_started and not s.trial_requested:
-            return "ready"  # read for a trial that is over, kept for the crawl
+        if run.kind == "full" and not s.crawl_running and not s.trial_requested:
+            return "ready" if _only_titles(run, s) else "paused"
         return "running"
     seconds = max(0, int((run.finished_at - run.started_at).total_seconds()))
     if seconds < 90:

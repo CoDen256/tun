@@ -75,6 +75,12 @@ require your explicit go-ahead, so they were NOT run.
 > list has a different shape than kvern expected. That and four more wrong
 > guesses are fixed against recorded NRK answers (`kvern/tests/recorded/`).
 > Deploy the fix before running this again.
+>
+> **The second trial, the same day, read all 29 letters** and then stopped:
+> kvern also asked for a "0-9" list, which NRK does not have. That is removed.
+> The next trial continues from the letters already read, so the "about a
+> minute at 0" below is much shorter. Afterwards, search the Library for a show
+> whose title starts with a digit: nobody knows where NRK lists those.
 
 ```sh
 # 200 programmes spread over the categories, at 1 request a second
@@ -122,7 +128,8 @@ Only after the trial looks right:
 
 - Settings → put the categories in the order you want them **downloaded**
   (that list is independent of the results order).
-- Crawler → **Start**. About two days at 1 request a second.
+- Crawler → **Start** (it says **Resume** if you ran a trial before
+  2026-12-23's fixes; same thing). About two days at 1 request a second.
 - It survives restarts and deploys; pausing stops it within one programme.
 
 ### 6. The flows to try live

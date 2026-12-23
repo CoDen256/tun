@@ -176,27 +176,28 @@ _NORWEGIAN = "æøå"
 _ASCII = "abcdefghijklmnopqrstuvwxyz"
 
 
-def letter_bucket(title: str) -> str:
-    """Which of `shapes.LETTER_KEYS` a title is listed under.
+def letter_bucket(title: str) -> str | None:
+    """Which of `shapes.LETTER_KEYS` a title is listed under, or None.
 
     First character, lowercased. Æ, Ø and Å have their own buckets and must be
     checked BEFORE any accent folding, which would otherwise turn Å into A.
     A letter outside the Norwegian alphabet (É, Ü, …) falls into its nearest
     bucket, i.e. its base letter. GUESS: that is what an A–Z index has to do
-    with a foreign title, but NRK's exact rule is unverified; so is sending
-    anything that starts with punctuation to the digit bucket.
+    with a foreign title, but NRK's exact rule is unverified. A title that
+    starts with a digit or punctuation is in no letter here, the pessimistic
+    reading: NRK has no digit bucket and where it files those is unknown.
     """
     head = title.strip()[:1].lower()
     if head in _NORWEGIAN:
         return head
     if head.isdigit():
-        return "0-9"
+        return None
     if head in _ASCII:
         return head
     folded = "".join(
         c for c in unicodedata.normalize("NFD", head) if not unicodedata.combining(c)
     )[:1].lower()
-    return folded if folded in _ASCII else "0-9"
+    return folded if folded in _ASCII else None
 
 
 def iso_duration(minutes: int) -> str:
@@ -712,6 +713,9 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _letter_index(self, letter: str) -> None:
         letter = letter.lower()
+        if letter == "0-9":
+            self.send_json({"error": "internal"}, 500)  # what NRK does
+            return
         if letter not in shapes.LETTER_KEYS:
             self.send_json({"error": "no such letter"}, 404)
             return

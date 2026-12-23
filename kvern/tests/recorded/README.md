@@ -6,4 +6,4 @@ Trimmed copies of the recorded responses in
 cut to three entries and unread fields dropped; nothing else is changed. kvern
 made no request to NRK to get them.
 
-Not recorded by anyone yet: the category endpoints, and the "0-9" letter.
+Not recorded by anyone yet: the category endpoints.

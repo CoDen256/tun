@@ -127,7 +127,7 @@ class NrkClient:
     # -- the catalogue ------------------------------------------------------
     def letter(self, letter: str) -> list[shapes.IndexElement]:
         """One bucket of the A–Z listing. `letter_path` percent-encodes it:
-        three of the thirty letters are not ASCII and `http.client` cannot put
+        three of the 29 letters are not ASCII and `http.client` cannot put
         them in a request line at all."""
         return shapes.parse_index_elements(self._json(shapes.letter_path(letter)))
 

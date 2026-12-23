@@ -181,10 +181,10 @@ def test_letter_buckets_follow_the_first_character(nrk):
         ("Åpen post", "å"),
         ("Øst for sola", "ø"),
         ("Ærlig talt", "æ"),
-        ("71 grader nord", "0-9"),
+        ("71 grader nord", None),
         ("Émile", "e"),          # outside the Norwegian alphabet -> its base letter
         ("Über alles", "u"),
-        ("...og så", "0-9"),     # GUESS: the digit bucket is the catch-all
+        ("...og så", None),
     ],
 )
 def test_letter_bucket_rules(title, bucket):

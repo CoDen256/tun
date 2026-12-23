@@ -541,7 +541,7 @@ class Crawler:
             # Work appeared after the catalogue was finished — a show
             # un-ignored, a category switched back on. It belongs to a NEW
             # full run, which inherits the finished passes so that nothing
-            # re-reads thirty letter listings to find one programme.
+            # re-reads 29 letter listings to find one programme.
             with self._scope() as session:
                 run_id, detail = self._full_run(session, create=True)
         kind, ident = unit
@@ -1384,7 +1384,7 @@ class Crawler:
         recorded, so a kill during the letters continues at the next letter
         instead of reading all thirty again, and a crawl that FINISHED does
         not read the whole catalogue again the moment one more programme
-        appears. (Without that second half the loop re-read thirty letter
+        appears. (Without that second half the loop re-read 29 letter
         listings every time it ran out of work, for ever; refreshing the
         catalogue is the nightly check's job, design K13.)
 

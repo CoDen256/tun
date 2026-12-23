@@ -10,6 +10,8 @@ answers, and does not re-check the answers themselves.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from tests.conftest import AUTH
 
 Q = "gå på trynet"
@@ -300,10 +302,35 @@ def test_the_catalogue_a_trial_read_is_not_called_running_afterwards(seeded):
         session.add(Run(kind="full", status="running", detail={"letters": []}))
         session.commit()
     row = get(seeded, "/api/crawler").get_json()["runs"][0]
-    assert (row["k"], row["m"]) == ("Catalogue, read for the trial", "ready")
+    assert (row["k"], row["m"]) == ("Titles, read for the full crawl", "ready")
     seeded.post("/api/crawler/start", headers=AUTH)
     row = get(seeded, "/api/crawler").get_json()["runs"][0]
     assert (row["k"], row["m"]) == ("Full crawl started", "running")
+
+
+def test_nothing_read_yet_is_not_everything_is_in(seeded):
+    """The VPS on 2026-12-23: started, idle, and no title list read. The page
+    hid the button, so the full crawl could not have been started."""
+    from db.models import Run, Setting, Show
+    from db.session import get_sessionmaker
+    from nrk.shapes import LETTER_KEYS
+
+    seeded.post("/api/crawler/start", headers=AUTH)
+    seeded.post("/api/crawler/pause", headers=AUTH)
+    assert get(seeded, "/api/crawler").get_json()["finished"] is False
+
+    with get_sessionmaker()() as session:
+        session.add(Run(kind="full", status="done",
+                        detail={"letters": list(LETTER_KEYS), "cats": []}))
+        for show in session.query(Show):
+            show.last_checked_at, show.seasons_pending = datetime.now(timezone.utc), 0
+        session.commit()
+    assert get(seeded, "/api/crawler").get_json()["finished"] is True
+
+    with get_sessionmaker()() as session:
+        session.query(Show).filter(Show.id != "syng").first().last_checked_at = None
+        session.commit()
+    assert get(seeded, "/api/crawler").get_json()["finished"] is False
 
 
 def test_check_again_asks_and_waits(seeded):

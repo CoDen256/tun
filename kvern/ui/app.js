@@ -560,7 +560,7 @@ function drawNums() {
       : CR.throttled_until ? `NRK asked to slow down, continues at ${hhmm(CR.throttled_until)}`
         : !CR.alive ? 'Crawler is not running'
           : CR.trial ? `Trial, ${nf(CR.trial.done)} of ${nf(CR.trial.n)}${CR.now ? ' · ' + CR.now : ''}`
-          : !CR.working ? (CR.eta_seconds ? 'Paused' : 'Everything is in')
+          : !CR.working ? (CR.finished ? 'Everything is in' : 'Paused')
             : (CR.now || 'Working');
   $('#rpsv').textContent = `${CR.rps} request${CR.rps === 1 ? '' : 's'} a second`;
   /* The time left is the full crawl's, not the trial's. */
@@ -569,7 +569,7 @@ function drawNums() {
   if (at >= 0) { r.value = at; r.style.setProperty('--p', at / (RP.length - 1) * 100 + '%') }
   /* Start / Pause / Resume — and nothing to press once it is all in. The
      button used to read "Pause" over a finished crawl, which did nothing. */
-  const done = !CR.trial && CR.started && !CR.eta_seconds;
+  const done = !CR.trial && CR.finished;
   $('#cpause').textContent = CR.trial ? 'Stop trial' : !CR.started ? 'Start' : done ? '' : CR.working ? 'Pause' : 'Resume';
   $('#cpause').hidden = done;
   millTurns(!!CR.working && CR.alive);

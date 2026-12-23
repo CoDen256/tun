@@ -13,8 +13,9 @@ showed four more wrong guesses (the series body sits under its own type, a
 programme's fields under `programInformation`/`moreInformation`, the geo block
 under `usageRights`, and a blocked programme's reason in `messageType`). Those
 recordings, trimmed, are now `tests/recorded/` and `tests/test_recorded.py`
-runs every parser over them. STILL UNCONFIRMED: the category endpoints, and
-whether "0-9" is a letter NRK knows.
+runs every parser over them. STILL UNCONFIRMED: the category endpoints.
+The second trial, the same day, read all 29 letters and found that "0-9", the
+digit bucket guessed here, is not one: NRK answers it with a 500.
 
 PROVENANCE, AND THE LIMIT OF IT. **No request has been made to NRK** while
 this was written (design.md, "Context"): robots.txt blocks AI agents by name,
@@ -54,16 +55,20 @@ SEASON = "/tv/catalog/series/{series}/seasons/{season}"
 PROGRAM = "/tv/catalog/programs/{program}"
 MANIFEST = "/playback/manifest/program/{program}"
 
-#: NRK's A–Z listing. 29 Norwegian letters plus the digit bucket; about 30
+#: NRK's A–Z listing. 29 Norwegian letters, one request each; 29
 #: requests for the whole catalogue (design, "NRK facts").
 #:
 #: THREE OF THESE ARE NOT ASCII, and an HTTP request line cannot carry them:
 #: `http.client` raises `UnicodeEncodeError` on `æ`, `ø` and `å` before the
 #: request is ever sent. So the client percent-encodes every letter through
 #: `letter_path()` below rather than formatting the template itself — three
-#: of the catalogue's thirty requests would otherwise die on the first crawl,
+#: of the catalogue's 29 requests would otherwise die on the first crawl,
 #: and the titles in those buckets would simply never exist.
-LETTER_KEYS = list("abcdefghijklmnopqrstuvwxyz") + ["æ", "ø", "å", "0-9"]
+#:
+#: THERE IS NO DIGIT BUCKET. "0-9" was a guess, and NRK answers it with a 500
+#: (the operator's second trial, 2026-12-23). Where NRK files a title such as
+#: "71 grader nord" is not known; the category listings may still name it.
+LETTER_KEYS = list("abcdefghijklmnopqrstuvwxyz") + ["æ", "ø", "å"]
 
 #: The one thing the operator confirmed live: this opens the player at the
 #: given second (design.md).

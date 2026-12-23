@@ -1251,13 +1251,43 @@ def test_a_letter_nrk_does_not_know_is_skipped(kvern, nrk, monkeypatch):
     real = crawler.client.letter
 
     def letter(key):
-        if key == "0-9":
+        if key == "q":
             raise FetchError("NRK answered 404", status=404)
         return real(key)
 
     monkeypatch.setattr(crawler.client, "letter", letter)
     run_until_idle(crawler)
     assert rows(Run, Run.kind == "trial")[0].status == "done"
+
+
+def test_the_catalogue_does_not_ask_for_a_digit_bucket(kvern, nrk):
+    """NRK answers "0-9" with a 500, which stopped the second trial."""
+    crawler, _ = build(nrk, kvern)
+    start(running=False, trial_requested=2)
+    run_until_idle(crawler)
+    letters = [r["path"] for r in nrk.log() if "/letters/" in r["path"]]
+    assert len(letters) == 29 and not any("0-9" in path for path in letters)
+
+
+def test_a_trial_stopped_at_the_digit_bucket_continues_after_it(kvern, nrk):
+    """The state the VPS is in: 29 letters read, "0-9" not, trial closed."""
+    from db.models import Run
+    from db.session import session_scope
+    from nrk import shapes
+
+    crawler, _ = build(nrk, kvern)
+    start(running=False, trial_requested=2)
+    for _ in shapes.LETTER_KEYS:
+        crawler.step()
+    start(running=False, trial_requested=None)
+    crawler.step()
+    nrk.reset()
+    start(running=False, trial_requested=2)
+    run_until_idle(crawler)
+    assert not any("/letters/" in r["path"] for r in nrk.log())
+    assert [r.status for r in rows(Run, Run.kind == "trial")] == ["stopped", "done"]
+    with session_scope() as session:
+        assert session.scalar(select(func.count()).select_from(Run).where(Run.kind == "full")) == 1
 
 
 def test_a_trial_without_category_lists_still_samples(kvern, nrk, monkeypatch):
