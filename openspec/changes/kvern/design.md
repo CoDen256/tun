@@ -11,7 +11,7 @@ See `proposal.md` for the why. The operator settled scope, search behaviour, res
 | What | Where | Notes |
 |---|---|---|
 | All titles | `psapi.nrk.no/medium/tv/letters/{letter}/indexelements` | 29 requests, one per letter (no digit list: "0-9" answers 500), about 12,000 titles, with `isGeoBlocked` and `hasOndemandRights` |
-| Titles of one category | `/medium/tv/categories/{id}/indexelements` | from the old add-on, **not confirmed**; see K5 |
+| Titles of one category | `/medium/tv/categories/{id}/indexelements` | a bare array like the letters; the list itself is `/medium/tv/categories`, a bare array of `{id, displayValue}`; see K5 |
 | A show | `/tv/catalog/series/{id}` | category `{id, name}`, artwork, season links. `sequential` shows carry all their episodes in this one response; `standard` and `news` shows need one request per season |
 | A season | `/tv/catalog/series/{id}/seasons/{sid}` | per episode: rights, geo block, availability, duration, original title |
 | A single programme | `/tv/catalog/programs/{id}` | the same fields, for titles that are not series |

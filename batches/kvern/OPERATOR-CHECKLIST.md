@@ -81,6 +81,18 @@ require your explicit go-ahead, so they were NOT run.
 > The next trial continues from the letters already read, so the "about a
 > minute at 0" below is much shorter. Afterwards, search the Library for a show
 > whose title starts with a digit: nobody knows where NRK lists those.
+>
+> **The third trial worked** (2026-12-23, at 4 requests a second): 200
+> programmes, 82 subtitled, 118 without, 18 074 lines, no failures, no 429.
+> Sampled transcripts, the Nynorsk tag and search were right. Nothing marked
+> "Translated" turned up, so that rule is still unchecked. **NRK's category
+> list was misread** and is fixed; the crawler asks for it again after the
+> deploy. No digit titles were in the letters; look again once the category
+> lists have been read.
+>
+> **Disk:** 832 KB of originals and 2.6 MB of index for those 18 074 lines,
+> about 200 bytes a line. The 30 million lines `design.md` plans for would be
+> about 6 GB; 5–10 GB stays the figure to keep free.
 
 ```sh
 # 200 programmes spread over the categories, at 1 request a second

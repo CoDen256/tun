@@ -1453,6 +1453,13 @@ class Crawler:
         with self._scope() as session:
             trial_wanted = settings_mod.get_settings(session).trial_requested
             for run in session.scalars(select(Run).where(Run.status == "running")):
+                if run.kind == "full" and (run.detail or {}).get("cats") == "gone":
+                    # "GONE" WAS PERHAPS ONLY "UNREADABLE". A deploy is when a
+                    # corrected parser arrives, so the category list is asked
+                    # for once more: one request per restart, and without it
+                    # the operator's category order never takes effect.
+                    run.detail = {k: v for k, v in run.detail.items()
+                                  if k not in ("cats", "cats_note")}
                 if run.kind == "full" or (run.kind == "trial" and trial_wanted):
                     continue
                 run.status = "stopped"

@@ -1290,6 +1290,44 @@ def test_a_trial_stopped_at_the_digit_bucket_continues_after_it(kvern, nrk):
         assert session.scalar(select(func.count()).select_from(Run).where(Run.kind == "full")) == 1
 
 
+def test_a_restart_asks_again_for_category_lists_it_could_not_read(kvern, monkeypatch):
+    """The VPS after the third trial: letters read, categories "gone", every
+    unread title under Other, and a digit title in no letter at all."""
+    from db.models import Programme, Run, Show
+    from nrk import shapes
+
+    world = trimmed()
+    world["shows"] = [{**s, "title": "71 fjorder"} if s["id"] == "fjord" else s
+                      for s in world["shows"]]
+    # Read almost nothing, or this small world has no unread title left.
+    monkeypatch.setattr("crawl.checks.TRIAL_SHOWS", 0.2)
+
+    def unreadable():
+        raise shapes.ShapeError("category listing has no categories array: it is a list")
+
+    with StandIn(fixture=world) as nrk:
+        crawler, _ = build(nrk, kvern)
+        start(running=False, trial_requested=3)
+        monkeypatch.setattr(crawler.client, "categories", unreadable)
+        run_until_idle(crawler)
+        assert rows(Run, Run.kind == "full")[0].detail["cats"] == "gone"
+        assert rows(Show, Show.category_id == "other")
+        assert one(Show, "fjord") is None
+        crawler.close()
+
+        again, _ = build(nrk, kvern)
+        again.adopt()
+        nrk.reset()
+        start()
+        run_until_idle(again)
+        paths_ = [r["path"] for r in nrk.log()]
+    assert one(Show, "fjord").title == "71 fjorder"
+    assert paths_.count("/medium/tv/categories") == 1
+    assert not any("/letters/" in p for p in paths_)
+    assert not rows(Show, Show.category_id == "other")
+    assert not rows(Programme, Programme.state.in_(("waiting", "failed")))
+
+
 def test_a_trial_without_category_lists_still_samples(kvern, nrk, monkeypatch):
     from db.models import Run
     from nrk.client import FetchError

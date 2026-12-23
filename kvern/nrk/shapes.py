@@ -13,8 +13,9 @@ showed four more wrong guesses (the series body sits under its own type, a
 programme's fields under `programInformation`/`moreInformation`, the geo block
 under `usageRights`, and a blocked programme's reason in `messageType`). Those
 recordings, trimmed, are now `tests/recorded/` and `tests/test_recorded.py`
-runs every parser over them. STILL UNCONFIRMED: the category endpoints.
-The second trial, the same day, read all 29 letters and found that "0-9", the
+runs every parser over them. THE CATEGORY LIST
+IS A BARE ARRAY TOO (the third trial), of `{id, displayValue}` (the Kodi add-on
+`tamland/xbmc-addon-nrk`, which still reads it that way). The second trial, the same day, read all 29 letters and found that "0-9", the
 digit bucket guessed here, is not one: NRK answers it with a 500.
 
 PROVENANCE, AND THE LIMIT OF IT. **No request has been made to NRK** while
@@ -346,16 +347,17 @@ def parse_index_elements(payload) -> list[IndexElement]:
     return out
 
 
-def parse_categories(payload: dict) -> list[tuple[str, str]]:
-    items = payload.get("categories") if isinstance(payload, dict) else None
+def parse_categories(payload) -> list[tuple[str, str]]:
+    items = payload if isinstance(payload, list) else _dig(payload, "categories")
     if not isinstance(items, list):
         raise ShapeError(f"category listing has no categories array: {_keys(payload)}")
     out = []
     for item in items:
         ident = _dig(item, "id")
         if not ident:
-            raise ShapeError("category has no id")
-        out.append((str(ident), str(_dig(item, "title") or _dig(item, "name") or ident)))
+            raise ShapeError(f"category has no id: {_keys(item)}")
+        name = _dig(item, "displayValue") or _dig(item, "title") or _dig(item, "name")
+        out.append((str(ident), str(name or ident)))
     return out
 
 

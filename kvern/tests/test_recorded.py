@@ -79,3 +79,13 @@ def test_manifests():
 def test_an_unreadable_listing_says_what_it_did_contain():
     with pytest.raises(shapes.ShapeError, match="it has error, code"):
         shapes.parse_index_elements({"error": "x", "code": 1})
+
+
+def test_the_category_list_is_a_bare_array():
+    """Not a recording: the shape the operator's third trial reported ("it is
+    a list"), with the fields `tamland/xbmc-addon-nrk` reads from it."""
+    assert shapes.parse_categories(
+        [{"id": "barn", "displayValue": "Barn"}, {"id": "nrk-arkivet"}]
+    ) == [("barn", "Barn"), ("nrk-arkivet", "nrk-arkivet")]
+    with pytest.raises(shapes.ShapeError, match="it has name"):
+        shapes.parse_categories([{"name": "Barn"}])

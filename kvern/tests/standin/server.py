@@ -693,7 +693,7 @@ class _Handler(BaseHTTPRequestHandler):
     # -- endpoints
     def _categories(self) -> None:
         self.send_json(
-            {"categories": [{"id": i, "title": n} for i, n in self.world.cats]}
+            [{"id": i, "displayValue": n} for i, n in self.world.cats]
         )
 
     def _cat_index(self, category: str) -> None:
@@ -708,8 +708,8 @@ class _Handler(BaseHTTPRequestHandler):
             if category_id(show["cat"]) != category:
                 continue
             items.extend(self._index_items(base, show_id, explicit_type=True))
-        # GUESS: nobody has recorded a category listing.
-        self.send_json({"categoryId": category, "indexElements": items})
+        # A bare array like the letters', which is how the Kodi add-on reads it.
+        self.send_json(items)
 
     def _letter_index(self, letter: str) -> None:
         letter = letter.lower()
